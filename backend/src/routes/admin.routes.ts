@@ -1,3 +1,16 @@
+import studentFeeBillRoutes from "./student-fee-bill.routes";
+import feeAssignmentRoutes, { discountApprovalRoutes } from "./fee-assignment.routes";
+import feeStructureRoutes from "./fee-structure.routes";
+import resultRoutes from "./result.routes";
+import marksRoutes from "./marks.routes";
+import examRoutes from "./exam.routes";
+import gradingRoutes from "./grading.routes";
+import homeworkRoutes from "./homework.routes";
+import timetableRoutes from "./timetable.routes";
+import staffAttendanceRoutes from "./staff-attendance.routes";
+import attendanceRoutes from "./attendance.routes";
+import parentManagementRoutes from "./parent-management.routes";
+import teacherManagementRoutes from "./teacher-management.routes";
 import { Router } from "express";
 
 import {
@@ -8,6 +21,10 @@ import {
 import academicYearRoutes from "./academic-year.routes";
 import classSectionRoutes from "./class-section.routes";
 import subjectRoutes from "./subject.routes";
+import holidayRoutes from "./holiday.routes";
+import userRoutes from "./user.routes";
+import studentManagementRoutes from "./student-management.routes";
+import admissionRoutes from "./admission.routes";
 
 const router = Router();
 
@@ -22,13 +39,51 @@ router.patch(
   updateSchoolProfileController
 );
 
-// Academic Year Management
+// Academic Years
 router.use("/academic-years", academicYearRoutes);
 
-// Classes and Sections Management
+// Classes and Sections
 router.use("/", classSectionRoutes);
 
-// Subject Management
+// Subjects
 router.use("/", subjectRoutes);
+
+// Holiday Calendar
+router.use("/holidays", holidayRoutes);
+
+// User Management
+router.use("/", userRoutes);
+
+// Student Management
+router.use("/students", studentManagementRoutes);
+
+// Admission Management
+router.use("/admissions", admissionRoutes);
+
+router.use("/", teacherManagementRoutes);
+
+router.use("/parents", parentManagementRoutes);
+
+router.use("/attendance", attendanceRoutes);
+
+router.use("/staff-attendance", staffAttendanceRoutes);
+
+router.use("/timetable", timetableRoutes);
+
+router.use("/homework", homeworkRoutes);
+
+router.use("/grading", gradingRoutes);
+
+router.use("/exams", examRoutes);
+
+router.use("/marks", marksRoutes);
+
+router.use("/results", resultRoutes);
+
+router.use("/", feeStructureRoutes);
+
+router.use("/", feeAssignmentRoutes, discountApprovalRoutes);
+
+router.use("/fee-bills", studentFeeBillRoutes);
 
 export default router;
