@@ -1,3 +1,7 @@
+import { studentFeeBillRoutes } from "./student-fee-bill.routes";
+import { studentResultRoutes } from "./result.routes";
+import { personalExamRoutes } from "./exam.routes";
+import { studentHomeworkRoutes } from "./homework.routes";
 
 import express from "express";
 import prisma from "../db";
@@ -17,5 +21,13 @@ router.get("/students", async (_req, res) => {
     });
   }
 });
+
+router.use("/homework", studentHomeworkRoutes);
+
+router.use("/exams", personalExamRoutes);
+
+router.use("/results", studentResultRoutes);
+
+router.use("/fee-bills", studentFeeBillRoutes);
 
 export default router;

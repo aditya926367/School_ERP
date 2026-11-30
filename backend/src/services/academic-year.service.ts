@@ -168,7 +168,7 @@ export async function deleteAcademicYear(
             class_subjects: true,
             exams: true,
             fee_structures: true,
-            holiday_calendar: true,
+            holidays: true,
             homework: true,
             student_attendance: true,
             student_enrollments: true,
