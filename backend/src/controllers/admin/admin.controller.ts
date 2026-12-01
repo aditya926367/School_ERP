@@ -2,11 +2,11 @@ import type { Request, Response } from "express";
 import {
     getSchoolProfile,
     updateSchoolProfile,
-} from "../services/admin.service";
+} from "../../services/admin.service";
 import {
     updateSchoolProfileSchema,
-} from "../validations/admin.validation";
-import { getSchoolId } from "../utils/tenant";
+} from "../../validations/admin.validation";
+import { getSchoolId } from "../../utils/tenant";
 
 export async function getSchoolProfileController(
     req: Request,

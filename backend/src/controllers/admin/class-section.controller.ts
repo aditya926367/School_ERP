@@ -13,7 +13,7 @@ import {
   createSection,
   updateSection,
   deleteSection,
-} from "../services/class-section.service";
+} from "../../services/class-section.service";
 
 import {
   idSchema,
@@ -21,9 +21,9 @@ import {
   updateClassSchema,
   createSectionSchema,
   updateSectionSchema,
-} from "../validations/class-section.validation";
+} from "../../validations/class-section.validation";
 
-import { getSchoolId } from "../utils/tenant";
+import { getSchoolId } from "../../utils/tenant";
 
 // Reusable success response
 function sendSuccess(

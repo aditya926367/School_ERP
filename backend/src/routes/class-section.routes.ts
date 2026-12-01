@@ -10,7 +10,7 @@ import {
   createSectionController,
   updateSectionController,
   deleteSectionController,
-} from "../controllers/class-section.controller";
+} from "../controllers/admin/class-section.controller";
 
 const router = Router();
 

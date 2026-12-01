@@ -10,7 +10,7 @@ import {
   createClassSubjectController,
   updateClassSubjectController,
   deleteClassSubjectController,
-} from "../controllers/subject.controller";
+} from "../controllers/admin/subject.controller";
 
 const router = Router();
 

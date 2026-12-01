@@ -7,7 +7,7 @@ import {
   updateAcademicYearController,
   setCurrentAcademicYearController,
   deleteAcademicYearController,
-} from "../controllers/academic-year.controller";
+} from "../controllers/admin/academic-year.controller";
 
 const router = Router();
 

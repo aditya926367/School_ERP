@@ -8,15 +8,15 @@ import {
   updateAcademicYear,
   setCurrentAcademicYear,
   deleteAcademicYear,
-} from "../services/academic-year.service";
+} from "../../services/academic-year.service";
 
 import {
   createAcademicYearSchema,
   updateAcademicYearSchema,
   academicYearIdSchema,
-} from "../validations/academic-year.validation";
+} from "../../validations/academic-year.validation";
 
-import { getSchoolId } from "../utils/tenant";
+import { getSchoolId } from "../../utils/tenant";
 
 // 1. Get all academic years
 export async function getAcademicYearsController(
