@@ -1,3 +1,7 @@
+import salaryPaymentRoutes from "./salary-payment.routes";
+import financeReportRoutes from "./finance-report.routes";
+import pendingDuesRoutes from "./pending-dues.routes";
+import receiptRoutes from "./receipt.routes";
 import studentFeeBillRoutes from "./student-fee-bill.routes";
 import feeAssignmentRoutes, { discountApprovalRoutes } from "./fee-assignment.routes";
 import feeStructureRoutes from "./fee-structure.routes";
@@ -17,6 +21,21 @@ import {
   getSchoolProfileController,
   updateSchoolProfileController,
 } from "../controllers/admin.controller";
+import expenseRoutes, {
+  expenseApprovalRoutes,
+} from "./expense.routes";
+
+import salaryStructureRoutes, {
+  salaryStructureManagementRoutes,
+} from "./salary-structure.routes";
+
+import payrollRoutes, {
+  payrollApprovalRoutes,
+} from "./payroll.routes";
+
+import payslipRoutes, {
+  personalPayslipRoutes,
+} from "./payslip.routes";
 
 import academicYearRoutes from "./academic-year.routes";
 import classSectionRoutes from "./class-section.routes";
@@ -25,6 +44,10 @@ import holidayRoutes from "./holiday.routes";
 import userRoutes from "./user.routes";
 import studentManagementRoutes from "./student-management.routes";
 import admissionRoutes from "./admission.routes";
+import feeCollectionRoutes from "./fee-collection.routes";
+
+import accountantDashboardRoutes
+  from "./accountant-dashboard.routes";
 
 const router = Router();
 
@@ -86,4 +109,38 @@ router.use("/", feeAssignmentRoutes, discountApprovalRoutes);
 
 router.use("/fee-bills", studentFeeBillRoutes);
 
+router.use("/payment-history", receiptRoutes);
+router.use("/fee-payments", feeCollectionRoutes);
+
+router.use("/pending-dues", pendingDuesRoutes);
+
+router.use("/finance-reports", financeReportRoutes);
+
+router.use("/expenses", expenseRoutes);
+
+router.use("/expenses", expenseApprovalRoutes);
+
+router.use(
+  "/salary-structures",
+  salaryStructureRoutes
+);
+
+router.use(
+  "/salary-structures",
+  salaryStructureManagementRoutes
+);
+
+router.use("/payroll", payrollRoutes);
+
+router.use("/payroll", payrollApprovalRoutes);
+
+router.use("/salary-payments", salaryPaymentRoutes);
+
+router.use("/payslips", payslipRoutes);
+
+router.use("/my-payslips", personalPayslipRoutes);
+router.use(
+  "/finance-dashboard",
+  accountantDashboardRoutes
+);
 export default router;
