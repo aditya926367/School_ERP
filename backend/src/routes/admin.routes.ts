@@ -20,7 +20,7 @@ import { Router } from "express";
 import {
   getSchoolProfileController,
   updateSchoolProfileController,
-} from "../controllers/admin.controller";
+} from "../controllers/admin/admin.controller";
 import expenseRoutes, {
   expenseApprovalRoutes,
 } from "./expense.routes";
