@@ -16,7 +16,7 @@ import { Router } from "express";
 import {
   getSchoolProfileController,
   updateSchoolProfileController,
-} from "../controllers/admin.controller";
+} from "../controllers/admin/admin.controller";
 
 import academicYearRoutes from "./academic-year.routes";
 import classSectionRoutes from "./class-section.routes";
