@@ -1,3 +1,4 @@
+import { parentReceiptRoutes } from "./receipt.routes";
 import { parentFeeBillRoutes } from "./student-fee-bill.routes";
 import { parentResultRoutes } from "./result.routes";
 import { parentExamRoutes } from "./exam.routes";
@@ -40,5 +41,7 @@ router.use("/exams", parentExamRoutes);
 router.use("/results", parentResultRoutes);
 
 router.use("/fee-bills", parentFeeBillRoutes);
+
+router.use("/payment-history", parentReceiptRoutes);
 
 export default router;

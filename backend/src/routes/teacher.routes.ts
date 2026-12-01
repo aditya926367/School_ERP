@@ -4,6 +4,9 @@ import homeworkRoutes from "./homework.routes";
 import { teacherTimetableRoutes } from "./timetable.routes";
 import attendanceRoutes from "./attendance.routes";
 import { Router } from "express";
+import {
+  personalPayslipRoutes,
+} from "./payslip.routes";
 
 const router = Router();
 
@@ -18,5 +21,10 @@ router.use("/homework", homeworkRoutes);
 router.use("/marks", marksRoutes);
 
 router.use("/exams", personalExamRoutes);
+
+router.use(
+  "/my-payslips",
+  personalPayslipRoutes
+);
 
 export default router;
