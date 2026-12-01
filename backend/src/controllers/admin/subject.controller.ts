@@ -13,7 +13,7 @@ import {
   createClassSubject,
   updateClassSubject,
   deleteClassSubject,
-} from "../services/subject.service";
+} from "../../services/subject.service";
 
 import {
   subjectIdSchema,
@@ -22,9 +22,9 @@ import {
   createClassSubjectSchema,
   updateClassSubjectSchema,
   classSubjectQuerySchema,
-} from "../validations/subject.validation";
+} from "../../validations/subject.validation";
 
-import { getSchoolId } from "../utils/tenant";
+import { getSchoolId } from "../../utils/tenant";
 
 // Success response
 function sendSuccess(
