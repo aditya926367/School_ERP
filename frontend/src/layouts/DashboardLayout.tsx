@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { ElementType } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import MainHeader from "./mainHeader";
+import SuperAdminHeader from "./superAdminHeader";
 import {
   ShoppingCart,
   Upload,
@@ -45,7 +46,8 @@ type UserRole =
   | "student"
   | "parent"
   | "library"
-  | "accountant";
+  | "accountant"
+  |"super-admin";
 
 type MenuItem = {
   label: string;
@@ -59,6 +61,92 @@ type MenuGroup = {
 };
 
 const roleMenus: Record<UserRole, MenuGroup[]> = {
+
+"super-admin": [
+  {
+    title: "Client Management",
+    items: [
+      {
+        label: "Organizations",
+        path: "/super-admin/organizations",
+        icon: Users,
+      },
+      {
+        label: "Schools",
+        path: "/super-admin/schools",
+        icon: School,
+      },
+      {
+        label: "Create School",
+        path: "/super-admin/schools/create",
+        icon: School,
+      },
+      {
+        label: "School Admins",
+        path: "/super-admin/school-admins",
+        icon: ShieldCheck,
+      },
+    ],
+  },
+
+  {
+    title: "Subscription Management",
+    items: [
+      {
+        label: "Subscription Plans",
+        path: "/super-admin/subscription-plans",
+        icon: ClipboardList,
+      },
+      {
+        label: "Subscriptions",
+        path: "/super-admin/subscriptions",
+        icon: ClipboardCheck,
+      },
+      {
+        label: "Payments",
+        path: "/super-admin/payments",
+        icon: WalletCards,
+      },
+      {
+        label: "Renewals",
+        path: "/super-admin/renewals",
+        icon: RefreshCw,
+      },
+    ],
+  },
+
+  {
+    title: "Reports & Support",
+    items: [
+      {
+        label: "Reports",
+        path: "/super-admin/reports",
+        icon: BarChart3,
+      },
+      {
+        label: "Support",
+        path: "/super-admin/support",
+        icon: MessageSquare,
+      },
+    ],
+  },
+
+  {
+    title: "Administration",
+    items: [
+      {
+        label: "Audit Logs",
+        path: "/super-admin/audit-logs",
+        icon: FileText,
+      },
+      {
+        label: "Settings",
+        path: "/super-admin/settings",
+        icon: Settings,
+      },
+    ],
+  },
+],
   admin: [
     {
       title: "School Management",
@@ -313,9 +401,16 @@ const roleMenus: Record<UserRole, MenuGroup[]> = {
       ],
     },
   ],
+
+  
 };
 
 const roleInfo: Record<UserRole, { name: string; title: string; initials: string }> = {
+  "super-admin": {
+    name: "Super Admin",
+    title: "Platform Administrator",
+    initials: "SA",
+  },
   admin: { name: "Admin", title: "Administrator", initials: "A" },
   accountant: { name: "Accountant", title: "Fees Management", initials: "AC" },
   teacher: { name: "Rahul Sharma", title: "Teacher", initials: "RS" },
@@ -333,6 +428,7 @@ const dashboardPaths: Record<UserRole, string> = {
   library: "/librarydashboard",
  
   accountant: "/accountantDashboard",
+   "super-admin": "/super-admin/dashboard",
 };
 
 const certificatePaths = [
@@ -413,6 +509,12 @@ export default function DashboardLayout() {
   const currentRole: UserRole = (() => {
   const path = location.pathname;
   const lowerPath = path.toLowerCase();
+  if (
+  lowerPath === "/super-admin" ||
+  lowerPath.startsWith("/super-admin/")
+) {
+  return "super-admin";
+}
 
   if (storedRole === "accountant" || accountantPaths.includes(lowerPath)) {
     return "accountant";
@@ -481,12 +583,25 @@ const currentMenuGroups = roleMenus[currentRole] ?? roleMenus.admin;
     }));
   };
 
+  // const handleLogout = () => {
+  //   localStorage.removeItem("role");
+  //   localStorage.removeItem("username");
+  //   localStorage.removeItem("token");
+  //   navigate("/");
+  // };
+
   const handleLogout = () => {
-    localStorage.removeItem("role");
-    localStorage.removeItem("username");
-    localStorage.removeItem("token");
-    navigate("/");
-  };
+  localStorage.removeItem("role");
+  localStorage.removeItem("username");
+  localStorage.removeItem("token");
+
+  navigate(
+    currentRole === "super-admin"
+      ? "/super-admin/login"
+      : "/",
+    { replace: true }
+  );
+};
 
   // Compare in lower case so /accountantDashboard and /accountantdashboard both match
   const isDashboardActive =
@@ -496,9 +611,18 @@ const currentMenuGroups = roleMenus[currentRole] ?? roleMenus.admin;
     <div className="min-h-screen bg-slate-50 text-slate-800 print:min-h-0 print:bg-white">
       {/* Header - hamburger toggles the sidebar (open <-> close) */}
       <div className="print:hidden">
-        <MainHeader onMenuClick={toggleSidebar} />
-      </div>
 
+  {currentRole === "super-admin" ? (
+
+    <SuperAdminHeader onMenuClick={toggleSidebar} />
+
+  ) : (
+
+    <MainHeader onMenuClick={toggleSidebar} />
+
+  )}
+
+</div>
       {/* Mobile overlay: tap outside to close */}
       {sidebarOpen && (
         <div
@@ -579,6 +703,10 @@ const currentMenuGroups = roleMenus[currentRole] ?? roleMenus.admin;
                         <NavLink
                           key={item.path}
                           to={item.path}
+                            end={
+    currentRole === "super-admin" &&
+    item.path === "/super-admin/schools"
+  }
                           onClick={closeOnMobile}
                           className={({ isActive }) => `
                             flex items-center gap-3 rounded-lg px-3 py-2.5

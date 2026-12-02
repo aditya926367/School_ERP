@@ -100,7 +100,7 @@ function Dots({ className = "" }) {
 export default function AdminLogin() {
   const [userId, setUserId] = useState("");
   const [password, setPassword] = useState("");
-  const [year, setYear] = useState("2026");
+  // const [year, setYear] = useState("2026");
   const [error, setError] = useState("");
 const navigate = useNavigate();
 
@@ -182,7 +182,7 @@ const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
           </div>
 
           <h1 className="mt-5 text-center text-[19px] font-bold text-[#27348b]">
-            Welcome to Admin Portal
+            Welcome school erp
           </h1>
 
           <form onSubmit={handleSubmit} className="mt-6">
@@ -210,10 +210,10 @@ const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
               className={inputCls}
             />
 
-            <label htmlFor="year" className="block mt-3 mb-1 text-[11px] font-bold text-[#27348b]">
+            {/* <label htmlFor="year" className="block mt-3 mb-1 text-[11px] font-bold text-[#27348b]">
               Financial Year
-            </label>
-            <div className="relative">
+            </label> */}
+            {/* <div className="relative">
               <select
                 id="year"
                 value={year}
@@ -233,7 +233,7 @@ const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
               >
                 <path d="M2 4l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-            </div>
+            </div> */}
             {error && (
   <p className="mt-3 text-sm text-red-600">
     {error}
