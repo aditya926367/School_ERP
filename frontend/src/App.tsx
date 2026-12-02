@@ -1,4 +1,5 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+// import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 // Public Pages & Layouts
 import Login from "./pages/login";
@@ -150,6 +151,38 @@ import StudentFeeBill from "./pages/accountant/studentFeeBill.tsx";
 
 
 
+// ================= SUPER ADMIN IMPORTS =================
+
+// Login and Dashboard
+import SuperAdminLogin from "./pages/super-admin/login";
+import SuperAdminDashboard from "./pages/superAdminDashboard";
+
+// Client Management
+import Organizations from "./pages/super-admin/organizations";
+import Schools from "./pages/super-admin/schools";
+import CreateSchool from "./pages/super-admin/createSchool";
+import SchoolDetails from "./pages/super-admin/schoolDetails";
+import SchoolAdmins from "./pages/super-admin/schoolAdmins";
+
+// Subscription Management
+import SubscriptionPlans from "./pages/super-admin/subscriptionPlans";
+import Subscriptions from "./pages/super-admin/subscriptions";
+import Payments from "./pages/super-admin/payments";
+import Renewals from "./pages/super-admin/renewals";
+
+// Reports and Support
+import SuperAdminReports from "./pages/super-admin/reports";
+import SuperAdminSupport from "./pages/super-admin/support";
+
+// Administration
+import SuperAdminAuditLogs from "./pages/super-admin/auditLogs";
+import SuperAdminSettings from "./pages/super-admin/settings";
+
+
+
+
+
+
 
 
 
@@ -252,15 +285,15 @@ function App() {
           <Route path="/admin/grading-exam-settings" element={<GradingExamSettings />} />
           <Route path="/admin/users" element={<Users />} />
           <Route
-  path="/admin/roles-permissions"
-  element={<RolesPermissions />}
-/>
-<Route
-  path="/admin/notifications"
-  element={<Notifications />}
-/>
-<Route path="/admin/systemSetting" element={<SystemSetting />} />
-<Route path="/admin/audit-log" element={<AuditLog />} />
+            path="/admin/roles-permissions"
+            element={<RolesPermissions />}
+          />
+          <Route
+            path="/admin/notifications"
+            element={<Notifications />}
+          />
+          <Route path="/admin/systemSetting" element={<SystemSetting />} />
+          <Route path="/admin/audit-log" element={<AuditLog />} />
 
 
           {/* Library dashboards */}
@@ -320,7 +353,7 @@ function App() {
 
 
 
-          //Parent dashboard route
+
           <Route path="/parent/children" element={<Children />} />
 
           <Route path="/parent/timetable" element={<Timetable />} />
@@ -333,10 +366,10 @@ function App() {
           <Route path="/parent/messages" element={<ParentMessages />} />
 
           {/* Certificates & Awards  */}
-<Route
-  path="/certificateDashboard"
-  element={<CertificateDashboard />}
-/>          <Route path="/createCertificate" element={<CreateCertificate />} />
+          <Route
+            path="/certificateDashboard"
+            element={<CertificateDashboard />}
+          />          <Route path="/createCertificate" element={<CreateCertificate />} />
           <Route path="/manageCertificates" element={<ManageCertificates />} />
           <Route path="/bulkCertificate" element={<BulkCertificate />} />
           <Route path="/individualCertificate" element={<IndividualCertificate />} />
@@ -362,9 +395,9 @@ function App() {
           <Route path="/addTeachers" element={<Teachers />} />
 
 
-       
 
-               {/*Accountant dashbaord links  */}
+
+          {/*Accountant dashbaord links  */}
           <Route path="/feeLogs" element={<FeeLogs />} />
           <Route path="/studentFeeBill" element={<StudentFeeBill />} />
           <Route path="/feeChallan" element={<FeeChallan />} />
@@ -373,14 +406,57 @@ function App() {
           <Route path="/monthlyProjection" element={<MonthlyProjection />} />
           <Route path="/dayBookReport" element={<DayBookReport />} />
 
-                    {/*teacher salary  in accoutant dashboard*/}
+          {/*teacher salary  in accoutant dashboard*/}
           <Route path="/salaryStructure" element={<SalaryStructure />} />
           <Route path="/monthlyPayroll" element={<MonthlyPayroll />} />
           <Route path="/salaryPayments" element={<SalaryPayments />} />
           <Route path="/payslips" element={<Payslips />} />
 
 
+
+
         </Route>
+
+        {/* Super Admin Login */}
+       {/* ================= SUPER ADMIN ROUTES ================= */}
+
+{/* Super Admin Login */}
+<Route
+  path="/super-admin/login"
+  element={<SuperAdminLogin />}
+/>
+
+{/* Super Admin Dashboard Layout */}
+<Route path="/super-admin" element={<DashboardLayout />}>
+
+  {/* Default Redirect */}
+  <Route index element={<Navigate to="dashboard" replace />} />
+
+  {/* Dashboard */}
+  <Route path="dashboard" element={<SuperAdminDashboard />} />
+
+  {/* Client Management */}
+  <Route path="organizations" element={<Organizations />} />
+  <Route path="schools" element={<Schools />} />
+  <Route path="schools/create" element={<CreateSchool />} />
+  <Route path="schools/:id" element={<SchoolDetails />} />
+  <Route path="school-admins" element={<SchoolAdmins />} />
+
+  {/* Subscription Management */}
+  <Route path="subscription-plans" element={<SubscriptionPlans />} />
+  <Route path="subscriptions" element={<Subscriptions />} />
+  <Route path="payments" element={<Payments />} />
+  <Route path="renewals" element={<Renewals />} />
+
+  {/* Reports & Support */}
+  <Route path="reports" element={<SuperAdminReports />} />
+  <Route path="support" element={<SuperAdminSupport />} />
+
+  {/* Administration */}
+  <Route path="audit-logs" element={<SuperAdminAuditLogs />} />
+  <Route path="settings" element={<SuperAdminSettings />} />
+
+</Route>
       </Routes>
     </BrowserRouter>
   );
