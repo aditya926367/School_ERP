@@ -31,6 +31,17 @@ import libraryReportRoutes
 import libraryDashboardRoutes
   from "./library-dashboard.routes";
 
+  import {
+  libraryAnnouncementRoutes,
+} from "./announcement.routes";
+
+import {
+  libraryNoticeRoutes,
+} from "./notice.routes";
+
+import messageRoutes from "./message.routes";
+import notificationRoutes from "./notification.routes";
+
 const router = Router();
 
 // ==========================================
@@ -123,4 +134,16 @@ router.use(
   libraryReportRoutes
 );
 
+router.use(
+  "/announcements",
+  libraryAnnouncementRoutes
+);
+
+router.use(
+  "/notices",
+  libraryNoticeRoutes
+);
+
+router.use("/messages", messageRoutes);
+router.use("/notifications", notificationRoutes);
 export default router;

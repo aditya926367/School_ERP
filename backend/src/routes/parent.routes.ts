@@ -13,6 +13,20 @@ import {
   getMyChildByIdController,
 } from "../controllers/parent/parent.controller";
 
+import {
+  parentAnnouncementRoutes,
+} from "./announcement.routes";
+
+import {
+  parentNoticeRoutes,
+} from "./notice.routes";
+
+import messageRoutes from "./message.routes";
+import notificationRoutes from "./notification.routes";
+import { parentCertificateRoutes } from "./certificate.routes";
+import { parentAwardRoutes } from "./award.routes";
+import parentDashboardRoutes from "./parent-dashboard.routes";
+
 const router = Router();
 
 router.get(
@@ -44,4 +58,20 @@ router.use("/fee-bills", parentFeeBillRoutes);
 
 router.use("/payment-history", parentReceiptRoutes);
 
+router.use(
+  "/announcements",
+  parentAnnouncementRoutes
+);
+
+router.use(
+  "/notices",
+  parentNoticeRoutes
+);
+
+router.use("/messages", messageRoutes);
+router.use("/notifications", notificationRoutes);
+router.use("/certificates", parentCertificateRoutes);
+
+router.use("/awards", parentAwardRoutes);
+router.use("/dashboard", parentDashboardRoutes);
 export default router;
