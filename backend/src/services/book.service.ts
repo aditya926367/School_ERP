@@ -1,0 +1,1608 @@
+import { Prisma } from "@prisma/client";
+import { randomUUID } from "node:crypto";
+
+import prisma from "../lib/prisma";
+
+import { StudentError } from "./student.service";
+
+import {
+  requireLibraryAccess,
+} from "./library-catalog.service";
+
+import type {
+  LibraryActor,
+} from "./library-catalog.service";
+
+import type {
+  CreateBookInput,
+  UpdateBookInput,
+  CreateBookCopyInput,
+  BulkBookCopiesInput,
+  UpdateBookCopyInput,
+  UpdateCopyStatusInput,
+  BookQueryInput,
+  BookCopyQueryInput,
+} from "../validations/book.validation";
+
+// ==========================================
+// TYPES
+// ==========================================
+
+interface BookRecord {
+  id: string;
+  school_id: string;
+  accession_code: string;
+  title: string;
+  status: string;
+}
+
+interface CopyRecord {
+  id: string;
+  school_id: string;
+  book_id: string;
+  barcode: string;
+  copy_status: string;
+}
+
+// ==========================================
+// VALIDATE DATES
+// ==========================================
+
+function validateAcquiredDate(
+  date?: string | null
+) {
+  if (!date) return;
+
+  const parts = new Intl.DateTimeFormat(
+    "en-CA",
+    {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }
+  ).formatToParts(new Date());
+
+  const get = (type: string) =>
+    parts.find(
+      (part) => part.type === type
+    )?.value;
+
+  const today =
+    `${get("year")}-${get("month")}-${get("day")}`;
+
+  if (date > today) {
+    throw new StudentError(
+      400,
+      "Acquired date cannot be in the future"
+    );
+  }
+}
+
+// ==========================================
+// REQUIRE BOOK
+// ==========================================
+
+export async function requireBook(
+  tx: Prisma.TransactionClient,
+  schoolId: string,
+  bookId: string,
+  lock = false
+) {
+
+  const rows = await tx.$queryRaw<BookRecord[]>(
+    Prisma.sql`
+
+      SELECT *
+
+      FROM school_erp.library_books
+
+      WHERE school_id = ${schoolId}::uuid
+
+      AND id = ${bookId}::uuid
+
+      ${lock
+        ? Prisma.sql`FOR UPDATE`
+        : Prisma.empty}
+
+    `
+  );
+
+  if (!rows[0]) {
+    throw new StudentError(
+      404,
+      "Book not found"
+    );
+  }
+
+  return rows[0];
+}
+
+// ==========================================
+// REQUIRE COPY
+// ==========================================
+
+export async function requireBookCopy(
+  tx: Prisma.TransactionClient,
+  schoolId: string,
+  bookId: string,
+  copyId: string,
+  lock = false
+) {
+
+  const rows = await tx.$queryRaw<CopyRecord[]>(
+    Prisma.sql`
+
+      SELECT *
+
+      FROM school_erp.library_book_copies
+
+      WHERE school_id = ${schoolId}::uuid
+
+      AND book_id = ${bookId}::uuid
+
+      AND id = ${copyId}::uuid
+
+      ${lock
+        ? Prisma.sql`FOR UPDATE`
+        : Prisma.empty}
+
+    `
+  );
+
+  if (!rows[0]) {
+    throw new StudentError(
+      404,
+      "Book copy not found"
+    );
+  }
+
+  return rows[0];
+}
+
+// ==========================================
+// VALIDATE CATALOG RELATIONSHIPS
+// ==========================================
+
+async function validateCatalog(
+  tx: Prisma.TransactionClient,
+  schoolId: string,
+  data: {
+    category_id?: string | null;
+    publisher_id?: string | null;
+    author_ids?: string[];
+  }
+) {
+
+  if (data.category_id) {
+
+    const rows = await tx.$queryRaw<
+      { id: string }[]
+    >(
+      Prisma.sql`
+
+        SELECT id
+
+        FROM school_erp.library_categories
+
+        WHERE school_id = ${schoolId}::uuid
+
+        AND id = ${data.category_id}::uuid
+
+        AND status = 'active'
+
+        FOR SHARE
+
+      `
+    );
+
+    if (!rows.length) {
+      throw new StudentError(
+        400,
+        "Active category not found"
+      );
+    }
+  }
+
+  if (data.publisher_id) {
+
+    const rows = await tx.$queryRaw<
+      { id: string }[]
+    >(
+      Prisma.sql`
+
+        SELECT id
+
+        FROM school_erp.library_publishers
+
+        WHERE school_id = ${schoolId}::uuid
+
+        AND id = ${data.publisher_id}::uuid
+
+        FOR SHARE
+
+      `
+    );
+
+    if (!rows.length) {
+      throw new StudentError(
+        400,
+        "Publisher not found"
+      );
+    }
+  }
+
+  if (data.author_ids?.length) {
+
+    const ids = data.author_ids.map(
+      (id) => Prisma.sql`${id}::uuid`
+    );
+
+    const rows = await tx.$queryRaw<
+      { id: string }[]
+    >(
+      Prisma.sql`
+
+        SELECT id
+
+        FROM school_erp.library_authors
+
+        WHERE school_id = ${schoolId}::uuid
+
+        AND id IN (${Prisma.join(ids)})
+
+        ORDER BY id
+
+        FOR SHARE
+
+      `
+    );
+
+    if (rows.length !== data.author_ids.length) {
+
+      throw new StudentError(
+        400,
+        "One or more authors are invalid"
+      );
+    }
+  }
+}
+
+// ==========================================
+// UPDATE BOOK-AUTHOR RELATIONSHIPS
+// ==========================================
+
+async function replaceAuthors(
+  tx: Prisma.TransactionClient,
+  schoolId: string,
+  bookId: string,
+  authorIds: string[]
+) {
+
+  await tx.$executeRaw(
+    Prisma.sql`
+
+      DELETE FROM school_erp.library_book_authors
+
+      WHERE school_id = ${schoolId}::uuid
+
+      AND book_id = ${bookId}::uuid
+
+    `
+  );
+
+  for (const authorId of authorIds) {
+
+    await tx.$executeRaw(
+      Prisma.sql`
+
+        INSERT INTO school_erp.library_book_authors (
+          school_id,
+          book_id,
+          author_id
+        )
+
+        VALUES (
+          ${schoolId}::uuid,
+          ${bookId}::uuid,
+          ${authorId}::uuid
+        )
+
+      `
+    );
+  }
+}
+
+// ==========================================
+// SHARED BOOK DETAILS QUERY
+// ==========================================
+
+const bookDetailsQuery = Prisma.sql`
+
+  SELECT
+
+    b.*,
+
+    c.name AS category_name,
+
+    p.name AS publisher_name,
+
+    COALESCE(
+      authors.records,
+      '[]'::jsonb
+    ) AS authors,
+
+    copies.total_copies,
+
+    copies.available_copies,
+
+    copies.issued_copies,
+
+    copies.damaged_copies,
+
+    copies.lost_copies,
+
+    copies.withdrawn_copies
+
+  FROM school_erp.library_books b
+
+  LEFT JOIN school_erp.library_categories c
+
+    ON c.school_id = b.school_id
+
+    AND c.id = b.category_id
+
+  LEFT JOIN school_erp.library_publishers p
+
+    ON p.school_id = b.school_id
+
+    AND p.id = b.publisher_id
+
+  LEFT JOIN LATERAL (
+
+    SELECT JSONB_AGG(
+
+      JSONB_BUILD_OBJECT(
+        'id', a.id,
+        'name', a.name
+      )
+
+      ORDER BY a.name, a.id
+
+    ) AS records
+
+    FROM school_erp.library_book_authors ba
+
+    INNER JOIN school_erp.library_authors a
+
+      ON a.school_id = ba.school_id
+
+      AND a.id = ba.author_id
+
+    WHERE ba.school_id = b.school_id
+
+    AND ba.book_id = b.id
+
+  ) authors ON TRUE
+
+  LEFT JOIN LATERAL (
+
+    SELECT
+
+      COUNT(*)::integer
+        AS total_copies,
+
+      COUNT(*) FILTER (
+        WHERE copy_status = 'available'
+      )::integer AS available_copies,
+
+      COUNT(*) FILTER (
+        WHERE copy_status = 'issued'
+      )::integer AS issued_copies,
+
+      COUNT(*) FILTER (
+        WHERE copy_status = 'damaged'
+      )::integer AS damaged_copies,
+
+      COUNT(*) FILTER (
+        WHERE copy_status = 'lost'
+      )::integer AS lost_copies,
+
+      COUNT(*) FILTER (
+        WHERE copy_status = 'withdrawn'
+      )::integer AS withdrawn_copies
+
+    FROM school_erp.library_book_copies bc
+
+    WHERE bc.school_id = b.school_id
+
+    AND bc.book_id = b.id
+
+  ) copies ON TRUE
+
+`;
+
+// ==========================================
+// GET BOOK DETAILS
+// ==========================================
+
+async function readBookDetails(
+  tx: Prisma.TransactionClient,
+  schoolId: string,
+  bookId: string
+) {
+
+  const rows = await tx.$queryRaw<
+    Record<string, unknown>[]
+  >(
+    Prisma.sql`
+
+      ${bookDetailsQuery}
+
+      WHERE b.school_id = ${schoolId}::uuid
+
+      AND b.id = ${bookId}::uuid
+
+    `
+  );
+
+  if (!rows[0]) {
+    throw new StudentError(
+      404,
+      "Book not found"
+    );
+  }
+
+  return rows[0];
+}
+
+// ==========================================
+// 1. CREATE BOOK
+// ==========================================
+
+export async function createBook(
+  actor: LibraryActor,
+  data: CreateBookInput
+) {
+
+  requireLibraryAccess(actor);
+
+  return prisma.$transaction(
+    async (tx) => {
+
+      await validateCatalog(
+        tx,
+        actor.schoolId,
+        data
+      );
+
+      const rows = await tx.$queryRaw<
+        BookRecord[]
+      >(
+        Prisma.sql`
+
+          INSERT INTO school_erp.library_books (
+
+            school_id,
+            accession_code,
+            title,
+            isbn,
+            category_id,
+            publisher_id,
+            edition,
+            publication_year,
+            language,
+            shelf_location,
+            description,
+            status
+          )
+
+          VALUES (
+
+            ${actor.schoolId}::uuid,
+
+            ${data.accession_code},
+
+            ${data.title},
+
+            ${data.isbn ?? null},
+
+            ${data.category_id ?? null}::uuid,
+
+            ${data.publisher_id ?? null}::uuid,
+
+            ${data.edition ?? null},
+
+            ${data.publication_year ?? null}::smallint,
+
+            ${data.language ?? null},
+
+            ${data.shelf_location ?? null},
+
+            ${data.description ?? null},
+
+            'active'
+          )
+
+          ON CONFLICT DO NOTHING
+
+          RETURNING *
+
+        `
+      );
+
+      if (!rows[0]) {
+        throw new StudentError(
+          409,
+          "Book accession code already exists"
+        );
+      }
+
+      await replaceAuthors(
+        tx,
+        actor.schoolId,
+        rows[0].id,
+        data.author_ids
+      );
+
+      return readBookDetails(
+        tx,
+        actor.schoolId,
+        rows[0].id
+      );
+    },
+
+    {
+      isolationLevel: "Serializable",
+    }
+  );
+}
+
+// ==========================================
+// 2. GET BOOK LIST
+// ==========================================
+
+export async function getBooks(
+  actor: LibraryActor,
+  filters: BookQueryInput
+) {
+
+  requireLibraryAccess(actor);
+
+  const conditions: Prisma.Sql[] = [
+
+    Prisma.sql`
+      b.school_id = ${actor.schoolId}::uuid
+    `,
+  ];
+
+  if (filters.category_id) {
+    conditions.push(
+      Prisma.sql`
+        b.category_id =
+          ${filters.category_id}::uuid
+      `
+    );
+  }
+
+  if (filters.publisher_id) {
+    conditions.push(
+      Prisma.sql`
+        b.publisher_id =
+          ${filters.publisher_id}::uuid
+      `
+    );
+  }
+
+  if (filters.author_id) {
+    conditions.push(
+      Prisma.sql`
+
+        EXISTS (
+
+          SELECT 1
+
+          FROM school_erp.library_book_authors ba
+
+          WHERE ba.school_id = b.school_id
+
+          AND ba.book_id = b.id
+
+          AND ba.author_id =
+            ${filters.author_id}::uuid
+        )
+
+      `
+    );
+  }
+
+  if (filters.status) {
+    conditions.push(
+      Prisma.sql`
+        b.status = ${filters.status}
+      `
+    );
+  }
+
+  if (filters.search) {
+
+    const search = `%${filters.search}%`;
+
+    conditions.push(
+      Prisma.sql`
+
+        (
+          b.title ILIKE ${search}
+
+          OR b.isbn ILIKE ${search}
+
+          OR b.accession_code ILIKE ${search}
+
+          OR EXISTS (
+
+            SELECT 1
+
+            FROM school_erp.library_book_authors ba
+
+            JOIN school_erp.library_authors a
+
+              ON a.school_id = ba.school_id
+
+              AND a.id = ba.author_id
+
+            WHERE ba.school_id = b.school_id
+
+            AND ba.book_id = b.id
+
+            AND a.name ILIKE ${search}
+          )
+        )
+
+      `
+    );
+  }
+
+  const where = Prisma.join(
+    conditions,
+    " AND "
+  );
+
+  const availabilityFilter =
+    filters.availability === "available"
+
+      ? Prisma.sql`
+          WHERE status = 'active'
+          AND available_copies > 0
+        `
+
+      : filters.availability === "unavailable"
+
+        ? Prisma.sql`
+            WHERE status <> 'active'
+            OR available_copies = 0
+          `
+
+        : Prisma.empty;
+
+  const baseQuery = Prisma.sql`
+
+    WITH books AS (
+
+      ${bookDetailsQuery}
+
+      WHERE ${where}
+    ),
+
+    filtered_books AS (
+
+      SELECT *
+
+      FROM books
+
+      ${availabilityFilter}
+    )
+
+  `;
+
+  const offset =
+    (filters.page - 1) * filters.limit;
+
+  return prisma.$transaction(
+    async (tx) => {
+
+      const books = await tx.$queryRaw(
+        Prisma.sql`
+
+          ${baseQuery}
+
+          SELECT *
+
+          FROM filtered_books
+
+          ORDER BY LOWER(title), id
+
+          LIMIT ${filters.limit}
+
+          OFFSET ${offset}
+
+        `
+      );
+
+      const summaries = await tx.$queryRaw<
+        {
+          total: number;
+          total_copies: number;
+          available_copies: number;
+          issued_copies: number;
+          damaged_copies: number;
+          lost_copies: number;
+          withdrawn_copies: number;
+        }[]
+      >(
+        Prisma.sql`
+
+          ${baseQuery}
+
+          SELECT
+
+            COUNT(*)::integer AS total,
+
+            COALESCE(
+              SUM(total_copies), 0
+            )::integer AS total_copies,
+
+            COALESCE(
+              SUM(available_copies), 0
+            )::integer AS available_copies,
+
+            COALESCE(
+              SUM(issued_copies), 0
+            )::integer AS issued_copies,
+
+            COALESCE(
+              SUM(damaged_copies), 0
+            )::integer AS damaged_copies,
+
+            COALESCE(
+              SUM(lost_copies), 0
+            )::integer AS lost_copies,
+
+            COALESCE(
+              SUM(withdrawn_copies), 0
+            )::integer AS withdrawn_copies
+
+          FROM filtered_books
+
+        `
+      );
+
+      const summary = summaries[0]!;
+
+      return {
+
+        books,
+
+        summary,
+
+        pagination: {
+
+          page: filters.page,
+
+          limit: filters.limit,
+
+          total: summary.total,
+
+          totalPages: Math.ceil(
+            summary.total / filters.limit
+          ),
+        },
+      };
+    },
+
+    {
+      isolationLevel: "RepeatableRead",
+    }
+  );
+}
+
+// ==========================================
+// 3. GET BOOK BY ID
+// ==========================================
+
+export async function getBookById(
+  actor: LibraryActor,
+  bookId: string
+) {
+
+  requireLibraryAccess(actor);
+
+  return readBookDetails(
+    prisma,
+    actor.schoolId,
+    bookId
+  );
+}
+
+// ==========================================
+// 4. UPDATE BOOK
+// ==========================================
+
+export async function updateBook(
+  actor: LibraryActor,
+  bookId: string,
+  data: UpdateBookInput
+) {
+
+  requireLibraryAccess(actor);
+
+  return prisma.$transaction(
+    async (tx) => {
+
+      await requireBook(
+        tx,
+        actor.schoolId,
+        bookId,
+        true
+      );
+
+      await validateCatalog(
+        tx,
+        actor.schoolId,
+        data
+      );
+
+      const updates: Prisma.Sql[] = [
+
+        Prisma.sql`
+          updated_at = CURRENT_TIMESTAMP
+        `,
+      ];
+
+      if (data.title !== undefined) {
+        updates.push(
+          Prisma.sql`title = ${data.title}`
+        );
+      }
+
+      if (data.isbn !== undefined) {
+        updates.push(
+          Prisma.sql`isbn = ${data.isbn}`
+        );
+      }
+
+      if (data.category_id !== undefined) {
+        updates.push(
+          Prisma.sql`
+            category_id =
+              ${data.category_id}::uuid
+          `
+        );
+      }
+
+      if (data.publisher_id !== undefined) {
+        updates.push(
+          Prisma.sql`
+            publisher_id =
+              ${data.publisher_id}::uuid
+          `
+        );
+      }
+
+      if (data.edition !== undefined) {
+        updates.push(
+          Prisma.sql`edition = ${data.edition}`
+        );
+      }
+
+      if (data.publication_year !== undefined) {
+        updates.push(
+          Prisma.sql`
+            publication_year =
+              ${data.publication_year}::smallint
+          `
+        );
+      }
+
+      if (data.language !== undefined) {
+        updates.push(
+          Prisma.sql`language = ${data.language}`
+        );
+      }
+
+      if (data.shelf_location !== undefined) {
+        updates.push(
+          Prisma.sql`
+            shelf_location = ${data.shelf_location}
+          `
+        );
+      }
+
+      if (data.description !== undefined) {
+        updates.push(
+          Prisma.sql`
+            description = ${data.description}
+          `
+        );
+      }
+
+      await tx.$executeRaw(
+        Prisma.sql`
+
+          UPDATE school_erp.library_books
+
+          SET ${Prisma.join(updates, ", ")}
+
+          WHERE school_id = ${actor.schoolId}::uuid
+
+          AND id = ${bookId}::uuid
+
+        `
+      );
+
+      if (data.author_ids !== undefined) {
+
+        await replaceAuthors(
+          tx,
+          actor.schoolId,
+          bookId,
+          data.author_ids
+        );
+      }
+
+      return readBookDetails(
+        tx,
+        actor.schoolId,
+        bookId
+      );
+    },
+
+    {
+      isolationLevel: "Serializable",
+    }
+  );
+}
+
+// ==========================================
+// CHECK OPEN BOOK ISSUES
+// ==========================================
+
+async function hasOpenIssues(
+  tx: Prisma.TransactionClient,
+  schoolId: string,
+  bookId: string,
+  copyId?: string
+) {
+
+  const copyFilter = copyId
+
+    ? Prisma.sql`
+        AND c.id = ${copyId}::uuid
+      `
+
+    : Prisma.empty;
+
+  const rows = await tx.$queryRaw<
+    { id: string }[]
+  >(
+    Prisma.sql`
+
+      SELECT c.id
+
+      FROM school_erp.library_book_copies c
+
+      WHERE c.school_id = ${schoolId}::uuid
+
+      AND c.book_id = ${bookId}::uuid
+
+      ${copyFilter}
+
+      AND (
+
+        c.copy_status = 'issued'
+
+        OR EXISTS (
+
+          SELECT 1
+
+          FROM school_erp.library_book_issues i
+
+          WHERE i.school_id = c.school_id
+
+          AND i.copy_id = c.id
+
+          AND i.returned_on IS NULL
+        )
+      )
+
+      LIMIT 1
+
+    `
+  );
+
+  return rows.length > 0;
+}
+
+// ==========================================
+// 5. UPDATE BOOK STATUS
+// ==========================================
+
+export async function updateBookStatus(
+  actor: LibraryActor,
+  bookId: string,
+  status: "active" | "inactive"
+) {
+
+  requireLibraryAccess(actor);
+
+  return prisma.$transaction(
+    async (tx) => {
+
+      await requireBook(
+        tx,
+        actor.schoolId,
+        bookId,
+        true
+      );
+
+      if (
+        status === "inactive" &&
+        await hasOpenIssues(
+          tx,
+          actor.schoolId,
+          bookId
+        )
+      ) {
+        throw new StudentError(
+          409,
+          "Return all issued copies before deactivating the book"
+        );
+      }
+
+      const rows = await tx.$queryRaw(
+        Prisma.sql`
+
+          UPDATE school_erp.library_books
+
+          SET
+
+            status = ${status},
+
+            updated_at = CURRENT_TIMESTAMP
+
+          WHERE school_id = ${actor.schoolId}::uuid
+
+          AND id = ${bookId}::uuid
+
+          RETURNING *
+
+        `
+      );
+
+      return rows;
+    },
+
+    {
+      isolationLevel: "Serializable",
+    }
+  );
+}
+
+// ==========================================
+// INSERT PHYSICAL COPY
+// ==========================================
+
+async function insertCopy(
+  tx: Prisma.TransactionClient,
+  schoolId: string,
+  bookId: string,
+  data: CreateBookCopyInput
+) {
+
+  const rows = await tx.$queryRaw<
+    CopyRecord[]
+  >(
+    Prisma.sql`
+
+      INSERT INTO school_erp.library_book_copies (
+
+        school_id,
+
+        book_id,
+
+        barcode,
+
+        acquired_on,
+
+        purchase_price,
+
+        condition_notes,
+
+        copy_status
+      )
+
+      VALUES (
+
+        ${schoolId}::uuid,
+
+        ${bookId}::uuid,
+
+        ${data.barcode},
+
+        ${data.acquired_on ?? null}::date,
+
+        ${data.purchase_price ?? null}::numeric,
+
+        ${data.condition_notes ?? null},
+
+        'available'
+      )
+
+      ON CONFLICT DO NOTHING
+
+      RETURNING *
+
+    `
+  );
+
+  if (!rows[0]) {
+
+    throw new StudentError(
+      409,
+      "Book copy barcode already exists"
+    );
+  }
+
+  return rows[0];
+}
+
+// ==========================================
+// 6. ADD SINGLE BOOK COPY
+// ==========================================
+
+export async function createBookCopy(
+  actor: LibraryActor,
+  bookId: string,
+  data: CreateBookCopyInput
+) {
+
+  requireLibraryAccess(actor);
+
+  validateAcquiredDate(data.acquired_on);
+
+  return prisma.$transaction(
+    async (tx) => {
+
+      const book = await requireBook(
+        tx,
+        actor.schoolId,
+        bookId,
+        true
+      );
+
+      if (book.status !== "active") {
+        throw new StudentError(
+          409,
+          "Cannot add copies to an inactive book"
+        );
+      }
+
+      return insertCopy(
+        tx,
+        actor.schoolId,
+        bookId,
+        data
+      );
+    },
+
+    {
+      isolationLevel: "Serializable",
+    }
+  );
+}
+
+// ==========================================
+// 7. ADD MULTIPLE BOOK COPIES
+// ==========================================
+
+export async function createBookCopiesBulk(
+  actor: LibraryActor,
+  bookId: string,
+  data: BulkBookCopiesInput
+) {
+
+  requireLibraryAccess(actor);
+
+  validateAcquiredDate(data.acquired_on);
+
+  return prisma.$transaction(
+    async (tx) => {
+
+      const book = await requireBook(
+        tx,
+        actor.schoolId,
+        bookId,
+        true
+      );
+
+      if (book.status !== "active") {
+        throw new StudentError(
+          409,
+          "Cannot add copies to an inactive book"
+        );
+      }
+
+      const copies: CopyRecord[] = [];
+
+      for (let i = 0; i < data.quantity; i++) {
+
+        const barcode = `BC-${
+          randomUUID()
+            .replace(/-/g, "")
+            .toUpperCase()
+        }`;
+
+        const copy = await insertCopy(
+          tx,
+          actor.schoolId,
+          bookId,
+          {
+            barcode,
+            acquired_on: data.acquired_on,
+            purchase_price: data.purchase_price,
+            condition_notes: data.condition_notes,
+          }
+        );
+
+        copies.push(copy);
+      }
+
+      return {
+
+        total_created: copies.length,
+
+        copies,
+      };
+    },
+
+    {
+      isolationLevel: "Serializable",
+      timeout: 60000,
+    }
+  );
+}
+
+// ==========================================
+// 8. GET BOOK COPIES
+// ==========================================
+
+export async function getBookCopies(
+  actor: LibraryActor,
+  bookId: string,
+  filters: BookCopyQueryInput
+) {
+
+  requireLibraryAccess(actor);
+
+  return prisma.$transaction(
+    async (tx) => {
+
+      await requireBook(
+        tx,
+        actor.schoolId,
+        bookId
+      );
+
+      const statusFilter = filters.copy_status
+
+        ? Prisma.sql`
+            AND copy_status =
+              ${filters.copy_status}
+          `
+
+        : Prisma.empty;
+
+      const where = Prisma.sql`
+
+        school_id = ${actor.schoolId}::uuid
+
+        AND book_id = ${bookId}::uuid
+
+        ${statusFilter}
+
+      `;
+
+      const offset =
+        (filters.page - 1) * filters.limit;
+
+      const copies = await tx.$queryRaw(
+        Prisma.sql`
+
+          SELECT *
+
+          FROM school_erp.library_book_copies
+
+          WHERE ${where}
+
+          ORDER BY barcode, id
+
+          LIMIT ${filters.limit}
+
+          OFFSET ${offset}
+
+        `
+      );
+
+      const counts = await tx.$queryRaw<
+        { total: number }[]
+      >(
+        Prisma.sql`
+
+          SELECT COUNT(*)::integer AS total
+
+          FROM school_erp.library_book_copies
+
+          WHERE ${where}
+
+        `
+      );
+
+      const total = counts[0]?.total ?? 0;
+
+      return {
+
+        copies,
+
+        pagination: {
+
+          page: filters.page,
+
+          limit: filters.limit,
+
+          total,
+
+          totalPages: Math.ceil(
+            total / filters.limit
+          ),
+        },
+      };
+    },
+
+    {
+      isolationLevel: "RepeatableRead",
+    }
+  );
+}
+
+// ==========================================
+// 9. GET COPY DETAILS
+// ==========================================
+
+export async function getBookCopyById(
+  actor: LibraryActor,
+  bookId: string,
+  copyId: string
+) {
+
+  requireLibraryAccess(actor);
+
+  return requireBookCopy(
+    prisma,
+    actor.schoolId,
+    bookId,
+    copyId
+  );
+}
+
+// ==========================================
+// 10. UPDATE BOOK COPY
+// ==========================================
+
+export async function updateBookCopy(
+  actor: LibraryActor,
+  bookId: string,
+  copyId: string,
+  data: UpdateBookCopyInput
+) {
+
+  requireLibraryAccess(actor);
+
+  validateAcquiredDate(data.acquired_on);
+
+  return prisma.$transaction(
+    async (tx) => {
+
+      await requireBook(
+        tx,
+        actor.schoolId,
+        bookId,
+        true
+      );
+
+      const copy = await requireBookCopy(
+        tx,
+        actor.schoolId,
+        bookId,
+        copyId,
+        true
+      );
+
+      if (
+        copy.copy_status === "withdrawn" ||
+        await hasOpenIssues(
+          tx,
+          actor.schoolId,
+          bookId,
+          copyId
+        )
+      ) {
+        throw new StudentError(
+          409,
+          "Issued or withdrawn copies cannot be edited"
+        );
+      }
+
+      const updates: Prisma.Sql[] = [
+
+        Prisma.sql`
+          updated_at = CURRENT_TIMESTAMP
+        `,
+      ];
+
+      if (data.acquired_on !== undefined) {
+
+        updates.push(
+          Prisma.sql`
+            acquired_on =
+              ${data.acquired_on}::date
+          `
+        );
+      }
+
+      if (data.purchase_price !== undefined) {
+
+        updates.push(
+          Prisma.sql`
+            purchase_price =
+              ${data.purchase_price}::numeric
+          `
+        );
+      }
+
+      if (data.condition_notes !== undefined) {
+
+        updates.push(
+          Prisma.sql`
+            condition_notes =
+              ${data.condition_notes}
+          `
+        );
+      }
+
+      const rows = await tx.$queryRaw<
+        CopyRecord[]
+      >(
+        Prisma.sql`
+
+          UPDATE school_erp.library_book_copies
+
+          SET ${Prisma.join(updates, ", ")}
+
+          WHERE school_id = ${actor.schoolId}::uuid
+
+          AND book_id = ${bookId}::uuid
+
+          AND id = ${copyId}::uuid
+
+          RETURNING *
+
+        `
+      );
+
+      return rows[0]!;
+    },
+
+    {
+      isolationLevel: "Serializable",
+    }
+  );
+}
+
+// ==========================================
+// 11. UPDATE COPY STATUS
+// ==========================================
+
+export async function updateBookCopyStatus(
+  actor: LibraryActor,
+  bookId: string,
+  copyId: string,
+  data: UpdateCopyStatusInput
+) {
+
+  requireLibraryAccess(actor);
+
+  return prisma.$transaction(
+    async (tx) => {
+
+      const book = await requireBook(
+        tx,
+        actor.schoolId,
+        bookId,
+        true
+      );
+
+      const copy = await requireBookCopy(
+        tx,
+        actor.schoolId,
+        bookId,
+        copyId,
+        true
+      );
+
+      if (
+        await hasOpenIssues(
+          tx,
+          actor.schoolId,
+          bookId,
+          copyId
+        )
+      ) {
+        throw new StudentError(
+          409,
+          "Issued copies must use the return workflow"
+        );
+      }
+
+      if (copy.copy_status === "withdrawn") {
+        throw new StudentError(
+          409,
+          "Withdrawn copies cannot be restored"
+        );
+      }
+
+      if (
+        data.copy_status === "available" &&
+        book.status !== "active"
+      ) {
+        throw new StudentError(
+          409,
+          "Book must be active"
+        );
+      }
+
+      const rows = await tx.$queryRaw<
+        CopyRecord[]
+      >(
+        Prisma.sql`
+
+          UPDATE school_erp.library_book_copies
+
+          SET
+
+            copy_status =
+              ${data.copy_status},
+
+            condition_notes =
+              ${data.condition_notes},
+
+            updated_at =
+              CURRENT_TIMESTAMP
+
+          WHERE school_id = ${actor.schoolId}::uuid
+
+          AND book_id = ${bookId}::uuid
+
+          AND id = ${copyId}::uuid
+
+          RETURNING *
+
+        `
+      );
+
+      return rows[0]!;
+    },
+
+    {
+      isolationLevel: "Serializable",
+    }
+  );
+}

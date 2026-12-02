@@ -1,0 +1,3655 @@
+﻿========== academic-report.routes.ts ==========
+
+import { Router } from "express";
+
+import {
+  getAcademicOverviewController,
+  getClassPerformanceController,
+  getSubjectPerformanceController,
+  getStudentPerformanceController,
+  getRankReportController,
+} from "../controllers/admin/academic-report.controller";
+
+const router = Router();
+
+router.get("/overview", getAcademicOverviewController);
+router.get("/class-wise", getClassPerformanceController);
+router.get("/subject-wise", getSubjectPerformanceController);
+router.get("/student-performance", getStudentPerformanceController);
+router.get("/ranks", getRankReportController);
+
+export default router;
+
+========== academic-year.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getAcademicYearsController,
+  getAcademicYearByIdController,
+  createAcademicYearController,
+  updateAcademicYearController,
+  setCurrentAcademicYearController,
+  deleteAcademicYearController,
+} from "../controllers/admin/academic-year.controller";
+
+const router = Router();
+
+// Get all academic years
+router.get("/", getAcademicYearsController);
+
+// Get academic year by ID
+router.get("/:id", getAcademicYearByIdController);
+
+// Create academic year
+router.post("/", createAcademicYearController);
+
+// Update academic year
+router.patch("/:id", updateAcademicYearController);
+
+// Set current academic year
+router.patch("/:id/set-current", setCurrentAcademicYearController);
+
+// Delete academic year
+router.delete("/:id", deleteAcademicYearController);
+
+export default router;
+
+========== accountant.routes.ts ==========
+import salaryPaymentRoutes from "./salary-payment.routes";
+import financeReportRoutes from "./finance-report.routes";
+import pendingDuesRoutes from "./pending-dues.routes";
+import receiptRoutes from "./receipt.routes";
+import studentFeeBillRoutes from "./student-fee-bill.routes";
+import feeAssignmentRoutes from "./fee-assignment.routes";
+import feeStructureRoutes from "./fee-structure.routes";
+import feeCollectionRoutes from "./fee-collection.routes";
+import { Router } from "express";
+import expenseRoutes from "./expense.routes";
+import salaryStructureRoutes
+  from "./salary-structure.routes";
+import payrollRoutes from "./payroll.routes";
+
+import payslipRoutes, {
+  personalPayslipRoutes,
+} from "./payslip.routes";
+
+import {
+  getAccountantDashboardController,
+} from "../controllers/accountant/dashboard.controller";
+import accountantDashboardRoutes
+  from "./accountant-dashboard.routes";
+
+  import {
+  accountantAnnouncementRoutes,
+} from "./announcement.routes";
+
+import {
+  accountantNoticeRoutes,
+} from "./notice.routes";
+
+import messageRoutes from "./message.routes";
+import notificationRoutes from "./notification.routes";
+
+const router = Router();
+
+// accountant  routes will be added here later
+    router.use("/payroll", payrollRoutes);
+router.use("/", feeStructureRoutes);
+
+router.use("/", feeAssignmentRoutes);
+
+router.use("/fee-bills", studentFeeBillRoutes);
+
+router.use("/payment-history", receiptRoutes);
+router.use("/fee-payments", feeCollectionRoutes);
+
+router.use("/pending-dues", pendingDuesRoutes);
+
+router.use("/finance-reports", financeReportRoutes);
+
+router.use("/expenses", expenseRoutes);
+router.use(
+  "/salary-structures",
+  salaryStructureRoutes
+);
+
+router.use("/salary-payments", salaryPaymentRoutes);
+
+router.use("/payslips", payslipRoutes);
+
+router.use("/my-payslips", personalPayslipRoutes);
+router.get(
+  "/",
+  getAccountantDashboardController
+);
+
+router.use(
+  "/dashboard",
+  accountantDashboardRoutes
+);
+
+router.use(
+  "/announcements",
+  accountantAnnouncementRoutes
+);
+router.use(
+  "/notices",
+  accountantNoticeRoutes
+);
+router.use("/messages", messageRoutes);
+router.use("/notifications", notificationRoutes);
+
+export default router;
+
+========== accountant-dashboard.routes.ts ==========
+import { Router } from "express";
+import {
+  getAccountantDashboardController,
+} from "../controllers/accountant/dashboard.controller";
+const router = Router();
+router.get("/", getAccountantDashboardController);
+export default router;
+
+========== admin.routes.ts ==========
+
+import { Router } from "express";
+
+import {
+  getSchoolProfileController,
+  updateSchoolProfileController,
+} from "../controllers/admin/admin.controller";
+
+// Academic Management
+import academicYearRoutes from "./academic-year.routes";
+import classSectionRoutes from "./class-section.routes";
+import subjectRoutes from "./subject.routes";
+import holidayRoutes from "./holiday.routes";
+
+// User and Student Management
+import userRoutes from "./user.routes";
+import studentManagementRoutes from "./student-management.routes";
+import admissionRoutes from "./admission.routes";
+import teacherManagementRoutes from "./teacher-management.routes";
+import parentManagementRoutes from "./parent-management.routes";
+
+// Attendance and Academics
+import attendanceRoutes from "./attendance.routes";
+import staffAttendanceRoutes from "./staff-attendance.routes";
+import timetableRoutes from "./timetable.routes";
+import homeworkRoutes from "./homework.routes";
+import gradingRoutes from "./grading.routes";
+import examRoutes from "./exam.routes";
+import marksRoutes from "./marks.routes";
+import resultRoutes from "./result.routes";
+
+// Fee Management
+import feeStructureRoutes from "./fee-structure.routes";
+import feeAssignmentRoutes, {
+  discountApprovalRoutes,
+} from "./fee-assignment.routes";
+import studentFeeBillRoutes from "./student-fee-bill.routes";
+import feeCollectionRoutes from "./fee-collection.routes";
+import receiptRoutes from "./receipt.routes";
+import pendingDuesRoutes from "./pending-dues.routes";
+import financeReportRoutes from "./finance-report.routes";
+
+// Expense Management
+import expenseRoutes, {
+  expenseApprovalRoutes,
+} from "./expense.routes";
+
+// Payroll and Salary Management
+import salaryStructureRoutes, {
+  salaryStructureManagementRoutes,
+} from "./salary-structure.routes";
+
+import payrollRoutes, {
+  payrollApprovalRoutes,
+} from "./payroll.routes";
+
+import salaryPaymentRoutes from "./salary-payment.routes";
+
+import payslipRoutes, {
+  personalPayslipRoutes,
+} from "./payslip.routes";
+
+// Finance Dashboard
+import accountantDashboardRoutes from "./accountant-dashboard.routes";
+
+// Communication Management
+import announcementRoutes, {
+  adminAnnouncementFeedRoutes,
+} from "./announcement.routes";
+
+import noticeRoutes, {
+  adminNoticeFeedRoutes,
+} from "./notice.routes";
+
+import messageRoutes from "./message.routes";
+import notificationRoutes from "./notification.routes";
+
+import certificateRoutes from "./certificate.routes";
+
+import awardRoutes from "./award.routes";
+import academicReportRoutes from "./academic-report.routes";
+import attendanceReportRoutes from "./attendance-report.routes";
+import auditLogRoutes from "./audit-log.routes";
+import systemSettingRoutes from "./system-setting.routes";
+import adminDashboardRoutes from "./admin-dashboard.routes";
+
+const router = Router();
+
+// ==========================================
+// SCHOOL PROFILE
+// ==========================================
+
+router.get("/school-profile", getSchoolProfileController);
+router.patch("/school-profile", updateSchoolProfileController);
+
+// ==========================================
+// ACADEMIC MANAGEMENT
+// ==========================================
+
+router.use("/academic-years", academicYearRoutes);
+router.use("/", classSectionRoutes);
+router.use("/", subjectRoutes);
+router.use("/holidays", holidayRoutes);
+
+// ==========================================
+// USER AND STUDENT MANAGEMENT
+// ==========================================
+
+router.use("/", userRoutes);
+router.use("/students", studentManagementRoutes);
+router.use("/admissions", admissionRoutes);
+router.use("/", teacherManagementRoutes);
+router.use("/parents", parentManagementRoutes);
+
+// ==========================================
+// ATTENDANCE MANAGEMENT
+// ==========================================
+
+router.use("/attendance", attendanceRoutes);
+router.use("/staff-attendance", staffAttendanceRoutes);
+
+// ==========================================
+// ACADEMIC OPERATIONS
+// ==========================================
+
+router.use("/timetable", timetableRoutes);
+router.use("/homework", homeworkRoutes);
+router.use("/grading", gradingRoutes);
+router.use("/exams", examRoutes);
+router.use("/marks", marksRoutes);
+router.use("/results", resultRoutes);
+
+// ==========================================
+// FEE MANAGEMENT
+// ==========================================
+
+router.use("/", feeStructureRoutes);
+router.use("/", feeAssignmentRoutes, discountApprovalRoutes);
+router.use("/fee-bills", studentFeeBillRoutes);
+router.use("/fee-payments", feeCollectionRoutes);
+router.use("/payment-history", receiptRoutes);
+router.use("/pending-dues", pendingDuesRoutes);
+router.use("/finance-reports", financeReportRoutes);
+
+// ==========================================
+// EXPENSE MANAGEMENT
+// ==========================================
+
+router.use("/expenses", expenseRoutes);
+router.use("/expenses", expenseApprovalRoutes);
+
+// ==========================================
+// PAYROLL AND SALARY MANAGEMENT
+// ==========================================
+
+router.use("/salary-structures", salaryStructureRoutes);
+router.use("/salary-structures", salaryStructureManagementRoutes);
+router.use("/payroll", payrollRoutes);
+router.use("/payroll", payrollApprovalRoutes);
+router.use("/salary-payments", salaryPaymentRoutes);
+router.use("/payslips", payslipRoutes);
+router.use("/my-payslips", personalPayslipRoutes);
+
+// ==========================================
+// FINANCE DASHBOARD
+// ==========================================
+
+router.use("/finance-dashboard", accountantDashboardRoutes);
+
+// ==========================================
+// COMMUNICATION MANAGEMENT
+// ==========================================
+
+// Step 85: Announcements
+router.use("/announcements", announcementRoutes);
+router.use("/announcement-feed", adminAnnouncementFeedRoutes);
+
+// Step 86: Notices and Circulars
+router.use("/notices", noticeRoutes);
+router.use("/notice-feed", adminNoticeFeedRoutes);
+
+// Step 87: Messaging
+router.use("/messages", messageRoutes);
+
+// Step 88: Notifications
+router.use("/notifications", notificationRoutes);
+router.use("/certificates", certificateRoutes);
+router.use("/awards", awardRoutes);
+// Step 91: Academic Reports
+router.use("/academic-reports", academicReportRoutes);
+
+// Step 92: Attendance Reports
+router.use("/attendance-reports", attendanceReportRoutes);
+
+// Step 93: Audit Log Management
+router.use("/audit-logs", auditLogRoutes);
+
+// Step 94: System Settings
+router.use("/system-settings", systemSettingRoutes);
+// Admin Dashboard
+router.use("/dashboard", adminDashboardRoutes);
+router.use("/finance-dashboard", accountantDashboardRoutes);
+export default router;
+
+========== admin-dashboard.routes.ts ==========
+
+import { Router } from "express";
+
+import {
+  getAdminDashboardController,
+} from "../controllers/admin/dashboard.controller";
+
+const router = Router();
+
+router.get("/", getAdminDashboardController);
+
+export default router;
+
+========== admission.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getAdmissionsController,
+  getAdmissionByIdController,
+  createAdmissionController,
+  updateAdmissionController,
+  updateAdmissionStatusController,
+  convertAdmissionController,
+  addAdmissionDocumentController,
+} from "../controllers/admission.controller";
+
+const router = Router();
+
+router.get("/", getAdmissionsController);
+
+router.post("/", createAdmissionController);
+
+router.get("/:id", getAdmissionByIdController);
+
+router.patch("/:id", updateAdmissionController);
+
+router.patch(
+  "/:id/status",
+  updateAdmissionStatusController
+);
+
+router.post(
+  "/:id/convert",
+  convertAdmissionController
+);
+
+router.post(
+  "/:id/documents",
+  addAdmissionDocumentController
+);
+
+export default router;
+
+========== announcement.routes.ts ==========
+import { Router } from "express";
+
+import {
+
+  createAnnouncementController,
+
+  getAnnouncementsController,
+
+  getAnnouncementByIdController,
+
+  updateAnnouncementController,
+
+  publishAnnouncementController,
+
+  archiveAnnouncementController,
+
+  getMyAnnouncementsController,
+
+  getMyAnnouncementByIdController,
+
+} from "../controllers/common/announcement.controller";
+
+import type {
+  AnnouncementPortal,
+} from "../services/announcement.service";
+
+// ==========================================
+// MANAGEMENT ROUTER
+// ==========================================
+
+const router = Router();
+
+router.get(
+  "/",
+  getAnnouncementsController
+);
+
+router.post(
+  "/",
+  createAnnouncementController
+);
+
+router.get(
+  "/:id",
+  getAnnouncementByIdController
+);
+
+router.patch(
+  "/:id",
+  updateAnnouncementController
+);
+
+router.patch(
+  "/:id/publish",
+  publishAnnouncementController
+);
+
+router.patch(
+  "/:id/archive",
+  archiveAnnouncementController
+);
+
+// ==========================================
+// PERSONAL FEED ROUTER FACTORY
+// ==========================================
+
+function createFeedRouter(
+  portal: AnnouncementPortal
+) {
+
+  const feedRouter = Router();
+
+  feedRouter.get(
+
+    "/",
+
+    getMyAnnouncementsController(portal)
+  );
+
+  feedRouter.get(
+
+    "/:id",
+
+    getMyAnnouncementByIdController(portal)
+  );
+
+  return feedRouter;
+}
+
+// ==========================================
+// ROLE-SPECIFIC FEED ROUTES
+// ==========================================
+
+export const adminAnnouncementFeedRoutes =
+  createFeedRouter("admin");
+
+export const teacherAnnouncementFeedRoutes =
+  createFeedRouter("teacher");
+
+export const studentAnnouncementRoutes =
+  createFeedRouter("student");
+
+export const parentAnnouncementRoutes =
+  createFeedRouter("parent");
+
+export const accountantAnnouncementRoutes =
+  createFeedRouter("accountant");
+
+export const libraryAnnouncementRoutes =
+  createFeedRouter("librarian");
+
+export default router;
+
+========== attendance.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getSectionAttendanceController,
+  markAttendanceController,
+  getStudentAttendanceHistoryController,
+  getChildAttendanceController,
+} from "../controllers/common/attendance.controller";
+
+// Admin and teacher attendance routes
+
+const router = Router();
+
+router.get(
+  "/section",
+  getSectionAttendanceController
+);
+
+router.post(
+  "/bulk",
+  markAttendanceController
+);
+
+router.get(
+  "/students/:studentId/history",
+  getStudentAttendanceHistoryController
+);
+
+// Separate parent attendance router
+
+export const parentAttendanceRoutes = Router();
+
+parentAttendanceRoutes.get(
+  "/children/:studentId",
+  getChildAttendanceController
+);
+
+export default router;
+
+========== attendance-report.routes.ts ==========
+
+import { Router } from "express";
+
+import {
+  getAttendanceOverviewController,
+  getClassAttendanceReportController,
+  getStudentAttendanceReportController,
+  getMonthlyAttendanceReportController,
+  getLowAttendanceReportController,
+  getStaffAttendanceReportController,
+} from "../controllers/admin/attendance-report.controller";
+
+const router = Router();
+
+router.get("/overview", getAttendanceOverviewController);
+
+router.get("/class-wise", getClassAttendanceReportController);
+
+router.get("/student-wise", getStudentAttendanceReportController);
+
+router.get("/monthly", getMonthlyAttendanceReportController);
+
+router.get("/low-attendance", getLowAttendanceReportController);
+
+router.get("/staff", getStaffAttendanceReportController);
+
+export default router;
+
+========== audit-log.routes.ts ==========
+
+import { Router } from "express";
+
+import {
+  getAuditLogsController,
+  getAuditLogByIdController,
+  getAuditSummaryController,
+  getAuditFiltersController,
+} from "../controllers/admin/audit-log.controller";
+
+const router = Router();
+
+router.get("/", getAuditLogsController);
+router.get("/summary", getAuditSummaryController);
+router.get("/filters", getAuditFiltersController);
+router.get("/:id", getAuditLogByIdController);
+
+export default router;
+
+========== auth.routes.ts ==========
+import { Router } from "express";
+import { rateLimit } from "express-rate-limit";
+import {
+  loginController,
+  meController,
+  refreshController,
+  logoutController,
+} from "../controllers/auth.controller";
+
+import { authenticate } from "../middleware/auth";
+
+
+const router = Router();
+
+// Protect against repeated login attempts
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many login attempts. Please try again later.",
+  },
+});
+
+router.post("/login", loginLimiter, loginController);
+router.get("/me", authenticate, meController);
+router.post("/refresh", refreshController);
+router.post("/logout", logoutController);
+
+export default router;
+
+========== award.routes.ts ==========
+
+import { Router } from "express";
+
+import {
+  createAwardController,
+  getAwardsController,
+  getAwardByIdController,
+  updateAwardController,
+  publishAwardController,
+  archiveAwardController,
+  getMyAwardsController,
+  getMyAwardByIdController,
+} from "../controllers/admin/award.controller";
+
+const router = Router();
+
+// Admin Award Management
+
+router.get("/", getAwardsController);
+router.post("/", createAwardController);
+
+router.get("/:id", getAwardByIdController);
+router.patch("/:id", updateAwardController);
+
+router.patch("/:id/publish", publishAwardController);
+router.patch("/:id/archive", archiveAwardController);
+
+// Student Achievements
+
+export const studentAwardRoutes = Router();
+
+studentAwardRoutes.get(
+  "/",
+  getMyAwardsController("student")
+);
+
+studentAwardRoutes.get(
+  "/:id",
+  getMyAwardByIdController("student")
+);
+
+// Parent Achievements
+
+export const parentAwardRoutes = Router();
+
+parentAwardRoutes.get(
+  "/",
+  getMyAwardsController("parent")
+);
+
+parentAwardRoutes.get(
+  "/:id",
+  getMyAwardByIdController("parent")
+);
+
+export default router;
+
+========== book.routes.ts ==========
+import { Router } from "express";
+
+import {
+  createBookController,
+  getBooksController,
+  getBookByIdController,
+  updateBookController,
+  updateBookStatusController,
+  createBookCopyController,
+  createBookCopiesBulkController,
+  getBookCopiesController,
+  getBookCopyByIdController,
+  updateBookCopyController,
+  updateBookCopyStatusController,
+} from "../controllers/library/book.controller";
+
+const router = Router();
+
+// ==========================================
+// BOOK MASTER ROUTES
+// ==========================================
+
+router.get("/", getBooksController);
+
+router.post("/", createBookController);
+
+router.get("/:id", getBookByIdController);
+
+router.patch("/:id", updateBookController);
+
+router.patch(
+  "/:id/status",
+  updateBookStatusController
+);
+
+// ==========================================
+// PHYSICAL BOOK COPY ROUTES
+// ==========================================
+
+router.get(
+  "/:id/copies",
+  getBookCopiesController
+);
+
+router.post(
+  "/:id/copies",
+  createBookCopyController
+);
+
+router.post(
+  "/:id/copies/bulk",
+  createBookCopiesBulkController
+);
+
+router.get(
+  "/:id/copies/:copyId",
+  getBookCopyByIdController
+);
+
+router.patch(
+  "/:id/copies/:copyId",
+  updateBookCopyController
+);
+
+router.patch(
+  "/:id/copies/:copyId/status",
+  updateBookCopyStatusController
+);
+
+export default router;
+
+========== book-issue.routes.ts ==========
+import { Router } from "express";
+
+import {
+  issueBookController,
+  returnBookController,
+  renewBookController,
+  getBookIssuesController,
+  getBookIssueByIdController,
+  getCopyByBarcodeController,
+  getCirculationPolicyController,
+} from "../controllers/library/book-issue.controller";
+
+const router = Router();
+
+// ==========================================
+// LIST AND CREATE ISSUES
+// ==========================================
+
+router.get(
+  "/",
+  getBookIssuesController
+);
+
+router.post(
+  "/",
+  issueBookController
+);
+
+// ==========================================
+// STATIC ROUTES
+// ==========================================
+
+router.get(
+  "/policy",
+  getCirculationPolicyController
+);
+
+router.get(
+  "/barcode/:barcode",
+  getCopyByBarcodeController
+);
+
+// ==========================================
+// INDIVIDUAL ISSUE
+// ==========================================
+
+router.get(
+  "/:id",
+  getBookIssueByIdController
+);
+
+// ==========================================
+// RETURN AND RENEWAL
+// ==========================================
+
+router.patch(
+  "/:id/return",
+  returnBookController
+);
+
+router.patch(
+  "/:id/renew",
+  renewBookController
+);
+
+export default router;
+
+========== book-order.routes.ts ==========
+import { Router } from "express";
+
+import {
+  createBookOrderController,
+  getBookOrdersController,
+  getBookOrderByIdController,
+  receiveBookOrderController,
+  cancelBookOrderController,
+  getBookOrderReceiptsController,
+  getBookOrderReceiptByIdController,
+} from "../controllers/library/book-order.controller";
+
+const router = Router();
+
+// ==========================================
+// BOOK ORDERS
+// ==========================================
+
+router.get(
+  "/",
+  getBookOrdersController
+);
+
+router.post(
+  "/",
+  createBookOrderController
+);
+
+// ==========================================
+// DELIVERY RECEIPT DETAILS
+// ==========================================
+
+router.get(
+  "/receipts/:receiptId",
+  getBookOrderReceiptByIdController
+);
+
+// ==========================================
+// INDIVIDUAL ORDER
+// ==========================================
+
+router.get(
+  "/:id",
+  getBookOrderByIdController
+);
+
+// ==========================================
+// RECEIVE BOOKS
+// ==========================================
+
+router.post(
+  "/:id/receive",
+  receiveBookOrderController
+);
+
+// ==========================================
+// DELIVERY HISTORY
+// ==========================================
+
+router.get(
+  "/:id/receipts",
+  getBookOrderReceiptsController
+);
+
+// ==========================================
+// CANCEL ORDER
+// ==========================================
+
+router.patch(
+  "/:id/cancel",
+  cancelBookOrderController
+);
+
+export default router;
+
+========== certificate.routes.ts ==========
+
+import { Router } from "express";
+
+import {
+  createCertificateTemplateController,
+  getCertificateTemplatesController,
+  getCertificateTemplateByIdController,
+  updateCertificateTemplateController,
+  updateCertificateTemplateStatusController,
+  issueCertificateController,
+  getCertificatesController,
+  getCertificateByIdController,
+  updateCertificateController,
+  lockCertificateController,
+  revokeCertificateController,
+  getMyCertificatesController,
+  getMyCertificateByIdController,
+} from "../controllers/admin/certificate.controller";
+
+const router = Router();
+
+// Certificate Templates
+
+router.get("/templates", getCertificateTemplatesController);
+router.post("/templates", createCertificateTemplateController);
+
+router.get("/templates/:id", getCertificateTemplateByIdController);
+router.patch("/templates/:id", updateCertificateTemplateController);
+
+router.patch(
+  "/templates/:id/status",
+  updateCertificateTemplateStatusController
+);
+
+// Certificate Management
+
+router.get("/", getCertificatesController);
+router.post("/issue", issueCertificateController);
+
+router.get("/:id", getCertificateByIdController);
+router.patch("/:id", updateCertificateController);
+
+router.patch("/:id/lock", lockCertificateController);
+router.patch("/:id/revoke", revokeCertificateController);
+
+// Student Certificates
+
+export const studentCertificateRoutes = Router();
+
+studentCertificateRoutes.get(
+  "/",
+  getMyCertificatesController("student")
+);
+
+studentCertificateRoutes.get(
+  "/:id",
+  getMyCertificateByIdController("student")
+);
+
+// Parent Certificates
+
+export const parentCertificateRoutes = Router();
+
+parentCertificateRoutes.get(
+  "/",
+  getMyCertificatesController("parent")
+);
+
+parentCertificateRoutes.get(
+  "/:id",
+  getMyCertificateByIdController("parent")
+);
+
+export default router;
+
+========== class-section.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getClassesController,
+  getClassByIdController,
+  createClassController,
+  updateClassController,
+  deleteClassController,
+  getSectionsController,
+  createSectionController,
+  updateSectionController,
+  deleteSectionController,
+} from "../controllers/admin/class-section.controller";
+
+const router = Router();
+
+// Class routes
+router.get("/classes", getClassesController);
+
+router.get("/classes/:id", getClassByIdController);
+
+router.post("/classes", createClassController);
+
+router.patch("/classes/:id", updateClassController);
+
+router.delete("/classes/:id", deleteClassController);
+
+// Section routes
+router.get(
+  "/classes/:classId/sections",
+  getSectionsController
+);
+
+router.post(
+  "/classes/:classId/sections",
+  createSectionController
+);
+
+router.patch(
+  "/sections/:id",
+  updateSectionController
+);
+
+router.delete(
+  "/sections/:id",
+  deleteSectionController
+);
+
+export default router;
+
+========== exam.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getExamsController,
+  getExamByIdController,
+  createExamController,
+  updateExamController,
+  addExamSubjectController,
+  removeExamSubjectController,
+  updateExamStatusController,
+  getPersonalExamScheduleController,
+  getChildExamScheduleController,
+} from "../controllers/common/exam.controller";
+
+const router = Router();
+
+router.get("/", getExamsController);
+
+router.post("/", createExamController);
+
+router.get("/:id", getExamByIdController);
+
+router.patch("/:id", updateExamController);
+
+router.post(
+  "/:id/subjects",
+  addExamSubjectController
+);
+
+router.delete(
+  "/:id/subjects/:subjectId",
+  removeExamSubjectController
+);
+
+router.patch(
+  "/:id/status",
+  updateExamStatusController
+);
+
+// Teacher and student schedules
+
+export const personalExamRoutes = Router();
+
+personalExamRoutes.get(
+  "/",
+  getPersonalExamScheduleController
+);
+
+// Parent schedules
+
+export const parentExamRoutes = Router();
+
+parentExamRoutes.get(
+  "/children/:studentId",
+  getChildExamScheduleController
+);
+
+export default router;
+
+========== expense.routes.ts ==========
+import { Router } from "express";
+
+import {
+  createExpenseController,
+  getExpensesController,
+  getExpenseByIdController,
+  updateExpenseController,
+  submitExpenseController,
+  approveExpenseController,
+  payExpenseController,
+  cancelExpenseController,
+  getExpenseSummaryController,
+} from "../controllers/accountant/expense.controller";
+
+const router = Router();
+
+// ==========================================
+// COMMON FINANCE ROUTES
+// ==========================================
+
+router.get(
+  "/",
+  getExpensesController
+);
+
+router.get(
+  "/summary",
+  getExpenseSummaryController
+);
+
+router.post(
+  "/",
+  createExpenseController
+);
+
+router.get(
+  "/:id",
+  getExpenseByIdController
+);
+
+router.patch(
+  "/:id",
+  updateExpenseController
+);
+
+router.patch(
+  "/:id/submit",
+  submitExpenseController
+);
+
+router.patch(
+  "/:id/pay",
+  payExpenseController
+);
+
+// ==========================================
+// ADMIN-ONLY ROUTES
+// ==========================================
+
+export const expenseApprovalRoutes = Router();
+
+expenseApprovalRoutes.patch(
+  "/:id/approve",
+  approveExpenseController
+);
+
+expenseApprovalRoutes.patch(
+  "/:id/cancel",
+  cancelExpenseController
+);
+
+export default router;
+
+========== fee-assignment.routes.ts ==========
+import { Router } from "express";
+
+import {
+  createFeeAssignmentController,
+  bulkFeeAssignmentController,
+  getFeeAssignmentsController,
+  getFeeAssignmentByIdController,
+  createDiscountController,
+  decideDiscountController,
+  cancelDiscountController,
+} from "../controllers/finance/fee-assignment.controller";
+
+const router = Router();
+
+// ==========================================
+// STUDENT FEE ASSIGNMENTS
+// ==========================================
+
+router.get(
+  "/fee-assignments",
+  getFeeAssignmentsController
+);
+
+router.post(
+  "/fee-assignments",
+  createFeeAssignmentController
+);
+
+router.post(
+  "/fee-assignments/bulk",
+  bulkFeeAssignmentController
+);
+
+router.get(
+  "/fee-assignments/:id",
+  getFeeAssignmentByIdController
+);
+
+// ==========================================
+// DISCOUNT REQUESTS
+// ==========================================
+
+router.post(
+  "/fee-assignments/:id/discounts",
+  createDiscountController
+);
+
+router.patch(
+  "/fee-discounts/:discountId/cancel",
+  cancelDiscountController
+);
+
+// ==========================================
+// ADMIN-ONLY DISCOUNT APPROVAL
+// ==========================================
+
+export const discountApprovalRoutes = Router();
+
+discountApprovalRoutes.patch(
+  "/fee-discounts/:discountId/decision",
+  decideDiscountController
+);
+
+export default router;
+
+========== fee-collection.routes.ts ==========
+import { Router } from "express";
+
+import {
+  collectPaymentController,
+  getOutstandingInvoicesController,
+  getPaymentByIdController,
+} from "../controllers/finance/fee-collection.controller";
+
+const router = Router();
+
+// Get student outstanding invoices
+router.get(
+  "/students/:studentId/outstanding",
+  getOutstandingInvoicesController
+);
+
+// Collect fee payment
+router.post(
+  "/collect",
+  collectPaymentController
+);
+
+// Get payment details
+router.get(
+  "/:id",
+  getPaymentByIdController
+);
+
+export default router;
+
+========== fee-structure.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getFeeHeadsController,
+  getFeeHeadByIdController,
+  createFeeHeadController,
+  updateFeeHeadController,
+  updateFeeHeadStatusController,
+
+  getFeeStructuresController,
+  getFeeStructureByIdController,
+  createFeeStructureController,
+  updateFeeStructureController,
+  updateFeeStructureStatusController,
+} from "../controllers/finance/fee-structure.controller";
+
+const router = Router();
+
+// ==========================================
+// FEE HEADS
+// ==========================================
+
+router.get(
+  "/fee-heads",
+  getFeeHeadsController
+);
+
+router.post(
+  "/fee-heads",
+  createFeeHeadController
+);
+
+router.get(
+  "/fee-heads/:id",
+  getFeeHeadByIdController
+);
+
+router.patch(
+  "/fee-heads/:id",
+  updateFeeHeadController
+);
+
+router.patch(
+  "/fee-heads/:id/status",
+  updateFeeHeadStatusController
+);
+
+// ==========================================
+// FEE STRUCTURES
+// ==========================================
+
+router.get(
+  "/fee-structures",
+  getFeeStructuresController
+);
+
+router.post(
+  "/fee-structures",
+  createFeeStructureController
+);
+
+router.get(
+  "/fee-structures/:id",
+  getFeeStructureByIdController
+);
+
+router.patch(
+  "/fee-structures/:id",
+  updateFeeStructureController
+);
+
+router.patch(
+  "/fee-structures/:id/status",
+  updateFeeStructureStatusController
+);
+
+export default router;
+
+========== finance-report.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getFinanceSummaryController,
+  getDailyCollectionReportController,
+  getPaymentModeReportController,
+  getClassWiseFinanceReportController,
+  getFinancialSummaryController,
+} from "../controllers/finance/finance-report.controller";
+
+import {
+  getReconciliationIssuesController,
+} from "../controllers/accountant/reconciliation.controller";
+
+const router = Router();
+
+// ==========================================
+// FINANCE REPORTS
+// ==========================================
+
+router.get(
+  "/summary",
+  getFinanceSummaryController
+);
+
+router.get(
+  "/daily-collection",
+  getDailyCollectionReportController
+);
+
+router.get(
+  "/payment-modes",
+  getPaymentModeReportController
+);
+
+router.get(
+  "/class-wise",
+  getClassWiseFinanceReportController
+);
+
+router.get(
+  "/financial-summary",
+  getFinancialSummaryController
+);
+
+// ==========================================
+// RECONCILIATION
+// ==========================================
+
+router.get(
+  "/reconciliation",
+  getReconciliationIssuesController
+);
+
+export default router;
+
+========== grading.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getGradingScalesController,
+  getGradingByIdController,
+  createGradingController,
+  updateGradingController,
+  updateGradingStatusController,
+} from "../controllers/admin/grading.controller";
+
+const router = Router();
+
+router.get("/", getGradingScalesController);
+
+router.post("/", createGradingController);
+
+router.get("/:id", getGradingByIdController);
+
+router.patch("/:id", updateGradingController);
+
+router.patch(
+  "/:id/status",
+  updateGradingStatusController
+);
+
+export default router;
+
+========== health.routes.ts ==========
+import { Router } from "express";
+import prisma from "../lib/prisma";
+
+const router = Router();
+
+router.get("/", async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+
+    res.json({
+      success: true,
+      message: "School ERP API is healthy",
+      database: "Connected",
+    });
+  } catch (error) {
+    console.error("Database health check failed:", error);
+
+    res.status(503).json({
+      success: false,
+      message: "Database connection failed",
+      database: "Disconnected",
+    });
+  }
+});
+
+export default router;
+
+========== holiday.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getHolidaysController,
+  getHolidayByIdController,
+  createHolidayController,
+  updateHolidayController,
+  deleteHolidayController,
+} from "../controllers/holiday.controller";
+
+const router = Router();
+
+router.get("/", getHolidaysController);
+
+router.get("/:id", getHolidayByIdController);
+
+router.post("/", createHolidayController);
+
+router.patch("/:id", updateHolidayController);
+
+router.delete("/:id", deleteHolidayController);
+
+export default router;
+
+========== homework.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getHomeworkController,
+  getHomeworkByIdController,
+  createHomeworkController,
+  updateHomeworkController,
+  updateHomeworkStatusController,
+  deleteHomeworkController,
+  addHomeworkDocumentController,
+  getSubmissionsController,
+  evaluateSubmissionController,
+  getMyHomeworkController,
+  submitHomeworkController,
+  getChildHomeworkController,
+} from "../controllers/common/homework.controller";
+
+// ==========================================
+// ADMIN AND TEACHER ROUTES
+// ==========================================
+
+const router = Router();
+
+router.get("/", getHomeworkController);
+
+router.post("/", createHomeworkController);
+
+router.get("/:id", getHomeworkByIdController);
+
+router.patch("/:id", updateHomeworkController);
+
+router.delete("/:id", deleteHomeworkController);
+
+router.patch(
+  "/:id/status",
+  updateHomeworkStatusController
+);
+
+router.post(
+  "/:id/documents",
+  addHomeworkDocumentController
+);
+
+router.get(
+  "/:id/submissions",
+  getSubmissionsController
+);
+
+router.patch(
+  "/:id/submissions/:submissionId/evaluate",
+  evaluateSubmissionController
+);
+
+// ==========================================
+// STUDENT ROUTES
+// ==========================================
+
+export const studentHomeworkRoutes = Router();
+
+studentHomeworkRoutes.get(
+  "/",
+  getMyHomeworkController
+);
+
+studentHomeworkRoutes.post(
+  "/:id/submit",
+  submitHomeworkController
+);
+
+// ==========================================
+// PARENT ROUTES
+// ==========================================
+
+export const parentHomeworkRoutes = Router();
+
+parentHomeworkRoutes.get(
+  "/children/:studentId",
+  getChildHomeworkController
+);
+
+export default router;
+
+========== index.ts ==========
+
+import { Router } from "express";
+
+import healthRoutes from "./health.routes";
+import adminRoutes from "./admin.routes";
+import studentRoutes from "./student.routes";
+import parentRoutes from "./parent.routes";
+import teacherRoutes from "./teacher.routes";
+import libraryRoutes from "./library.routes";
+import accountantRoutes from "./accountant.routes";
+import authRoutes from "./auth.routes";
+import { authenticate } from "../middleware/auth";
+import { authorize } from "../middleware/authorize";
+import superAdminRoutes from "./super-admin.routes";
+
+
+const router = Router();
+
+
+// Public routes
+router.use("/health", healthRoutes);
+router.use("/auth", authRoutes);
+
+// Protected routes
+router.use(
+  "/admin",
+  authenticate,
+  authorize("admin"),
+  adminRoutes
+);
+
+router.use(
+  "/teacher",
+  authenticate,
+  authorize("teacher"),
+  teacherRoutes
+);
+
+router.use(
+  "/student",
+  authenticate,
+  authorize("student"),
+  studentRoutes
+);
+
+router.use(
+  "/parent",
+  authenticate,
+  authorize("parent"),
+  parentRoutes
+);
+
+router.use(
+  "/library",
+  authenticate,
+  authorize("admin", "librarian"),
+  libraryRoutes
+);
+
+router.use(
+  "/accountant",
+  authenticate,
+  authorize("admin", "accountant"),
+  accountantRoutes
+);
+router.use("/super-admin", superAdminRoutes);
+
+export default router;
+
+
+========== library.routes.ts ==========
+import { Router } from "express";
+
+import {
+  personalPayslipRoutes,
+} from "./payslip.routes";
+
+import libraryCatalogRoutes
+  from "./library-catalog.routes";
+
+import bookRoutes
+  from "./book.routes";
+
+import libraryMemberRoutes
+  from "./library-member.routes";
+
+import bookIssueRoutes
+  from "./book-issue.routes";
+
+import libraryFineRoutes
+  from "./library-fine.routes";
+
+import bookOrderRoutes
+  from "./book-order.routes";
+
+import stockVerificationRoutes
+  from "./stock-verification.routes";
+
+import libraryReportRoutes
+  from "./library-report.routes";
+
+import libraryDashboardRoutes
+  from "./library-dashboard.routes";
+
+  import {
+  libraryAnnouncementRoutes,
+} from "./announcement.routes";
+
+import {
+  libraryNoticeRoutes,
+} from "./notice.routes";
+
+import messageRoutes from "./message.routes";
+import notificationRoutes from "./notification.routes";
+
+const router = Router();
+
+// ==========================================
+// LIBRARY DASHBOARD
+// ==========================================
+
+router.use(
+  "/dashboard",
+  libraryDashboardRoutes
+);
+
+// ==========================================
+// PERSONAL PAYSLIPS
+// ==========================================
+
+router.use(
+  "/my-payslips",
+  personalPayslipRoutes
+);
+
+// ==========================================
+// LIBRARY CATALOG
+// ==========================================
+
+router.use(
+  "/",
+  libraryCatalogRoutes
+);
+
+// ==========================================
+// BOOK MANAGEMENT
+// ==========================================
+
+router.use(
+  "/books",
+  bookRoutes
+);
+
+// ==========================================
+// LIBRARY MEMBERS
+// ==========================================
+
+router.use(
+  "/members",
+  libraryMemberRoutes
+);
+
+// ==========================================
+// BOOK ISSUE AND RETURN
+// ==========================================
+
+router.use(
+  "/book-issues",
+  bookIssueRoutes
+);
+
+// ==========================================
+// LIBRARY FINES
+// ==========================================
+
+router.use(
+  "/fines",
+  libraryFineRoutes
+);
+
+// ==========================================
+// BOOK ORDERS
+// ==========================================
+
+router.use(
+  "/book-orders",
+  bookOrderRoutes
+);
+
+// ==========================================
+// STOCK VERIFICATION
+// ==========================================
+
+router.use(
+  "/stock-verifications",
+  stockVerificationRoutes
+);
+
+// ==========================================
+// LIBRARY REPORTS
+// ==========================================
+
+router.use(
+  "/reports",
+  libraryReportRoutes
+);
+
+router.use(
+  "/announcements",
+  libraryAnnouncementRoutes
+);
+
+router.use(
+  "/notices",
+  libraryNoticeRoutes
+);
+
+router.use("/messages", messageRoutes);
+router.use("/notifications", notificationRoutes);
+export default router;
+
+========== library-catalog.routes.ts ==========
+import { Router } from "express";
+
+import {
+  createCategoryController,
+  getCategoriesController,
+  getCategoryByIdController,
+  updateCategoryController,
+  updateCategoryStatusController,
+} from "../controllers/library/category.controller";
+
+import {
+  createAuthorController,
+  getAuthorsController,
+  getAuthorByIdController,
+  updateAuthorController,
+} from "../controllers/library/author.controller";
+
+import {
+  createPublisherController,
+  getPublishersController,
+  getPublisherByIdController,
+  updatePublisherController,
+} from "../controllers/library/publisher.controller";
+
+const router = Router();
+
+// ==========================================
+// CATEGORY ROUTES
+// ==========================================
+
+router.get(
+  "/categories",
+  getCategoriesController
+);
+
+router.post(
+  "/categories",
+  createCategoryController
+);
+
+router.get(
+  "/categories/:id",
+  getCategoryByIdController
+);
+
+router.patch(
+  "/categories/:id",
+  updateCategoryController
+);
+
+router.patch(
+  "/categories/:id/status",
+  updateCategoryStatusController
+);
+
+// ==========================================
+// AUTHOR ROUTES
+// ==========================================
+
+router.get(
+  "/authors",
+  getAuthorsController
+);
+
+router.post(
+  "/authors",
+  createAuthorController
+);
+
+router.get(
+  "/authors/:id",
+  getAuthorByIdController
+);
+
+router.patch(
+  "/authors/:id",
+  updateAuthorController
+);
+
+// ==========================================
+// PUBLISHER ROUTES
+// ==========================================
+
+router.get(
+  "/publishers",
+  getPublishersController
+);
+
+router.post(
+  "/publishers",
+  createPublisherController
+);
+
+router.get(
+  "/publishers/:id",
+  getPublisherByIdController
+);
+
+router.patch(
+  "/publishers/:id",
+  updatePublisherController
+);
+
+export default router;
+
+========== library-dashboard.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getLibraryDashboardController,
+} from "../controllers/library/dashboard.controller";
+
+const router = Router();
+
+// ==========================================
+// LIBRARY DASHBOARD
+// ==========================================
+
+router.get(
+  "/",
+  getLibraryDashboardController
+);
+
+export default router;
+
+========== library-fine.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getLibraryFinesController,
+  getLibraryFineByIdController,
+  collectLibraryFineController,
+  waiveLibraryFineController,
+  getLibraryFinePaymentsController,
+  getLibraryFineReceiptController,
+  getLibraryFineSummaryController,
+} from "../controllers/library/fine.controller";
+
+const router = Router();
+
+// ==========================================
+// FINE LIST AND SUMMARY
+// ==========================================
+
+router.get(
+  "/",
+  getLibraryFinesController
+);
+
+router.get(
+  "/summary",
+  getLibraryFineSummaryController
+);
+
+// ==========================================
+// PAYMENT HISTORY AND RECEIPTS
+// ==========================================
+
+router.get(
+  "/payments",
+  getLibraryFinePaymentsController
+);
+
+router.get(
+  "/payments/:paymentId/receipt",
+  getLibraryFineReceiptController
+);
+
+// ==========================================
+// INDIVIDUAL FINE DETAILS
+// ==========================================
+
+router.get(
+  "/:id",
+  getLibraryFineByIdController
+);
+
+// ==========================================
+// COLLECT PAYMENT
+// ==========================================
+
+router.post(
+  "/:id/payments",
+  collectLibraryFineController
+);
+
+// ==========================================
+// WAIVE FINE - ADMIN ONLY IN SERVICE
+// ==========================================
+
+router.patch(
+  "/:id/waive",
+  waiveLibraryFineController
+);
+
+export default router;
+
+========== library-member.routes.ts ==========
+import { Router } from "express";
+
+import {
+  createLibraryMemberController,
+  getLibraryMembersController,
+  getLibraryMemberByIdController,
+  updateLibraryMemberController,
+  updateLibraryMemberStatusController,
+  getLibraryMemberByCodeController,
+} from "../controllers/library/member.controller";
+
+const router = Router();
+
+// Get all members
+
+router.get(
+  "/",
+  getLibraryMembersController
+);
+
+// Create membership
+
+router.post(
+  "/",
+  createLibraryMemberController
+);
+
+// Get member by membership code
+
+router.get(
+  "/code/:code",
+  getLibraryMemberByCodeController
+);
+
+// Get individual member
+
+router.get(
+  "/:id",
+  getLibraryMemberByIdController
+);
+
+// Update membership
+
+router.patch(
+  "/:id",
+  updateLibraryMemberController
+);
+
+// Update membership status
+
+router.patch(
+  "/:id/status",
+  updateLibraryMemberStatusController
+);
+
+export default router;
+
+========== library-report.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getInventoryReportController,
+  getCategoryReportController,
+  getCirculationReportController,
+  getOverdueReportController,
+  getMemberReportController,
+  getFineCollectionReportController,
+  getProcurementReportController,
+  getStockVerificationReportController,
+} from "../controllers/library/library-report.controller";
+
+const router = Router();
+
+// Inventory report
+
+router.get(
+  "/inventory",
+  getInventoryReportController
+);
+
+// Category-wise report
+
+router.get(
+  "/category-wise",
+  getCategoryReportController
+);
+
+// Circulation report
+
+router.get(
+  "/circulation",
+  getCirculationReportController
+);
+
+// Overdue books report
+
+router.get(
+  "/overdue",
+  getOverdueReportController
+);
+
+// Member report
+
+router.get(
+  "/members",
+  getMemberReportController
+);
+
+// Fine collection report
+
+router.get(
+  "/fine-collection",
+  getFineCollectionReportController
+);
+
+// Procurement report
+
+router.get(
+  "/procurement",
+  getProcurementReportController
+);
+
+// Stock verification report
+
+router.get(
+  "/stock-verification",
+  getStockVerificationReportController
+);
+
+export default router;
+
+========== marks.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getMarksController,
+  saveMarksController,
+} from "../controllers/common/marks.controller";
+
+const router = Router();
+
+router.get(
+  "/exam-subjects/:examSubjectId",
+  getMarksController
+);
+
+router.post(
+  "/exam-subjects/:examSubjectId/bulk",
+  saveMarksController
+);
+
+export default router;
+
+========== message.routes.ts ==========
+
+import { Router } from "express";
+
+import {
+  sendMessageController,
+  getMessagesController,
+  getMessageByIdController,
+  getUnreadMessageCountController,
+  markMessageAsReadController,
+  markAllMessagesAsReadController,
+  getConversationController,
+  getMessageContactsController,
+} from "../controllers/common/message.controller";
+
+const router = Router();
+
+router.get("/", getMessagesController);
+router.post("/", sendMessageController);
+
+router.get("/contacts", getMessageContactsController);
+router.get("/unread-count", getUnreadMessageCountController);
+
+router.get("/conversation/:userId", getConversationController);
+
+router.patch("/read-all", markAllMessagesAsReadController);
+
+router.get("/:id", getMessageByIdController);
+router.patch("/:id/read", markMessageAsReadController);
+
+export default router;
+
+========== notice.routes.ts ==========
+import { Router } from "express";
+
+import {
+  createNoticeController,
+  getNoticesController,
+  getNoticeByIdController,
+  updateNoticeController,
+  publishNoticeController,
+  archiveNoticeController,
+  attachNoticeDocumentController,
+  removeNoticeDocumentController,
+  getMyNoticesController,
+  getMyNoticeByIdController,
+} from "../controllers/admin/notice.controller";
+
+import type {
+  NoticePortal,
+} from "../services/notice.service";
+
+// ==========================================
+// ADMIN MANAGEMENT ROUTES
+// ==========================================
+
+const router = Router();
+
+router.get(
+  "/",
+  getNoticesController
+);
+
+router.post(
+  "/",
+  createNoticeController
+);
+
+router.get(
+  "/:id",
+  getNoticeByIdController
+);
+
+router.patch(
+  "/:id",
+  updateNoticeController
+);
+
+router.patch(
+  "/:id/publish",
+  publishNoticeController
+);
+
+router.patch(
+  "/:id/archive",
+  archiveNoticeController
+);
+
+router.post(
+  "/:id/documents",
+  attachNoticeDocumentController
+);
+
+router.delete(
+  "/:id/documents/:documentId",
+  removeNoticeDocumentController
+);
+
+// ==========================================
+// PERSONAL NOTICE ROUTER FACTORY
+// ==========================================
+
+function createNoticeFeedRouter(
+  portal: NoticePortal
+) {
+
+  const feedRouter = Router();
+
+  feedRouter.get(
+    "/",
+    getMyNoticesController(portal)
+  );
+
+  feedRouter.get(
+    "/:id",
+    getMyNoticeByIdController(portal)
+  );
+
+  return feedRouter;
+}
+
+// ==========================================
+// ROLE-SPECIFIC ROUTES
+// ==========================================
+
+export const adminNoticeFeedRoutes =
+  createNoticeFeedRouter("admin");
+
+export const teacherNoticeRoutes =
+  createNoticeFeedRouter("teacher");
+
+export const studentNoticeRoutes =
+  createNoticeFeedRouter("student");
+
+export const parentNoticeRoutes =
+  createNoticeFeedRouter("parent");
+
+export const accountantNoticeRoutes =
+  createNoticeFeedRouter("accountant");
+
+export const libraryNoticeRoutes =
+  createNoticeFeedRouter("librarian");
+
+export default router;
+
+========== notification.routes.ts ==========
+
+import { Router } from "express";
+
+import {
+  getNotificationsController,
+  getNotificationByIdController,
+  getUnreadNotificationCountController,
+  markNotificationAsReadController,
+  markAllNotificationsAsReadController,
+} from "../controllers/common/notification.controller";
+
+const router = Router();
+
+router.get("/", getNotificationsController);
+router.get("/unread-count", getUnreadNotificationCountController);
+
+router.patch("/read-all", markAllNotificationsAsReadController);
+
+router.get("/:id", getNotificationByIdController);
+router.patch("/:id/read", markNotificationAsReadController);
+
+export default router;
+
+========== parent.routes.ts ==========
+import { parentReceiptRoutes } from "./receipt.routes";
+import { parentFeeBillRoutes } from "./student-fee-bill.routes";
+import { parentResultRoutes } from "./result.routes";
+import { parentExamRoutes } from "./exam.routes";
+import { parentHomeworkRoutes } from "./homework.routes";
+import { parentTimetableRoutes } from "./timetable.routes";
+import { parentAttendanceRoutes } from "./attendance.routes";
+import { Router } from "express";
+
+import {
+  getMyParentProfileController,
+  getMyChildrenController,
+  getMyChildByIdController,
+} from "../controllers/parent/parent.controller";
+
+import {
+  parentAnnouncementRoutes,
+} from "./announcement.routes";
+
+import {
+  parentNoticeRoutes,
+} from "./notice.routes";
+
+import messageRoutes from "./message.routes";
+import notificationRoutes from "./notification.routes";
+import { parentCertificateRoutes } from "./certificate.routes";
+import { parentAwardRoutes } from "./award.routes";
+import parentDashboardRoutes from "./parent-dashboard.routes";
+
+const router = Router();
+
+router.get(
+  "/profile",
+  getMyParentProfileController
+);
+
+router.get(
+  "/children",
+  getMyChildrenController
+);
+
+router.get(
+  "/children/:studentId",
+  getMyChildByIdController
+);
+
+router.use("/attendance", parentAttendanceRoutes);
+
+router.use("/timetable", parentTimetableRoutes);
+
+router.use("/homework", parentHomeworkRoutes);
+
+router.use("/exams", parentExamRoutes);
+
+router.use("/results", parentResultRoutes);
+
+router.use("/fee-bills", parentFeeBillRoutes);
+
+router.use("/payment-history", parentReceiptRoutes);
+
+router.use(
+  "/announcements",
+  parentAnnouncementRoutes
+);
+
+router.use(
+  "/notices",
+  parentNoticeRoutes
+);
+
+router.use("/messages", messageRoutes);
+router.use("/notifications", notificationRoutes);
+router.use("/certificates", parentCertificateRoutes);
+
+router.use("/awards", parentAwardRoutes);
+router.use("/dashboard", parentDashboardRoutes);
+export default router;
+
+========== parent-dashboard.routes.ts ==========
+
+import { Router } from "express";
+
+import {
+  getParentDashboardController,
+} from "../controllers/parent/dashboard.controller";
+
+const router = Router();
+
+router.get("/", getParentDashboardController);
+
+export default router;
+
+========== parent-management.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getParentsController,
+  getParentByIdController,
+  createParentController,
+  updateParentController,
+  getParentChildrenController,
+  addGuardianDocumentController,
+  removeGuardianDocumentController,
+} from "../controllers/parent/parent.controller";
+
+const router = Router();
+
+router.get("/", getParentsController);
+
+router.post("/", createParentController);
+
+router.get("/:id", getParentByIdController);
+
+router.patch("/:id", updateParentController);
+
+router.get(
+  "/:id/children",
+  getParentChildrenController
+);
+
+router.post(
+  "/:id/documents",
+  addGuardianDocumentController
+);
+
+router.delete(
+  "/:id/documents/:documentId",
+  removeGuardianDocumentController
+);
+
+export default router;
+
+========== payroll.routes.ts ==========
+import { Router } from "express";
+
+import {
+  generatePayrollController,
+  getPayrollRunsController,
+  getPayrollByIdController,
+  getPayrollItemsController,
+  updatePayrollItemController,
+  submitPayrollController,
+  approvePayrollController,
+  cancelPayrollController,
+} from "../controllers/accountant/payroll.controller";
+
+const router = Router();
+
+// ==========================================
+// ADMIN AND ACCOUNTANT
+// ==========================================
+
+router.get(
+  "/",
+  getPayrollRunsController
+);
+
+router.post(
+  "/generate",
+  generatePayrollController
+);
+
+router.get(
+  "/:id",
+  getPayrollByIdController
+);
+
+router.get(
+  "/:id/items",
+  getPayrollItemsController
+);
+
+router.patch(
+  "/:id/items/:itemId",
+  updatePayrollItemController
+);
+
+router.patch(
+  "/:id/submit",
+  submitPayrollController
+);
+
+// ==========================================
+// ADMIN ONLY
+// ==========================================
+
+export const payrollApprovalRoutes = Router();
+
+payrollApprovalRoutes.patch(
+  "/:id/approve",
+  approvePayrollController
+);
+
+payrollApprovalRoutes.patch(
+  "/:id/cancel",
+  cancelPayrollController
+);
+
+export default router;
+
+========== payslip.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getPayslipsController,
+  getPayslipByIdController,
+  getMyPayslipsController,
+  getMyPayslipByIdController,
+} from "../controllers/accountant/payslip.controller";
+
+// ==========================================
+// ADMIN AND ACCOUNTANT
+// ==========================================
+
+const router = Router();
+
+router.get(
+  "/",
+  getPayslipsController
+);
+
+router.get(
+  "/:id",
+  getPayslipByIdController
+);
+
+// ==========================================
+// EMPLOYEE SELF-SERVICE
+// ==========================================
+
+export const personalPayslipRoutes =
+  Router();
+
+personalPayslipRoutes.get(
+  "/",
+  getMyPayslipsController
+);
+
+personalPayslipRoutes.get(
+  "/:id",
+  getMyPayslipByIdController
+);
+
+export default router;
+
+========== pending-dues.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getPendingDuesController,
+  getClassWiseDuesController,
+  getStudentWiseDuesController,
+  getDefaultersController,
+  createReminderController,
+  createBulkRemindersController,
+  getReminderHistoryController,
+  cancelReminderController,
+} from "../controllers/accountant/pending-dues.controller";
+
+const router = Router();
+
+// ==========================================
+// PENDING DUES
+// ==========================================
+
+router.get(
+  "/",
+  getPendingDuesController
+);
+
+router.get(
+  "/class-wise",
+  getClassWiseDuesController
+);
+
+router.get(
+  "/student-wise",
+  getStudentWiseDuesController
+);
+
+router.get(
+  "/defaulters",
+  getDefaultersController
+);
+
+// ==========================================
+// FEE REMINDERS
+// ==========================================
+
+router.get(
+  "/reminders",
+  getReminderHistoryController
+);
+
+router.post(
+  "/reminders",
+  createReminderController
+);
+
+router.post(
+  "/reminders/bulk",
+  createBulkRemindersController
+);
+
+router.patch(
+  "/reminders/:id/cancel",
+  cancelReminderController
+);
+
+export default router;
+
+========== receipt.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getPaymentHistoryController,
+  getCollectionSummaryController,
+  getReceiptController,
+  getMyPaymentHistoryController,
+  getMyReceiptController,
+  getChildPaymentHistoryController,
+  getChildReceiptController,
+} from "../controllers/accountant/receipt.controller";
+
+// ==========================================
+// ADMIN / ACCOUNTANT
+// ==========================================
+
+const router = Router();
+
+router.get(
+  "/",
+  getPaymentHistoryController
+);
+
+router.get(
+  "/summary",
+  getCollectionSummaryController
+);
+
+router.get(
+  "/:id/receipt",
+  getReceiptController
+);
+
+// ==========================================
+// STUDENT
+// ==========================================
+
+export const studentReceiptRoutes =
+  Router();
+
+studentReceiptRoutes.get(
+  "/",
+  getMyPaymentHistoryController
+);
+
+studentReceiptRoutes.get(
+  "/:id/receipt",
+  getMyReceiptController
+);
+
+// ==========================================
+// PARENT
+// ==========================================
+
+export const parentReceiptRoutes =
+  Router();
+
+parentReceiptRoutes.get(
+  "/children/:studentId",
+  getChildPaymentHistoryController
+);
+
+parentReceiptRoutes.get(
+  "/children/:studentId/:id/receipt",
+  getChildReceiptController
+);
+
+export default router;
+
+========== result.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getExamResultsController,
+  publishResultsController,
+  getMyResultsController,
+  getMyReportCardController,
+  getChildResultsController,
+  getChildReportCardController,
+} from "../controllers/common/result.controller";
+
+// Admin result routes
+
+const router = Router();
+
+router.get(
+  "/exams/:examId",
+  getExamResultsController
+);
+
+router.post(
+  "/exams/:examId/publish",
+  publishResultsController
+);
+
+// Student result routes
+
+export const studentResultRoutes = Router();
+
+studentResultRoutes.get(
+  "/",
+  getMyResultsController
+);
+
+studentResultRoutes.get(
+  "/exams/:examId",
+  getMyReportCardController
+);
+
+// Parent result routes
+
+export const parentResultRoutes = Router();
+
+parentResultRoutes.get(
+  "/children/:studentId",
+  getChildResultsController
+);
+
+parentResultRoutes.get(
+  "/children/:studentId/exams/:examId",
+  getChildReportCardController
+);
+
+export default router;
+
+========== salary-payment.routes.ts ==========
+import { Router } from "express";
+
+import {
+  createSalaryPaymentController,
+  getPendingSalariesController,
+  getSalaryPaymentSummaryController,
+  getSalaryPaymentsController,
+  getSalaryPaymentByIdController,
+} from "../controllers/accountant/salary-payment.controller";
+
+const router = Router();
+
+// Payment history
+
+router.get(
+  "/",
+  getSalaryPaymentsController
+);
+
+// Pending salaries
+
+router.get(
+  "/pending",
+  getPendingSalariesController
+);
+
+// Payment summary
+
+router.get(
+  "/summary",
+  getSalaryPaymentSummaryController
+);
+
+// Record salary payment
+
+router.post(
+  "/",
+  createSalaryPaymentController
+);
+
+// Payment details
+
+router.get(
+  "/:id",
+  getSalaryPaymentByIdController
+);
+
+export default router;
+
+========== salary-structure.routes.ts ==========
+import { Router } from "express";
+
+import {
+  createSalaryStructureController,
+  getSalaryStructuresController,
+  getSalaryStructureByIdController,
+  getEffectiveSalaryController,
+  getSalaryHistoryController,
+} from "../controllers/accountant/salary-structure.controller";
+
+const router = Router();
+
+// ==========================================
+// ADMIN / ACCOUNTANT READ ACCESS
+// ==========================================
+
+router.get(
+  "/",
+  getSalaryStructuresController
+);
+
+router.get(
+  "/staff/:staffId/current",
+  getEffectiveSalaryController
+);
+
+router.get(
+  "/staff/:staffId/history",
+  getSalaryHistoryController
+);
+
+router.get(
+  "/:id",
+  getSalaryStructureByIdController
+);
+
+// ==========================================
+// ADMIN-ONLY SALARY CONFIGURATION
+// ==========================================
+
+export const salaryStructureManagementRoutes =
+  Router();
+
+salaryStructureManagementRoutes.post(
+  "/",
+  createSalaryStructureController
+);
+
+export default router;
+
+========== staff-attendance.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getStaffAttendanceController,
+  markStaffAttendanceController,
+  getStaffAttendanceHistoryController,
+} from "../controllers/admin/staff-attendance.controller";
+
+const router = Router();
+
+router.get(
+  "/",
+  getStaffAttendanceController
+);
+
+router.post(
+  "/bulk",
+  markStaffAttendanceController
+);
+
+router.get(
+  "/:staffId/history",
+  getStaffAttendanceHistoryController
+);
+
+export default router;
+
+========== stock-verification.routes.ts ==========
+import { Router } from "express";
+
+import {
+  createStockVerificationController,
+  verifyStockItemController,
+  getStockVerificationsController,
+  getStockVerificationByIdController,
+  getStockVerificationItemsController,
+  submitStockVerificationController,
+  approveStockVerificationController,
+  rejectStockVerificationController,
+  cancelStockVerificationController,
+} from "../controllers/library/stock-verification.controller";
+
+const router = Router();
+
+// ==========================================
+// CREATE AND LIST VERIFICATIONS
+// ==========================================
+
+router.get(
+  "/",
+  getStockVerificationsController
+);
+
+router.post(
+  "/",
+  createStockVerificationController
+);
+
+// ==========================================
+// VERIFICATION DETAILS
+// ==========================================
+
+router.get(
+  "/:id",
+  getStockVerificationByIdController
+);
+
+router.get(
+  "/:id/items",
+  getStockVerificationItemsController
+);
+
+// ==========================================
+// VERIFY COPY
+// ==========================================
+
+router.patch(
+  "/:id/items",
+  verifyStockItemController
+);
+
+// ==========================================
+// SUBMIT FOR APPROVAL
+// ==========================================
+
+router.patch(
+  "/:id/submit",
+  submitStockVerificationController
+);
+
+// ==========================================
+// ADMIN ACTIONS
+// ==========================================
+
+router.patch(
+  "/:id/approve",
+  approveStockVerificationController
+);
+
+router.patch(
+  "/:id/reject",
+  rejectStockVerificationController
+);
+
+router.patch(
+  "/:id/cancel",
+  cancelStockVerificationController
+);
+
+export default router;
+
+========== student.routes.ts ==========
+import { studentReceiptRoutes } from "./receipt.routes";
+import { studentFeeBillRoutes } from "./student-fee-bill.routes";
+import { studentResultRoutes } from "./result.routes";
+import { personalExamRoutes } from "./exam.routes";
+import { studentHomeworkRoutes } from "./homework.routes";
+
+import express from "express";
+import prisma from "../db";
+import {
+  studentAnnouncementRoutes,
+} from "./announcement.routes";
+
+import {
+  studentNoticeRoutes,
+} from "./notice.routes";
+
+import messageRoutes from "./message.routes";
+import notificationRoutes from "./notification.routes";
+import { studentCertificateRoutes } from "./certificate.routes";
+import { studentAwardRoutes } from "./award.routes";
+import studentDashboardRoutes from "./student-dashboard.routes";
+
+const router = express.Router();
+
+router.get("/students", async (_req, res) => {
+  try {
+    const students = await prisma.students.findMany();
+
+    res.json(students);
+  } catch (error) {
+    console.error("STUDENT FETCH ERROR:", error);
+
+    res.status(500).json({
+      error: "Failed to fetch students",
+    });
+  }
+});
+
+router.use("/homework", studentHomeworkRoutes);
+
+router.use("/exams", personalExamRoutes);
+
+router.use("/results", studentResultRoutes);
+
+router.use("/fee-bills", studentFeeBillRoutes);
+
+router.use("/payment-history", studentReceiptRoutes);
+
+router.use(
+  "/announcements",
+  studentAnnouncementRoutes
+);
+
+router.use(
+  "/notices",
+  studentNoticeRoutes
+);
+router.use("/messages", messageRoutes);
+router.use("/notifications", notificationRoutes);
+router.use("/certificates", studentCertificateRoutes);
+router.use("/awards", studentAwardRoutes);
+router.use("/dashboard", studentDashboardRoutes);
+export default router;
+
+========== student-dashboard.routes.ts ==========
+
+import { Router } from "express";
+
+import {
+  getStudentDashboardController,
+} from "../controllers/student/dashboard.controller";
+
+const router = Router();
+
+router.get("/", getStudentDashboardController);
+
+export default router;
+
+========== student-fee-bill.routes.ts ==========
+import { Router } from "express";
+
+import {
+  generateInvoiceController,
+  bulkGenerateInvoicesController,
+  getInvoicesController,
+  getInvoiceByIdController,
+  getMyInvoicesController,
+  getMyInvoiceByIdController,
+  getChildInvoicesController,
+  getChildInvoiceByIdController,
+} from "../controllers/accountant/student-fee-bill.controller";
+
+import {
+  getFeeChallanController,
+  getChildFeeChallanController,
+} from "../controllers/accountant/fee-challan.controller";
+
+// ==========================================
+// ADMIN / ACCOUNTANT
+// ==========================================
+
+const router = Router();
+
+router.get(
+  "/",
+  getInvoicesController
+);
+
+router.post(
+  "/generate",
+  generateInvoiceController
+);
+
+router.post(
+  "/generate/bulk",
+  bulkGenerateInvoicesController
+);
+
+router.get(
+  "/:id/challan",
+  getFeeChallanController
+);
+
+router.get(
+  "/:id",
+  getInvoiceByIdController
+);
+
+// ==========================================
+// STUDENT ROUTES
+// ==========================================
+
+export const studentFeeBillRoutes = Router();
+
+studentFeeBillRoutes.get(
+  "/",
+  getMyInvoicesController
+);
+
+studentFeeBillRoutes.get(
+  "/:id/challan",
+  getFeeChallanController
+);
+
+studentFeeBillRoutes.get(
+  "/:id",
+  getMyInvoiceByIdController
+);
+
+// ==========================================
+// PARENT ROUTES
+// ==========================================
+
+export const parentFeeBillRoutes = Router();
+
+parentFeeBillRoutes.get(
+  "/children/:studentId",
+  getChildInvoicesController
+);
+
+parentFeeBillRoutes.get(
+  "/children/:studentId/:id/challan",
+  getChildFeeChallanController
+);
+
+parentFeeBillRoutes.get(
+  "/children/:studentId/:id",
+  getChildInvoiceByIdController
+);
+
+export default router;
+
+========== student-management.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getStudentsController,
+  getStudentByIdController,
+  createStudentController,
+  updateStudentController,
+  getEnrollmentsController,
+  createEnrollmentController,
+  updateEnrollmentController,
+  linkGuardianController,
+  unlinkGuardianController,
+  addStudentDocumentController,
+  linkStudentAccountController
+} from "../controllers/admin/student.controller";
+
+const router = Router();
+
+// Student management
+router.get("/", getStudentsController);
+
+router.post("/", createStudentController);
+
+router.get("/:id", getStudentByIdController);
+
+router.patch("/:id", updateStudentController);
+
+// Enrollment
+router.get("/:id/enrollments", getEnrollmentsController);
+
+router.post("/:id/enrollments", createEnrollmentController);
+
+router.patch(
+  "/:id/enrollments/:enrollmentId",
+  updateEnrollmentController
+);
+
+// Guardians
+router.post(
+  "/:id/guardians",
+  linkGuardianController
+);
+
+router.delete(
+  "/:id/guardians/:guardianId",
+  unlinkGuardianController
+);
+
+// Documents
+router.post(
+  "/:id/documents",
+  addStudentDocumentController
+);
+router.patch(
+  "/:id/account",
+  linkStudentAccountController
+);
+
+export default router;
+
+========== subject.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getSubjectsController,
+  getSubjectByIdController,
+  createSubjectController,
+  updateSubjectController,
+  deleteSubjectController,
+  getClassSubjectsController,
+  createClassSubjectController,
+  updateClassSubjectController,
+  deleteClassSubjectController,
+} from "../controllers/admin/subject.controller";
+
+const router = Router();
+
+// Subject Management
+router.get("/subjects", getSubjectsController);
+
+router.get("/subjects/:id", getSubjectByIdController);
+
+router.post("/subjects", createSubjectController);
+
+router.patch("/subjects/:id", updateSubjectController);
+
+router.delete("/subjects/:id", deleteSubjectController);
+
+// Class Subject Assignment
+router.get(
+  "/class-subjects",
+  getClassSubjectsController
+);
+
+router.post(
+  "/class-subjects",
+  createClassSubjectController
+);
+
+router.patch(
+  "/class-subjects/:id",
+  updateClassSubjectController
+);
+
+router.delete(
+  "/class-subjects/:id",
+  deleteClassSubjectController
+);
+
+export default router;
+
+========== super-admin.routes.ts ==========
+
+import { Router } from "express";
+import { rateLimit } from "express-rate-limit";
+
+import {
+  authenticateSuperAdmin,
+} from "../middleware/super-admin-auth.middleware";
+
+import {
+  loginSuperAdminController,
+  logoutSuperAdminController,
+  getSuperAdminProfileController,
+} from "../controllers/super-admin/auth.controller";
+
+import {
+  createOrganizationController,
+  getOrganizationsController,
+  createSchoolController,
+  getSchoolsController,
+  getSchoolByIdController,
+  updateSchoolController,
+  updateSchoolStatusController,
+  getSuperAdminDashboardController,
+  getPlatformAuditLogsController,
+} from "../controllers/super-admin/school.controller";
+
+const router = Router();
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+
+  message: {
+    success: false,
+    message: "Too many login attempts. Try again later.",
+  },
+});
+
+// Public login route
+
+router.post(
+  "/login",
+  loginLimiter,
+  loginSuperAdminController
+);
+
+// All following routes require platform authentication
+
+router.use(authenticateSuperAdmin);
+
+// Authentication
+
+router.post(
+  "/logout",
+  logoutSuperAdminController
+);
+
+router.get(
+  "/profile",
+  getSuperAdminProfileController
+);
+
+// Dashboard
+
+router.get(
+  "/dashboard",
+  getSuperAdminDashboardController
+);
+
+// Organizations
+
+router.get(
+  "/organizations",
+  getOrganizationsController
+);
+
+router.post(
+  "/organizations",
+  createOrganizationController
+);
+
+// Schools
+
+router.get(
+  "/schools",
+  getSchoolsController
+);
+
+router.post(
+  "/schools",
+  createSchoolController
+);
+
+router.get(
+  "/schools/:id",
+  getSchoolByIdController
+);
+
+router.patch(
+  "/schools/:id",
+  updateSchoolController
+);
+
+router.patch(
+  "/schools/:id/status",
+  updateSchoolStatusController
+);
+
+// Platform audit logs
+
+router.get(
+  "/audit-logs",
+  getPlatformAuditLogsController
+);
+
+export default router;
+
+========== system-setting.routes.ts ==========
+
+import { Router } from "express";
+
+import {
+  getSystemSettingsController,
+  getSystemSettingSectionController,
+  updateSystemSettingsController,
+  getSettingsHistoryController,
+} from "../controllers/admin/system-setting.controller";
+
+const router = Router();
+
+router.get("/", getSystemSettingsController);
+
+router.patch("/", updateSystemSettingsController);
+
+router.get("/history", getSettingsHistoryController);
+
+router.get(
+  "/:section",
+  getSystemSettingSectionController
+);
+
+export default router;
+
+========== teacher.routes.ts ==========
+import { personalExamRoutes } from "./exam.routes";
+import marksRoutes from "./marks.routes";
+import homeworkRoutes from "./homework.routes";
+import { teacherTimetableRoutes } from "./timetable.routes";
+import attendanceRoutes from "./attendance.routes";
+import { Router } from "express";
+import {
+  personalPayslipRoutes,
+} from "./payslip.routes";
+
+import announcementRoutes, {
+  teacherAnnouncementFeedRoutes,
+} from "./announcement.routes";
+
+import {
+  teacherNoticeRoutes,
+} from "./notice.routes";
+
+import messageRoutes from "./message.routes";
+import notificationRoutes from "./notification.routes";
+
+const router = Router();
+
+// teacher routes will be added here later
+
+router.use("/attendance", attendanceRoutes);
+
+router.use("/timetable", teacherTimetableRoutes);
+
+router.use("/homework", homeworkRoutes);
+
+router.use("/marks", marksRoutes);
+
+router.use("/exams", personalExamRoutes);
+
+router.use(
+  "/my-payslips",
+  personalPayslipRoutes
+);
+
+router.use(
+  "/announcements",
+  announcementRoutes
+);
+
+router.use(
+  "/announcement-feed",
+  teacherAnnouncementFeedRoutes
+);
+
+router.use(
+  "/notices",
+  teacherNoticeRoutes
+);
+
+router.use("/messages", messageRoutes);
+router.use("/notifications", notificationRoutes);
+
+export default router;
+
+========== teacher-dashboard.routes.ts ==========
+
+import { Router } from "express";
+
+import {
+  getTeacherDashboardController,
+} from "../controllers/teacher/dashboard.controller";
+import teacherDashboardRoutes from "./teacher-dashboard.routes";
+const router = Router();
+
+router.get("/", getTeacherDashboardController);
+// Teacher Dashboard
+router.use("/dashboard", teacherDashboardRoutes);
+export default router;
+
+========== teacher-management.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getStaffController,
+  getStaffByIdController,
+  createStaffController,
+  updateStaffController,
+  updateStaffStatusController,
+  updateTeacherProfileController,
+  assignClassTeacherController,
+  assignTeacherSubjectController,
+  getTeacherAssignmentsController,
+} from "../controllers/admin/teacher.controller";
+
+const router = Router();
+
+// Staff Management
+
+router.get("/staff", getStaffController);
+
+router.post("/staff", createStaffController);
+
+router.get("/staff/:id", getStaffByIdController);
+
+router.patch("/staff/:id", updateStaffController);
+
+router.patch(
+  "/staff/:id/status",
+  updateStaffStatusController
+);
+
+// Teacher Profile
+
+router.patch(
+  "/staff/:id/teacher-profile",
+  updateTeacherProfileController
+);
+
+// Teacher Assignments
+
+router.patch(
+  "/teacher-assignments/class-teacher",
+  assignClassTeacherController
+);
+
+router.patch(
+  "/teacher-assignments/subject",
+  assignTeacherSubjectController
+);
+
+router.get(
+  "/staff/:id/assignments",
+  getTeacherAssignmentsController
+);
+
+export default router;
+
+========== timetable.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getTimetableController,
+  getTimetableByIdController,
+  createTimetableController,
+  updateTimetableController,
+  deleteTimetableController,
+  getMyTeacherTimetableController,
+  getChildTimetableController,
+} from "../controllers/common/timetable.controller";
+
+// ==========================================
+// ADMIN ROUTES
+// ==========================================
+
+const router = Router();
+
+router.get("/", getTimetableController);
+
+router.post("/", createTimetableController);
+
+router.get("/:id", getTimetableByIdController);
+
+router.patch("/:id", updateTimetableController);
+
+router.delete("/:id", deleteTimetableController);
+
+// ==========================================
+// TEACHER ROUTES
+// ==========================================
+
+export const teacherTimetableRoutes = Router();
+
+teacherTimetableRoutes.get(
+  "/",
+  getMyTeacherTimetableController
+);
+
+// ==========================================
+// PARENT ROUTES
+// ==========================================
+
+export const parentTimetableRoutes = Router();
+
+parentTimetableRoutes.get(
+  "/children/:studentId",
+  getChildTimetableController
+);
+
+export default router;
+
+========== user.routes.ts ==========
+import { Router } from "express";
+
+import {
+  getUsersController,
+  getUserByIdController,
+  createUserController,
+  updateUserController,
+  updateUserStatusController,
+  updateUserRolesController,
+  resetUserPasswordController,
+  getRolesController,
+} from "../controllers/user.controller";
+
+const router = Router();
+
+// Role Management
+router.get(
+  "/roles",
+  getRolesController
+);
+
+// User Management
+router.get(
+  "/users",
+  getUsersController
+);
+
+router.get(
+  "/users/:id",
+  getUserByIdController
+);
+
+router.post(
+  "/users",
+  createUserController
+);
+
+router.patch(
+  "/users/:id",
+  updateUserController
+);
+
+// Account Status
+router.patch(
+  "/users/:id/status",
+  updateUserStatusController
+);
+
+// Role Assignment
+router.patch(
+  "/users/:id/roles",
+  updateUserRolesController
+);
+
+// Reset Password
+router.patch(
+  "/users/:id/reset-password",
+  resetUserPasswordController
+);
+
+export default router;
+
