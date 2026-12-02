@@ -1,0 +1,603 @@
+
+import { Prisma } from "@prisma/client";
+
+import prisma from "../lib/prisma";
+import { StudentError } from "./student.service";
+
+import type {
+  CommunicationActor,
+} from "./notification.service";
+
+import type {
+  AdminDashboardQuery,
+} from "../validations/admin-dashboard.validation";
+
+export interface DashboardYear {
+  id: string;
+  name: string;
+  start_date: string;
+  end_date: string;
+  is_current: boolean;
+  status: string;
+}
+
+const today = Prisma.sql`
+  (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
+`;
+
+export async function resolveDashboardYear(
+  tx: Prisma.TransactionClient,
+  schoolId: string,
+  yearId?: string
+): Promise<DashboardYear | null> {
+
+    
+  const rows = await tx.$queryRaw<DashboardYear[]>(
+    Prisma.sql`
+      SELECT
+        id,
+        name,
+        start_date::text,
+        end_date::text,
+        is_current,
+        status
+
+      FROM school_erp.academic_years
+
+      WHERE school_id = ${schoolId}::uuid
+
+      ${
+        yearId
+          ? Prisma.sql`AND id = ${yearId}::uuid`
+          : Prisma.sql`AND is_current = true`
+      }
+
+      LIMIT 1
+    `
+  );
+
+  if (yearId && !rows[0]) {
+    throw new StudentError(
+      404,
+      "Academic year not found"
+    );
+  }
+
+  return rows[0] ?? null;
+}
+
+export async function getAdminDashboard(
+  actor: CommunicationActor,
+  filters: AdminDashboardQuery
+) {
+  if (!actor.roles.includes("admin")) {
+    throw new StudentError(403, "Admin access required");
+  }
+
+  return prisma.$transaction(async tx => {
+    const schoolId = actor.schoolId;
+
+    const year = await resolveDashboardYear(
+      tx,
+      schoolId,
+      filters.academic_year_id
+    );
+
+    const yearId = year?.id ?? null;
+
+    // School details
+
+    const schools = await tx.$queryRaw<
+      Record<string, unknown>[]
+    >(Prisma.sql`
+      SELECT
+        id,
+        name,
+        school_code,
+        logo_url
+
+      FROM school_erp.schools
+
+      WHERE id = ${schoolId}::uuid
+    `);
+
+    if (!schools[0]) {
+      throw new StudentError(404, "School not found");
+    }
+
+    // Main dashboard cards
+
+    const summaries = await tx.$queryRaw<
+      Record<string, unknown>[]
+    >(Prisma.sql`
+      SELECT
+        (
+          SELECT COUNT(*)::integer
+          FROM school_erp.students
+          WHERE school_id = ${schoolId}::uuid
+            AND status = 'active'
+        ) AS total_students,
+
+        (
+          SELECT COUNT(DISTINCT e.student_id)::integer
+          FROM school_erp.student_enrollments e
+          JOIN school_erp.students st
+            ON st.school_id = e.school_id
+            AND st.id = e.student_id
+          WHERE e.school_id = ${schoolId}::uuid
+            AND e.academic_year_id = ${yearId}::uuid
+            AND e.status = 'active'
+            AND st.status = 'active'
+        ) AS active_enrollments,
+
+        (
+          SELECT COUNT(*)::integer
+          FROM school_erp.staff
+          WHERE school_id = ${schoolId}::uuid
+            AND status = 'active'
+            AND staff_type = 'teaching'
+        ) AS total_teachers,
+
+        (
+          SELECT COUNT(*)::integer
+          FROM school_erp.staff
+          WHERE school_id = ${schoolId}::uuid
+            AND status = 'active'
+        ) AS total_staff,
+
+        (
+          SELECT COUNT(*)::integer
+          FROM school_erp.staff
+          WHERE school_id = ${schoolId}::uuid
+            AND status = 'active'
+            AND staff_type = 'non_teaching'
+        ) AS non_teaching_staff,
+
+        (
+          SELECT COUNT(*)::integer
+          FROM school_erp.classes
+          WHERE school_id = ${schoolId}::uuid
+            AND status = 'active'
+        ) AS total_classes,
+
+        (
+          SELECT COUNT(*)::integer
+          FROM school_erp.sections s
+          JOIN school_erp.classes c
+            ON c.school_id = s.school_id
+            AND c.id = s.class_id
+          WHERE s.school_id = ${schoolId}::uuid
+            AND s.status = 'active'
+            AND c.status = 'active'
+        ) AS total_sections,
+
+        (
+          SELECT COUNT(*)::integer
+          FROM school_erp.admissions
+          WHERE school_id = ${schoolId}::uuid
+            AND academic_year_id = ${yearId}::uuid
+            AND status IN ('submitted', 'under_review')
+        ) AS pending_admissions,
+
+        (
+          SELECT COUNT(*)::integer
+          FROM school_erp.users
+          WHERE school_id = ${schoolId}::uuid
+            AND status = 'active'
+        ) AS active_users,
+
+        (
+          SELECT COUNT(*)::integer
+          FROM school_erp.messages
+          WHERE school_id = ${schoolId}::uuid
+            AND receiver_user_id = ${actor.userId}::uuid
+            AND is_read = false
+        ) AS unread_messages,
+
+        (
+          SELECT COUNT(*)::integer
+          FROM school_erp.notifications
+          WHERE school_id = ${schoolId}::uuid
+            AND user_id = ${actor.userId}::uuid
+            AND is_read = false
+        ) AS unread_notifications
+    `);
+
+    // Today's student attendance
+
+    const attendance = await tx.$queryRaw<
+      Record<string, unknown>[]
+    >(Prisma.sql`
+      SELECT
+        COUNT(*)::integer AS recorded_students,
+
+        COUNT(*) FILTER (
+          WHERE status = 'present'
+        )::integer AS present,
+
+        COUNT(*) FILTER (
+          WHERE status = 'absent'
+        )::integer AS absent,
+
+        COUNT(*) FILTER (
+          WHERE status = 'late'
+        )::integer AS late,
+
+        COUNT(*) FILTER (
+          WHERE status = 'leave'
+        )::integer AS leave,
+
+        ROUND(
+          100.0 * COUNT(*) FILTER (
+            WHERE status IN ('present', 'late')
+          )
+          / NULLIF(
+            COUNT(*) FILTER (
+              WHERE status IN ('present', 'late', 'absent')
+            ),
+            0
+          ),
+          2
+        )::float8 AS attendance_percentage
+
+      FROM school_erp.student_attendance
+
+      WHERE school_id = ${schoolId}::uuid
+        AND academic_year_id = ${yearId}::uuid
+        AND attendance_date = ${today}
+    `);
+
+    // Today's staff attendance
+
+    const staffAttendance = await tx.$queryRaw<
+      Record<string, unknown>[]
+    >(Prisma.sql`
+      SELECT
+        COUNT(*)::integer AS recorded_staff,
+
+        COUNT(*) FILTER (
+          WHERE status = 'present'
+        )::integer AS present,
+
+        COUNT(*) FILTER (
+          WHERE status = 'absent'
+        )::integer AS absent,
+
+        COUNT(*) FILTER (
+          WHERE status = 'late'
+        )::integer AS late,
+
+        COUNT(*) FILTER (
+          WHERE status = 'leave'
+        )::integer AS leave
+
+      FROM school_erp.staff_attendance
+
+      WHERE school_id = ${schoolId}::uuid
+        AND attendance_date = ${today}
+    `);
+
+    // School-wide cash collection
+
+    const finance = await tx.$queryRaw<
+      Record<string, unknown>[]
+    >(Prisma.sql`
+      SELECT
+        COALESCE(
+          SUM(amount) FILTER (
+            WHERE payment_date = ${today}
+          ),
+          0
+        )::text AS today_collection,
+
+        COALESCE(
+          SUM(amount) FILTER (
+            WHERE payment_date >=
+              DATE_TRUNC('month', ${today})::date
+              AND payment_date <= ${today}
+          ),
+          0
+        )::text AS month_collection,
+
+        COUNT(*) FILTER (
+          WHERE payment_date = ${today}
+        )::integer AS today_payments
+
+      FROM school_erp.fee_payments
+
+      WHERE school_id = ${schoolId}::uuid
+        AND status = 'success'
+    `);
+
+    // Student distribution by class
+
+    const classDistribution = await tx.$queryRaw(
+      Prisma.sql`
+        SELECT
+          c.id AS class_id,
+          c.name AS class_name,
+          COUNT(DISTINCT st.id)::integer AS total_students
+
+        FROM school_erp.classes c
+
+        LEFT JOIN school_erp.student_enrollments e
+          ON e.school_id = c.school_id
+          AND e.class_id = c.id
+          AND e.academic_year_id = ${yearId}::uuid
+          AND e.status = 'active'
+
+        LEFT JOIN school_erp.students st
+          ON st.school_id = e.school_id
+          AND st.id = e.student_id
+          AND st.status = 'active'
+
+        WHERE c.school_id = ${schoolId}::uuid
+          AND c.status = 'active'
+
+        GROUP BY c.id, c.name, c.sort_order
+
+        ORDER BY c.sort_order NULLS LAST, c.name
+      `
+    );
+
+    // Last seven days attendance
+
+    const attendanceTrend = await tx.$queryRaw(
+      Prisma.sql`
+        SELECT
+          attendance_date::text AS date,
+
+          COUNT(*) FILTER (
+            WHERE status = 'present'
+          )::integer AS present,
+
+          COUNT(*) FILTER (
+            WHERE status = 'absent'
+          )::integer AS absent,
+
+          COUNT(*) FILTER (
+            WHERE status = 'late'
+          )::integer AS late,
+
+          ROUND(
+            100.0 * COUNT(*) FILTER (
+              WHERE status IN ('present', 'late')
+            )
+            / NULLIF(
+              COUNT(*) FILTER (
+                WHERE status IN ('present', 'late', 'absent')
+              ),
+              0
+            ),
+            2
+          )::float8 AS percentage
+
+        FROM school_erp.student_attendance
+
+        WHERE school_id = ${schoolId}::uuid
+          AND academic_year_id = ${yearId}::uuid
+          AND attendance_date BETWEEN
+            ${today} - 6 AND ${today}
+
+        GROUP BY attendance_date
+
+        ORDER BY attendance_date
+      `
+    );
+
+    // Last six calendar months fee collection
+
+    const feeTrend = await tx.$queryRaw(
+      Prisma.sql`
+        WITH months AS (
+          SELECT GENERATE_SERIES(
+            DATE_TRUNC('month', ${today})
+              - INTERVAL '5 months',
+            DATE_TRUNC('month', ${today}),
+            INTERVAL '1 month'
+          )::date AS month_start
+        ),
+
+        collections AS (
+          SELECT
+            DATE_TRUNC(
+              'month',
+              payment_date
+            )::date AS month_start,
+
+            SUM(amount) AS collected
+
+          FROM school_erp.fee_payments
+
+          WHERE school_id = ${schoolId}::uuid
+            AND status = 'success'
+            AND payment_date >=
+              (
+                DATE_TRUNC('month', ${today})
+                - INTERVAL '5 months'
+              )::date
+            AND payment_date <= ${today}
+
+          GROUP BY 1
+        )
+
+        SELECT
+          TO_CHAR(m.month_start, 'YYYY-MM')
+            AS month,
+
+          COALESCE(c.collected, 0)::text
+            AS collected
+
+        FROM months m
+
+        LEFT JOIN collections c
+          ON c.month_start = m.month_start
+
+        ORDER BY m.month_start
+      `
+    );
+
+    // Upcoming examinations
+
+    const upcomingExams = await tx.$queryRaw(
+      Prisma.sql`
+        SELECT
+          id,
+          name,
+          exam_type,
+          start_date,
+          end_date,
+          status
+
+        FROM school_erp.exams
+
+        WHERE school_id = ${schoolId}::uuid
+          AND academic_year_id = ${yearId}::uuid
+          AND status = 'scheduled'
+          AND start_date >= ${today}
+
+        ORDER BY start_date, id
+
+        LIMIT ${filters.recent_limit}
+      `
+    );
+
+    // Upcoming and ongoing holidays
+
+    const upcomingHolidays = await tx.$queryRaw(
+      Prisma.sql`
+        SELECT
+          id,
+          title,
+          holiday_date,
+          end_date,
+          holiday_type
+
+        FROM school_erp.holidays
+
+        WHERE school_id = ${schoolId}::uuid
+
+          AND (
+            academic_year_id IS NULL
+            OR academic_year_id = ${yearId}::uuid
+          )
+
+          AND COALESCE(
+            end_date,
+            holiday_date
+          ) >= ${today}
+
+        ORDER BY holiday_date, id
+
+        LIMIT ${filters.recent_limit}
+      `
+    );
+
+    // Recent admissions
+
+    const recentAdmissions = await tx.$queryRaw(
+      Prisma.sql`
+        SELECT
+          id,
+          application_no,
+          applicant_name,
+          applying_for_class,
+          application_date,
+          status
+
+        FROM school_erp.admissions
+
+        WHERE school_id = ${schoolId}::uuid
+          AND academic_year_id = ${yearId}::uuid
+
+        ORDER BY created_at DESC, id
+
+        LIMIT ${filters.recent_limit}
+      `
+    );
+
+    // Recent audit activity
+
+    const recentActivity = await tx.$queryRaw(
+      Prisma.sql`
+        SELECT
+          id,
+          actor_name,
+          action,
+          module,
+          description,
+          status,
+          created_at
+
+        FROM school_erp.audit_logs
+
+        WHERE school_id = ${schoolId}::uuid
+
+        ORDER BY created_at DESC, id
+
+        LIMIT ${filters.recent_limit}
+      `
+    );
+
+    const announcements = await tx.$queryRaw(
+      Prisma.sql`
+        SELECT
+          id,
+          title,
+          priority,
+          target_audience,
+          published_at
+
+        FROM school_erp.announcements
+
+        WHERE school_id = ${schoolId}::uuid
+          AND status = 'published'
+          AND published_at <= CURRENT_TIMESTAMP
+          AND (
+            expires_at IS NULL
+            OR expires_at > CURRENT_TIMESTAMP
+          )
+          AND (
+            academic_year_id IS NULL
+            OR academic_year_id = ${yearId}::uuid
+          )
+
+        ORDER BY published_at DESC, id
+
+        LIMIT ${filters.recent_limit}
+      `
+    );
+
+    return {
+      school: schools[0],
+      academic_year: year,
+
+      setup_required: year === null,
+
+      summary: summaries[0],
+
+      student_attendance: attendance[0],
+      staff_attendance: staffAttendance[0],
+
+      finance: finance[0],
+
+      charts: {
+        class_distribution: classDistribution,
+        attendance_trend: attendanceTrend,
+        fee_collection_trend: feeTrend,
+      },
+
+      upcoming_exams: upcomingExams,
+      upcoming_holidays: upcomingHolidays,
+      recent_admissions: recentAdmissions,
+      recent_activity: recentActivity,
+      recent_announcements: announcements,
+
+      generated_at: new Date().toISOString(),
+    };
+
+  }, {
+    isolationLevel: "RepeatableRead",
+    timeout: 30000,
+  });
+}

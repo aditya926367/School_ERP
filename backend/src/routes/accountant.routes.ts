@@ -22,6 +22,17 @@ import {
 import accountantDashboardRoutes
   from "./accountant-dashboard.routes";
 
+  import {
+  accountantAnnouncementRoutes,
+} from "./announcement.routes";
+
+import {
+  accountantNoticeRoutes,
+} from "./notice.routes";
+
+import messageRoutes from "./message.routes";
+import notificationRoutes from "./notification.routes";
+
 const router = Router();
 
 // accountant  routes will be added here later
@@ -59,5 +70,16 @@ router.use(
   "/dashboard",
   accountantDashboardRoutes
 );
+
+router.use(
+  "/announcements",
+  accountantAnnouncementRoutes
+);
+router.use(
+  "/notices",
+  accountantNoticeRoutes
+);
+router.use("/messages", messageRoutes);
+router.use("/notifications", notificationRoutes);
 
 export default router;

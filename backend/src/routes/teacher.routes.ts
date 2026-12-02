@@ -8,6 +8,17 @@ import {
   personalPayslipRoutes,
 } from "./payslip.routes";
 
+import announcementRoutes, {
+  teacherAnnouncementFeedRoutes,
+} from "./announcement.routes";
+
+import {
+  teacherNoticeRoutes,
+} from "./notice.routes";
+
+import messageRoutes from "./message.routes";
+import notificationRoutes from "./notification.routes";
+
 const router = Router();
 
 // teacher routes will be added here later
@@ -26,5 +37,23 @@ router.use(
   "/my-payslips",
   personalPayslipRoutes
 );
+
+router.use(
+  "/announcements",
+  announcementRoutes
+);
+
+router.use(
+  "/announcement-feed",
+  teacherAnnouncementFeedRoutes
+);
+
+router.use(
+  "/notices",
+  teacherNoticeRoutes
+);
+
+router.use("/messages", messageRoutes);
+router.use("/notifications", notificationRoutes);
 
 export default router;

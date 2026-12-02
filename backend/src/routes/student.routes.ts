@@ -6,6 +6,19 @@ import { studentHomeworkRoutes } from "./homework.routes";
 
 import express from "express";
 import prisma from "../db";
+import {
+  studentAnnouncementRoutes,
+} from "./announcement.routes";
+
+import {
+  studentNoticeRoutes,
+} from "./notice.routes";
+
+import messageRoutes from "./message.routes";
+import notificationRoutes from "./notification.routes";
+import { studentCertificateRoutes } from "./certificate.routes";
+import { studentAwardRoutes } from "./award.routes";
+import studentDashboardRoutes from "./student-dashboard.routes";
 
 const router = express.Router();
 
@@ -33,4 +46,18 @@ router.use("/fee-bills", studentFeeBillRoutes);
 
 router.use("/payment-history", studentReceiptRoutes);
 
+router.use(
+  "/announcements",
+  studentAnnouncementRoutes
+);
+
+router.use(
+  "/notices",
+  studentNoticeRoutes
+);
+router.use("/messages", messageRoutes);
+router.use("/notifications", notificationRoutes);
+router.use("/certificates", studentCertificateRoutes);
+router.use("/awards", studentAwardRoutes);
+router.use("/dashboard", studentDashboardRoutes);
 export default router;
