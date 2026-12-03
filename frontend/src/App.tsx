@@ -1,4 +1,8 @@
-﻿// import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { lazy as SALazy } from "react";
+const SchoolCustomization = SALazy(() => import("./superAdminPortal/super-admin/pages/schoolCustomization"));
+const FeatureManagement = SALazy(() => import("./superAdminPortal/super-admin/pages/featureManagement"));
+import SuperAdminLayout from "./superAdminPortal/super-admin/layouts/SuperAdminLayout";
+// import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 // Public Pages & Layouts
@@ -153,32 +157,29 @@ import DayBookReport from "./pages/accountant/dayBookReport.tsx";
 // ================= SUPER ADMIN IMPORTS =================
 
 // Authentication and Dashboard
-// ================= SUPER ADMIN IMPORTS =================
-
-// Authentication and Dashboard
-import SuperAdminLogin from "./superadminportal/super-admin/pages/login";
-import SuperAdminDashboard from "./superadminportal/super-admin/pages/superAdminDashboard";
+import SuperAdminLogin from "./superAdminPortal/super-admin/pages/login.tsx";
+const SuperAdminDashboard = SALazy(() => import("./superAdminPortal/super-admin/pages/superAdminDashboard.tsx"));
 
 // Client Management
-import Organizations from "./superadminportal/super-admin/pages/organizations";
-import Schools from "./superadminportal/super-admin/pages/schools";
-import CreateSchool from "./superadminportal/super-admin/pages/createSchool";
-import SchoolDetails from "./superadminportal/super-admin/pages/schoolDetails";
-import SchoolAdmins from "./superadminportal/super-admin/pages/schoolAdmins";
+const Organizations = SALazy(() => import("./superAdminPortal/super-admin/pages/organizations.tsx"));
+const Schools = SALazy(() => import("./superAdminPortal/super-admin/pages/schools.tsx"));
+const CreateSchool = SALazy(() => import("./superAdminPortal/super-admin/pages/createSchool.tsx"));
+const SchoolDetails = SALazy(() => import("./superAdminPortal/super-admin/pages/schoolDetails.tsx"));
+const SchoolAdmins = SALazy(() => import("./superAdminPortal/super-admin/pages/schoolAdmins.tsx"));
 
 // Subscription Management
-import SubscriptionPlans from "./superadminportal/super-admin/pages/subscriptionPlans";
-import Subscriptions from "./superadminportal/super-admin/pages/subscriptions";
-import Payments from "./superadminportal/super-admin/pages/payments";
-import Renewals from "./superadminportal/super-admin/pages/renewals";
+const SubscriptionPlans = SALazy(() => import("./superAdminPortal/super-admin/pages/subscriptionPlans.tsx"));
+const Subscriptions = SALazy(() => import("./superAdminPortal/super-admin/pages/subscriptions.tsx"));
+const Payments = SALazy(() => import("./superAdminPortal/super-admin/pages/payments.tsx"));
+const Renewals = SALazy(() => import("./superAdminPortal/super-admin/pages/renewals.tsx"));
 
 // Reports and Support
-import SuperAdminReports from "./superadminportal/super-admin/pages/reports";
-import SuperAdminSupport from "./superadminportal/super-admin/pages/support";
+const SuperAdminReports = SALazy(() => import("./superAdminPortal/super-admin/pages/reports.tsx"));
+const SuperAdminSupport = SALazy(() => import("./superAdminPortal/super-admin/pages/support.tsx"));
 
 // Administration
-import SuperAdminAuditLogs from "./superadminportal/super-admin/pages/auditLogs";
-import SuperAdminSettings from "./superadminportal/super-admin/pages/settings";
+const SuperAdminAuditLogs = SALazy(() => import("./superAdminPortal/super-admin/pages/auditLogs.tsx"));
+const SuperAdminSettings = SALazy(() => import("./superAdminPortal/super-admin/pages/settings.tsx"));
 
 
 
@@ -419,7 +420,7 @@ function App() {
 />
 
 {/* Super Admin Dashboard Routes */}
-<Route path="/super-admin" element={<DashboardLayout />}>
+<Route path="/super-admin" element={<SuperAdminLayout />}>
 
   {/* Default Redirect */}
   <Route
@@ -439,6 +440,8 @@ function App() {
   <Route path="schools/create" element={<CreateSchool />} />
   <Route path="schools/:id" element={<SchoolDetails />} />
   <Route path="school-admins" element={<SchoolAdmins />} />
+  <Route path="features" element={<FeatureManagement />} />
+  <Route path="customization" element={<SchoolCustomization />} />
 
   {/* Subscription Management */}
   <Route path="subscription-plans" element={<SubscriptionPlans />} />

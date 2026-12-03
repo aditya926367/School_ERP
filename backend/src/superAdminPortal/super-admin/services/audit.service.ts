@@ -1,34 +1,14 @@
-export {
-  getSuperAdminDashboard,
-} from "../superAdminPortal/super-admin/services/dashboard.service";
-export {
-  createSchool,
-  getSchools,
-  getSchoolById,
-  updateSchool,
-  updateSchoolStatus,
-} from "../superAdminPortal/super-admin/services/school.service";
-export {
-  createOrganization,
-  getOrganizations,
-} from "../superAdminPortal/super-admin/services/organization.service";
-
 import { Prisma } from "@prisma/client";
-
-import prisma from "../lib/prisma";
-
+import prisma from "../../../lib/prisma";
 import {
   requireActiveSuperAdmin,
-} from "./super-admin-auth.service";
-
+} from "./auth.service";
 import type {
   SuperAdminActor,
-} from "./super-admin-auth.service";
-
+} from "./auth.service";
 import type {
   PlatformListQueryInput,
 } from "../validations/super-admin.validation";
-
 // 9. Get platform audit logs
 
 export async function getPlatformAuditLogs(

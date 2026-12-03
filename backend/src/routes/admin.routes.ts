@@ -1,3 +1,4 @@
+import { requireFeature } from "../superAdminPortal/super-admin/middleware/feature-access.middleware";
 
 import { Router } from "express";
 
@@ -100,7 +101,7 @@ router.patch("/school-profile", updateSchoolProfileController);
 router.use("/academic-years", academicYearRoutes);
 router.use("/", classSectionRoutes);
 router.use("/", subjectRoutes);
-router.use("/holidays", holidayRoutes);
+router.use("/holidays", requireFeature("HOLIDAY"), holidayRoutes);
 
 // ==========================================
 // USER AND STUDENT MANAGEMENT
@@ -108,7 +109,7 @@ router.use("/holidays", holidayRoutes);
 
 router.use("/", userRoutes);
 router.use("/students", studentManagementRoutes);
-router.use("/admissions", admissionRoutes);
+router.use("/admissions", requireFeature("ADMISSION"), admissionRoutes);
 router.use("/", teacherManagementRoutes);
 router.use("/parents", parentManagementRoutes);
 
@@ -116,50 +117,64 @@ router.use("/parents", parentManagementRoutes);
 // ATTENDANCE MANAGEMENT
 // ==========================================
 
-router.use("/attendance", attendanceRoutes);
-router.use("/staff-attendance", staffAttendanceRoutes);
+router.use("/attendance", requireFeature("ATTENDANCE"), attendanceRoutes);
+router.use("/staff-attendance", requireFeature("STAFF_ATTENDANCE"), staffAttendanceRoutes);
 
 // ==========================================
 // ACADEMIC OPERATIONS
 // ==========================================
 
-router.use("/timetable", timetableRoutes);
-router.use("/homework", homeworkRoutes);
-router.use("/grading", gradingRoutes);
-router.use("/exams", examRoutes);
-router.use("/marks", marksRoutes);
-router.use("/results", resultRoutes);
+router.use("/timetable", requireFeature("TIMETABLE"), timetableRoutes);
+router.use("/homework", requireFeature("HOMEWORK"), homeworkRoutes);
+router.use("/grading", requireFeature("EXAMINATION"), gradingRoutes);
+router.use("/exams", requireFeature("EXAMINATION"), examRoutes);
+router.use("/marks", requireFeature("EXAMINATION"), marksRoutes);
+router.use("/results", requireFeature("EXAMINATION"), resultRoutes);
 
 // ==========================================
 // FEE MANAGEMENT
 // ==========================================
 
+// Feature protection for fee structure endpoints.
+router.use(
+  ["/fee-heads", "/fee-structures"],
+  requireFeature("FEES")
+);
 router.use("/", feeStructureRoutes);
-router.use("/", feeAssignmentRoutes, discountApprovalRoutes);
-router.use("/fee-bills", studentFeeBillRoutes);
-router.use("/fee-payments", feeCollectionRoutes);
-router.use("/payment-history", receiptRoutes);
-router.use("/pending-dues", pendingDuesRoutes);
+// Feature protection for fee assignment endpoints.
+router.use(
+  ["/fee-assignments", "/fee-discounts"],
+  requireFeature("FEES")
+);
+router.use(
+  "/",
+  feeAssignmentRoutes,
+  discountApprovalRoutes
+);
+router.use("/fee-bills", requireFeature("FEES"), studentFeeBillRoutes);
+router.use("/fee-payments", requireFeature("FEES"), feeCollectionRoutes);
+router.use("/payment-history", requireFeature("FEES"), receiptRoutes);
+router.use("/pending-dues", requireFeature("FEES"), pendingDuesRoutes);
 router.use("/finance-reports", financeReportRoutes);
 
 // ==========================================
 // EXPENSE MANAGEMENT
 // ==========================================
 
-router.use("/expenses", expenseRoutes);
-router.use("/expenses", expenseApprovalRoutes);
+router.use("/expenses", requireFeature("EXPENSE"), expenseRoutes);
+router.use("/expenses", requireFeature("EXPENSE"), expenseApprovalRoutes);
 
 // ==========================================
 // PAYROLL AND SALARY MANAGEMENT
 // ==========================================
 
-router.use("/salary-structures", salaryStructureRoutes);
-router.use("/salary-structures", salaryStructureManagementRoutes);
-router.use("/payroll", payrollRoutes);
-router.use("/payroll", payrollApprovalRoutes);
-router.use("/salary-payments", salaryPaymentRoutes);
-router.use("/payslips", payslipRoutes);
-router.use("/my-payslips", personalPayslipRoutes);
+router.use("/salary-structures", requireFeature("PAYROLL"), salaryStructureRoutes);
+router.use("/salary-structures", requireFeature("PAYROLL"), salaryStructureManagementRoutes);
+router.use("/payroll", requireFeature("PAYROLL"), payrollRoutes);
+router.use("/payroll", requireFeature("PAYROLL"), payrollApprovalRoutes);
+router.use("/salary-payments", requireFeature("PAYROLL"), salaryPaymentRoutes);
+router.use("/payslips", requireFeature("PAYROLL"), payslipRoutes);
+router.use("/my-payslips", requireFeature("PAYROLL"), personalPayslipRoutes);
 
 // ==========================================
 // FINANCE DASHBOARD
@@ -172,20 +187,20 @@ router.use("/finance-dashboard", accountantDashboardRoutes);
 // ==========================================
 
 // Step 85: Announcements
-router.use("/announcements", announcementRoutes);
-router.use("/announcement-feed", adminAnnouncementFeedRoutes);
+router.use("/announcements", requireFeature("ANNOUNCEMENT"), announcementRoutes);
+router.use("/announcement-feed", requireFeature("ANNOUNCEMENT"), adminAnnouncementFeedRoutes);
 
 // Step 86: Notices and Circulars
-router.use("/notices", noticeRoutes);
-router.use("/notice-feed", adminNoticeFeedRoutes);
+router.use("/notices", requireFeature("NOTICE"), noticeRoutes);
+router.use("/notice-feed", requireFeature("NOTICE"), adminNoticeFeedRoutes);
 
 // Step 87: Messaging
-router.use("/messages", messageRoutes);
+router.use("/messages", requireFeature("MESSAGING"), messageRoutes);
 
 // Step 88: Notifications
-router.use("/notifications", notificationRoutes);
-router.use("/certificates", certificateRoutes);
-router.use("/awards", awardRoutes);
+router.use("/notifications", requireFeature("NOTIFICATION"), notificationRoutes);
+router.use("/certificates", requireFeature("CERTIFICATE"), certificateRoutes);
+router.use("/awards", requireFeature("AWARD"), awardRoutes);
 // Step 91: Academic Reports
 router.use("/academic-reports", academicReportRoutes);
 

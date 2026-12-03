@@ -4,47 +4,81 @@ type StatusBadgeProps = {
   className?: string;
 };
 
+const STATUS_COLORS: Record<string, string> = {
+  // Success statuses
+  active: "text-green-700 border-green-700",
+  approved: "text-green-700 border-green-700",
+  present: "text-green-700 border-green-700",
+  paid: "text-green-700 border-green-700",
+  completed: "text-green-700 border-green-700",
+  passed: "text-green-700 border-green-700",
+  returned: "text-green-700 border-green-700",
+  success: "text-green-700 border-green-700",
+
+  // Warning statuses
+  pending: "text-yellow-700 border-yellow-700",
+  issued: "text-yellow-700 border-yellow-700",
+  partial: "text-yellow-700 border-yellow-700",
+  "partially paid": "text-yellow-700 border-yellow-700",
+  "in progress": "text-yellow-700 border-yellow-700",
+
+  // Orange statuses
+  late: "text-amber-700 border-amber-700",
+
+  // Error statuses
+  rejected: "text-red-700 border-red-700",
+  absent: "text-red-700 border-red-700",
+  overdue: "text-red-700 border-red-700",
+  failed: "text-red-700 border-red-700",
+  unpaid: "text-red-700 border-red-700",
+  expired: "text-red-700 border-red-700",
+
+  // Information statuses
+  leave: "text-blue-600 border-blue-600",
+  scheduled: "text-blue-600 border-blue-600",
+  published: "text-blue-600 border-blue-600",
+
+  // Neutral statuses
+  inactive: "text-slate-500 border-slate-500",
+  disabled: "text-slate-500 border-slate-500",
+  cancelled: "text-slate-500 border-slate-500",
+  draft: "text-slate-500 border-slate-500",
+  closed: "text-slate-500 border-slate-500",
+};
+
 export default function StatusBadge({
   status,
   className = "",
 }: StatusBadgeProps) {
-  const normalized = status.toLowerCase();
+  const normalized = status
+    .trim()
+    .toLowerCase()
+    .replace(/[_-]+/g, " ");
 
-  const colorClasses: Record<string, string> = {
-    issued: "bg-yellow-100 text-yellow-800",
-    returned: "bg-green-100 text-green-800",
-    overdue: "bg-red-100 text-red-800",
-    active: "bg-green-100 text-green-800",
-    inactive: "bg-gray-100 text-gray-700",
-    pending: "bg-yellow-100 text-yellow-800",
-    approved: "bg-emerald-100 text-emerald-700",
-    rejected: "bg-red-100 text-red-700",
-    present: "bg-emerald-100 text-emerald-700",
-    absent: "bg-red-100 text-red-700",
-    late: "bg-amber-100 text-amber-700",
-    leave: "bg-blue-100 text-blue-700",
-  };
-
-  const tone =
-    colorClasses[normalized] ??
-    (["active", "paid", "present", "passed", "completed"].includes(normalized)
-      ? "bg-green-50 text-green-700"
-      : ["inactive", "absent", "failed"].includes(normalized)
-        ? "bg-red-50 text-red-700"
-        : ["overdue"].includes(normalized)
-          ? "bg-red-100 text-red-800"
-          : ["pending", "late", "partial", "partially paid"].includes(normalized)
-            ? "bg-amber-50 text-amber-700"
-            : "bg-gray-100 text-gray-700");
-
-            const badgeClass =
-  colorClasses[normalized] ?? "bg-gray-100 text-gray-600";
+  const colorClass =
+    STATUS_COLORS[normalized] ??
+    "text-slate-600 border-slate-600";
 
   return (
-   <span
-  className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${badgeClass} ${className}`}
->
-  {status}
-</span>
+    <span
+      className={`
+        inline-flex
+        items-center
+        justify-center
+        whitespace-nowrap
+        rounded
+        border
+        bg-white
+        px-2.5
+        py-[3px]
+        text-xs
+        font-medium
+        leading-4
+        ${colorClass}
+        ${className}
+      `}
+    >
+      {status}
+    </span>
   );
 }

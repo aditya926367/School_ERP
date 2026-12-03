@@ -11,7 +11,7 @@ import accountantRoutes from "./accountant.routes";
 import authRoutes from "./auth.routes";
 import { authenticate } from "../middleware/auth";
 import { authorize } from "../middleware/authorize";
-import superAdminRoutes from "./super-admin.routes";
+import superAdminRoutes from "../superAdminPortal/super-admin/routes/super-admin.routes";
 
 
 const router = Router();

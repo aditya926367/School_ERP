@@ -1,3 +1,4 @@
+import { getMySchoolFeaturesController } from "../superAdminPortal/super-admin/controllers/feature.controller";
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import {
@@ -29,4 +30,10 @@ router.get("/me", authenticate, meController);
 router.post("/refresh", refreshController);
 router.post("/logout", logoutController);
 
+// Authenticated school's effective features.
+router.get(
+  "/features",
+  authenticate,
+  getMySchoolFeaturesController
+);
 export default router;

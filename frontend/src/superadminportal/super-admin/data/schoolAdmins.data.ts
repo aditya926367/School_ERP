@@ -1,0 +1,45 @@
+import type {
+  SchoolAdminRecord,
+} from "../types/schoolAdmin.types";
+export const demoSchoolAdmins: SchoolAdminRecord[] = [
+  {
+    id: "demo-admin-1",
+    schoolId: "demo-school-1",
+    fullName: "Rajesh Sharma",
+    username: "rajesh_admin",
+    email: "rajesh@example.com",
+    phone: "9000000201",
+    status: "Active",
+    createdAt: "2026-11-01",
+  },
+  {
+    id: "demo-admin-2",
+    schoolId: "demo-school-4",
+    fullName: "Amit Kumar",
+    username: "amit_admin",
+    email: "amit@example.com",
+    phone: "9000000202",
+    status: "Active",
+    createdAt: "2026-11-02",
+  },
+  {
+    id: "demo-admin-3",
+    schoolId: "demo-school-6",
+    fullName: "Sanjay Singh",
+    username: "sanjay_admin",
+    email: "sanjay@example.com",
+    phone: "9000000203",
+    status: "Inactive",
+    createdAt: "2026-11-05",
+  },
+  {
+    id: "demo-admin-4",
+    schoolId: "demo-school-7",
+    fullName: "Vivek Verma",
+    username: "vivek_admin",
+    email: "vivek@example.com",
+    phone: "9000000204",
+    status: "Active",
+    createdAt: "2026-11-10",
+  },
+];
