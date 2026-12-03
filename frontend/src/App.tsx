@@ -153,29 +153,32 @@ import DayBookReport from "./pages/accountant/dayBookReport.tsx";
 // ================= SUPER ADMIN IMPORTS =================
 
 // Authentication and Dashboard
-import SuperAdminLogin from "./platform/super-admin/pages/login";
-import SuperAdminDashboard from "./platform/super-admin/pages/superAdminDashboard";
+// ================= SUPER ADMIN IMPORTS =================
+
+// Authentication and Dashboard
+import SuperAdminLogin from "./superadminportal/super-admin/pages/login";
+import SuperAdminDashboard from "./superadminportal/super-admin/pages/superAdminDashboard";
 
 // Client Management
-import Organizations from "./platform/super-admin/pages/organizations";
-import Schools from "./platform/super-admin/pages/schools";
-import CreateSchool from "./platform/super-admin/pages/createSchool";
-import SchoolDetails from "./platform/super-admin/pages/schoolDetails";
-import SchoolAdmins from "./platform/super-admin/pages/schoolAdmins";
+import Organizations from "./superadminportal/super-admin/pages/organizations";
+import Schools from "./superadminportal/super-admin/pages/schools";
+import CreateSchool from "./superadminportal/super-admin/pages/createSchool";
+import SchoolDetails from "./superadminportal/super-admin/pages/schoolDetails";
+import SchoolAdmins from "./superadminportal/super-admin/pages/schoolAdmins";
 
 // Subscription Management
-import SubscriptionPlans from "./platform/super-admin/pages/subscriptionPlans";
-import Subscriptions from "./platform/super-admin/pages/subscriptions";
-import Payments from "./platform/super-admin/pages/payments";
-import Renewals from "./platform/super-admin/pages/renewals";
+import SubscriptionPlans from "./superadminportal/super-admin/pages/subscriptionPlans";
+import Subscriptions from "./superadminportal/super-admin/pages/subscriptions";
+import Payments from "./superadminportal/super-admin/pages/payments";
+import Renewals from "./superadminportal/super-admin/pages/renewals";
 
 // Reports and Support
-import SuperAdminReports from "./platform/super-admin/pages/reports";
-import SuperAdminSupport from "./platform/super-admin/pages/support";
+import SuperAdminReports from "./superadminportal/super-admin/pages/reports";
+import SuperAdminSupport from "./superadminportal/super-admin/pages/support";
 
 // Administration
-import SuperAdminAuditLogs from "./platform/super-admin/pages/auditLogs";
-import SuperAdminSettings from "./platform/super-admin/pages/settings";
+import SuperAdminAuditLogs from "./superadminportal/super-admin/pages/auditLogs";
+import SuperAdminSettings from "./superadminportal/super-admin/pages/settings";
 
 
 
