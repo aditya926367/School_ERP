@@ -312,7 +312,7 @@ export default function AdminMessages() {
             </div>
           }
           tableClassName="min-w-[760px]"
-          rowClassName={(message) => (!message.read ? "bg-blue-50/40" : "")}
+          rowClassName=""
         />
 
         <Pagination

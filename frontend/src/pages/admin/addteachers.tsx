@@ -6,7 +6,7 @@ import { useSearchParams } from "react-router-dom";
 import { getDemoUsers, saveDemoUsers } from "../../utils/demoAuth";
 import Pagination from "../../components/common/Pagination";
 import ActionButtons from "../../components/common/ActionButtons";
-import CameraCapture from "../../components/common/CameraCapture";
+import CameraCapture from "../../components/common/cameraCapture";
 import { useTeachers } from "../../store/teacherStore";
 import type { Gender, Status, Teacher } from "../../store/teacherStore";
 import {

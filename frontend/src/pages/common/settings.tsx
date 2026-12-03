@@ -16,6 +16,7 @@ type NotificationOption = {
 
 // Notification options that make sense for each role
 const notificationsByRole: Record<UserRole, NotificationOption[]> = {
+  accountant: [],
   admin: [
     { key: "email", title: "Email alerts", description: "Receive important updates by email", on: true },
     { key: "sms", title: "SMS alerts", description: "Receive important updates by text message", on: false },

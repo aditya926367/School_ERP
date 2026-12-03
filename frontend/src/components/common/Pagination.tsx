@@ -6,7 +6,7 @@ type PaginationProps = {
   totalItems: number;
   pageSize: number;
   onPageChange: (page: number) => void;
-  onPageSizeChange: (size: number) => void;
+  onPageSizeChange?: (size: number) => void;
   pageSizes?: number[];
   itemLabel?: string;
 };
@@ -41,7 +41,7 @@ export default function Pagination({
         <select
           value={pageSize}
           onChange={(e) => {
-            onPageSizeChange(Number(e.target.value));
+            onPageSizeChange?.(Number(e.target.value));
             onPageChange(1);
           }}
           className="h-9 rounded-xl border border-gray-200 px-2 text-sm text-gray-600 outline-none focus:border-blue-600"

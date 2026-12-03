@@ -1,4 +1,4 @@
-// import { BrowserRouter, Routes, Route } from "react-router-dom";
+﻿// import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 // Public Pages & Layouts
@@ -49,43 +49,43 @@ import FinanceReports from "./pages/accountant/FinanceReports.tsx";
 
 
 //student pages
-import MyClasses from "./pages/student/MyClasses";
-import MyTimetable from "./pages/student/MyTimetable";
-import MyHomework from "./pages/student/MyHomework";
-import MyAttendance from "./pages/student/MyAttendance";
-import MyExams from "./pages/student/MyExams";
-import MyResults from "./pages/student/MyResults.tsx";
-import MyAnnouncements from "./pages/student/MyAnnouncements.tsx";
+import MyClasses from "./pages/Student/MyClasses";
+import MyTimetable from "./pages/Student/MyTimetable";
+import MyHomework from "./pages/Student/MyHomework";
+import MyAttendance from "./pages/Student/MyAttendance";
+import MyExams from "./pages/Student/MyExams";
+import MyResults from "./pages/Student/MyResults.tsx";
+import MyAnnouncements from "./pages/Student/MyAnnouncements.tsx";
 import MyMessages from "./pages/Student/MyMessages.tsx";
 // Keep this import only if this file exists in your project.
 // import StudentProfile from "./pages/admin/StudentProfile";
 
 
 
-import TeacherMyClasses from "./pages/teacher/MyClasses";
-import TeacherMyStudents from "./pages/teacher/MyStudents";
-import TeacherMyTimetable from "./pages/teacher/MyTimetable";
-import TeacherMarkAttendance from "./pages/teacher/MarkAttendance";
-import TeacherAttendanceHistory from "./pages/teacher/AttendanceHistory";
-import TeacherHomework from "./pages/teacher/Homework";
-import TeacherEnterMarks from "./pages/teacher/EnterMarks";
-import TeacherResults from "./pages/teacher/Results";
-import TeacherAnnouncements from "./pages/teacher/Announcements";
-import TeacherMessages from "./pages/teacher/Messages";
+import TeacherMyClasses from "./pages/Teacher/MyClasses";
+import TeacherMyStudents from "./pages/Teacher/MyStudents";
+import TeacherMyTimetable from "./pages/Teacher/MyTimetable";
+import TeacherMarkAttendance from "./pages/Teacher/MarkAttendance";
+import TeacherAttendanceHistory from "./pages/Teacher/AttendanceHistory";
+import TeacherHomework from "./pages/Teacher/Homework";
+import TeacherEnterMarks from "./pages/Teacher/EnterMarks";
+import TeacherResults from "./pages/Teacher/Results";
+import TeacherAnnouncements from "./pages/Teacher/Announcements";
+import TeacherMessages from "./pages/Teacher/Messages";
 
 import MainHeader from "./layouts/mainHeader";
 // import SimpleHeader from "./layouts/simpleHeader";
 
 
-import Children from "./pages/parent/Children";
-import Timetable from "./pages/parent/Timetable";
-import ParentHomework from "./pages/parent/Homework";
-import ParentResults from "./pages/parent/Results";
-import ParentAttendance from "./pages/parent/Attendance";
-import ParentFeeDetails from "./pages/parent/FeeDetails";
-import ParentPaymentHistory from "./pages/parent/PaymentHistory";
-import ParentAnnouncements from "./pages/parent/Announcements";
-import ParentMessages from "./pages/parent/Messages";
+import Children from "./pages/Parent/Children";
+import Timetable from "./pages/Parent/Timetable";
+import ParentHomework from "./pages/Parent/Homework";
+import ParentResults from "./pages/Parent/Results";
+import ParentAttendance from "./pages/Parent/Attendance";
+import ParentFeeDetails from "./pages/Parent/FeeDetails";
+import ParentPaymentHistory from "./pages/Parent/PaymentHistory";
+import ParentAnnouncements from "./pages/Parent/Announcements";
+import ParentMessages from "./pages/Parent/Messages";
 //certificates
 import CertificateDashboard from "./pages/admin/certificates/certificateDashboard";
 import CreateCertificate from "./pages/admin/certificates/createCertificate";
@@ -139,13 +139,12 @@ import Payslips from "./pages/accountant/payroll/paySlips.tsx";
 
 // accountant dashbbaord links 
 import FeeLogs from "./pages/accountant/feeLogs.tsx";
-import studentFeeBill from "./pages/accountant/studentFeeBill.tsx";
+import StudentFeeBill from "./pages/accountant/studentFeeBill.tsx";
 import FeeChallan from "./pages/accountant/feeChallan.tsx";
 import Reconclination from "./pages/accountant/reconciliation.tsx";
 import MisStatus from "./pages/accountant/misStatus.tsx";
 import MonthlyProjection from "./pages/accountant/monthlyProjection.tsx";
 import DayBookReport from "./pages/accountant/dayBookReport.tsx";
-import StudentFeeBill from "./pages/accountant/studentFeeBill.tsx";
 
 
 
@@ -153,38 +152,30 @@ import StudentFeeBill from "./pages/accountant/studentFeeBill.tsx";
 
 // ================= SUPER ADMIN IMPORTS =================
 
-// Login and Dashboard
-import SuperAdminLogin from "./pages/super-admin/login";
-import SuperAdminDashboard from "./pages/superAdminDashboard";
+// Authentication and Dashboard
+import SuperAdminLogin from "./platform/super-admin/pages/login";
+import SuperAdminDashboard from "./platform/super-admin/pages/superAdminDashboard";
 
 // Client Management
-import Organizations from "./pages/super-admin/organizations";
-import Schools from "./pages/super-admin/schools";
-import CreateSchool from "./pages/super-admin/createSchool";
-import SchoolDetails from "./pages/super-admin/schoolDetails";
-import SchoolAdmins from "./pages/super-admin/schoolAdmins";
+import Organizations from "./platform/super-admin/pages/organizations";
+import Schools from "./platform/super-admin/pages/schools";
+import CreateSchool from "./platform/super-admin/pages/createSchool";
+import SchoolDetails from "./platform/super-admin/pages/schoolDetails";
+import SchoolAdmins from "./platform/super-admin/pages/schoolAdmins";
 
 // Subscription Management
-import SubscriptionPlans from "./pages/super-admin/subscriptionPlans";
-import Subscriptions from "./pages/super-admin/subscriptions";
-import Payments from "./pages/super-admin/payments";
-import Renewals from "./pages/super-admin/renewals";
+import SubscriptionPlans from "./platform/super-admin/pages/subscriptionPlans";
+import Subscriptions from "./platform/super-admin/pages/subscriptions";
+import Payments from "./platform/super-admin/pages/payments";
+import Renewals from "./platform/super-admin/pages/renewals";
 
 // Reports and Support
-import SuperAdminReports from "./pages/super-admin/reports";
-import SuperAdminSupport from "./pages/super-admin/support";
+import SuperAdminReports from "./platform/super-admin/pages/reports";
+import SuperAdminSupport from "./platform/super-admin/pages/support";
 
 // Administration
-import SuperAdminAuditLogs from "./pages/super-admin/auditLogs";
-import SuperAdminSettings from "./pages/super-admin/settings";
-
-
-
-
-
-
-
-
+import SuperAdminAuditLogs from "./platform/super-admin/pages/auditLogs";
+import SuperAdminSettings from "./platform/super-admin/pages/settings";
 
 
 
@@ -219,7 +210,7 @@ function App() {
           <Route path="/student/announcements" element={<MyAnnouncements />} />
           <Route path="/student/MyMessages" element={<MyMessages />} />
 
-          //teacher pages
+          {/* Teacher pages (colleague) */}
           <Route path="/teacher/classes" element={<TeacherMyClasses />} />
           <Route path="/teacher/students" element={<TeacherMyStudents />} />
           <Route path="/teacher/timetable" element={<TeacherMyTimetable />} />
@@ -416,24 +407,28 @@ function App() {
 
 
         </Route>
+{/* ================= SUPER ADMIN ROUTES ================= */}
 
-        {/* Super Admin Login */}
-       {/* ================= SUPER ADMIN ROUTES ================= */}
-
-{/* Super Admin Login */}
+{/* Public Super Admin Login */}
 <Route
   path="/super-admin/login"
   element={<SuperAdminLogin />}
 />
 
-{/* Super Admin Dashboard Layout */}
+{/* Super Admin Dashboard Routes */}
 <Route path="/super-admin" element={<DashboardLayout />}>
 
   {/* Default Redirect */}
-  <Route index element={<Navigate to="dashboard" replace />} />
+  <Route
+    index
+    element={<Navigate to="dashboard" replace />}
+  />
 
   {/* Dashboard */}
-  <Route path="dashboard" element={<SuperAdminDashboard />} />
+  <Route
+    path="dashboard"
+    element={<SuperAdminDashboard />}
+  />
 
   {/* Client Management */}
   <Route path="organizations" element={<Organizations />} />
@@ -448,7 +443,7 @@ function App() {
   <Route path="payments" element={<Payments />} />
   <Route path="renewals" element={<Renewals />} />
 
-  {/* Reports & Support */}
+  {/* Reports and Support */}
   <Route path="reports" element={<SuperAdminReports />} />
   <Route path="support" element={<SuperAdminSupport />} />
 
@@ -457,6 +452,7 @@ function App() {
   <Route path="settings" element={<SuperAdminSettings />} />
 
 </Route>
+
       </Routes>
     </BrowserRouter>
   );

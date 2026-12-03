@@ -103,7 +103,7 @@ function QuickAction({
           {icon}
         </span>
 
-        <FaChevronRight className="text-xs text-slate-400 transition-transform group-hover:translate-x-1 group-hover:text-indigo-700" />
+        <span className="inline-flex text-xs text-slate-400 transition-transform group-hover:translate-x-1 group-hover:text-indigo-700"><FaChevronRight /></span>
       </div>
 
       <h3 className="mt-4 text-sm font-bold text-slate-800">
@@ -345,7 +345,7 @@ export default function AccountantDashboard() {
       onClick={() => navigate("/feeCollection")}
       className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4 text-left text-base text-slate-800 transition-colors hover:border-blue-300 hover:bg-blue-50"
     >
-      <FaRegListAlt className="shrink-0 text-xl text-blue-600" />
+      <span className="inline-flex shrink-0 text-xl text-blue-600"><FaRegListAlt /></span>
       <span>Collect Fees</span>
     </button>
 
@@ -353,7 +353,7 @@ export default function AccountantDashboard() {
       onClick={() => navigate("/pendingdues")}
       className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4 text-left text-base text-slate-800 transition-colors hover:border-blue-300 hover:bg-blue-50"
     >
-      <FaThList className="shrink-0 text-xl text-blue-600" />
+      <span className="inline-flex shrink-0 text-xl text-blue-600"><FaThList /></span>
       <span>Pending Dues</span>
     </button>
 
@@ -361,7 +361,7 @@ export default function AccountantDashboard() {
       onClick={() => navigate("/studentFeeBill")}
       className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4 text-left text-base text-slate-800 transition-colors hover:border-blue-300 hover:bg-blue-50"
     >
-      <FaBars className="shrink-0 text-xl text-blue-600" />
+      <span className="inline-flex shrink-0 text-xl text-blue-600"><FaBars /></span>
       <span>Student Fee-Bill</span>
     </button>
 
@@ -369,7 +369,7 @@ export default function AccountantDashboard() {
       onClick={() => navigate("/daybookReport")}
       className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4 text-left text-base text-slate-800 transition-colors hover:border-blue-300 hover:bg-blue-50"
     >
-      <FaBook className="shrink-0 text-xl text-blue-600" />
+      <span className="inline-flex shrink-0 text-xl text-blue-600"><FaBook /></span>
       <span>Daybook</span>
     </button>
 
@@ -377,7 +377,7 @@ export default function AccountantDashboard() {
       onClick={() => navigate("/monthlyPayroll")}
       className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4 text-left text-base text-slate-800 transition-colors hover:border-blue-300 hover:bg-blue-50"
     >
-      <FaCalendarAlt className="shrink-0 text-xl text-blue-600" />
+      <span className="inline-flex shrink-0 text-xl text-blue-600"><FaCalendarAlt /></span>
       <span>Monthly Payroll</span>
     </button>
   </div>

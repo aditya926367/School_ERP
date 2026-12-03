@@ -21,7 +21,7 @@ import SearchBar from "../../components/common/SearchBar";
 import StatusBadge from "../../components/common/StatusBadge";
 import SummaryCard from "../../components/common/SummaryCard";
 import ActionButtons from "../../components/common/ActionButtons";
-import StudentPicker from "./StudentPicker";
+import StudentPicker from "./studentPicker";
 
 const emptyForm = {
   studentId: "",

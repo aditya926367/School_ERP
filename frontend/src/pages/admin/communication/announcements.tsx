@@ -267,15 +267,15 @@ export default function AdminAnnouncements() {
 
       <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <SearchBar
+          <div className="sm:max-w-[360px]"><SearchBar
             value={search}
             onChange={(value) => {
               setSearch(value);
               setPage(1);
             }}
             placeholder="Search by title, audience or ID..."
-            className="sm:max-w-[360px]"
-          />
+           
+          /></div>
 
           
         </div>

@@ -270,15 +270,15 @@ export default function AdminNotices() {
       <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
         {/* Search and Rows per page — same layout as Announcements */}
         <div className="flex flex-col gap-3 border-b border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <SearchBar
+          <div className="sm:max-w-[360px]"><SearchBar
             value={search}
             onChange={(value) => {
               setSearch(value);
               setPage(1);
             }}
             placeholder="Search by title, category, ID, or description..."
-            className="sm:max-w-[360px]"
-          />
+           
+          /></div>
 
           
         </div>
