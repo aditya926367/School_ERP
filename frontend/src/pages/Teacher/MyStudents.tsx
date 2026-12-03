@@ -154,7 +154,7 @@ export default function MyStudents() {
       <PageHeader
         title="My Students"
         description="View student profiles, attendance, and academic performance in your assigned classes."
-        breadcrumb={["Teacher Portal", "My Students"]}
+        breadcrumb="Teacher Portal / My Students"
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

@@ -46,7 +46,7 @@ export default function Sidebar({ items }: { items: MenuItem[] }) {
                 <>
                   <span className="flex-1">{item.label}</span>
                   {item.hasArrow && (
-                    <FaChevronRight className="text-[11px] text-[#2a2a63]" />
+                    <span className="inline-flex text-[11px] text-[#2a2a63]"><FaChevronRight /></span>
                   )}
                 </>
               )}

@@ -9,6 +9,7 @@ import {
   Users,
   IndianRupee,
 } from "lucide-react";
+import { usePersistentState } from "../../utils/usePersistentState";
 
 type FeeStructureItem = {
   id: number;
@@ -32,7 +33,8 @@ const emptyForm = {
 };
 
 export default function FeeStructure() {
-  const [fees, setFees] = usePersistentState('schoolerp:pages_admin_feestructure_tsx:fees', []);
+const [fees, setFees] =
+  useState<FeeStructureItem[]>(initialFees);
   const [search, setSearch] = useState("");
   const [classFilter, setClassFilter] = useState("All");
   const [modalOpen, setModalOpen] = useState(false);

@@ -54,8 +54,11 @@ const money = (amount: number) =>
   `₹${amount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
 export default function FeeCollection() {
-  const [students, setStudents] = usePersistentState('schoolerp:pages_admin_feecollection_tsx:students', []);
-  const [payments, setPayments] = usePersistentState('schoolerp:pages_admin_feecollection_tsx:payments', []);
+  const [students, setStudents] =
+  useState<StudentFee[]>(initialStudents);
+
+const [payments, setPayments] =
+  useState<Payment[]>(initialPayments);
   const [search, setSearch] = useState("");
   const [classFilter, setClassFilter] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
@@ -205,12 +208,12 @@ export default function FeeCollection() {
 
       <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row">
-          <SearchBar
+          <div className="flex-1"><SearchBar
             value={search}
             onChange={(value) => { setSearch(value); setCurrentPage(1); }}
             placeholder="Search student name or ID..."
-            className="flex-1"
-          />
+           
+          /></div>
           <div className="w-full sm:w-48">
             <FilterSelect
               value={classFilter}

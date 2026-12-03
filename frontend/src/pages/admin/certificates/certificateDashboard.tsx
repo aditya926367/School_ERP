@@ -92,7 +92,7 @@ function CertificateCard({ item }: { item: CardItem }) {
       {/* Title + arrow on the right */}
       <div className="mt-3 flex items-center justify-between">
         <span className="text-[15px] font-bold text-[#2a2a63]">{item.title}</span>
-        <FaChevronRight className="text-[14px] text-[#2a2a63]" />
+        <span className="inline-flex text-[14px] text-[#2a2a63]"><FaChevronRight /></span>
       </div>
 
       {/* Description */}
