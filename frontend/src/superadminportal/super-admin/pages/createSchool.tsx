@@ -1,1778 +1,618 @@
 import { useState } from "react";
-import type { FormEvent } from "react";
-import { Link } from "react-router-dom";
-
+import type { FormEvent, ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
-  ArrowRight,
-  School,
   Building2,
+  School,
   MapPin,
-  Phone,
-  Image,
-  Info,
-  CheckCircle2,
-  AlertCircle,
+  CalendarDays,
+  UserRound,
+  Settings,
   Save,
-  RotateCcw,
-  ClipboardList,
 } from "lucide-react";
-
-// =====================================================
-// TYPES
-// =====================================================
-
-interface Organization {
-  id: string;
-  name: string;
-  status: "Active" | "Inactive";
-}
-
-interface SchoolForm {
-  organizationId: string;
-  name: string;
-  code: string;
-  board: string;
-  affiliationNumber: string;
-  schoolType: string;
-  contactPerson: string;
-  email: string;
-  phone: string;
-  website: string;
-  address: string;
-  city: string;
-  state: string;
-  pincode: string;
-}
-
-// =====================================================
-// CONFIGURATION
-// =====================================================
-
-const DEFAULT_SCHOOL_LOGO =
-  `${import.meta.env.BASE_URL}default-school-logo.svg`;
-
-const boards = [
-  "CBSE",
-  "CISCE (ICSE / ISC)",
-  "State Board",
-  "International Baccalaureate (IB)",
-  "Cambridge International",
-  "Other",
-];
-
-const schoolTypes = [
-  "Pre-Primary School",
-  "Primary School",
-  "Middle School",
-  "Secondary School",
-  "Senior Secondary School",
-  "Other",
-];
-
-const states = [
-  "Andhra Pradesh",
-  "Arunachal Pradesh",
-  "Assam",
-  "Bihar",
-  "Chhattisgarh",
-  "Goa",
-  "Gujarat",
-  "Haryana",
-  "Himachal Pradesh",
-  "Jharkhand",
-  "Karnataka",
-  "Kerala",
-  "Madhya Pradesh",
-  "Maharashtra",
-  "Manipur",
-  "Meghalaya",
-  "Mizoram",
-  "Nagaland",
-  "Odisha",
-  "Punjab",
-  "Rajasthan",
-  "Sikkim",
-  "Tamil Nadu",
-  "Telangana",
-  "Tripura",
-  "Uttar Pradesh",
-  "Uttarakhand",
-  "West Bengal",
-  "Andaman and Nicobar Islands",
-  "Chandigarh",
-  "Dadra and Nagar Haveli and Daman and Diu",
-  "Delhi",
-  "Jammu and Kashmir",
-  "Ladakh",
-  "Lakshadweep",
-  "Puducherry",
-];
-
-// =====================================================
-// EMPTY FORM
-// =====================================================
-
-const initialForm: SchoolForm = {
-  organizationId: "",
-  name: "",
-  code: "",
-  board: "",
-  affiliationNumber: "",
-  schoolType: "",
-  contactPerson: "",
-  email: "",
-  phone: "",
-  website: "",
-  address: "",
-  city: "",
-  state: "",
-  pincode: "",
-};
-
-// =====================================================
-// STYLES
-// =====================================================
-
-const cardClass =
-  "rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6";
-
-const inputClass =
-  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-[#27348b] focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100";
-
-const labelClass =
-  "mb-1.5 block text-sm font-medium text-slate-700";
-
-const errorClass =
-  "mt-1.5 text-xs text-red-600";
-
+import type { LucideIcon } from "lucide-react";
+import PageHeader from "../../../components/common/PageHeader";
+import { demoOrganizations } from "../data/organizations.data";
+import {
+  SCHOOL_BOARD_OPTIONS,
+  SCHOOL_TYPE_OPTIONS,
+  SCHOOL_STATUS_OPTIONS,
+} from "../constants/schoolOptions";
+import {
+  emptyCreateSchoolForm,
+} from "../types/schoolForm.types";
+import type {
+  CreateSchoolForm,
+} from "../types/schoolForm.types";
+import type {
+  SchoolRecord,
+} from "../types/school.types";
+import {
+  createPreviewSchool,
+  getPreviewSchools,
+} from "../utils/schoolPreviewStore";
+const BASE = "/super-admin";
 const primaryButton =
-  "inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1e296f] disabled:cursor-not-allowed disabled:opacity-50";
-
+  "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#202b75]";
 const secondaryButton =
-  "inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50";
-
-// =====================================================
-// MAIN COMPONENT
-// =====================================================
-
+  "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50";
+const inputClass =
+  "mt-1.5 min-h-10 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
+interface FormSectionProps {
+  title: string;
+  description?: string;
+  icon: LucideIcon;
+  children: ReactNode;
+}
+function FormSection({
+  title,
+  description,
+  icon: Icon,
+  children,
+}: FormSectionProps) {
+  return (
+    <section className="rounded-xl border
+      border-gray-200 bg-white shadow-sm">
+      <div className="flex items-center gap-3
+        border-b border-gray-200 px-5 py-4">
+        <div className="flex h-10 w-10 shrink-0
+          items-center justify-center rounded-lg
+          bg-blue-50">
+          <Icon size={21} className="text-blue-600" />
+        </div>
+        <div>
+          <h2 className="text-base font-semibold
+            text-gray-900">
+            {title}
+          </h2>
+          {description && (
+            <p className="mt-1 text-xs text-gray-500">
+              {description}
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="p-5 sm:p-6">
+        {children}
+      </div>
+    </section>
+  );
+}
+interface FieldProps {
+  label: string;
+  required?: boolean;
+  children: ReactNode;
+}
+function Field({
+  label,
+  required = false,
+  children,
+}: FieldProps) {
+  return (
+    <label className="block min-w-0 text-sm
+      font-medium text-gray-700">
+      {label}
+      {required && (
+        <span className="text-red-600"> *</span>
+      )}
+      {children}
+    </label>
+  );
+}
+function suggestSchoolCode() {
+  const next = Math.max(
+    0,
+    ...getPreviewSchools().map(item =>
+      /^SCH\d+$/i.test(item.code)
+        ? Number(item.code.slice(3))
+        : 0
+    )
+  ) + 1;
+  return `SCH${String(next).padStart(3, "0")}`;
+}
 export default function CreateSchool() {
-
-  // ===================================================
-  // DATA STATES
-  // ===================================================
-
-  // Future backend response will populate organizations.
-  // null means organization records are unavailable.
-
-  const [organizations] =
-    useState<Organization[] | null>(null);
-
-  const availableOrganizations =
-    (organizations ?? []).filter(
-      (organization) =>
-        organization.status === "Active"
-    );
-
-  // ===================================================
-  // FORM STATES
-  // ===================================================
-
-  const [form, setForm] =
-    useState<SchoolForm>(initialForm);
-
-  const [errors, setErrors] = useState<
-    Partial<Record<keyof SchoolForm, string>>
-  >({});
-
-  const [validationMessage, setValidationMessage] =
-    useState("");
-
-  const [validationPassed, setValidationPassed] =
-    useState(false);
-
-  const [showResetConfirmation, setShowResetConfirmation] =
-    useState(false);
-
-  // ===================================================
-  // UPDATE FORM FIELD
-  // ===================================================
-
-  function updateField<K extends keyof SchoolForm>(
-    field: K,
-    value: SchoolForm[K]
+  const navigate = useNavigate();
+  const [form, setForm] = useState<CreateSchoolForm>(
+    () => ({
+      ...emptyCreateSchoolForm,
+      schoolCode: suggestSchoolCode(),
+    })
+  );
+  const [error, setError] = useState("");
+  const activeOrganizations = demoOrganizations.filter(
+    item => item.status === "Active"
+  );
+  function updateField<K extends keyof CreateSchoolForm>(
+    key: K,
+    value: CreateSchoolForm[K]
   ) {
-
-    setForm((previous) => ({
+    setForm(previous => ({
       ...previous,
-      [field]: value,
+      [key]: value,
     }));
-
-    setErrors((previous) => ({
-      ...previous,
-      [field]: undefined,
-    }));
-
-    setValidationMessage("");
-
-    setValidationPassed(false);
+    setError("");
   }
-
-  // ===================================================
-  // FORM VALIDATION
-  // ===================================================
-
-  function validateForm() {
-
-    const newErrors: Partial<
-      Record<keyof SchoolForm, string>
-    > = {};
-
-    // Organization
-
-    if (!form.organizationId) {
-
-      newErrors.organizationId =
-        organizations === null
-          ? "Organization data is unavailable."
-          : "Select an organization.";
-
-    }
-
-    // School information
-
-    if (!form.name.trim()) {
-
-      newErrors.name =
-        "School name is required.";
-
-    }
-
-    if (!form.code.trim()) {
-
-      newErrors.code =
-        "School code is required.";
-
-    } else if (
-      !/^[A-Z0-9_-]{3,30}$/.test(form.code.trim())
-    ) {
-
-      newErrors.code =
-        "Use 3–30 letters, numbers, hyphens or underscores.";
-
-    }
-
-    if (!form.board) {
-
-      newErrors.board =
-        "Select an education board.";
-
-    }
-
-    if (!form.schoolType) {
-
-      newErrors.schoolType =
-        "Select a school type.";
-
-    }
-
-    // Contact information
-
-    if (!form.contactPerson.trim()) {
-
-      newErrors.contactPerson =
-        "Contact person is required.";
-
-    }
-
-    if (
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
-        form.email.trim()
-      )
-    ) {
-
-      newErrors.email =
-        "Enter a valid email address.";
-
-    }
-
-    if (!/^[6-9]\d{9}$/.test(form.phone.trim())) {
-
-      newErrors.phone =
-        "Enter a valid 10-digit Indian mobile number.";
-
-    }
-
-    // Optional website validation
-
-    if (form.website.trim()) {
-
-      try {
-
-        const website = new URL(form.website.trim());
-
-        if (
-          website.protocol !== "https:" &&
-          website.protocol !== "http:"
-        ) {
-          throw new Error("Invalid website");
-        }
-
-      } catch {
-
-        newErrors.website =
-          "Enter a valid website URL including https://.";
-
-      }
-
-    }
-
-    // Address information
-
-    if (!form.address.trim()) {
-
-      newErrors.address =
-        "School address is required.";
-
-    }
-
-    if (!form.city.trim()) {
-
-      newErrors.city =
-        "City is required.";
-
-    }
-
-    if (!form.state) {
-
-      newErrors.state =
-        "Select a state or union territory.";
-
-    }
-
-    if (!/^[1-9]\d{5}$/.test(form.pincode.trim())) {
-
-      newErrors.pincode =
-        "Enter a valid 6-digit PIN code.";
-
-    }
-
-    setErrors(newErrors);
-
-    return Object.keys(newErrors).length === 0;
+  function renderInput(
+    key: keyof CreateSchoolForm,
+    label: string,
+    placeholder: string,
+    required = true,
+    type = "text",
+    maxLength = 180
+  ) {
+    return (
+      <Field label={label} required={required}>
+        <input
+          type={type}
+          required={required}
+          value={form[key]}
+          placeholder={placeholder}
+          maxLength={maxLength}
+          className={inputClass}
+          onChange={event => {
+            const value = key === "schoolCode"
+              ? event.target.value.toUpperCase()
+              : event.target.value;
+            updateField(key, value);
+          }}
+        />
+      </Field>
+    );
   }
-
-  // ===================================================
-  // SUBMIT HANDLER
-  // ===================================================
-
+  // ========================================
+  // FORM VALIDATION AND PREVIEW CREATION
+  // ========================================
   function handleSubmit(
     event: FormEvent<HTMLFormElement>
   ) {
-
     event.preventDefault();
-
-    const isValid = validateForm();
-
-    setValidationPassed(isValid);
-
-    if (!isValid) {
-
-      setValidationMessage(
-        "Please review and correct the highlighted fields."
-      );
-
+    const cleaned = Object.fromEntries(
+      Object.entries(form).map(([key, value]) => [
+        key,
+        value.trim(),
+      ])
+    ) as unknown as CreateSchoolForm;
+    const requiredFields = Object.entries(cleaned)
+      .filter(([key]) => key !== "website");
+    if (requiredFields.some(([, value]) => !value)) {
+      setError("Please complete all required fields.");
       return;
-
     }
-
-    // Future backend integration:
-    // Send the validated school form to the server.
-    // School ID and database records will be created
-    // by the backend.
-
-    setValidationMessage(
-      "Form validation passed. School registration requires backend integration."
+    if (
+      !activeOrganizations.some(
+        item => item.id === cleaned.organizationId
+      )
+    ) {
+      setError("Select an active organization.");
+      return;
+    }
+    if (!/^[A-Z0-9-]{3,20}$/.test(cleaned.schoolCode)) {
+      setError(
+        "School code must contain 3-20 letters, numbers or hyphens."
+      );
+      return;
+    }
+    const duplicate = getPreviewSchools().some(
+      item =>
+        item.code.toLowerCase() ===
+        cleaned.schoolCode.toLowerCase()
     );
+    if (duplicate) {
+      setError("This school code already exists.");
+      return;
+    }
+    if (
+      !/^[6-9]\d{9}$/.test(cleaned.phone) ||
+      !/^[6-9]\d{9}$/.test(cleaned.adminPhone)
+    ) {
+      setError("Enter valid 10-digit mobile numbers.");
+      return;
+    }
+    if (!/^[1-9]\d{5}$/.test(cleaned.pinCode)) {
+      setError("Enter a valid 6-digit PIN code.");
+      return;
+    }
+    if (!/^\d{4}-\d{4}$/.test(cleaned.academicYear)) {
+      setError("Academic year must use YYYY-YYYY format.");
+      return;
+    }
+    const [startYear, endYear] =
+      cleaned.academicYear.split("-").map(Number);
+    if (
+      endYear !== startYear + 1 ||
+      Number(cleaned.startDate.slice(0, 4)) !== startYear ||
+      Number(cleaned.endDate.slice(0, 4)) !== endYear
+    ) {
+      setError(
+        "Academic dates must match the selected academic year."
+      );
+      return;
+    }
+    if (cleaned.endDate <= cleaned.startDate) {
+      setError(
+        "Academic end date must be after the start date."
+      );
+      return;
+    }
+    if (
+      !/^[a-zA-Z0-9._-]{4,40}$/.test(
+        cleaned.adminUsername
+      )
+    ) {
+      setError(
+        "Admin username must contain 4-40 letters, numbers, dots, underscores or hyphens."
+      );
+      return;
+    }
+    const record: SchoolRecord = {
+      id: crypto.randomUUID(),
+      code: cleaned.schoolCode,
+      name: cleaned.schoolName,
+      organizationId: cleaned.organizationId,
+      board: cleaned.board,
+      city: cleaned.city,
+      state: cleaned.state,
+      address: cleaned.address,
+      email: cleaned.email,
+      phone: cleaned.phone,
+      studentCount: 0,
+      status: cleaned.status,
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    try {
+      createPreviewSchool(record, {
+        schoolType: cleaned.schoolType,
+        website: cleaned.website,
+        pinCode: cleaned.pinCode,
+        academicYear: cleaned.academicYear,
+        startDate: cleaned.startDate,
+        endDate: cleaned.endDate,
+      });
+      navigate(`${BASE}/schools`, {
+        state: {
+          previewMessage:
+            "School created successfully in preview. No admin account has been created.",
+        },
+      });
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to save school preview."
+      );
+    }
   }
-
-  // ===================================================
-  // RESET FORM
-  // ===================================================
-
-  function resetForm() {
-
-    setForm({ ...initialForm });
-
-    setErrors({});
-
-    setValidationPassed(false);
-
-    setValidationMessage("");
-
-    setShowResetConfirmation(false);
-  }
-
-  // ===================================================
-  // FORM PROGRESS
-  // ===================================================
-
-  const requiredFields: (keyof SchoolForm)[] = [
-    "organizationId",
-    "name",
-    "code",
-    "board",
-    "schoolType",
-    "contactPerson",
-    "email",
-    "phone",
-    "address",
-    "city",
-    "state",
-    "pincode",
-  ];
-
-  const completedFields = requiredFields.filter(
-    (field) => form[field].trim() !== ""
-  ).length;
-
-  const completionPercentage = Math.round(
-    (completedFields / requiredFields.length) * 100
-  );
-
-  // ===================================================
-  // SELECTED ORGANIZATION
-  // ===================================================
-
-  const selectedOrganization =
-    availableOrganizations.find(
-      (organization) =>
-        organization.id === form.organizationId
-    );
-
-  // ===================================================
-  // PAGE UI
-  // ===================================================
-
   return (
-
     <div className="space-y-6">
-
-      {/* ================= BREADCRUMB ================= */}
-
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-
-        <Link
-          to="/super-admin/schools"
-          className="font-medium text-[#27348b] hover:underline"
-        >
-          Schools
-        </Link>
-
-        <ArrowRight
-          size={15}
-          className="text-slate-400"
-        />
-
-        <span className="text-slate-500">
-          Create School
-        </span>
-
-      </div>
-
-      {/* ================= PAGE HEADER ================= */}
-
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-
-        <div>
-
-          <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
-
-            Create School
-
-          </h1>
-
-          <p className="mt-1 text-sm text-slate-500 sm:text-base">
-
-            Register a new client school on the ERP platform.
-
-          </p>
-
-        </div>
-
-        <Link
-          to="/super-admin/schools"
-          className={secondaryButton}
-        >
-
-          <ArrowLeft size={18} />
-
-          Back to Schools
-
-        </Link>
-
-      </div>
-
-      {/* ================= FORM LAYOUT ================= */}
-
+      {/* Page Heading */}
+      <PageHeader
+        title="Create School"
+        description="Register a new school on the ERP platform."
+        actions={
+          <button
+            type="button"
+            onClick={() => navigate(`${BASE}/schools`)}
+            className={secondaryButton}
+          >
+            <ArrowLeft size={17} />
+            Back to Schools
+          </button>
+        }
+      />
+      <p className="text-xs text-gray-500">
+        Frontend preview only. Use fictional information.
+        No database record or login account will be created.
+      </p>
       <form
         onSubmit={handleSubmit}
-        noValidate
         className="space-y-6"
       >
-
-        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
-
-          {/* ================= LEFT SIDE ================= */}
-
-          <div className="space-y-6 xl:col-span-2">
-
-            {/* ================= ORGANIZATION ================= */}
-
-            <section className={cardClass}>
-
-              <div className="mb-5 flex items-center gap-3">
-
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#27348b]">
-
-                  <Building2 size={23} />
-
-                </div>
-
-                <div>
-
-                  <h2 className="text-lg font-bold text-slate-900">
-
-                    Organization
-
-                  </h2>
-
-                  <p className="text-sm text-slate-500">
-
-                    Assign the school to its owner or education group.
-
-                  </p>
-
-                </div>
-
-              </div>
-
-              <label
-                htmlFor="organization"
-                className={labelClass}
-              >
-
-                Select Organization *
-
-              </label>
-
+        {/* Organization Details */}
+        <FormSection
+          title="Organization Details"
+          description="Select the owner organization for this school."
+          icon={Building2}
+        >
+          <div className="max-w-xl">
+            <Field label="Organization" required>
               <select
-                id="organization"
-                value={form.organizationId}
-                disabled={organizations === null}
                 required
+                value={form.organizationId}
                 className={inputClass}
-                onChange={(event) =>
+                onChange={event =>
                   updateField(
                     "organizationId",
                     event.target.value
                   )
                 }
               >
-
-                <option value="">
-
-                  {organizations === null
-                    ? "Organization data unavailable"
-                    : "Select an organization"}
-
+                <option value="" disabled>
+                  Select Organization
                 </option>
-
-                {availableOrganizations.map(
-                  (organization) => (
-
-                    <option
-                      key={organization.id}
-                      value={organization.id}
-                    >
-
-                      {organization.name}
-
-                    </option>
-
-                  )
-                )}
-
+                {activeOrganizations.map(item => (
+                  <option
+                    key={item.id}
+                    value={item.id}
+                  >
+                    {item.name}
+                  </option>
+                ))}
               </select>
-
-              {errors.organizationId && (
-
-                <p className={errorClass}>
-
-                  {errors.organizationId}
-
-                </p>
-
-              )}
-
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-100 bg-blue-50 p-3">
-
-                <div className="flex items-center gap-2">
-
-                  <Info
-                    size={17}
-                    className="shrink-0 text-blue-600"
-                  />
-
-                  <p className="text-xs text-blue-800">
-
-                    An organization must exist before
-                    a school can be registered.
-
-                  </p>
-
-                </div>
-
-                <Link
-                  to="/super-admin/organizations"
-                  className="text-xs font-semibold text-[#27348b] hover:underline"
-                >
-
-                  Manage Organizations
-
-                </Link>
-
-              </div>
-
-            </section>
-
-            {/* ================= SCHOOL INFORMATION ================= */}
-
-            <section className={cardClass}>
-
-              <div className="mb-6 flex items-center gap-3">
-
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
-
-                  <School size={23} />
-
-                </div>
-
-                <div>
-
-                  <h2 className="text-lg font-bold text-slate-900">
-
-                    School Information
-
-                  </h2>
-
-                  <p className="text-sm text-slate-500">
-
-                    Enter the official details of the school.
-
-                  </p>
-
-                </div>
-
-              </div>
-
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-
-                {/* SCHOOL NAME */}
-
-                <div className="sm:col-span-2">
-
-                  <label
-                    htmlFor="school-name"
-                    className={labelClass}
-                  >
-
-                    School Name *
-
-                  </label>
-
-                  <input
-                    id="school-name"
-                    type="text"
-                    value={form.name}
-                    required
-                    placeholder="Enter official school name"
-                    className={inputClass}
-                    onChange={(event) =>
-                      updateField(
-                        "name",
-                        event.target.value
-                      )
-                    }
-                  />
-
-                  {errors.name && (
-
-                    <p className={errorClass}>
-
-                      {errors.name}
-
-                    </p>
-
-                  )}
-
-                </div>
-
-                {/* SCHOOL CODE */}
-
-                <div>
-
-                  <label
-                    htmlFor="school-code"
-                    className={labelClass}
-                  >
-
-                    School Code *
-
-                  </label>
-
-                  <input
-                    id="school-code"
-                    type="text"
-                    value={form.code}
-                    maxLength={30}
-                    required
-                    placeholder="Enter unique school code"
-                    className={inputClass}
-                    onChange={(event) =>
-                      updateField(
-                        "code",
-                        event.target.value.toUpperCase()
-                      )
-                    }
-                  />
-
-                  {errors.code ? (
-
-                    <p className={errorClass}>
-
-                      {errors.code}
-
-                    </p>
-
-                  ) : (
-
-                    <p className="mt-1.5 text-xs text-slate-500">
-
-                      Unique identification code for the school.
-
-                    </p>
-
-                  )}
-
-                </div>
-
-                {/* EDUCATION BOARD */}
-
-                <div>
-
-                  <label
-                    htmlFor="school-board"
-                    className={labelClass}
-                  >
-
-                    Education Board *
-
-                  </label>
-
-                  <select
-                    id="school-board"
-                    value={form.board}
-                    required
-                    className={inputClass}
-                    onChange={(event) =>
-                      updateField(
-                        "board",
-                        event.target.value
-                      )
-                    }
-                  >
-
-                    <option value="">
-
-                      Select board
-
-                    </option>
-
-                    {boards.map((board) => (
-
-                      <option
-                        key={board}
-                        value={board}
-                      >
-
-                        {board}
-
-                      </option>
-
-                    ))}
-
-                  </select>
-
-                  {errors.board && (
-
-                    <p className={errorClass}>
-
-                      {errors.board}
-
-                    </p>
-
-                  )}
-
-                </div>
-
-                {/* AFFILIATION NUMBER */}
-
-                <div>
-
-                  <label
-                    htmlFor="affiliation-number"
-                    className={labelClass}
-                  >
-
-                    Affiliation Number
-
-                  </label>
-
-                  <input
-                    id="affiliation-number"
-                    type="text"
-                    value={form.affiliationNumber}
-                    placeholder="Enter affiliation number"
-                    className={inputClass}
-                    onChange={(event) =>
-                      updateField(
-                        "affiliationNumber",
-                        event.target.value
-                      )
-                    }
-                  />
-
-                </div>
-
-                {/* SCHOOL TYPE */}
-
-                <div>
-
-                  <label
-                    htmlFor="school-type"
-                    className={labelClass}
-                  >
-
-                    School Type *
-
-                  </label>
-
-                  <select
-                    id="school-type"
-                    value={form.schoolType}
-                    required
-                    className={inputClass}
-                    onChange={(event) =>
-                      updateField(
-                        "schoolType",
-                        event.target.value
-                      )
-                    }
-                  >
-
-                    <option value="">
-
-                      Select school type
-
-                    </option>
-
-                    {schoolTypes.map((type) => (
-
-                      <option
-                        key={type}
-                        value={type}
-                      >
-
-                        {type}
-
-                      </option>
-
-                    ))}
-
-                  </select>
-
-                  {errors.schoolType && (
-
-                    <p className={errorClass}>
-
-                      {errors.schoolType}
-
-                    </p>
-
-                  )}
-
-                </div>
-
-              </div>
-
-            </section>
-
-            {/* ================= CONTACT INFORMATION ================= */}
-
-            <section className={cardClass}>
-
-              <div className="mb-6 flex items-center gap-3">
-
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-
-                  <Phone size={22} />
-
-                </div>
-
-                <div>
-
-                  <h2 className="text-lg font-bold text-slate-900">
-
-                    Contact Information
-
-                  </h2>
-
-                  <p className="text-sm text-slate-500">
-
-                    Official school contact details.
-
-                  </p>
-
-                </div>
-
-              </div>
-
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-
-                {/* CONTACT PERSON */}
-
-                <div>
-
-                  <label
-                    htmlFor="contact-person"
-                    className={labelClass}
-                  >
-
-                    Contact Person *
-
-                  </label>
-
-                  <input
-                    id="contact-person"
-                    type="text"
-                    value={form.contactPerson}
-                    required
-                    placeholder="Enter contact person name"
-                    className={inputClass}
-                    onChange={(event) =>
-                      updateField(
-                        "contactPerson",
-                        event.target.value
-                      )
-                    }
-                  />
-
-                  {errors.contactPerson && (
-
-                    <p className={errorClass}>
-
-                      {errors.contactPerson}
-
-                    </p>
-
-                  )}
-
-                </div>
-
-                {/* EMAIL */}
-
-                <div>
-
-                  <label
-                    htmlFor="school-email"
-                    className={labelClass}
-                  >
-
-                    School Email *
-
-                  </label>
-
-                  <input
-                    id="school-email"
-                    type="email"
-                    value={form.email}
-                    required
-                    placeholder="Enter official email"
-                    className={inputClass}
-                    onChange={(event) =>
-                      updateField(
-                        "email",
-                        event.target.value
-                      )
-                    }
-                  />
-
-                  {errors.email && (
-
-                    <p className={errorClass}>
-
-                      {errors.email}
-
-                    </p>
-
-                  )}
-
-                </div>
-
-                {/* PHONE */}
-
-                <div>
-
-                  <label
-                    htmlFor="school-phone"
-                    className={labelClass}
-                  >
-
-                    Contact Number *
-
-                  </label>
-
-                  <div className="flex">
-
-                    <span className="flex items-center rounded-l-lg border border-r-0 border-gray-300 bg-slate-50 px-3 text-sm text-slate-600">
-
-                      +91
-
-                    </span>
-
-                    <input
-                      id="school-phone"
-                      type="tel"
-                      inputMode="numeric"
-                      maxLength={10}
-                      value={form.phone}
-                      required
-                      placeholder="Enter mobile number"
-                      className="min-w-0 flex-1 rounded-r-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-[#27348b]"
-                      onChange={(event) =>
-                        updateField(
-                          "phone",
-                          event.target.value.replace(
-                            /\D/g,
-                            ""
-                          )
-                        )
-                      }
-                    />
-
-                  </div>
-
-                  {errors.phone && (
-
-                    <p className={errorClass}>
-
-                      {errors.phone}
-
-                    </p>
-
-                  )}
-
-                </div>
-
-                {/* WEBSITE */}
-
-                <div>
-
-                  <label
-                    htmlFor="school-website"
-                    className={labelClass}
-                  >
-
-                    School Website
-
-                  </label>
-
-                  <input
-                    id="school-website"
-                    type="url"
-                    value={form.website}
-                    placeholder="https://"
-                    className={inputClass}
-                    onChange={(event) =>
-                      updateField(
-                        "website",
-                        event.target.value
-                      )
-                    }
-                  />
-
-                  {errors.website && (
-
-                    <p className={errorClass}>
-
-                      {errors.website}
-
-                    </p>
-
-                  )}
-
-                </div>
-
-              </div>
-
-            </section>
-
-            {/* ================= ADDRESS INFORMATION ================= */}
-
-            <section className={cardClass}>
-
-              <div className="mb-6 flex items-center gap-3">
-
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
-
-                  <MapPin size={23} />
-
-                </div>
-
-                <div>
-
-                  <h2 className="text-lg font-bold text-slate-900">
-
-                    Address Information
-
-                  </h2>
-
-                  <p className="text-sm text-slate-500">
-
-                    Enter the registered school address.
-
-                  </p>
-
-                </div>
-
-              </div>
-
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-
-                {/* ADDRESS */}
-
-                <div className="sm:col-span-2">
-
-                  <label
-                    htmlFor="school-address"
-                    className={labelClass}
-                  >
-
-                    Complete Address *
-
-                  </label>
-
-                  <textarea
-                    id="school-address"
-                    rows={3}
-                    value={form.address}
-                    required
-                    placeholder="Enter complete school address"
-                    className={inputClass}
-                    onChange={(event) =>
-                      updateField(
-                        "address",
-                        event.target.value
-                      )
-                    }
-                  />
-
-                  {errors.address && (
-
-                    <p className={errorClass}>
-
-                      {errors.address}
-
-                    </p>
-
-                  )}
-
-                </div>
-
-                {/* CITY */}
-
-                <div>
-
-                  <label
-                    htmlFor="school-city"
-                    className={labelClass}
-                  >
-
-                    City *
-
-                  </label>
-
-                  <input
-                    id="school-city"
-                    type="text"
-                    value={form.city}
-                    required
-                    placeholder="Enter city"
-                    className={inputClass}
-                    onChange={(event) =>
-                      updateField(
-                        "city",
-                        event.target.value
-                      )
-                    }
-                  />
-
-                  {errors.city && (
-
-                    <p className={errorClass}>
-
-                      {errors.city}
-
-                    </p>
-
-                  )}
-
-                </div>
-
-                {/* STATE */}
-
-                <div>
-
-                  <label
-                    htmlFor="school-state"
-                    className={labelClass}
-                  >
-
-                    State / Union Territory *
-
-                  </label>
-
-                  <select
-                    id="school-state"
-                    value={form.state}
-                    required
-                    className={inputClass}
-                    onChange={(event) =>
-                      updateField(
-                        "state",
-                        event.target.value
-                      )
-                    }
-                  >
-
-                    <option value="">
-
-                      Select state
-
-                    </option>
-
-                    {states.map((state) => (
-
-                      <option
-                        key={state}
-                        value={state}
-                      >
-
-                        {state}
-
-                      </option>
-
-                    ))}
-
-                  </select>
-
-                  {errors.state && (
-
-                    <p className={errorClass}>
-
-                      {errors.state}
-
-                    </p>
-
-                  )}
-
-                </div>
-
-                {/* PIN CODE */}
-
-                <div>
-
-                  <label
-                    htmlFor="school-pincode"
-                    className={labelClass}
-                  >
-
-                    PIN Code *
-
-                  </label>
-
-                  <input
-                    id="school-pincode"
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={form.pincode}
-                    required
-                    placeholder="Enter 6-digit PIN code"
-                    className={inputClass}
-                    onChange={(event) =>
-                      updateField(
-                        "pincode",
-                        event.target.value.replace(
-                          /\D/g,
-                          ""
-                        )
-                      )
-                    }
-                  />
-
-                  {errors.pincode && (
-
-                    <p className={errorClass}>
-
-                      {errors.pincode}
-
-                    </p>
-
-                  )}
-
-                </div>
-
-              </div>
-
-            </section>
-
+            </Field>
+            <p className="mt-2 text-xs text-gray-500">
+              Only active demonstration organizations are available.
+            </p>
           </div>
-
-          {/* ================= RIGHT SIDE ================= */}
-
-          <aside className="space-y-6">
-
-            {/* ================= SCHOOL BRANDING ================= */}
-
-            <section className={cardClass}>
-
-              <div className="flex items-center gap-2">
-
-                <Image
-                  size={20}
-                  className="text-[#27348b]"
-                />
-
-                <h2 className="font-bold text-slate-900">
-
-                  School Branding
-
-                </h2>
-
-              </div>
-
-              <div className="mt-6 flex flex-col items-center text-center">
-
-                <div className="rounded-2xl border border-gray-200 bg-slate-50 p-3">
-
-                  <img
-                    src={DEFAULT_SCHOOL_LOGO}
-                    alt="Default school logo"
-                    className="h-24 w-24 rounded-xl object-contain"
-                  />
-
-                </div>
-
-                <h3 className="mt-4 break-words font-semibold text-slate-900">
-
-                  {form.name.trim() ||
-                    "School Name"}
-
-                </h3>
-
-                <p className="mt-1 text-sm text-slate-500">
-
-                  {[form.city, form.state]
-                    .filter(Boolean)
-                    .join(", ") ||
-                    "School Location"}
-
-                </p>
-
-                <span className="mt-3 rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
-
-                  Default School Logo
-
-                </span>
-
-              </div>
-
-              <div className="mt-5 rounded-lg bg-slate-50 p-4">
-
-                <div className="flex items-start gap-2">
-
-                  <Info
-                    size={17}
-                    className="mt-0.5 shrink-0 text-[#27348b]"
-                  />
-
-                  <p className="text-xs leading-relaxed text-slate-600">
-
-                    The default logo will be displayed
-                    automatically. The School Admin can
-                    upload or replace it from the School
-                    Profile settings.
-
-                  </p>
-
-                </div>
-
-              </div>
-
-            </section>
-
-            {/* ================= REGISTRATION PROGRESS ================= */}
-
-            <section className={cardClass}>
-
-              <div className="flex items-center justify-between gap-3">
-
-                <h2 className="font-bold text-slate-900">
-
-                  Form Completion
-
-                </h2>
-
-                <span className="text-lg font-bold text-[#27348b]">
-
-                  {completionPercentage}%
-
-                </span>
-
-              </div>
-
-              <div
-                role="progressbar"
-                aria-label="Required fields completed"
-                aria-valuenow={completionPercentage}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100"
-              >
-
-                <div
-                  className="h-full rounded-full bg-[#27348b] transition-all duration-300"
-                  style={{
-                    width: `${completionPercentage}%`,
-                  }}
-                />
-
-              </div>
-
-              <p className="mt-3 text-xs text-slate-500">
-
-                {completedFields} of{" "}
-
-                {requiredFields.length} required fields filled.
-
-              </p>
-
-              <p className="mt-1 text-xs text-slate-400">
-
-                Fields marked with * are mandatory.
-
-              </p>
-
-            </section>
-
-            {/* ================= SCHOOL SUMMARY ================= */}
-
-            <section className={cardClass}>
-
-              <div className="flex items-center gap-2">
-
-                <ClipboardList
-                  size={20}
-                  className="text-[#27348b]"
-                />
-
-                <h2 className="font-bold text-slate-900">
-
-                  Registration Summary
-
-                </h2>
-
-              </div>
-
-              <div className="mt-5 space-y-4">
-
-                {[
-                  {
-                    label: "Organization",
-                    value:
-                      selectedOrganization?.name,
-                  },
-                  {
-                    label: "School Name",
-                    value: form.name,
-                  },
-                  {
-                    label: "School Code",
-                    value: form.code,
-                  },
-                  {
-                    label: "Education Board",
-                    value: form.board,
-                  },
-                  {
-                    label: "School Type",
-                    value: form.schoolType,
-                  },
-                  {
-                    label: "Location",
-                    value: [
-                      form.city,
-                      form.state,
-                    ]
-                      .filter(Boolean)
-                      .join(", "),
-                  },
-                ].map((item) => (
-
-                  <div
-                    key={item.label}
-                    className="border-b border-gray-100 pb-3 last:border-b-0 last:pb-0"
-                  >
-
-                    <p className="text-xs text-slate-500">
-
-                      {item.label}
-
-                    </p>
-
-                    <p className="mt-1 break-words text-sm font-semibold text-slate-800">
-
-                      {item.value || "—"}
-
-                    </p>
-
-                  </div>
-
-                ))}
-
-              </div>
-
-            </section>
-
-            {/* ================= NEXT STEPS ================= */}
-
-            <section className={cardClass}>
-
-              <h2 className="font-bold text-slate-900">
-
-                After School Registration
-
-              </h2>
-
-              <div className="mt-4 space-y-4">
-
-                {[
-                  "Create the School Admin account",
-                  "Assign an ERP subscription plan",
-                  "Configure subscription and billing",
-                  "Provide school login credentials",
-                  "School Admin completes school branding",
-                ].map((step) => (
-
-                  <div
-                    key={step}
-                    className="flex items-start gap-3"
-                  >
-
-                    <CheckCircle2
-                      size={17}
-                      className="mt-0.5 shrink-0 text-slate-400"
-                    />
-
-                    <p className="text-sm text-slate-600">
-
-                      {step}
-
-                    </p>
-
-                  </div>
-
-                ))}
-
-              </div>
-
-            </section>
-
-          </aside>
-
-        </div>
-
-        {/* ================= VALIDATION MESSAGE ================= */}
-
-        {validationMessage && (
-
-          <div
-            role="status"
-            className={`flex items-start gap-3 rounded-lg border p-4 text-sm ${
-              validationPassed
-                ? "border-blue-200 bg-blue-50 text-blue-800"
-                : "border-red-200 bg-red-50 text-red-700"
-            }`}
-          >
-
-            {validationPassed ? (
-
-              <Info
-                size={20}
-                className="shrink-0"
-              />
-
-            ) : (
-
-              <AlertCircle
-                size={20}
-                className="shrink-0"
-              />
-
+        </FormSection>
+        {/* School Information */}
+        <FormSection
+          title="School Information"
+          description="Basic identification and contact information."
+          icon={School}
+        >
+          <div className="grid grid-cols-1 gap-5
+            sm:grid-cols-2">
+            {renderInput(
+              "schoolName",
+              "School Name",
+              "Enter school name"
             )}
-
-            <p>{validationMessage}</p>
-
+            {renderInput(
+              "schoolCode",
+              "School Code",
+              "Enter unique school code",
+              true,
+              "text",
+              20
+            )}
+            <Field label="Board" required>
+              <select
+                required
+                value={form.board}
+                className={inputClass}
+                onChange={event =>
+                  updateField("board", event.target.value)
+                }
+              >
+                <option value="" disabled>
+                  Select Board
+                </option>
+                {SCHOOL_BOARD_OPTIONS.map(item => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="School Type" required>
+              <select
+                required
+                value={form.schoolType}
+                className={inputClass}
+                onChange={event =>
+                  updateField(
+                    "schoolType",
+                    event.target.value
+                  )
+                }
+              >
+                <option value="" disabled>
+                  Select School Type
+                </option>
+                {SCHOOL_TYPE_OPTIONS.map(item => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {renderInput(
+              "email",
+              "School Email",
+              "school@example.com",
+              true,
+              "email"
+            )}
+            {renderInput(
+              "phone",
+              "Contact Number",
+              "Enter 10-digit mobile number",
+              true,
+              "tel",
+              10
+            )}
+            {renderInput(
+              "website",
+              "Website",
+              "https://example.com",
+              false,
+              "url",
+              250
+            )}
           </div>
-
+        </FormSection>
+        {/* Address Details */}
+        <FormSection
+          title="Address Details"
+          icon={MapPin}
+        >
+          <div className="space-y-5">
+            <Field label="School Address" required>
+              <textarea
+                required
+                rows={3}
+                maxLength={500}
+                value={form.address}
+                placeholder="Enter complete school address"
+                className={inputClass}
+                onChange={event =>
+                  updateField(
+                    "address",
+                    event.target.value
+                  )
+                }
+              />
+            </Field>
+            <div className="grid grid-cols-1 gap-5
+              sm:grid-cols-3">
+              {renderInput(
+                "city",
+                "City",
+                "Enter city"
+              )}
+              {renderInput(
+                "state",
+                "State",
+                "Enter state"
+              )}
+              {renderInput(
+                "pinCode",
+                "PIN Code",
+                "Enter PIN code",
+                true,
+                "text",
+                6
+              )}
+            </div>
+          </div>
+        </FormSection>
+        {/* Academic Configuration */}
+        <FormSection
+          title="Academic Configuration"
+          description="Configure the initial academic session."
+          icon={CalendarDays}
+        >
+          <div className="grid grid-cols-1 gap-5
+            sm:grid-cols-3">
+            {renderInput(
+              "academicYear",
+              "Academic Year",
+              "2026-2027",
+              true,
+              "text",
+              9
+            )}
+            {renderInput(
+              "startDate",
+              "Start Date",
+              "",
+              true,
+              "date"
+            )}
+            {renderInput(
+              "endDate",
+              "End Date",
+              "",
+              true,
+              "date"
+            )}
+          </div>
+        </FormSection>
+        {/* Initial School Administrator */}
+        <FormSection
+          title="Initial School Admin"
+          description="Preview the information needed for the initial administrator."
+          icon={UserRound}
+        >
+          <div className="grid grid-cols-1 gap-5
+            sm:grid-cols-2">
+            {renderInput(
+              "adminName",
+              "Full Name",
+              "Enter administrator name"
+            )}
+            {renderInput(
+              "adminUsername",
+              "Username",
+              "Enter username",
+              true,
+              "text",
+              40
+            )}
+            {renderInput(
+              "adminEmail",
+              "Email Address",
+              "admin@example.com",
+              true,
+              "email"
+            )}
+            {renderInput(
+              "adminPhone",
+              "Mobile Number",
+              "Enter mobile number",
+              true,
+              "tel",
+              10
+            )}
+          </div>
+          <p className="mt-4 rounded-lg border
+            border-gray-200 bg-gray-50 p-3
+            text-xs text-gray-600">
+            Administrator information is validated in this
+            form only. It is not saved, and no credentials
+            or user accounts are generated.
+          </p>
+        </FormSection>
+        {/* School Status */}
+        <FormSection
+          title="School Status"
+          description="Set the initial school status in preview."
+          icon={Settings}
+        >
+          <div className="max-w-sm">
+            <Field label="Status" required>
+              <select
+                value={form.status}
+                className={inputClass}
+                onChange={event =>
+                  updateField(
+                    "status",
+                    event.target.value === "Inactive"
+                      ? "Inactive"
+                      : "Active"
+                  )
+                }
+              >
+                {SCHOOL_STATUS_OPTIONS.map(item => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        </FormSection>
+        {/* Validation Feedback */}
+        {error && (
+          <div
+            role="alert"
+            className="rounded-lg border border-red-200
+              bg-white px-4 py-3 text-sm text-red-700"
+          >
+            {error}
+          </div>
         )}
-
-        {/* ================= FORM ACTIONS ================= */}
-
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-
+        {/* Form Actions */}
+        <div className="flex flex-wrap justify-end
+          gap-3 rounded-xl border border-gray-200
+          bg-white p-4 shadow-sm">
           <button
             type="button"
-            onClick={() =>
-              setShowResetConfirmation(true)
-            }
+            onClick={() => navigate(`${BASE}/schools`)}
             className={secondaryButton}
           >
-
-            <RotateCcw size={17} />
-
-            Reset Form
-
+            Cancel
           </button>
-
-          <div className="flex flex-wrap items-center gap-3">
-
-            <Link
-              to="/super-admin/schools"
-              className={secondaryButton}
-            >
-
-              Cancel
-
-            </Link>
-
-            <button
-              type="submit"
-              className={secondaryButton}
-            >
-
-              <CheckCircle2 size={17} />
-
-              Validate Form
-
-            </button>
-
-            <button
-              type="button"
-              disabled
-              title="Available after backend integration"
-              className={primaryButton}
-            >
-
-              <Save size={18} />
-
-              Create School
-
-            </button>
-
-          </div>
-
-        </div>
-
-      </form>
-
-      {/* ================= RESET CONFIRMATION ================= */}
-
-      {showResetConfirmation && (
-
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
-
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Reset registration form"
-            className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
+          <button
+            type="submit"
+            className={primaryButton}
           >
-
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-amber-600">
-
-              <RotateCcw size={25} />
-
-            </div>
-
-            <h2 className="text-lg font-bold text-slate-900">
-
-              Reset School Form?
-
-            </h2>
-
-            <p className="mt-3 text-sm leading-relaxed text-slate-600">
-
-              All entered school information will be
-              cleared. This action cannot be undone.
-
-            </p>
-
-            <div className="mt-6 flex justify-end gap-3">
-
-              <button
-                type="button"
-                onClick={() =>
-                  setShowResetConfirmation(false)
-                }
-                className={secondaryButton}
-              >
-
-                Cancel
-
-              </button>
-
-              <button
-                type="button"
-                onClick={resetForm}
-                className={primaryButton}
-              >
-
-                Reset Form
-
-              </button>
-
-            </div>
-
-          </div>
-
+            <Save size={17} />
+            Create School
+          </button>
         </div>
-
-      )}
-
+      </form>
     </div>
-
   );
 }
