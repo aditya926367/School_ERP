@@ -1,3 +1,4 @@
+import { getPreviewOrganizations } from "../utils/organizationPreviewStore";
 import { getSubscriptionPaymentSummary } from "../utils/paymentPreviewStore";
 import {
   getPreviewSubscriptions,
@@ -32,9 +33,7 @@ import {
   getPreviewSchools,
   getSchoolPreviewDetails,
 } from "../utils/schoolPreviewStore";
-import {
-  demoOrganizations,
-} from "../data/organizations.data";
+
 const BASE = "/super-admin";
 const tabs = [
   "Overview",
@@ -191,7 +190,7 @@ export default function SchoolDetails() {
     );
   }
   const details = getSchoolPreviewDetails(school.id);
-  const organization = demoOrganizations.find(
+  const organization = getPreviewOrganizations().find(
     item => item.id === school.organizationId
   );
   const overviewCards = [

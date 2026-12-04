@@ -1,3 +1,4 @@
+import { getPreviewOrganizations } from "../utils/organizationPreviewStore";
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
@@ -13,7 +14,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import PageHeader from "../../../components/common/PageHeader";
-import { demoOrganizations } from "../data/organizations.data";
+
 import {
   SCHOOL_BOARD_OPTIONS,
   SCHOOL_TYPE_OPTIONS,
@@ -120,7 +121,7 @@ export default function CreateSchool() {
     })
   );
   const [error, setError] = useState("");
-  const activeOrganizations = demoOrganizations.filter(
+  const activeOrganizations = getPreviewOrganizations().filter(
     item => item.status === "Active"
   );
   function updateField<K extends keyof CreateSchoolForm>(

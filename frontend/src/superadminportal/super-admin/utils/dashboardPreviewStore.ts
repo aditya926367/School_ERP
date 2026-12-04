@@ -1,4 +1,5 @@
-import { demoOrganizations } from "../data/organizations.data";
+import { getPreviewOrganizations } from "./organizationPreviewStore";
+
 import { getPreviewSchools } from "./schoolPreviewStore";
 import {
   getPreviewSubscriptions,
@@ -54,7 +55,7 @@ export function getDashboardSnapshot(): DashboardSnapshot {
       activeSchools: activeSchools.length,
       inactiveSchools:
         schools.length - activeSchools.length,
-      totalOrganizations: demoOrganizations.length,
+      totalOrganizations: getPreviewOrganizations().length,
       totalStudents: schools.reduce(
         (sum, school) => sum + school.studentCount,
         0

@@ -1,3 +1,4 @@
+import { getPreviewOrganizations } from "../utils/organizationPreviewStore";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -21,7 +22,7 @@ import Pagination from "../../../components/common/Pagination";
 import StatusBadge from "../../../components/common/StatusBadge";
 import ActionButtons from "../../../components/common/ActionButtons";
 import { getPreviewSchools, savePreviewSchools } from "../utils/schoolPreviewStore";
-import { demoOrganizations } from "../data/organizations.data";
+
 import type {
   SchoolRecord,
   SchoolEditForm,
@@ -34,11 +35,11 @@ const secondaryButton =
   "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50";
 const inputClass =
   "mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
-const organizationNames = demoOrganizations.map(
+const organizationNames = getPreviewOrganizations().map(
   item => item.name
 );
 function getOrganizationName(id: string) {
-  return demoOrganizations.find(
+  return getPreviewOrganizations().find(
     item => item.id === id
   )?.name ?? "Unassigned";
 }

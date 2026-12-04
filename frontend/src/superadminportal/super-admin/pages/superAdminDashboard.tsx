@@ -187,7 +187,7 @@ export default function SuperAdminDashboard() {
       />
       <p className="text-xs text-gray-500">
         Dashboard statistics are calculated from local preview records.
-        Organization counts use the demonstration organization list.
+        Organization counts use the shared organization preview store.
       </p>
       {result.error && (
         <p role="alert"

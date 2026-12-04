@@ -1,3 +1,4 @@
+import { getPreviewOrganizations, savePreviewOrganizations } from "../utils/organizationPreviewStore";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import {
@@ -20,7 +21,6 @@ import Pagination from "../../../components/common/Pagination";
 import StatusBadge from "../../../components/common/StatusBadge";
 import ActionButtons from "../../../components/common/ActionButtons";
 import {
-  demoOrganizations,
   emptyOrganizationForm,
 } from "../data/organizations.data";
 import type {
@@ -73,9 +73,9 @@ const formFields: {
   },
 ];
 export default function Organizations() {
-  // Local demonstration records only.
-  const [records, setRecords] = useState<Organization[]>(
-    () => demoOrganizations.map(item => ({ ...item }))
+  // Shared organization preview records.
+  const [records, updateRecords] = useState<Organization[]>(
+    getPreviewOrganizations
   );
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("All");
@@ -90,6 +90,13 @@ export default function Organizations() {
     });
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  function setRecords(
+    updater: (previous: Organization[]) => Organization[]
+  ) {
+    const next = updater(records);
+    savePreviewOrganizations(next);
+    updateRecords(next);
+  }
   // ========================================
   // SEARCH AND FILTER
   // ========================================
