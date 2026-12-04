@@ -1,3 +1,12 @@
+import schoolAdminRoutes from "./school-admin.routes";
+import {
+  createOrganizationController,
+  getOrganizationsController,
+  getOrganizationByIdController,
+  updateOrganizationController,
+  updateOrganizationStatusController,
+} from "../controllers/organization.controller";
+import masterDataRoutes from "./master-data.routes";
 import featureRoutes from "./feature.routes";
 
 import { Router } from "express";
@@ -10,12 +19,13 @@ import {
 import {
   loginSuperAdminController,
   logoutSuperAdminController,
+  logoutAllSuperAdminController,
   getSuperAdminProfileController,
 } from "../controllers/auth.controller";
 
 import {
-  createOrganizationController,
-  getOrganizationsController,
+
+
   createSchoolController,
   getSchoolsController,
   getSchoolByIdController,
@@ -32,6 +42,7 @@ const loginLimiter = rateLimit({
   limit: 5,
   standardHeaders: true,
   legacyHeaders: false,
+  skipSuccessfulRequests: true,
 
   message: {
     success: false,
@@ -50,6 +61,8 @@ router.post(
 // All following routes require platform authentication
 
 router.use(authenticateSuperAdmin);
+router.use("/school-admins", schoolAdminRoutes);
+router.use("/master-data", masterDataRoutes);
 // School feature management APIs.
 router.use("/", featureRoutes);
 
@@ -66,6 +79,10 @@ router.get(
   getSuperAdminProfileController
 );
 
+router.post(
+  "/logout-all",
+  logoutAllSuperAdminController
+);
 // Dashboard
 
 router.get(
@@ -85,6 +102,18 @@ router.post(
   createOrganizationController
 );
 
+router.get(
+  "/organizations/:id",
+  getOrganizationByIdController
+);
+router.patch(
+  "/organizations/:id",
+  updateOrganizationController
+);
+router.patch(
+  "/organizations/:id/status",
+  updateOrganizationStatusController
+);
 // Schools
 
 router.get(

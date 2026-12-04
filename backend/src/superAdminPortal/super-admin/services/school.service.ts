@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import prisma from "../../../lib/prisma";
@@ -21,19 +22,82 @@ interface SchoolRecord {
   organization_id: string | null;
   school_code: string;
   name: string;
+  legal_name: string | null;
+  school_type_id: string | null;
+  education_board_id: string | null;
+  affiliation_number: string | null;
+  contact_person: string | null;
   email: string | null;
   phone: string | null;
+  website: string | null;
   address: string | null;
+  city: string | null;
+  state: string | null;
+  postal_code: string | null;
+  country: string;
+  timezone: string;
+  currency: string;
   status: string;
   created_at: Date;
+  updated_at: Date;
 }
 
+async function validateSchoolMasterValue(
+  tx: Prisma.TransactionClient,
+  id: string,
+  categoryCode: "SCHOOL_TYPE" | "EDUCATION_BOARD"
+) {
+  const records = await tx.$queryRaw<
+    { id: string }[]
+  >(Prisma.sql`
+    SELECT v.id
+    FROM school_erp.master_values v
+    JOIN school_erp.master_categories c
+      ON c.id = v.category_id
+    WHERE v.id = ${id}::uuid
+      AND v.is_active = true
+      AND c.is_active = true
+      AND c.code = ${categoryCode}
+    FOR SHARE OF v, c
+  `);
+  if (!records[0]) {
+    throw new StudentError(
+      400,
+      `Invalid or inactive ${categoryCode} value`
+    );
+  }
+}
+async function validateActiveOrganization(
+  tx: Prisma.TransactionClient,
+  organizationId: string | null
+) {
+  if (!organizationId) {
+    throw new StudentError(
+      409,
+      "School requires an active organization"
+    );
+  }
+  const records = await tx.$queryRaw<
+    { id: string }[]
+  >(Prisma.sql`
+    SELECT id
+    FROM school_erp.organizations
+    WHERE id = ${organizationId}::uuid
+      AND status = 'active'
+    FOR SHARE
+  `);
+  if (!records[0]) {
+    throw new StudentError(
+      409,
+      "Parent organization is inactive or unavailable"
+    );
+  }
+}
 async function requireSchool(
   tx: Prisma.TransactionClient,
   schoolId: string,
   lock = false
 ): Promise<SchoolRecord> {
-
   const rows = await tx.$queryRaw<
     SchoolRecord[]
   >(Prisma.sql`
@@ -42,27 +106,33 @@ async function requireSchool(
       organization_id,
       school_code,
       name,
+      legal_name,
+      school_type_id,
+      education_board_id,
+      affiliation_number,
+      contact_person,
       email,
       phone,
+      website,
       address,
+      city,
+      state,
+      postal_code,
+      country,
+      timezone,
+      currency,
       status,
-      created_at
-
+      created_at,
+      updated_at
     FROM school_erp.schools
-
     WHERE id = ${schoolId}::uuid
-
     ${lock ? Prisma.sql`FOR UPDATE` : Prisma.empty}
   `);
-
   if (!rows[0]) {
     throw new StudentError(404, "School not found");
   }
-
   return rows[0];
-}
-
-// 3. Create school with initial admin
+}// 3. Create school with initial admin
 
 export async function createSchool(
   actor: SuperAdminActor,
@@ -77,30 +147,23 @@ export async function createSchool(
   return prisma.$transaction(async tx => {
     await requireActiveSuperAdmin(tx, actor);
 
-    // Validate organization
-
-    const organizations = await tx.$queryRaw<
-      { id: string }[]
-    >(Prisma.sql`
-      SELECT id
-
-      FROM school_erp.organizations
-
-      WHERE id = ${data.organization_id}::uuid
-        AND status = 'active'
-
-      FOR SHARE
-    `);
-
-    if (!organizations[0]) {
-      throw new StudentError(
-        404,
-        "Active organization not found"
-      );
-    }
-
-    // Create school
-
+        await validateActiveOrganization(
+      tx,
+      data.organization_id
+    );
+    await validateSchoolMasterValue(
+      tx,
+      data.school_type_id,
+      "SCHOOL_TYPE"
+    );
+    await validateSchoolMasterValue(
+      tx,
+      data.education_board_id,
+      "EDUCATION_BOARD"
+    );
+    const schoolCode =
+      data.school_code ??
+      `SCH-${randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
     const schools = await tx.$queryRaw<
       SchoolRecord[]
     >(Prisma.sql`
@@ -108,37 +171,65 @@ export async function createSchool(
         organization_id,
         school_code,
         name,
+        legal_name,
+        school_type_id,
+        education_board_id,
+        affiliation_number,
+        contact_person,
         email,
         phone,
+        website,
         address,
+        city,
+        state,
+        postal_code,
+        created_by_super_admin_id,
         status
       )
-
       VALUES (
         ${data.organization_id}::uuid,
-        ${data.school_code},
+        ${schoolCode},
         ${data.name},
-        ${data.email ?? null},
-        ${data.phone ?? null},
-        ${data.address ?? null},
+        ${data.legal_name ?? null},
+        ${data.school_type_id}::uuid,
+        ${data.education_board_id}::uuid,
+        ${data.affiliation_number ?? null},
+        ${data.contact_person},
+        ${data.email},
+        ${data.phone},
+        ${data.website ?? null},
+        ${data.address},
+        ${data.city},
+        ${data.state},
+        ${data.postal_code},
+        ${actor.id}::uuid,
         'active'
       )
-
-      ON CONFLICT DO NOTHING
-
+      ON CONFLICT (school_code) DO NOTHING
       RETURNING
         id,
         organization_id,
         school_code,
         name,
+        legal_name,
+        school_type_id,
+        education_board_id,
+        affiliation_number,
+        contact_person,
         email,
         phone,
+        website,
         address,
+        city,
+        state,
+        postal_code,
+        country,
+        timezone,
+        currency,
         status,
-        created_at
-    `);
-
-    const school = schools[0];
+        created_at,
+        updated_at
+    `);const school = schools[0];
 
     if (!school) {
       throw new StudentError(
@@ -327,6 +418,56 @@ export async function createSchool(
       ON CONFLICT DO NOTHING
     `);
 
+        // Associate initial administrator with main campus.
+    await tx.users.update({
+      where: {
+        id: admin.id,
+      },
+      data: {
+        campus_id: campus.id,
+      },
+    });
+    // Verify inherited product feature configuration.
+    // Do not create unnecessary school-specific overrides.
+    const featurePolicy = await tx.$queryRaw<
+      {
+        total: number;
+        enabled: number;
+        invalid_core: number;
+        invalid_unavailable: number;
+      }[]
+    >(Prisma.sql`
+      SELECT
+        COUNT(*)::integer AS total,
+        COUNT(*) FILTER (
+          WHERE is_enabled = true
+        )::integer AS enabled,
+        COUNT(*) FILTER (
+          WHERE is_core = true
+            AND is_enabled IS DISTINCT FROM true
+        )::integer AS invalid_core,
+        COUNT(*) FILTER (
+          WHERE is_available = false
+            AND is_enabled IS DISTINCT FROM false
+        )::integer AS invalid_unavailable
+      FROM school_erp.v_school_features
+      WHERE school_id = ${school.id}::uuid
+    `);
+    const expectedFeatures =
+      await tx.product_features.count();
+    const policy = featurePolicy[0];
+    if (
+      !policy ||
+      expectedFeatures === 0 ||
+      policy.total !== expectedFeatures ||
+      policy.invalid_core > 0 ||
+      policy.invalid_unavailable > 0
+    ) {
+      throw new StudentError(
+        500,
+        "School feature initialization failed"
+      );
+    }
     // Audit school creation
 
     await createPlatformAudit(tx, actor, {
@@ -341,6 +482,8 @@ export async function createSchool(
       administrator: admin,
       main_campus: campus,
       roles_initialized: roles.length,
+      features_initialized: policy.total,
+      enabled_features: policy.enabled,
 
       setup_required: true,
 
@@ -394,6 +537,8 @@ export async function getSchools(
           s.name ILIKE ${search}
           OR s.school_code ILIKE ${search}
           OR o.name ILIKE ${search}
+          OR s.city ILIKE ${search}
+          OR s.contact_person ILIKE ${search}
         )
       `);
     }
@@ -412,6 +557,29 @@ export async function getSchools(
         s.email,
         s.phone,
         s.address,
+        s.legal_name,
+        s.school_type_id,
+        s.education_board_id,
+        s.affiliation_number,
+        s.contact_person,
+        s.website,
+        s.city,
+        s.state,
+        s.postal_code,
+        s.country,
+        s.timezone,
+        s.currency,
+        s.updated_at,
+        (
+          SELECT name
+          FROM school_erp.master_values
+          WHERE id = s.school_type_id
+        ) AS school_type_name,
+        (
+          SELECT name
+          FROM school_erp.master_values
+          WHERE id = s.education_board_id
+        ) AS education_board_name,
         s.status,
         s.created_at,
 
@@ -581,34 +749,29 @@ export async function updateSchool(
       true
     );
 
-    await tx.$executeRaw(Prisma.sql`
-      UPDATE school_erp.schools
-
-      SET
-        name = ${data.name ?? school.name},
-
-        email = ${
-          data.email !== undefined
-            ? data.email
-            : school.email
-        },
-
-        phone = ${
-          data.phone !== undefined
-            ? data.phone
-            : school.phone
-        },
-
-        address = ${
-          data.address !== undefined
-            ? data.address
-            : school.address
-        },
-
-        updated_at = CURRENT_TIMESTAMP
-
-      WHERE id = ${schoolId}::uuid
-    `);
+        if (data.school_type_id) {
+      await validateSchoolMasterValue(
+        tx,
+        data.school_type_id,
+        "SCHOOL_TYPE"
+      );
+    }
+    if (data.education_board_id) {
+      await validateSchoolMasterValue(
+        tx,
+        data.education_board_id,
+        "EDUCATION_BOARD"
+      );
+    }
+    await tx.schools.update({
+      where: {
+        id: schoolId,
+      },
+      data: {
+        ...data,
+        updated_at: new Date(),
+      },
+    });
 
     await createPlatformAudit(tx, actor, {
       school_id: schoolId,
@@ -649,6 +812,10 @@ export async function updateSchoolStatus(
     }
 
     if (status === "active") {
+      await validateActiveOrganization(
+        tx,
+        school.organization_id
+      );
       const admins = await tx.$queryRaw<
         { total: number }[]
       >(Prisma.sql`
@@ -695,7 +862,8 @@ export async function updateSchoolStatus(
         Prisma.sql`
           UPDATE school_erp.user_sessions
 
-          SET revoked_at = CURRENT_TIMESTAMP
+          SET revoked_at = CURRENT_TIMESTAMP,
+              revocation_reason = 'SCHOOL_DEACTIVATED'
 
           WHERE school_id = ${schoolId}::uuid
             AND revoked_at IS NULL

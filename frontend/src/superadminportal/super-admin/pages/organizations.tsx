@@ -1,4 +1,4 @@
-import { getPreviewOrganizations, savePreviewOrganizations } from "../utils/organizationPreviewStore";
+
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import {
@@ -20,13 +20,38 @@ import type { DataTableColumn } from "../../../components/common/DataTable";
 import Pagination from "../../../components/common/Pagination";
 import StatusBadge from "../../../components/common/StatusBadge";
 import ActionButtons from "../../../components/common/ActionButtons";
-import {
-  emptyOrganizationForm,
-} from "../data/organizations.data";
+
 import type {
-  Organization,
-  OrganizationForm,
-} from "../types/organization.types";
+  LiveOrganization as Organization,
+  LiveOrganizationForm as OrganizationForm,
+  OrganizationListResponse,
+} from "../types/organization-api.types";
+import type {
+  MasterValue,
+} from "../types/master-data.types";
+import {
+  getOrganizationTypes,
+} from "../api/master-data.api";
+import {
+  getOrganizations,
+  getOrganizationById,
+  createOrganization,
+  updateOrganization,
+  updateOrganizationStatus,
+  mapOrganization,
+  toOrganizationPayload,
+} from "../api/organization.api";
+const emptyOrganizationForm: OrganizationForm = {
+  name: "",
+  ownerName: "",
+  organizationTypeId: "",
+  email: "",
+  phone: "",
+  city: "",
+  state: "",
+  postalCode: "",
+  address: "",
+};
 type DialogMode =
   | "add"
   | "view"
@@ -53,7 +78,7 @@ const formFields: {
   },
   {
     key: "ownerName",
-    label: "Owner Name",
+    label: "Contact Person",
     type: "text",
   },
   {
@@ -71,12 +96,34 @@ const formFields: {
     label: "City",
     type: "text",
   },
+  {
+    key: "state",
+    label: "State",
+    type: "text",
+  },
+  {
+    key: "postalCode",
+    label: "PIN Code",
+    type: "text",
+  },
 ];
 export default function Organizations() {
   // Shared organization preview records.
-  const [records, updateRecords] = useState<Organization[]>(
-    getPreviewOrganizations
-  );
+  const [records, updateRecords] =
+    useState<Organization[]>([]);
+  const [summary, setSummary] =
+    useState<OrganizationListResponse["summary"] | null>(null);
+  const [pagination, setPagination] = useState({
+    total: 0,
+    totalPages: 0,
+  });
+  const [organizationTypes, setOrganizationTypes] =
+    useState<MasterValue[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [listError, setListError] = useState("");
+  const [masterError, setMasterError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("All");
   const [page, setPage] = useState(1);
@@ -90,67 +137,118 @@ export default function Organizations() {
     });
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  function setRecords(
-    updater: (previous: Organization[]) => Organization[]
-  ) {
-    const next = updater(records);
-    savePreviewOrganizations(next);
-    updateRecords(next);
-  }
-  // ========================================
-  // SEARCH AND FILTER
-  // ========================================
-  const filtered = records.filter(item => {
-    const searchValue = [
-      item.code,
-      item.name,
-      item.ownerName,
-      item.email,
-      item.city,
-    ].join(" ").toLowerCase();
-    return (
-      searchValue.includes(search.trim().toLowerCase()) &&
-      (
-        status === "All" ||
-        status === "" ||
-        item.status === status
+  useEffect(() => {
+    const controller = new AbortController();
+    getOrganizationTypes(controller.signal)
+      .then(values => {
+        if (!controller.signal.aborted) {
+          setOrganizationTypes(values);
+          setMasterError(
+            values.length === 0
+              ? "No active organization types available."
+              : ""
+          );
+        }
+      })
+      .catch(cause => {
+        if (!controller.signal.aborted) {
+          setMasterError(
+            cause instanceof Error
+              ? cause.message
+              : "Unable to load organization types."
+          );
+        }
+      });
+    return () => controller.abort();
+  }, [refreshKey]);
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setListError("");
+    updateRecords([]);
+    setSummary(null);
+    const timer = window.setTimeout(() => {
+      getOrganizations(
+        {
+          page,
+          limit: pageSize,
+          search: search.trim(),
+          ...(status === "Active"
+            ? { status: "active" as const }
+            : status === "Inactive"
+            ? { status: "inactive" as const }
+            : {}),
+        },
+        controller.signal
       )
-    );
-  });
+        .then(data => {
+          if (controller.signal.aborted) return;
+          const lastPage = Math.max(
+            1,
+            data.pagination.totalPages
+          );
+          if (page > lastPage) {
+            setPage(lastPage);
+            return;
+          }
+          updateRecords(
+            data.records.map(mapOrganization)
+          );
+          setSummary(data.summary);
+          setPagination(data.pagination);
+        })
+        .catch(cause => {
+          if (!controller.signal.aborted) {
+            setListError(
+              cause instanceof Error
+                ? cause.message
+                : "Unable to load organizations."
+            );
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) {
+            setLoading(false);
+          }
+        });
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [
+    page,
+    pageSize,
+    search,
+    status,
+    refreshKey,
+  ]);
   const totalPages = Math.max(
     1,
-    Math.ceil(filtered.length / pageSize)
+    pagination.totalPages
   );
   const currentPage = Math.min(page, totalPages);
-  const visibleRecords = filtered.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize
-  );
-  // ========================================
-  // STATISTICS
-  // ========================================
+  const visibleRecords = records;
+
   const stats = [
     {
       label: "Total Organizations",
-      value: records.length,
+      value: summary?.total_organizations ?? "-",
       icon: Building2,
     },
     {
       label: "Active Organizations",
-      value: records.filter(r => r.status === "Active").length,
+      value: summary?.active_organizations ?? "-",
       icon: CheckCircle,
     },
     {
       label: "Inactive Organizations",
-      value: records.filter(r => r.status === "Inactive").length,
+      value: summary?.inactive_organizations ?? "-",
       icon: CircleOff,
     },
     {
       label: "Registered Schools",
-      value: records.reduce(
-        (sum, item) => sum + item.schoolCount,
-        0
-      ),
+      value: summary?.registered_schools ?? "-",
       icon: School,
     },
   ];
@@ -165,7 +263,7 @@ export default function Organizations() {
   useEffect(() => {
     if (!mode) return;
     function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !busy) {
         setMode(null);
         setSelected(null);
         setError("");
@@ -175,29 +273,49 @@ export default function Organizations() {
     return () => {
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [mode]);
+  }, [mode, busy]);
   function openAdd() {
     setForm({ ...emptyOrganizationForm });
     setSelected(null);
     setError("");
     setMode("add");
   }
-  function openRecord(
+  async function openRecord(
     record: Organization,
     action: "view" | "edit" | "status"
   ) {
-    setSelected(record);
+    if (busy) return;
+    setBusy(true);
     setError("");
-    setForm({
-      name: record.name,
-      ownerName: record.ownerName,
-      email: record.email,
-      phone: record.phone,
-      city: record.city,
-      address: record.address,
-    });
-    setMode(action);
+    setListError("");
+    try {
+      const latest = mapOrganization(
+        await getOrganizationById(record.id)
+      );
+      setSelected(latest);
+      setForm({
+        name: latest.name,
+        ownerName: latest.ownerName,
+        organizationTypeId: latest.organizationTypeId,
+        email: latest.email,
+        phone: latest.phone,
+        city: latest.city,
+        state: latest.state,
+        postalCode: latest.postalCode,
+        address: latest.address,
+      });
+      setMode(action);
+    } catch (cause) {
+      const message = cause instanceof Error
+        ? cause.message
+        : "Unable to retrieve organization.";
+      setError(message);
+      setListError(message);
+    } finally {
+      setBusy(false);
+    }
   }
+
   function updateField(
     key: keyof OrganizationForm,
     value: string
@@ -211,93 +329,90 @@ export default function Organizations() {
   // ========================================
   // SAVE ORGANIZATION
   // ========================================
-  function saveOrganization(
+  async function saveOrganization(
     event: FormEvent<HTMLFormElement>
   ) {
     event.preventDefault();
-    const cleaned: OrganizationForm = {
-      name: form.name.trim(),
-      ownerName: form.ownerName.trim(),
-      email: form.email.trim(),
-      phone: form.phone.trim(),
-      city: form.city.trim(),
-      address: form.address.trim(),
-    };
-    if (Object.values(cleaned).some(value => !value)) {
+    if (busy) return;
+    setError("");
+    const payload = toOrganizationPayload(form);
+    if (Object.values(payload).some(value => !value)) {
       setError("Please complete all required fields.");
       return;
     }
-    if (!/^[6-9]\d{9}$/.test(cleaned.phone)) {
+    if (!/^[6-9]\d{9}$/.test(payload.phone)) {
       setError("Enter a valid 10-digit Indian mobile number.");
       return;
     }
-    const duplicate = records.some(item =>
-      item.id !== selected?.id &&
-      item.name.toLowerCase() === cleaned.name.toLowerCase()
-    );
-    if (duplicate) {
-      setError("An organization with this name already exists.");
+    if (!/^[1-9]\d{5}$/.test(payload.postal_code)) {
+      setError("Enter a valid 6-digit PIN code.");
       return;
     }
-    if (mode === "edit" && selected) {
-      setRecords(previous =>
-        previous.map(item =>
-          item.id === selected.id
-            ? { ...item, ...cleaned }
-            : item
-        )
-      );
-      setMessage("Organization updated in preview.");
-    } else if (mode === "add") {
-      const nextCode = Math.max(
-        0,
-        ...records.map(item =>
-          Number(item.code.replace(/\D/g, "")) || 0
-        )
-      ) + 1;
-      const newRecord: Organization = {
-        ...cleaned,
-        id: crypto.randomUUID(),
-        code: `ORG${String(nextCode).padStart(3, "0")}`,
-        schoolCount: 0,
-        status: "Active",
-        createdAt: new Date().toISOString().slice(0, 10),
-      };
-      setRecords(previous => [
-        newRecord,
-        ...previous,
-      ]);
-      setSearch("");
-      setStatus("All");
-      setPage(1);
-      setMessage("Organization created in preview.");
+    if (!organizationTypes.some(
+      item => item.id === payload.organization_type_id
+    )) {
+      setError("Select an active organization type.");
+      return;
     }
-    closeDialog();
+    setBusy(true);
+    try {
+      if (mode === "edit" && selected) {
+        await updateOrganization(
+          selected.id,
+          payload
+        );
+        setMessage("Organization updated successfully.");
+      } else if (mode === "add") {
+        await createOrganization(payload);
+        setSearch("");
+        setStatus("All");
+        setPage(1);
+        setMessage("Organization created successfully.");
+      } else {
+        throw new Error("Invalid organization operation.");
+      }
+      setRefreshKey(value => value + 1);
+      closeDialog();
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to save organization."
+      );
+    } finally {
+      setBusy(false);
+    }
   }
-  // ========================================
-  // ACTIVATE / DEACTIVATE
-  // ========================================
-  function changeStatus() {
-    if (!selected) return;
-    const nextStatus =
-      selected.status === "Active"
-        ? "Inactive"
-        : "Active";
-    setRecords(previous =>
-      previous.map(item =>
-        item.id === selected.id
-          ? { ...item, status: nextStatus }
-          : item
-      )
-    );
-    setMessage(
-      `Organization marked ${nextStatus.toLowerCase()} in preview.`
-    );
-    closeDialog();
+
+  async function changeStatus() {
+    if (!selected || busy) return;
+    setError("");
+    setBusy(true);
+    try {
+      const nextStatus =
+        selected.status === "Active"
+          ? "inactive"
+          : "active";
+      await updateOrganizationStatus(
+        selected.id,
+        nextStatus
+      );
+      setMessage(
+        `Organization marked ${nextStatus} successfully.`
+      );
+      setRefreshKey(value => value + 1);
+      closeDialog();
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to update organization status."
+      );
+    } finally {
+      setBusy(false);
+    }
   }
-  // ========================================
-  // SHARED DATA TABLE
-  // ========================================
+
   const columns: DataTableColumn<Organization>[] = [
     {
       key: "name",
@@ -315,7 +430,7 @@ export default function Organizations() {
     },
     {
       key: "owner",
-      header: "Owner",
+      header: "Contact Person",
       render: row => (
         <div>
           <p className="text-sm text-gray-700">
@@ -385,7 +500,7 @@ export default function Organizations() {
           <button
             type="button"
             className={primaryButton}
-            onClick={openAdd}
+            onClick={openAdd} disabled={busy}
           >
             <Plus size={18} />
             Add Organization
@@ -393,7 +508,26 @@ export default function Organizations() {
         }
       />
       <p className="text-xs text-gray-500">
-        Demonstration data - changes are not saved to the database.
+        Organizations are retrieved from the platform database.
+      </p>
+      {loading && (
+        <p role="status" className="text-sm text-gray-500">
+          Loading organizations...
+        </p>
+      )}
+      {listError && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-white p-4 text-sm text-red-700">
+          {listError}
+          <button
+            type="button"
+            className="ml-3 underline"
+            onClick={() => setRefreshKey(value => value + 1)}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+      <p className="hidden">
       </p>
       {/* Feedback */}
       {message && (
@@ -447,7 +581,7 @@ export default function Organizations() {
             <div className="w-full sm:max-w-sm">
               <SearchBar
                 value={search}
-                placeholder="Search organization or owner..."
+                placeholder="Search organization or contact person..."
                 onChange={value => {
                   setSearch(value);
                   setPage(1);
@@ -490,7 +624,7 @@ export default function Organizations() {
                     className="mx-auto mb-3 text-gray-400"
                   />
                   <p className="font-medium text-gray-700">
-                    No organizations found
+                    {loading ? "Loading organizations..." : listError ? "Organizations unavailable" : "No organizations found"}
                   </p>
                   <p className="mt-1 text-sm text-gray-500">
                     Try a different search or filter.
@@ -504,7 +638,7 @@ export default function Organizations() {
         <Pagination
           currentPage={currentPage}
           totalPages={totalPages}
-          totalItems={filtered.length}
+          totalItems={pagination.total}
           pageSize={pageSize}
           onPageChange={setPage}
           onPageSizeChange={value => {
@@ -542,13 +676,13 @@ export default function Organizations() {
                     : "Organization Details"}
                 </h2>
                 <p className="mt-1 text-xs text-gray-500">
-                  Organization management preview
+                  Organization management
                 </p>
               </div>
               <button
                 type="button"
                 aria-label="Close dialog"
-                onClick={closeDialog}
+                onClick={closeDialog} disabled={busy}
                 className="rounded-md p-2 text-gray-500
                   hover:bg-gray-100"
               >
@@ -561,6 +695,39 @@ export default function Organizations() {
                 <div className="space-y-4 p-6">
                   <div className="grid grid-cols-1
                     gap-4 sm:grid-cols-2">
+                    <label className="block text-sm font-medium text-gray-700">
+                      Organization Type
+                      <span className="text-red-600"> *</span>
+                      <select
+                        required
+                        value={form.organizationTypeId}
+                        disabled={busy || organizationTypes.length === 0}
+                        onChange={event =>
+                          updateField(
+                            "organizationTypeId",
+                            event.target.value
+                          )
+                        }
+                        className={inputClass}
+                      >
+                        <option value="">
+                          Select organization type
+                        </option>
+                        {organizationTypes.map(item => (
+                          <option
+                            key={item.id}
+                            value={item.id}
+                          >
+                            {item.name}
+                          </option>
+                        ))}
+                      </select>
+                      {masterError && (
+                        <span className="mt-1 block text-xs text-red-600">
+                          {masterError}
+                        </span>
+                      )}
+                    </label>
                     {formFields.map(field => (
                       <label
                         key={field.key}
@@ -580,9 +747,7 @@ export default function Organizations() {
                             )
                           }
                           className={inputClass}
-                          maxLength={field.key === "phone"
-                            ? 10
-                            : 180}
+                          maxLength={field.key === "phone" ? 10 : field.key === "postalCode" ? 6 : 180}
                         />
                       </label>
                     ))}
@@ -617,16 +782,16 @@ export default function Organizations() {
                   <button
                     type="button"
                     className={secondaryButton}
-                    onClick={closeDialog}
+                    onClick={closeDialog} disabled={busy}
                   >
                     Cancel
                   </button>
                   <button
-                    type="submit"
+                    type="submit" disabled={busy || !!masterError || organizationTypes.length === 0}
                     className={primaryButton}
                   >
                     {mode === "add"
-                      ? "Create Organization"
+                      ? (busy ? "Creating..." : "Create Organization")
                       : "Save Changes"}
                   </button>
                 </div>
@@ -660,7 +825,11 @@ export default function Organizations() {
                   <div className="grid grid-cols-1 gap-5
                     sm:grid-cols-2">
                     {[
-                      ["Owner Name", selected.ownerName],
+                      ["Contact Person", selected.ownerName],
+                      ["Organization Type", selected.organizationTypeName],
+                      ["State", selected.state],
+                      ["PIN Code", selected.postalCode],
+                      ["Active Schools", selected.activeSchoolCount],
                       ["Email", selected.email],
                       ["Contact Number", selected.phone],
                       ["City", selected.city],
@@ -685,7 +854,7 @@ export default function Organizations() {
                   <button
                     type="button"
                     className={secondaryButton}
-                    onClick={closeDialog}
+                    onClick={closeDialog} disabled={busy}
                   >
                     Close
                   </button>
@@ -700,6 +869,11 @@ export default function Organizations() {
               </>
             )}
             {/* Status confirmation */}
+            {mode === "status" && error && (
+              <p role="alert" className="mx-6 mt-4 rounded-md border border-red-200 p-3 text-sm text-red-700">
+                {error}
+              </p>
+            )}
             {mode === "status" && selected && (
               <>
                 <div className="space-y-3 p-6">
@@ -718,8 +892,7 @@ export default function Organizations() {
                   <p className="rounded-md border
                     border-gray-200 bg-gray-50 p-3
                     text-xs text-gray-600">
-                    This is a frontend demonstration.
-                    School access and live records will not be affected.
+                    Deactivation is blocked while the organization has active schools.
                   </p>
                 </div>
                 <div className="flex justify-end gap-3
@@ -727,7 +900,7 @@ export default function Organizations() {
                   <button
                     type="button"
                     className={secondaryButton}
-                    onClick={closeDialog}
+                    onClick={closeDialog} disabled={busy}
                   >
                     Cancel
                   </button>
@@ -738,7 +911,7 @@ export default function Organizations() {
                         ? "rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
                         : primaryButton
                     }
-                    onClick={changeStatus}
+                    onClick={changeStatus} disabled={busy}
                   >
                     {selected.status === "Active"
                       ? "Deactivate"

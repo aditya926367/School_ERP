@@ -1,14 +1,19 @@
-import { getPreviewOrganizations } from "../utils/organizationPreviewStore";
-import { getSubscriptionPaymentSummary } from "../utils/paymentPreviewStore";
+import { useEffect, useState } from "react";
+import { getSchoolById } from "../api/school.api";
 import {
-  getPreviewSubscriptions,
-  getSubscriptionStatus,
-  formatSubscriptionAmount,
-  formatSubscriptionDate,
-} from "../utils/subscriptionPreviewStore";
-import FeatureConfiguration from "../components/features/FeatureConfiguration";
-import { getPreviewSchoolAdmins } from "../utils/schoolAdminPreviewStore";
-import { useState } from "react";
+  getOrganizationById,
+  mapOrganization,
+} from "../api/organization.api";
+import {
+  getSchoolTypes,
+  getEducationBoards,
+} from "../api/master-data.api";
+import type {
+  SchoolDetailsResponse,
+} from "../types/school-api.types";
+import type {
+  LiveOrganization,
+} from "../types/organization-api.types";
 import type { ReactNode } from "react";
 import {
   useNavigate,
@@ -29,10 +34,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import PageHeader from "../../../components/common/PageHeader";
 import StatusBadge from "../../../components/common/StatusBadge";
-import {
-  getPreviewSchools,
-  getSchoolPreviewDetails,
-} from "../utils/schoolPreviewStore";
+
 
 const BASE = "/super-admin";
 const tabs = [
@@ -166,13 +168,106 @@ export default function SchoolDetails() {
   const schoolId = params.id ?? params.schoolId;
   const [activeTab, setActiveTab] =
     useState<Tab>("Overview");
-  const school = getPreviewSchools().find(
-    item => item.id === schoolId
-  );
-  // ========================================
-  // SCHOOL NOT FOUND
-  // ========================================
-  if (!school) {
+  const [data, setData] =
+    useState<SchoolDetailsResponse | null>(null);
+  const [organization, setOrganization] =
+    useState<LiveOrganization | null>(null);
+  const [schoolTypeName, setSchoolTypeName] =
+    useState("");
+  const [boardName, setBoardName] =
+    useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [lookupError, setLookupError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setData(null);
+    setOrganization(null);
+    setSchoolTypeName("");
+    setBoardName("");
+    setError("");
+    setLookupError("");
+    setLoading(true);
+    async function loadDetails() {
+      try {
+        if (!schoolId) {
+          throw new Error("School ID is missing.");
+        }
+        const result = await getSchoolById(
+          schoolId,
+          controller.signal
+        );
+        if (controller.signal.aborted) return;
+        setData(result);
+        const [
+          organizationResult,
+          schoolTypesResult,
+          boardsResult,
+        ] = await Promise.allSettled([
+          result.school.organization_id
+            ? getOrganizationById(
+                result.school.organization_id
+              ).then(mapOrganization)
+            : Promise.resolve(null),
+          getSchoolTypes(controller.signal),
+          getEducationBoards(controller.signal),
+        ]);
+        if (controller.signal.aborted) return;
+        if (organizationResult.status === "fulfilled") {
+          setOrganization(organizationResult.value);
+        }
+        if (schoolTypesResult.status === "fulfilled") {
+          const name = schoolTypesResult.value.find(
+            item =>
+              item.id === result.school.school_type_id
+          )?.name;
+          setSchoolTypeName(
+            name ??
+            (result.school.school_type_id
+              ? "Inactive or unavailable"
+              : "")
+          );
+        }
+        if (boardsResult.status === "fulfilled") {
+          const name = boardsResult.value.find(
+            item =>
+              item.id === result.school.education_board_id
+          )?.name;
+          setBoardName(
+            name ??
+            (result.school.education_board_id
+              ? "Inactive or unavailable"
+              : "")
+          );
+        }
+        if ([
+          organizationResult,
+          schoolTypesResult,
+          boardsResult,
+        ].some(item => item.status === "rejected")) {
+          setLookupError(
+            "Some related school information could not be loaded."
+          );
+        }
+      } catch (cause) {
+        if (!controller.signal.aborted) {
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "Unable to load school details."
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+    void loadDetails();
+    return () => controller.abort();
+  }, [schoolId, refreshKey]);
+  if (loading || !data || error || data.school.id !== schoolId) {
     return (
       <div className="space-y-6">
         <PageHeader
@@ -181,22 +276,63 @@ export default function SchoolDetails() {
         />
         <EmptySection
           icon={SearchX}
-          title="School not found"
-          description="This school is not available in the current demonstration records."
-          actionLabel="Back to Schools"
-          onAction={() => navigate(`${BASE}/schools`)}
+          title={loading
+            ? "Loading school details..."
+            : "School details unavailable"}
+          description={loading
+            ? "Retrieving information from the platform database."
+            : error || "School record not available."}
+          actionLabel={loading ? "Back to Schools" : "Retry"}
+          onAction={() =>
+            loading
+              ? navigate(`${BASE}/schools`)
+              : setRefreshKey(value => value + 1)
+          }
         />
+        <button
+          type="button"
+          className={secondaryButton}
+          onClick={() => navigate(`${BASE}/schools`)}
+        >
+          Back to Schools
+        </button>
       </div>
     );
   }
-  const details = getSchoolPreviewDetails(school.id);
-  const organization = getPreviewOrganizations().find(
-    item => item.id === school.organizationId
-  );
-  const overviewCards = [
+  const row = data.school;
+  const school = {
+    id: row.id,
+    code: row.school_code,
+    name: row.name,
+    city: row.city ?? "",
+    state: row.state ?? "",
+    email: row.email ?? "",
+    phone: row.phone ?? "",
+    address: row.address ?? "",
+    board: row.education_board_name ?? boardName,
+    createdAt: row.created_at,
+    status: row.status === "active"
+      ? "Active"
+      : row.status === "inactive"
+      ? "Inactive"
+      : row.status,
+  };
+  const currentAcademicYear =
+    data.academic_years.find(
+      item => item.is_current
+    );
+  const details = {
+    schoolType:
+      row.school_type_name ?? schoolTypeName,
+    website: row.website ?? "",
+    pinCode: row.postal_code ?? "",
+    academicYear: currentAcademicYear?.name,
+    startDate: currentAcademicYear?.start_date,
+    endDate: currentAcademicYear?.end_date,
+  };const overviewCards = [
     {
-      label: "Total Students",
-      value: school.studentCount.toLocaleString("en-IN"),
+      label: "Assigned Administrators",
+      value: data.administrators.length.toLocaleString("en-IN"),
       icon: Users,
     },
     {
@@ -228,9 +364,25 @@ export default function SchoolDetails() {
         }
       />
       <p className="text-xs text-gray-500">
-        Demonstration data - not connected to live records.
+        School information is retrieved from the platform database.
       </p>
-      {/* School profile header */}
+      {lookupError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-amber-200 bg-white p-4 text-sm text-amber-800"
+        >
+          {lookupError}
+          <button
+            type="button"
+            className="ml-3 underline"
+            onClick={() =>
+              setRefreshKey(value => value + 1)
+            }
+          >
+            Retry
+          </button>
+        </div>
+      )}{/* School profile header */}
       <section className={`${panel} p-5 sm:p-6`}>
         <div className="flex flex-wrap items-center
           justify-between gap-4">
@@ -362,6 +514,30 @@ export default function SchoolDetails() {
               value={details?.schoolType}
             />
             <DetailField
+              label="Legal Name"
+              value={row.legal_name}
+            />
+            <DetailField
+              label="Affiliation Number"
+              value={row.affiliation_number}
+            />
+            <DetailField
+              label="Contact Person"
+              value={row.contact_person}
+            />
+            <DetailField
+              label="Country"
+              value={row.country}
+            />
+            <DetailField
+              label="Timezone"
+              value={row.timezone}
+            />
+            <DetailField
+              label="Currency"
+              value={row.currency}
+            />
+            <DetailField
               label="Registration Date"
               value={formatDate(school.createdAt)}
             />
@@ -385,7 +561,7 @@ export default function SchoolDetails() {
               value={organization?.code}
             />
             <DetailField
-              label="Owner Name"
+              label="Contact Person"
               value={organization?.ownerName}
             />
             <DetailField
@@ -473,22 +649,10 @@ export default function SchoolDetails() {
             <h2 className="text-lg font-semibold text-gray-900">
               Assigned Administrators
             </h2>
-            <button
-              type="button"
-              className={primaryButton}
-              onClick={() =>
-                navigate(
-                  `${BASE}/school-admins?schoolId=${encodeURIComponent(school.id)}`
-                )
-              }
-            >
-              Manage Administrators
-            </button>
+            <span className="text-xs text-gray-500">Read-only administrator information</span>
           </div>
           <div className="space-y-3 p-5">
-            {getPreviewSchoolAdmins()
-              .filter(admin => admin.schoolId === school.id)
-              .map(admin => (
+            {data.administrators.map(admin => (
                 <div
                   key={admin.id}
                   className="flex flex-wrap items-center
@@ -497,18 +661,16 @@ export default function SchoolDetails() {
                 >
                   <div className="min-w-0">
                     <p className="font-medium text-gray-900">
-                      {admin.fullName}
+                      {admin.full_name}
                     </p>
                     <p className="mt-1 text-xs text-gray-500">
                       {admin.username} - {admin.email}
                     </p>
                   </div>
-                  <StatusBadge status={admin.status} />
+                  <StatusBadge status={admin.status === "active" ? "Active" : admin.status === "inactive" ? "Inactive" : admin.status ?? "Unknown"} />
                 </div>
               ))}
-            {!getPreviewSchoolAdmins().some(
-              admin => admin.schoolId === school.id
-            ) && (
+            {data.administrators.length === 0 && (
               <p className="py-5 text-center text-sm text-gray-500">
                 No administrators assigned to this school.
               </p>
@@ -518,115 +680,20 @@ export default function SchoolDetails() {
       )}
       {/* Subscription */}
       {activeTab === "Subscription" && (
-        <section className={panel}>
-          <div className="flex flex-wrap items-center
-            justify-between gap-3 border-b
-            border-gray-200 px-5 py-4">
-            <h2 className="text-lg font-semibold text-gray-900">
-              School Subscriptions
-            </h2>
-            <button
-              type="button"
-              className={primaryButton}
-              onClick={() => navigate(`${BASE}/subscriptions`)}
-            >
-              Manage Subscriptions
-            </button>
-          </div>
-          <div className="space-y-4 p-5">
-            {(() => {
-              try {
-                const subscriptions = getPreviewSubscriptions()
-                  .filter(item => item.schoolId === school.id);
-                if (subscriptions.length === 0) {
-                  return (
-                    <p className="py-6 text-center text-sm text-gray-500">
-                      No subscriptions assigned to this school.
-                    </p>
-                  );
-                }
-                return subscriptions.map(item => (
-                  <div
-                    key={item.id}
-                    className="space-y-4 rounded-lg
-                      border border-gray-200 p-4"
-                  >
-                    <div className="flex items-center
-                      justify-between gap-3">
-                      <h3 className="font-semibold text-gray-900">
-                        {item.planName}
-                      </h3>
-                      <StatusBadge
-                        status={getSubscriptionStatus(item)}
-                      />
-                    </div>
-                    <div className="grid grid-cols-1 gap-4
-                      sm:grid-cols-2 xl:grid-cols-3">
-                      <DetailField
-                        label="Subscription Amount"
-                        value={formatSubscriptionAmount(item.amount)}
-                      />
-                      <DetailField
-                        label="Amount Paid"
-                        value={formatSubscriptionAmount(
-                          getSubscriptionPaymentSummary(item).paid
-                        )}
-                      />
-                      <DetailField
-                        label="Outstanding Amount"
-                        value={item.cancelledAt
-                          ? "Not applicable - cancelled"
-                          : formatSubscriptionAmount(
-                              getSubscriptionPaymentSummary(item).outstanding
-                            )}
-                      />
-                      <DetailField
-                        label="Payment Status"
-                        value={item.cancelledAt
-                          ? "Cancelled subscription"
-                          : <StatusBadge status={
-                              getSubscriptionPaymentSummary(item).status
-                            } />}
-                      />
-                      <DetailField
-                        label="Billing Cycle"
-                        value={item.billingCycle}
-                      />
-                      <DetailField
-                        label="Start Date"
-                        value={formatSubscriptionDate(item.startDate)}
-                      />
-                      <DetailField
-                        label="Expiry Date"
-                        value={formatSubscriptionDate(item.endDate)}
-                      />
-                      <DetailField
-                        label="Student Limit"
-                        value={item.studentLimit}
-                      />
-                      <DetailField
-                        label="Included Features"
-                        value={item.featureCodes.length}
-                      />
-                    </div>
-                  </div>
-                ));
-              } catch {
-                return (
-                  <p role="alert" className="text-sm text-red-700">
-                    Unable to read subscription preview records.
-                  </p>
-                );
-              }
-            })()}
-          </div>
-        </section>
+        <EmptySection
+          icon={ClipboardList}
+          title="Subscription integration pending"
+          description="Live school subscriptions, invoices and payments will be available after the billing module is connected."
+        />
       )}
       {/* Features */}
       {activeTab === "Features" && (
-        <FeatureConfiguration key={school.id} schoolId={school.id} />
-      )}
-      {/* Activity logs */}
+        <EmptySection
+          icon={School}
+          title="Feature configuration integration pending"
+          description="School feature settings will be available after the feature management interface is connected to the backend."
+        />
+      )}{/* Activity logs */}
       {activeTab === "Activity Logs" && (
         <EmptySection
           icon={ClipboardList}

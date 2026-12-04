@@ -1,9 +1,15 @@
+import { Navigate } from "react-router-dom";
+import {
+  getSuperAdminProfile,
+  SuperAdminApiError,
+  SUPER_ADMIN_SESSION_EXPIRED,
+} from "../api/auth.api";
 import { Suspense as SASuspense } from "react";
 import { useEffect, useState } from "react";
 import { Outlet } from "react-router-dom";
 import SuperAdminSidebar from "../components/common/SuperAdminSidebar";
 import SuperAdminHeader from "../components/common/SuperAdminHeader";
-export default function SuperAdminLayout() {
+function SuperAdminLayoutContent() {
   // Desktop: open by default.
   // Mobile: closed by default.
   const [sidebarOpen, setSidebarOpen] = useState(
@@ -122,4 +128,108 @@ export default function SuperAdminLayout() {
       </main>
     </div>
   );
+}
+export default function SuperAdminLayout() {
+  const [status, setStatus] = useState<
+    "loading" | "authenticated" | "unauthorized" | "error"
+  >("loading");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    let checking = false;
+    let expired = false;
+    function invalidateSession() {
+      expired = true;
+      if (active) {
+        setStatus("unauthorized");
+      }
+    }
+    async function verifySession() {
+      if (!active || checking || expired) return;
+      checking = true;
+      try {
+        await getSuperAdminProfile(controller.signal);
+        if (active && !expired) {
+          setStatus("authenticated");
+        }
+      } catch (error) {
+        if (!active || expired) return;
+        if (
+          error instanceof SuperAdminApiError &&
+          error.status === 401
+        ) {
+          invalidateSession();
+        } else {
+          setStatus("error");
+        }
+      } finally {
+        checking = false;
+      }
+    }
+    window.addEventListener(
+      SUPER_ADMIN_SESSION_EXPIRED,
+      invalidateSession
+    );
+    window.addEventListener(
+      "focus",
+      verifySession
+    );
+    const timer = window.setInterval(
+      verifySession,
+      60000
+    );
+    void verifySession();
+    return () => {
+      active = false;
+      controller.abort();
+      window.clearInterval(timer);
+      window.removeEventListener(
+        SUPER_ADMIN_SESSION_EXPIRED,
+        invalidateSession
+      );
+      window.removeEventListener(
+        "focus",
+        verifySession
+      );
+    };
+  }, [attempt]);
+  if (status === "unauthorized") {
+    return (
+      <Navigate
+        to="/super-admin/login"
+        replace
+      />
+    );
+  }
+  if (status === "loading") {
+    return (
+      <div
+        role="status"
+        className="flex min-h-screen items-center justify-center text-gray-500"
+      >
+        Verifying session...
+      </div>
+    );
+  }
+  if (status === "error") {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4">
+        <p role="alert">
+          Unable to verify your session.
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setStatus("loading");
+            setAttempt(value => value + 1);
+          }}
+          className="rounded-lg bg-[#27348b] px-5 py-2 text-white"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+  return <SuperAdminLayoutContent />;
 }

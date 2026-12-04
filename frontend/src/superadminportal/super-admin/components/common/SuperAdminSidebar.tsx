@@ -1,3 +1,4 @@
+import { logoutSuperAdmin } from "../../api/auth.api";
 import { useState } from "react";
 import {
   NavLink,
@@ -41,14 +42,17 @@ export default function SuperAdminSidebar({
       [label]: !previous[label],
     }));
   }
-  function logout() {
-    localStorage.removeItem("logged_in_user");
-    localStorage.removeItem("role");
-    localStorage.removeItem("username");
-    localStorage.removeItem("token");
-    navigate(`${SUPER_ADMIN_BASE}/login`, {
-      replace: true,
-    });
+  async function logout() {
+    try {
+      await logoutSuperAdmin();
+      navigate("/super-admin/login", {
+        replace: true,
+      });
+    } catch {
+      window.alert(
+        "Logout failed. Please try again."
+      );
+    }
   }
   const dashboardActive =
     location.pathname === dashboardPath ||

@@ -46,84 +46,100 @@ export const superAdminLoginSchema = z.object({
     .max(256),
 }).strict();
 
+const organizationFields = {
+  name: z.string().trim().min(3).max(200),
+  organization_type_id: z.uuid(),
+  contact_person: z.string().trim().min(2).max(180),
+  email: z.email().max(254)
+    .transform(value => value.toLowerCase()),
+  phone: z.string().trim().min(7).max(30)
+    .regex(/^[+0-9 ()-]+$/),
+  address: z.string().trim().min(3).max(2000),
+  city: z.string().trim().min(2).max(100),
+  state: z.string().trim().min(2).max(100),
+  postal_code: z.string().trim()
+    .regex(/^[1-9][0-9]{5}$/),
+};
 export const createOrganizationSchema = z.object({
-  organization_code: codeSchema,
-
-  name: z.string()
-    .trim()
-    .min(3)
-    .max(160),
+  organization_code: codeSchema.optional(),
+  ...organizationFields,
 }).strict();
-
-export const createSchoolSchema = z.object({
-  organization_id: z.uuid(),
-
-  school_code: codeSchema,
-
-  name: z.string()
-    .trim()
-    .min(3)
-    .max(200),
-
-  email: z.email()
-    .max(254)
-    .optional(),
-
-  phone: z.string()
-    .trim()
-    .max(30)
-    .optional(),
-
-  address: z.string()
-    .trim()
-    .max(2000)
-    .optional(),
-
-  admin: z.object({
-    full_name: z.string()
-      .trim()
-      .min(3)
-      .max(180),
-
-    username: usernameSchema,
-
-    email: z.email()
-      .max(254)
-      .transform(value => value.toLowerCase()),
-
-    password: passwordSchema,
-  }).strict(),
-}).strict();
-
-export const updateSchoolSchema = z.object({
-  name: z.string()
-    .trim()
-    .min(3)
-    .max(200)
-    .optional(),
-
-  email: z.email()
-    .max(254)
-    .nullable()
-    .optional(),
-
-  phone: z.string()
-    .trim()
-    .max(30)
-    .nullable()
-    .optional(),
-
-  address: z.string()
-    .trim()
-    .max(2000)
-    .nullable()
-    .optional(),
-}).strict().refine(
+export const updateOrganizationSchema = z.object({
+  ...organizationFields,
+}).partial().strict().refine(
   value => Object.keys(value).length > 0,
   "At least one field is required"
 );
+export const organizationStatusSchema = z.object({
+  status: z.enum(["active", "inactive"]),
+}).strict();
+export const organizationQuerySchema = z.object({
+  search: z.string().trim().max(200).optional(),
+  status: z.enum([
+    "active",
+    "inactive",
+  ]).optional(),
+  ...pagination,
+}).strict();
+export type UpdateOrganizationInput =
+  z.infer<typeof updateOrganizationSchema>;
+export type OrganizationStatusInput =
+  z.infer<typeof organizationStatusSchema>;
+export type OrganizationQueryInput =
+  z.infer<typeof organizationQuerySchema>;
 
-export const schoolStatusSchema = z.object({
+const schoolProfileFields = {
+  name: z.string().trim().min(3).max(200),
+  school_type_id: z.uuid(),
+  education_board_id: z.uuid(),
+  legal_name: z.string()
+    .trim().min(2).max(200)
+    .nullable().optional(),
+  affiliation_number: z.string()
+    .trim().max(100)
+    .nullable().optional(),
+  contact_person: z.string()
+    .trim().min(2).max(180),
+  email: z.email().max(254)
+    .transform(value => value.toLowerCase()),
+  phone: z.string().trim()
+    .min(7).max(30)
+    .regex(/^[+0-9 ()-]+$/),
+  website: z.url()
+    .refine(
+      value => /^https?:\/\//i.test(value),
+      "Website must use HTTP or HTTPS"
+    )
+    .nullable().optional(),
+  address: z.string()
+    .trim().min(3).max(2000),
+  city: z.string()
+    .trim().min(2).max(100),
+  state: z.string()
+    .trim().min(2).max(100),
+  postal_code: z.string()
+    .trim().regex(/^[1-9][0-9]{5}$/),
+};
+export const createSchoolSchema = z.object({
+  organization_id: z.uuid(),
+  school_code: codeSchema.optional(),
+  ...schoolProfileFields,
+  admin: z.object({
+    full_name: z.string()
+      .trim().min(3).max(180),
+    username: usernameSchema,
+    email: z.email()
+      .max(254)
+      .transform(value => value.toLowerCase()),
+    password: passwordSchema,
+  }).strict(),
+}).strict();
+export const updateSchoolSchema = z.object({
+  ...schoolProfileFields,
+}).partial().strict().refine(
+  value => Object.keys(value).length > 0,
+  "At least one field is required"
+);export const schoolStatusSchema = z.object({
   status: z.enum([
     "active",
     "inactive",

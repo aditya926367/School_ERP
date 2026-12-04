@@ -1,5 +1,5 @@
-import { getPreviewOrganizations } from "../utils/organizationPreviewStore";
-import { useState } from "react";
+
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -7,32 +7,47 @@ import {
   Building2,
   School,
   MapPin,
-  CalendarDays,
+
   UserRound,
-  Settings,
+
   Save,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import PageHeader from "../../../components/common/PageHeader";
 
 import {
-  SCHOOL_BOARD_OPTIONS,
-  SCHOOL_TYPE_OPTIONS,
-  SCHOOL_STATUS_OPTIONS,
-} from "../constants/schoolOptions";
-import {
-  emptyCreateSchoolForm,
-} from "../types/schoolForm.types";
+  createSchool,
+  getSchoolFormOptions,
+} from "../api/school.api";
 import type {
-  CreateSchoolForm,
-} from "../types/schoolForm.types";
-import type {
-  SchoolRecord,
-} from "../types/school.types";
-import {
-  createPreviewSchool,
-  getPreviewSchools,
-} from "../utils/schoolPreviewStore";
+  CreateSchoolPayload,
+  CreateSchoolResponse,
+} from "../types/school-api.types";
+type SchoolFormOptions =
+  Awaited<ReturnType<typeof getSchoolFormOptions>>;
+const emptyCreateSchoolForm = {
+  organizationId: "",
+  schoolName: "",
+  schoolCode: "",
+  legalName: "",
+  schoolType: "",
+  board: "",
+  affiliationNumber: "",
+  contactPerson: "",
+  email: "",
+  phone: "",
+  website: "",
+  address: "",
+  city: "",
+  state: "",
+  pinCode: "",
+  adminName: "",
+  adminUsername: "",
+  adminEmail: "",
+  adminPassword: "",
+  confirmPassword: "",
+};
+type CreateSchoolForm = typeof emptyCreateSchoolForm;
 const BASE = "/super-admin";
 const primaryButton =
   "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#202b75]";
@@ -101,30 +116,64 @@ function Field({
     </label>
   );
 }
-function suggestSchoolCode() {
-  const next = Math.max(
-    0,
-    ...getPreviewSchools().map(item =>
-      /^SCH\d+$/i.test(item.code)
-        ? Number(item.code.slice(3))
-        : 0
-    )
-  ) + 1;
-  return `SCH${String(next).padStart(3, "0")}`;
-}
 export default function CreateSchool() {
   const navigate = useNavigate();
-  const [form, setForm] = useState<CreateSchoolForm>(
-    () => ({
+  const [form, setForm] =
+    useState<CreateSchoolForm>({
       ...emptyCreateSchoolForm,
-      schoolCode: suggestSchoolCode(),
-    })
-  );
+    });
   const [error, setError] = useState("");
-  const activeOrganizations = getPreviewOrganizations().filter(
-    item => item.status === "Active"
-  );
-  function updateField<K extends keyof CreateSchoolForm>(
+  const [optionsError, setOptionsError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const submissionLock = useRef(false);
+  const [created, setCreated] =
+    useState<CreateSchoolResponse | null>(null);
+  const [options, setOptions] =
+    useState<SchoolFormOptions>({
+      organizations: [],
+      schoolTypes: [],
+      educationBoards: [],
+    });
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setOptionsError("");
+    getSchoolFormOptions(controller.signal)
+      .then(data => {
+        if (controller.signal.aborted) return;
+        setOptions(data);
+        if (data.organizations.length === 0) {
+          setOptionsError(
+            "Create an active organization before registering a school."
+          );
+        } else if (
+          data.schoolTypes.length === 0 ||
+          data.educationBoards.length === 0
+        ) {
+          setOptionsError(
+            "Required school master data is unavailable."
+          );
+        }
+      })
+      .catch(cause => {
+        if (!controller.signal.aborted) {
+          setOptionsError(
+            cause instanceof Error
+              ? cause.message
+              : "Unable to load school form options."
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
+    return () => controller.abort();
+  }, [refreshKey]);
+  const activeOrganizations = options.organizations;function updateField<K extends keyof CreateSchoolForm>(
     key: K,
     value: CreateSchoolForm[K]
   ) {
@@ -164,127 +213,145 @@ export default function CreateSchool() {
   // ========================================
   // FORM VALIDATION AND PREVIEW CREATION
   // ========================================
-  function handleSubmit(
+  async function handleSubmit(
     event: FormEvent<HTMLFormElement>
   ) {
     event.preventDefault();
-    const cleaned = Object.fromEntries(
-      Object.entries(form).map(([key, value]) => [
-        key,
-        value.trim(),
-      ])
-    ) as unknown as CreateSchoolForm;
-    const requiredFields = Object.entries(cleaned)
-      .filter(([key]) => key !== "website");
-    if (requiredFields.some(([, value]) => !value)) {
+    if (
+      submissionLock.current ||
+      saving ||
+      loading ||
+      optionsError ||
+      created
+    ) return;
+    setError("");
+    const requiredFields = [
+      form.organizationId,
+      form.schoolName,
+      form.schoolType,
+      form.board,
+      form.contactPerson,
+      form.email,
+      form.phone,
+      form.address,
+      form.city,
+      form.state,
+      form.pinCode,
+      form.adminName,
+      form.adminUsername,
+      form.adminEmail,
+    ];
+    if (requiredFields.some(value => !value.trim())) {
       setError("Please complete all required fields.");
       return;
     }
-    if (
-      !activeOrganizations.some(
-        item => item.id === cleaned.organizationId
-      )
-    ) {
+    if (!activeOrganizations.some(
+      item => item.id === form.organizationId
+    )) {
       setError("Select an active organization.");
       return;
     }
-    if (!/^[A-Z0-9-]{3,20}$/.test(cleaned.schoolCode)) {
-      setError(
-        "School code must contain 3-20 letters, numbers or hyphens."
-      );
+    if (!options.schoolTypes.some(
+      item => item.id === form.schoolType
+    )) {
+      setError("Select a valid school type.");
       return;
     }
-    const duplicate = getPreviewSchools().some(
-      item =>
-        item.code.toLowerCase() ===
-        cleaned.schoolCode.toLowerCase()
-    );
-    if (duplicate) {
-      setError("This school code already exists.");
+    if (!options.educationBoards.some(
+      item => item.id === form.board
+    )) {
+      setError("Select a valid education board.");
       return;
     }
-    if (
-      !/^[6-9]\d{9}$/.test(cleaned.phone) ||
-      !/^[6-9]\d{9}$/.test(cleaned.adminPhone)
-    ) {
-      setError("Enter valid 10-digit mobile numbers.");
+    const code =
+      form.schoolCode.trim().toUpperCase();
+    if (code && !/^[A-Z0-9_-]{2,40}$/.test(code)) {
+      setError("Invalid school code.");
       return;
     }
-    if (!/^[1-9]\d{5}$/.test(cleaned.pinCode)) {
+    if (!/^[6-9]\d{9}$/.test(form.phone.trim())) {
+      setError("Enter a valid Indian mobile number.");
+      return;
+    }
+    if (!/^[1-9]\d{5}$/.test(form.pinCode.trim())) {
       setError("Enter a valid 6-digit PIN code.");
       return;
     }
-    if (!/^\d{4}-\d{4}$/.test(cleaned.academicYear)) {
-      setError("Academic year must use YYYY-YYYY format.");
+    if (!/^[a-zA-Z0-9._-]{3,100}$/.test(
+      form.adminUsername.trim()
+    )) {
+      setError("Enter a valid administrator username.");
       return;
     }
-    const [startYear, endYear] =
-      cleaned.academicYear.split("-").map(Number);
     if (
-      endYear !== startYear + 1 ||
-      Number(cleaned.startDate.slice(0, 4)) !== startYear ||
-      Number(cleaned.endDate.slice(0, 4)) !== endYear
+      form.adminPassword.length < 12 ||
+      new TextEncoder().encode(
+        form.adminPassword
+      ).length > 72
     ) {
       setError(
-        "Academic dates must match the selected academic year."
-      );
-      return;
-    }
-    if (cleaned.endDate <= cleaned.startDate) {
-      setError(
-        "Academic end date must be after the start date."
+        "Password must contain at least 12 characters and no more than 72 bytes."
       );
       return;
     }
     if (
-      !/^[a-zA-Z0-9._-]{4,40}$/.test(
-        cleaned.adminUsername
-      )
+      form.adminPassword !== form.confirmPassword
     ) {
-      setError(
-        "Admin username must contain 4-40 letters, numbers, dots, underscores or hyphens."
-      );
+      setError("Passwords do not match.");
       return;
     }
-    const record: SchoolRecord = {
-      id: crypto.randomUUID(),
-      code: cleaned.schoolCode,
-      name: cleaned.schoolName,
-      organizationId: cleaned.organizationId,
-      board: cleaned.board,
-      city: cleaned.city,
-      state: cleaned.state,
-      address: cleaned.address,
-      email: cleaned.email,
-      phone: cleaned.phone,
-      studentCount: 0,
-      status: cleaned.status,
-      createdAt: new Date().toISOString().slice(0, 10),
+    const payload: CreateSchoolPayload = {
+      organization_id: form.organizationId,
+      ...(code ? { school_code: code } : {}),
+      name: form.schoolName.trim(),
+      legal_name:
+        form.legalName.trim() || null,
+      school_type_id: form.schoolType,
+      education_board_id: form.board,
+      affiliation_number:
+        form.affiliationNumber.trim() || null,
+      contact_person: form.contactPerson.trim(),
+      email: form.email.trim().toLowerCase(),
+      phone: form.phone.trim(),
+      website:
+        form.website.trim() || null,
+      address: form.address.trim(),
+      city: form.city.trim(),
+      state: form.state.trim(),
+      postal_code: form.pinCode.trim(),
+      admin: {
+        full_name: form.adminName.trim(),
+        username:
+          form.adminUsername.trim().toLowerCase(),
+        email:
+          form.adminEmail.trim().toLowerCase(),
+        password: form.adminPassword,
+      },
     };
+    submissionLock.current = true;
+    setSaving(true);
     try {
-      createPreviewSchool(record, {
-        schoolType: cleaned.schoolType,
-        website: cleaned.website,
-        pinCode: cleaned.pinCode,
-        academicYear: cleaned.academicYear,
-        startDate: cleaned.startDate,
-        endDate: cleaned.endDate,
-      });
-      navigate(`${BASE}/schools`, {
-        state: {
-          previewMessage:
-            "School created successfully in preview. No admin account has been created.",
-        },
+      const result = await createSchool(payload);
+      setCreated(result);
+      setForm({
+        ...emptyCreateSchoolForm,
       });
     } catch (cause) {
       setError(
         cause instanceof Error
           ? cause.message
-          : "Unable to save school preview."
+          : "Unable to create school."
       );
+    } finally {
+      setForm(previous => ({
+        ...previous,
+        adminPassword: "",
+        confirmPassword: "",
+      }));
+      submissionLock.current = false;
+      setSaving(false);
     }
-  }
-  return (
+  }  return (
     <div className="space-y-6">
       {/* Page Heading */}
       <PageHeader
@@ -293,7 +360,7 @@ export default function CreateSchool() {
         actions={
           <button
             type="button"
-            onClick={() => navigate(`${BASE}/schools`)}
+            disabled={saving} onClick={() => navigate(`${BASE}/schools`)}
             className={secondaryButton}
           >
             <ArrowLeft size={17} />
@@ -302,13 +369,63 @@ export default function CreateSchool() {
         }
       />
       <p className="text-xs text-gray-500">
-        Frontend preview only. Use fictional information.
-        No database record or login account will be created.
+        Register a school and its initial administrator in the platform database.
       </p>
+      {loading && (
+        <p role="status" className="text-sm text-gray-500">
+          Loading organizations and master data...
+        </p>
+      )}
+      {optionsError && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-white p-4 text-sm text-red-700">
+          {optionsError}
+          <button
+            type="button"
+            className="ml-3 underline"
+            onClick={() => setRefreshKey(value => value + 1)}
+          >
+            Retry
+          </button>
+          <button
+            type="button"
+            className="ml-3 underline"
+            onClick={() => navigate(`${BASE}/organizations`)}
+          >
+            Manage Organizations
+          </button>
+        </div>
+      )}
+      {created && (
+        <section className="rounded-xl border border-green-200 bg-white p-6 space-y-3">
+          <h2 className="font-semibold text-green-700">
+            School created successfully
+          </h2>
+          <p>School: {created.school.name}</p>
+          <p>School Code: {created.school.school_code}</p>
+          <p>Administrator: {created.administrator.full_name}</p>
+          <p>Username: {created.administrator.username}</p>
+          <p>Roles initialized: {created.roles_initialized}</p>
+          <p className="text-sm text-gray-500">
+            Use the school code, administrator username and
+            password to access the School ERP login.
+          </p>
+          <button
+            type="button"
+            className={primaryButton}
+            disabled={saving} onClick={() => navigate(`${BASE}/schools`)}
+          >
+            Back to Schools
+          </button>
+        </section>
+      )}
+      <p className="hidden">
+      </p>
+      {!created && (
       <form
         onSubmit={handleSubmit}
         className="space-y-6"
       >
+        <fieldset disabled={saving} className="space-y-6 min-w-0">
         {/* Organization Details */}
         <FormSection
           title="Organization Details"
@@ -342,7 +459,7 @@ export default function CreateSchool() {
               </select>
             </Field>
             <p className="mt-2 text-xs text-gray-500">
-              Only active demonstration organizations are available.
+              Only active organizations from the database are available.
             </p>
           </div>
         </FormSection>
@@ -362,12 +479,30 @@ export default function CreateSchool() {
             {renderInput(
               "schoolCode",
               "School Code",
-              "Enter unique school code",
-              true,
+              "Leave blank for automatic generation",
+              false,
               "text",
-              20
+              40
             )}
-            <Field label="Board" required>
+            {renderInput(
+              "legalName",
+              "Legal Name",
+              "Enter registered legal name",
+              false
+            )}
+            {renderInput(
+              "affiliationNumber",
+              "Affiliation Number",
+              "Enter affiliation number",
+              false,
+              "text",
+              100
+            )}
+            {renderInput(
+              "contactPerson",
+              "Contact Person",
+              "Enter contact person name"
+            )}<Field label="Board" required>
               <select
                 required
                 value={form.board}
@@ -379,10 +514,8 @@ export default function CreateSchool() {
                 <option value="" disabled>
                   Select Board
                 </option>
-                {SCHOOL_BOARD_OPTIONS.map(item => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
+                {options.educationBoards.map(item => (
+                  <option key={item.id} value={item.id}>{item.name}</option>
                 ))}
               </select>
             </Field>
@@ -401,10 +534,8 @@ export default function CreateSchool() {
                 <option value="" disabled>
                   Select School Type
                 </option>
-                {SCHOOL_TYPE_OPTIONS.map(item => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
+                {options.schoolTypes.map(item => (
+                  <option key={item.id} value={item.id}>{item.name}</option>
                 ))}
               </select>
             </Field>
@@ -479,41 +610,19 @@ export default function CreateSchool() {
           </div>
         </FormSection>
         {/* Academic Configuration */}
-        <FormSection
-          title="Academic Configuration"
-          description="Configure the initial academic session."
-          icon={CalendarDays}
-        >
-          <div className="grid grid-cols-1 gap-5
-            sm:grid-cols-3">
-            {renderInput(
-              "academicYear",
-              "Academic Year",
-              "2026-2027",
-              true,
-              "text",
-              9
-            )}
-            {renderInput(
-              "startDate",
-              "Start Date",
-              "",
-              true,
-              "date"
-            )}
-            {renderInput(
-              "endDate",
-              "End Date",
-              "",
-              true,
-              "date"
-            )}
-          </div>
-        </FormSection>
+        <div className="rounded-xl border border-gray-200 bg-white p-5 text-sm text-gray-600">
+          <p className="font-semibold text-gray-900">
+            Academic Configuration
+          </p>
+          <p className="mt-2">
+            The academic year, classes, sections and subjects
+            can be configured after the school has been registered.
+          </p>
+        </div>
         {/* Initial School Administrator */}
         <FormSection
           title="Initial School Admin"
-          description="Preview the information needed for the initial administrator."
+          description="Create the initial administrator login for this school."
           icon={UserRound}
         >
           <div className="grid grid-cols-1 gap-5
@@ -538,52 +647,61 @@ export default function CreateSchool() {
               true,
               "email"
             )}
-            {renderInput(
-              "adminPhone",
-              "Mobile Number",
-              "Enter mobile number",
-              true,
-              "tel",
-              10
-            )}
+            <Field label="Administrator Password" required>
+              <input
+                type="password"
+                required
+                minLength={12}
+                maxLength={72}
+                autoComplete="new-password"
+                value={form.adminPassword}
+                className={inputClass}
+                placeholder="Minimum 12 characters"
+                onChange={event =>
+                  updateField(
+                    "adminPassword",
+                    event.target.value
+                  )
+                }
+              />
+            </Field>
+            <Field label="Confirm Password" required>
+              <input
+                type="password"
+                required
+                minLength={12}
+                maxLength={72}
+                autoComplete="new-password"
+                value={form.confirmPassword}
+                className={inputClass}
+                placeholder="Confirm administrator password"
+                onChange={event =>
+                  updateField(
+                    "confirmPassword",
+                    event.target.value
+                  )
+                }
+              />
+            </Field>
           </div>
           <p className="mt-4 rounded-lg border
             border-gray-200 bg-gray-50 p-3
             text-xs text-gray-600">
-            Administrator information is validated in this
-            form only. It is not saved, and no credentials
-            or user accounts are generated.
+            The administrator account is created securely with the school. Passwords are hashed by the backend.
           </p>
         </FormSection>
         {/* School Status */}
-        <FormSection
-          title="School Status"
-          description="Set the initial school status in preview."
-          icon={Settings}
-        >
-          <div className="max-w-sm">
-            <Field label="Status" required>
-              <select
-                value={form.status}
-                className={inputClass}
-                onChange={event =>
-                  updateField(
-                    "status",
-                    event.target.value === "Inactive"
-                      ? "Inactive"
-                      : "Active"
-                  )
-                }
-              >
-                {SCHOOL_STATUS_OPTIONS.map(item => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          </div>
-        </FormSection>
+        <div className="rounded-xl border border-gray-200 bg-white p-5">
+          <p className="text-sm font-semibold text-gray-900">
+            Initial School Status
+          </p>
+          <p className="mt-2 text-sm text-green-700">
+            Active
+          </p>
+          <p className="mt-1 text-xs text-gray-500">
+            Status can be managed after school registration.
+          </p>
+        </div>
         {/* Validation Feedback */}
         {error && (
           <div
@@ -600,20 +718,20 @@ export default function CreateSchool() {
           bg-white p-4 shadow-sm">
           <button
             type="button"
-            onClick={() => navigate(`${BASE}/schools`)}
+            disabled={saving} onClick={() => navigate(`${BASE}/schools`)}
             className={secondaryButton}
           >
             Cancel
           </button>
           <button
-            type="submit"
+            type="submit" disabled={saving || loading || !!optionsError || !!created}
             className={primaryButton}
           >
             <Save size={17} />
             Create School
           </button>
         </div>
-      </form>
+      </fieldset></form>)}
     </div>
   );
 }
