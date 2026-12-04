@@ -15,6 +15,10 @@ import type {
   SuperAdminLoginInput,
 } from "../../../validations/super-admin.validation";
 
+export interface SuperAdminSessionMetadata {
+  ipAddress?: string | null;
+  userAgent?: string | null;
+}
 export interface SuperAdminActor {
   id: string;
   username: string;
@@ -64,6 +68,10 @@ export async function requireActiveSuperAdmin(
       AND a.status = 'active'
       AND s.revoked_at IS NULL
       AND s.expires_at > CURRENT_TIMESTAMP
+      AND (
+        a.password_changed_at IS NULL
+        OR s.created_at >= a.password_changed_at
+      )
   `);
 
   if (!rows[0]) {
@@ -77,7 +85,8 @@ export async function requireActiveSuperAdmin(
 // 1. Super Admin Login
 
 export async function loginSuperAdmin(
-  data: SuperAdminLoginInput
+  data: SuperAdminLoginInput,
+  metadata: SuperAdminSessionMetadata = {}
 ) {
   const rows = await prisma.$queryRaw<
     SuperAdminRecord[]
@@ -150,13 +159,19 @@ export async function loginSuperAdmin(
       INSERT INTO school_erp.super_admin_sessions (
         super_admin_id,
         token_hash,
-        expires_at
+        expires_at,
+        ip_address,
+        user_agent,
+        last_seen_at
       )
 
       VALUES (
         ${account.id}::uuid,
         ${tokenHash},
-        CURRENT_TIMESTAMP + INTERVAL '30 minutes'
+        CURRENT_TIMESTAMP + INTERVAL '30 minutes',
+        ${metadata.ipAddress?.slice(0, 64) ?? null},
+        ${metadata.userAgent?.slice(0, 1000) ?? null},
+        CURRENT_TIMESTAMP
       )
 
       RETURNING id, expires_at
@@ -236,6 +251,10 @@ export async function authenticateSuperAdminToken(
     WHERE s.token_hash = ${hashToken(token)}
       AND s.revoked_at IS NULL
       AND s.expires_at > CURRENT_TIMESTAMP
+      AND (
+        a.password_changed_at IS NULL
+        OR s.created_at >= a.password_changed_at
+      )
       AND a.status = 'active'
 
     LIMIT 1
@@ -248,7 +267,20 @@ export async function authenticateSuperAdminToken(
     );
   }
 
-  return rows[0];
+  const actor = rows[0];
+  await prisma.$executeRaw(Prisma.sql`
+    UPDATE school_erp.super_admin_sessions
+    SET last_seen_at = CURRENT_TIMESTAMP
+    WHERE id = ${actor.session_id}::uuid
+      AND revoked_at IS NULL
+      AND expires_at > CURRENT_TIMESTAMP
+      AND (
+        last_seen_at IS NULL
+        OR last_seen_at <
+          CURRENT_TIMESTAMP - INTERVAL '5 minutes'
+      )
+  `);
+  return actor;
 }
 
 // 3. Logout
@@ -261,7 +293,9 @@ export async function logoutSuperAdmin(
     await tx.$executeRaw(Prisma.sql`
       UPDATE school_erp.super_admin_sessions
 
-      SET revoked_at = CURRENT_TIMESTAMP
+      SET
+        revoked_at = CURRENT_TIMESTAMP,
+        revocation_reason = 'USER_LOGOUT'
 
       WHERE id = ${actor.session_id}::uuid
         AND super_admin_id = ${actor.id}::uuid
@@ -288,4 +322,44 @@ export async function logoutSuperAdmin(
   return {
     logged_out: true,
   };
+}
+
+// ==========================================
+// LOGOUT ALL SUPER ADMIN DEVICES
+// ==========================================
+export async function logoutAllSuperAdminSessions(
+  actor: SuperAdminActor
+) {
+  return prisma.$transaction(async tx => {
+    await requireActiveSuperAdmin(tx, actor);
+    const revokedCount = await tx.$executeRaw(Prisma.sql`
+      UPDATE school_erp.super_admin_sessions
+      SET
+        revoked_at = CURRENT_TIMESTAMP,
+        revocation_reason = 'LOGOUT_ALL_DEVICES'
+      WHERE super_admin_id = ${actor.id}::uuid
+        AND revoked_at IS NULL
+        AND expires_at > CURRENT_TIMESTAMP
+    `);
+    await tx.$executeRaw(Prisma.sql`
+      INSERT INTO school_erp.super_admin_audit_logs (
+        super_admin_id,
+        action,
+        module,
+        description
+      )
+      VALUES (
+        ${actor.id}::uuid,
+        'LOGOUT_ALL',
+        'authentication',
+        'Super Admin revoked all active sessions'
+      )
+    `);
+    return {
+      logged_out: true,
+      revoked_sessions: revokedCount,
+    };
+  }, {
+    isolationLevel: "Serializable",
+  });
 }

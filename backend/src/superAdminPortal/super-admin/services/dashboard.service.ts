@@ -79,6 +79,193 @@ export async function getSuperAdminDashboard(
         ) AS total_users
     `);
 
+        // Platform business statistics.
+    // All billing totals are restricted to INR.
+    const businessMetrics = await tx.$queryRaw<
+      Record<string, unknown>[]
+    >(Prisma.sql`
+      WITH business_date AS (
+        SELECT (
+          CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata'
+        )::date AS today
+      ),
+      successful_payments AS (
+        SELECT
+          p.school_id,
+          p.invoice_id,
+          SUM(p.amount) AS paid_amount
+        FROM school_erp.subscription_payments p
+        WHERE p.status = 'success'
+        GROUP BY p.school_id, p.invoice_id
+      ),
+      eligible_renewals AS (
+        SELECT sub.id
+        FROM school_erp.school_subscriptions sub
+        JOIN school_erp.schools s
+          ON s.id = sub.school_id
+        CROSS JOIN business_date d
+        WHERE sub.status = 'active'
+          AND s.status = 'active'
+          AND sub.start_date <= d.today
+          AND sub.end_date > d.today
+          AND sub.end_date <= d.today + 30
+          AND NOT EXISTS (
+            SELECT 1
+            FROM school_erp.school_subscriptions next_sub
+            WHERE next_sub.school_id = sub.school_id
+              AND next_sub.id <> sub.id
+              AND next_sub.status IN ('pending', 'active')
+              AND next_sub.end_date > sub.end_date
+          )
+          AND NOT EXISTS (
+            SELECT 1
+            FROM school_erp.subscription_renewals r
+            JOIN school_erp.school_subscriptions renewed
+              ON renewed.school_id = r.school_id
+             AND renewed.id = r.new_subscription_id
+            WHERE r.school_id = sub.school_id
+              AND r.previous_subscription_id = sub.id
+              AND renewed.status <> 'cancelled'
+          )
+      )
+      SELECT
+        (
+          SELECT COUNT(*)::integer
+          FROM school_erp.school_subscriptions
+        ) AS total_subscriptions,
+        (
+          SELECT COUNT(*)::integer
+          FROM school_erp.school_subscriptions sub
+          CROSS JOIN business_date d
+          WHERE sub.status = 'active'
+            AND sub.start_date <= d.today
+            AND sub.end_date > d.today
+        ) AS active_subscriptions,
+        (
+          SELECT COUNT(*)::integer
+          FROM school_erp.school_subscriptions sub
+          CROSS JOIN business_date d
+          WHERE sub.status IN ('active', 'expired')
+            AND sub.end_date <= d.today
+        ) AS expired_subscriptions,
+        (
+          SELECT COUNT(*)::integer
+          FROM school_erp.school_subscriptions sub
+          CROSS JOIN business_date d
+          WHERE sub.status IN ('pending', 'active')
+            AND sub.start_date > d.today
+        ) AS upcoming_subscriptions,
+        (
+          SELECT COALESCE(SUM(p.amount), 0)::text
+          FROM school_erp.subscription_payments p
+          JOIN school_erp.subscription_invoices i
+            ON i.school_id = p.school_id
+           AND i.id = p.invoice_id
+          WHERE p.status = 'success'
+            AND i.currency = 'INR'
+        ) AS total_collected,
+        (
+          SELECT COALESCE(
+            SUM(
+              GREATEST(
+                i.total_amount -
+                COALESCE(p.paid_amount, 0),
+                0
+              )
+            ),
+            0
+          )::text
+          FROM school_erp.subscription_invoices i
+          LEFT JOIN successful_payments p
+            ON p.school_id = i.school_id
+           AND p.invoice_id = i.id
+          WHERE i.status IN (
+            'unpaid',
+            'partially_paid',
+            'overdue'
+          )
+          AND i.currency = 'INR'
+        ) AS outstanding_amount,
+        (
+          SELECT COUNT(*)::integer
+          FROM eligible_renewals
+        ) AS upcoming_renewals,
+        (
+          SELECT COUNT(*)::integer
+          FROM school_erp.support_tickets
+          WHERE status IN ('open', 'in_progress')
+        ) AS open_tickets
+    `);
+    // Upcoming subscription renewals.
+    const upcomingRenewals = await tx.$queryRaw(
+      Prisma.sql`
+        WITH business_date AS (
+          SELECT (
+            CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata'
+          )::date AS today
+        )
+        SELECT
+          sub.id,
+          sub.school_id,
+          s.name AS school_name,
+          sub.plan_id,
+          plan.name AS plan_name,
+          plan.code AS plan_code,
+          sub.billing_cycle,
+          sub.pricing_model,
+          sub.billable_student_count,
+          sub.agreed_unit_price::text AS unit_price,
+          sub.currency,
+          TO_CHAR(
+            sub.start_date,
+            'YYYY-MM-DD'
+          ) AS start_date,
+          TO_CHAR(
+            sub.end_date,
+            'YYYY-MM-DD'
+          ) AS end_date,
+          'expiring_soon' AS status,
+          (
+            SELECT SUM(i.total_amount)::text
+            FROM school_erp.subscription_invoices i
+            WHERE i.school_id = sub.school_id
+              AND i.subscription_id = sub.id
+              AND i.currency = sub.currency
+              AND i.status <> 'cancelled'
+          ) AS invoiced_amount
+        FROM school_erp.school_subscriptions sub
+        JOIN school_erp.schools s
+          ON s.id = sub.school_id
+        JOIN school_erp.subscription_plans plan
+          ON plan.id = sub.plan_id
+        CROSS JOIN business_date d
+        WHERE sub.status = 'active'
+          AND s.status = 'active'
+          AND sub.start_date <= d.today
+          AND sub.end_date > d.today
+          AND sub.end_date <= d.today + 30
+          AND NOT EXISTS (
+            SELECT 1
+            FROM school_erp.school_subscriptions next_sub
+            WHERE next_sub.school_id = sub.school_id
+              AND next_sub.id <> sub.id
+              AND next_sub.status IN ('pending', 'active')
+              AND next_sub.end_date > sub.end_date
+          )
+          AND NOT EXISTS (
+            SELECT 1
+            FROM school_erp.subscription_renewals r
+            JOIN school_erp.school_subscriptions renewed
+              ON renewed.school_id = r.school_id
+             AND renewed.id = r.new_subscription_id
+            WHERE r.school_id = sub.school_id
+              AND r.previous_subscription_id = sub.id
+              AND renewed.status <> 'cancelled'
+          )
+        ORDER BY sub.end_date ASC, sub.id
+        LIMIT 5
+      `
+    );
     const recentSchools = await tx.$queryRaw(
       Prisma.sql`
         SELECT
@@ -187,7 +374,12 @@ export async function getSuperAdminDashboard(
         role: "super_admin",
       },
 
-      summary: summaries[0],
+      summary: {
+        ...summaries[0],
+        ...businessMetrics[0],
+      },
+      upcoming_renewals: upcomingRenewals,
+      billing_currency: "INR",
 
       recent_schools: recentSchools,
 

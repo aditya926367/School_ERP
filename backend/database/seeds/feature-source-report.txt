@@ -1,0 +1,1986 @@
+
+========================================
+E:\school_erp\frontend\src\superAdminPortal\super-admin\components\features\FeatureConfiguration.tsx
+========================================
+import { useEffect, useState } from "react";
+import {
+  Layers,
+  CheckCircle,
+  CircleOff,
+  Clock,
+  Lock,
+  Save,
+  RotateCcw,
+} from "lucide-react";
+import SummaryCard from "../../../../components/common/SummaryCard";
+import SearchBar from "../../../../components/common/SearchBar";
+import FilterSelect from "../../../../components/common/FilterSelect";
+import StatusBadge from "../../../../components/common/StatusBadge";
+import {
+  productFeatures,
+  featureCategories,
+} from "../../data/features.data";
+import {
+  getFeatureOverrides,
+  saveFeatureOverrides,
+  isPreviewFeatureEnabled,
+} from "../../utils/featurePreviewStore";
+import type {
+  FeatureOverrides,
+  ProductFeature,
+} from "../../types/feature.types";
+interface Props {
+  schoolId: string;
+  onDirtyChange?: (dirty: boolean) => void;
+}
+const panel =
+  "rounded-xl border border-gray-200 bg-white shadow-sm";
+const primaryButton =
+  "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2 text-sm font-medium text-white hover:bg-[#202b75] disabled:cursor-not-allowed disabled:opacity-50";
+const secondaryButton =
+  "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50";
+export default function FeatureConfiguration({
+  schoolId,
+  onDirtyChange,
+}: Props) {
+  const [saved, setSaved] = useState(
+    () => getFeatureOverrides(schoolId)
+  );
+  const [draft, setDraft] =
+    useState<FeatureOverrides>(() => ({ ...saved }));
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("All");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const enabled = productFeatures.filter(
+    feature => isPreviewFeatureEnabled(feature, draft)
+  ).length;
+  const unavailable = productFeatures.filter(
+    feature => !feature.isAvailable
+  ).length;
+  const disabled =
+    productFeatures.length - enabled - unavailable;
+  const changedCount = productFeatures.filter(feature =>
+    isPreviewFeatureEnabled(feature, saved) !==
+    isPreviewFeatureEnabled(feature, draft)
+  ).length;
+  const dirty = changedCount > 0;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+  const stats = [
+    {
+      label: "Total Features",
+      value: productFeatures.length,
+      icon: Layers,
+    },
+    {
+      label: "Enabled Features",
+      value: enabled,
+      icon: CheckCircle,
+    },
+    {
+      label: "Disabled Features",
+      value: disabled,
+      icon: CircleOff,
+    },
+    {
+      label: "Unavailable",
+      value: unavailable,
+      icon: Clock,
+    },
+  ];
+  const filtered = productFeatures.filter(feature => {
+    const text = [
+      feature.name,
+      feature.code,
+      feature.category,
+    ].join(" ").toLowerCase();
+    return (
+      text.includes(search.trim().toLowerCase()) &&
+      (
+        category === "All" ||
+        category === "" ||
+        feature.category === category
+      )
+    );
+  });
+  const grouped = featureCategories
+    .map(name => ({
+      name,
+      features: filtered.filter(
+        feature => feature.category === name
+      ),
+    }))
+    .filter(group => group.features.length > 0);
+  function toggleFeature(feature: ProductFeature) {
+    if (feature.isCore || !feature.isAvailable) return;
+    setDraft(previous => ({
+      ...previous,
+      [feature.code]:
+        !isPreviewFeatureEnabled(feature, previous),
+    }));
+    setMessage("");
+    setError("");
+  }
+  function setAllOptional(value: boolean) {
+    setDraft(previous => ({
+      ...previous,
+      ...Object.fromEntries(
+        productFeatures
+          .filter(feature =>
+            feature.isAvailable &&
+            !feature.isCore
+          )
+          .map(feature => [
+            feature.code,
+            value,
+          ])
+      ),
+    }));
+    setMessage("");
+    setError("");
+  }
+  function resetDefaults() {
+    setDraft({});
+    setMessage("");
+    setError("");
+  }
+  function discardChanges() {
+    setDraft({ ...saved });
+    setMessage("");
+    setError("");
+  }
+  function saveChanges() {
+    if (!dirty) return;
+    if (!window.confirm(
+      `Save ${changedCount} demonstration feature change(s)?`
+    )) {
+      return;
+    }
+    try {
+      saveFeatureOverrides(schoolId, draft);
+      const next =
+        getFeatureOverrides(schoolId);
+      setSaved(next);
+      setDraft({ ...next });
+      setError("");
+      setMessage(
+        "Feature configuration saved in preview."
+      );
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to save feature configuration."
+      );
+    }
+  }
+  return (
+    <div className="space-y-6">
+      {message && (
+        <p
+          role="status"
+          className="rounded-lg border border-green-200
+            bg-white p-3 text-sm text-green-700"
+        >
+          {message}
+        </p>
+      )}
+      {error && (
+        <p
+          role="alert"
+          className="rounded-lg border border-red-200
+            bg-white p-3 text-sm text-red-700"
+        >
+          {error}
+        </p>
+      )}
+      {/* Shared summary cards */}
+      <section className="grid grid-cols-1
+        gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        {stats.map(item => {
+          const Icon = item.icon;
+          return (
+            <SummaryCard
+              key={item.label}
+              label={item.label}
+              value={item.value}
+              icon={<Icon size={22} />}
+              iconClassName="text-blue-600"
+              iconBackgroundClassName="bg-blue-50"
+            />
+          );
+        })}
+      </section>
+      {/* Feature catalog */}
+      <section className={panel}>
+        <div className="space-y-4 border-b
+          border-gray-200 p-5">
+          <div>
+            <h2 className="text-lg font-semibold text-gray-900">
+              Available ERP Modules
+            </h2>
+            <p className="mt-1 text-sm text-gray-500">
+              Configure module availability for this school.
+            </p>
+          </div>
+          <div className="flex flex-col gap-3
+            sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="w-full sm:max-w-xs">
+              <SearchBar
+                value={search}
+                onChange={setSearch}
+                placeholder="Search features..."
+              />
+            </div>
+            <FilterSelect
+              value={category}
+              options={featureCategories}
+              placeholder="All categories"
+              onChange={setCategory}
+              className="!mt-0 !w-auto max-w-full"
+            />
+            <button
+              type="button"
+              className={secondaryButton}
+              onClick={() => {
+                setSearch("");
+                setCategory("All");
+              }}
+            >
+              <RotateCcw size={16} />
+              Reset Filters
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={secondaryButton}
+              onClick={() => setAllOptional(true)}
+            >
+              Enable All Optional
+            </button>
+            <button
+              type="button"
+              className={secondaryButton}
+              onClick={() => setAllOptional(false)}
+            >
+              Disable All Optional
+            </button>
+            <button
+              type="button"
+              className={secondaryButton}
+              onClick={resetDefaults}
+            >
+              Reset Defaults
+            </button>
+          </div>
+        </div>
+        <div className="space-y-5 p-5">
+          {grouped.map(group => (
+            <section
+              key={group.name}
+              className="overflow-hidden rounded-lg
+                border border-gray-200"
+            >
+              <div className="flex items-center
+                justify-between gap-3 bg-gray-50
+                px-4 py-3">
+                <h3 className="text-sm font-semibold text-gray-900">
+                  {group.name}
+                </h3>
+                <span className="text-xs text-gray-500">
+                  {group.features.length} modules
+                </span>
+              </div>
+              <div className="divide-y divide-gray-200
+                border-t border-gray-200">
+                {group.features.map(feature => {
+                  const active =
+                    isPreviewFeatureEnabled(
+                      feature,
+                      draft
+                    );
+                  const changed =
+                    active !== isPreviewFeatureEnabled(
+                      feature,
+                      saved
+                    );
+                  return (
+                    <div
+                      key={feature.code}
+                      className="flex flex-wrap items-center
+                        justify-between gap-3 px-4 py-3"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-gray-900">
+                          {feature.name}
+                        </p>
+                        <p className="mt-1 break-words text-xs text-gray-500">
+                          {feature.code}
+                        </p>
+                        {changed && (
+                          <p className="mt-1 text-xs text-amber-700">
+                            Unsaved change
+                          </p>
+                        )}
+                      </div>
+                      {feature.isCore ? (
+                        <div className="flex items-center gap-2">
+                          <Lock
+                            size={15}
+                            className="text-gray-400"
+                          />
+                          <StatusBadge status="Active" />
+                          <span className="text-xs text-gray-500">
+                            Required
+                          </span>
+                        </div>
+                      ) : !feature.isAvailable ? (
+                        <div className="flex items-center gap-2">
+                          <Clock
+                            size={15}
+                            className="text-gray-400"
+                          />
+                          <span className="rounded border
+                            border-gray-300 bg-white
+                            px-2.5 py-1 text-xs text-gray-500">
+                            Coming Soon
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-3">
+                          <StatusBadge
+                            status={active ? "Active" : "Disabled"}
+                          />
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-label={feature.name}
+                            aria-checked={active}
+                            onClick={() =>
+                              toggleFeature(feature)
+                            }
+                            className={`relative h-6 w-11
+                              shrink-0 rounded-full
+                              transition-colors duration-200
+                              focus-visible:outline-2
+                              focus-visible:outline-offset-2
+                              focus-visible:outline-blue-600
+                              ${active
+                                ? "bg-[#27348b]"
+                                : "bg-gray-300"}`}
+                          >
+                            <span
+                              className={`absolute left-[3px]
+                                top-[3px] h-[18px] w-[18px]
+                                rounded-full bg-white shadow-sm
+                                transition-transform duration-200
+                                ${active
+                                  ? "translate-x-5"
+                                  : "translate-x-0"}`}
+                            />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+          {grouped.length === 0 && (
+            <div className="py-10 text-center text-sm text-gray-500">
+              No matching features found.
+            </div>
+          )}
+        </div>
+      </section>
+      {/* Save configuration */}
+      <section className={`${panel}
+        flex flex-wrap items-center
+        justify-between gap-3 p-4`}>
+        <p className="text-sm text-gray-500">
+          {dirty
+            ? `${changedCount} unsaved change(s)`
+            : "No unsaved changes"}
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            disabled={!dirty}
+            onClick={discardChanges}
+            className={secondaryButton}
+          >
+            Discard Changes
+          </button>
+          <button
+            type="button"
+            disabled={!dirty}
+            onClick={saveChanges}
+            className={primaryButton}
+          >
+            <Save size={16} />
+            Save Changes
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+========================================
+E:\school_erp\frontend\src\superAdminPortal\super-admin\data\features.data.ts
+========================================
+import type {
+  ProductFeature,
+  FeatureType,
+} from "../types/feature.types";
+function createFeatures(
+  category: string,
+  type: FeatureType,
+  entries: [string, string][]
+): ProductFeature[] {
+  return entries.map(([code, name]) => ({
+    code,
+    name,
+    category,
+    type,
+    isCore: type === "core",
+    isAvailable: type !== "future",
+    defaultEnabled: type !== "future",
+  }));
+}
+export const productFeatures: ProductFeature[] = [
+  ...createFeatures("Core Modules", "core", [
+    ["SCHOOL_PROFILE", "School Profile"],
+    ["USER_MANAGEMENT", "User Management"],
+    ["ACADEMIC_YEAR", "Academic Years"],
+    ["CLASS_SECTION", "Classes & Sections"],
+    ["SUBJECT", "Subjects"],
+    ["STUDENT", "Students"],
+    ["STAFF", "Staff"],
+    ["PARENT", "Parents"],
+    ["AUDIT_LOG", "Audit Logs"],
+    ["SYSTEM_SETTINGS", "System Settings"],
+  ]),
+  ...createFeatures("Academics & Attendance", "optional", [
+    ["ADMISSION", "Admissions"],
+    ["ATTENDANCE", "Student Attendance"],
+    ["STAFF_ATTENDANCE", "Staff Attendance"],
+    ["TIMETABLE", "Timetable"],
+    ["HOMEWORK", "Homework"],
+    ["EXAMINATION", "Examination"],
+    ["HOLIDAY", "Holiday Calendar"],
+  ]),
+  ...createFeatures("Finance & Library", "optional", [
+    ["FEES", "Fees Management"],
+    ["EXPENSE", "Expenses"],
+    ["PAYROLL", "Payroll"],
+    ["LIBRARY", "Library Management"],
+  ]),
+  ...createFeatures("Communication", "optional", [
+    ["ANNOUNCEMENT", "Announcements"],
+    ["NOTICE", "Notices"],
+    ["MESSAGING", "Messaging"],
+    ["NOTIFICATION", "Notifications"],
+  ]),
+  ...createFeatures("Certificates & Reports", "optional", [
+    ["CERTIFICATE", "Certificates"],
+    ["AWARD", "Awards"],
+    ["ACADEMIC_REPORTS", "Academic Reports"],
+    ["ATTENDANCE_REPORTS", "Attendance Reports"],
+    ["FINANCE_REPORTS", "Finance Reports"],
+  ]),
+  ...createFeatures("Future Modules", "future", [
+    ["TRANSPORT", "Transport"],
+    ["HOSTEL", "Hostel"],
+    ["AI_ASSISTANT", "AI Assistant"],
+    ["BIOMETRIC", "Biometric Attendance"],
+    ["ONLINE_PAYMENT", "Online Payment"],
+    ["SMS", "SMS Integration"],
+    ["WHATSAPP", "WhatsApp Integration"],
+    ["ONLINE_CLASS", "Online Classes"],
+  ]),
+];
+export const featureCategories = Array.from(
+  new Set(
+    productFeatures.map(feature => feature.category)
+  )
+);
+
+========================================
+E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\featureManagement.tsx
+========================================
+import { useState } from "react";
+import { School } from "lucide-react";
+import PageHeader from "../../../components/common/PageHeader";
+import StatusBadge from "../../../components/common/StatusBadge";
+import FeatureConfiguration from
+  "../components/features/FeatureConfiguration";
+import {
+  getPreviewSchools,
+} from "../utils/schoolPreviewStore";
+export default function FeatureManagement() {
+  const [schools] = useState(getPreviewSchools);
+  const [schoolId, setSchoolId] = useState(
+    () => schools[0]?.id ?? ""
+  );
+  const [dirty, setDirty] = useState(false);
+  const selectedSchool = schools.find(
+    school => school.id === schoolId
+  );
+  function switchSchool(nextId: string) {
+    if (nextId === schoolId) return;
+    if (
+      dirty &&
+      !window.confirm(
+        "Discard unsaved feature changes?"
+      )
+    ) {
+      return;
+    }
+    setSchoolId(nextId);
+    setDirty(false);
+  }
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Feature Management"
+        description="Configure ERP modules for individual schools."
+      />
+      <p className="text-xs text-gray-500">
+        Demonstration configuration only.
+        Actual school feature access is not enforced.
+      </p>
+      <section className="rounded-xl border
+        border-gray-200 bg-white p-5 shadow-sm">
+        <label className="block text-sm
+          font-medium text-gray-700">
+          Select School
+          <select
+            value={schoolId}
+            onChange={event =>
+              switchSchool(event.target.value)
+            }
+            className="mt-2 min-h-10 w-full max-w-xl
+              rounded-lg border border-gray-300
+              bg-white px-3 py-2 text-sm
+              text-gray-900 outline-none
+              focus:border-blue-500"
+          >
+            <option value="" disabled>
+              Select School
+            </option>
+            {schools.map(school => (
+              <option
+                key={school.id}
+                value={school.id}
+              >
+                {school.name} - {school.code}
+              </option>
+            ))}
+          </select>
+        </label>
+        {selectedSchool && (
+          <div className="mt-4 flex flex-wrap
+            items-center gap-3 rounded-lg
+            bg-gray-50 p-3">
+            <School
+              size={22}
+              className="text-blue-600"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium text-gray-900">
+                {selectedSchool.name}
+              </p>
+              <p className="mt-1 text-xs text-gray-500">
+                {selectedSchool.code} - {selectedSchool.city}
+              </p>
+            </div>
+            <StatusBadge
+              status={selectedSchool.status}
+            />
+          </div>
+        )}
+      </section>
+      {selectedSchool ? (
+        <FeatureConfiguration
+          key={selectedSchool.id}
+          schoolId={selectedSchool.id}
+          onDirtyChange={setDirty}
+        />
+      ) : (
+        <div className="rounded-xl border
+          border-gray-200 bg-white p-10
+          text-center text-sm text-gray-500">
+          No school selected.
+        </div>
+      )}
+    </div>
+  );
+}
+
+========================================
+E:\school_erp\frontend\src\superAdminPortal\super-admin\types\feature.types.ts
+========================================
+export type FeatureType =
+  | "core"
+  | "optional"
+  | "future";
+export interface ProductFeature {
+  code: string;
+  name: string;
+  category: string;
+  type: FeatureType;
+  isCore: boolean;
+  isAvailable: boolean;
+  defaultEnabled: boolean;
+}
+export type FeatureOverrides =
+  Record<string, boolean>;
+export interface SchoolFeatureConfiguration {
+  schoolId: string;
+  overrides: FeatureOverrides;
+  updatedAt: string;
+}
+
+========================================
+E:\school_erp\frontend\src\superAdminPortal\super-admin\utils\featurePreviewStore.ts
+========================================
+import { productFeatures } from "../data/features.data";
+import { getPreviewSchools } from "./schoolPreviewStore";
+import type {
+  ProductFeature,
+  FeatureOverrides,
+  SchoolFeatureConfiguration,
+} from "../types/feature.types";
+const STORAGE_KEY =
+  "erp_super_admin_features_preview_v1";
+type ConfigurationMap =
+  Record<string, SchoolFeatureConfiguration>;
+function sanitizeOverrides(
+  value: unknown
+): FeatureOverrides {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value)
+  ) {
+    return {};
+  }
+  const source =
+    value as Record<string, unknown>;
+  return Object.fromEntries(
+    productFeatures
+      .filter(feature =>
+        feature.isAvailable &&
+        !feature.isCore &&
+        typeof source[feature.code] === "boolean"
+      )
+      .map(feature => [
+        feature.code,
+        source[feature.code] as boolean,
+      ])
+  );
+}
+function readConfigurations(): ConfigurationMap {
+  try {
+    const stored =
+      sessionStorage.getItem(STORAGE_KEY);
+    if (!stored) return {};
+    const parsed: unknown = JSON.parse(stored);
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      !Array.isArray(parsed)
+    ) {
+      return parsed as ConfigurationMap;
+    }
+  } catch {
+    // Use defaults when preview storage is invalid.
+  }
+  return {};
+}
+export function getFeatureOverrides(
+  schoolId: string
+): FeatureOverrides {
+  return sanitizeOverrides(
+    readConfigurations()[schoolId]?.overrides
+  );
+}
+export function isPreviewFeatureEnabled(
+  feature: ProductFeature,
+  overrides: FeatureOverrides
+): boolean {
+  if (!feature.isAvailable) return false;
+  if (feature.isCore) return true;
+  return overrides[feature.code] ??
+    feature.defaultEnabled;
+}
+export function saveFeatureOverrides(
+  schoolId: string,
+  overrides: FeatureOverrides
+): void {
+  if (!getPreviewSchools().some(
+    school => school.id === schoolId
+  )) {
+    throw new Error("School record not found.");
+  }
+  const records = readConfigurations();
+  const clean = sanitizeOverrides(overrides);
+  const normalized = Object.fromEntries(
+    productFeatures
+      .filter(feature =>
+        feature.isAvailable &&
+        !feature.isCore &&
+        typeof clean[feature.code] === "boolean" &&
+        clean[feature.code] !== feature.defaultEnabled
+      )
+      .map(feature => [
+        feature.code,
+        clean[feature.code],
+      ])
+  );
+  records[schoolId] = {
+    schoolId,
+    overrides: normalized,
+    updatedAt: new Date().toISOString(),
+  };
+  sessionStorage.setItem(
+    STORAGE_KEY,
+    JSON.stringify(records)
+  );
+}
+
+========================================
+E:\school_erp\backend\src\superAdminPortal\super-admin\api\feature.api.ts
+========================================
+// ==========================================
+// SUPER ADMIN FEATURE MANAGEMENT API REGISTRY
+// ==========================================
+const SUPER_ADMIN_BASE = "/api/super-admin";
+const AUTH_BASE = "/api/auth";
+export const FEATURE_API = {
+  // ========================================
+  // 1. PRODUCT FEATURE CATALOGUE
+  // ========================================
+  PRODUCT_FEATURES: {
+    LIST: {
+      method: "GET",
+      path: `${SUPER_ADMIN_BASE}/features`,
+      auth: "SUPER_ADMIN",
+      description: "Get product feature catalogue",
+    },
+  },
+  // ========================================
+  // 2. SCHOOL FEATURE MANAGEMENT
+  // ========================================
+  SCHOOL_FEATURES: {
+    LIST: {
+      method: "GET",
+      path: `${SUPER_ADMIN_BASE}/schools/:id/features`,
+      auth: "SUPER_ADMIN",
+      description: "Get school feature configuration",
+    },
+    UPDATE: {
+      method: "PATCH",
+      path: `${SUPER_ADMIN_BASE}/schools/:id/features/:code`,
+      auth: "SUPER_ADMIN",
+      description: "Update individual school feature",
+    },
+    BULK_UPDATE: {
+      method: "PATCH",
+      path: `${SUPER_ADMIN_BASE}/schools/:id/features/bulk`,
+      auth: "SUPER_ADMIN",
+      description: "Update multiple school features",
+    },
+    RESET: {
+      method: "DELETE",
+      path: `${SUPER_ADMIN_BASE}/schools/:id/features/:code`,
+      auth: "SUPER_ADMIN",
+      description: "Restore default feature access",
+    },
+  },
+  // ========================================
+  // 3. AUTHENTICATED SCHOOL FEATURE ACCESS
+  // ========================================
+  SCHOOL_ACCESS: {
+    GET: {
+      method: "GET",
+      path: `${AUTH_BASE}/features`,
+      auth: "SCHOOL_USER",
+      description: "Get effective authenticated school features",
+    },
+  },
+} as const;
+// ==========================================
+// FLAT ENDPOINT REGISTRY
+// ==========================================
+export const FEATURE_ENDPOINTS = [
+  FEATURE_API.PRODUCT_FEATURES.LIST,
+  FEATURE_API.SCHOOL_FEATURES.LIST,
+  FEATURE_API.SCHOOL_FEATURES.BULK_UPDATE,
+  FEATURE_API.SCHOOL_FEATURES.UPDATE,
+  FEATURE_API.SCHOOL_FEATURES.RESET,
+  FEATURE_API.SCHOOL_ACCESS.GET,
+] as const;
+// ==========================================
+// API TYPES
+// ==========================================
+export type FeatureEndpoint =
+  typeof FEATURE_ENDPOINTS[number];
+export type FeatureHttpMethod =
+  FeatureEndpoint["method"];
+export type FeatureAuthType =
+  FeatureEndpoint["auth"];
+
+========================================
+E:\school_erp\backend\src\superAdminPortal\super-admin\controllers\feature.controller.ts
+========================================
+import type { Request, Response } from "express";
+import {
+  sendSuccess,
+  handleAcademicError,
+} from "../../../utils/academic-response";
+import {
+  getSchoolId,
+} from "../../../utils/tenant";
+import {
+  getSuperAdminActor,
+} from "../middleware/auth.middleware";
+import {
+  featureSchoolIdSchema,
+  schoolFeatureParamsSchema,
+  featureListQuerySchema,
+  schoolFeatureQuerySchema,
+  updateSchoolFeatureSchema,
+  bulkUpdateSchoolFeaturesSchema,
+  resetSchoolFeatureSchema,
+} from "../validations/feature.validation";
+import * as featureService from "../services/feature.service";
+// ==========================================
+// 1. GET PRODUCT FEATURE CATALOGUE
+// ==========================================
+export async function getProductFeaturesController(
+  req: Request,
+  res: Response
+) {
+  try {
+    const actor = getSuperAdminActor(res);
+    const query = featureListQuerySchema.parse(
+      req.query
+    );
+    const data =
+      await featureService.getProductFeatures(
+        actor,
+        query
+      );
+    return sendSuccess(
+      res,
+      200,
+      "Product features retrieved successfully",
+      data
+    );
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
+// ==========================================
+// 2. GET SCHOOL FEATURES
+// ==========================================
+export async function getSchoolFeaturesController(
+  req: Request,
+  res: Response
+) {
+  try {
+    const actor = getSuperAdminActor(res);
+    const { id } = featureSchoolIdSchema.parse(
+      req.params
+    );
+    const query = schoolFeatureQuerySchema.parse(
+      req.query
+    );
+    const data =
+      await featureService.getSchoolFeatures(
+        actor,
+        id,
+        query
+      );
+    return sendSuccess(
+      res,
+      200,
+      "School features retrieved successfully",
+      data
+    );
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
+// ==========================================
+// 3. UPDATE INDIVIDUAL SCHOOL FEATURE
+// ==========================================
+export async function updateSchoolFeatureController(
+  req: Request,
+  res: Response
+) {
+  try {
+    const actor = getSuperAdminActor(res);
+    const { id, code } =
+      schoolFeatureParamsSchema.parse(
+        req.params
+      );
+    const input =
+      updateSchoolFeatureSchema.parse(
+        req.body
+      );
+    const data =
+      await featureService.updateSchoolFeature(
+        actor,
+        id,
+        code,
+        input
+      );
+    return sendSuccess(
+      res,
+      200,
+      "School feature updated successfully",
+      data
+    );
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
+// ==========================================
+// 4. BULK UPDATE SCHOOL FEATURES
+// ==========================================
+export async function bulkUpdateSchoolFeaturesController(
+  req: Request,
+  res: Response
+) {
+  try {
+    const actor = getSuperAdminActor(res);
+    const { id } = featureSchoolIdSchema.parse(
+      req.params
+    );
+    const input =
+      bulkUpdateSchoolFeaturesSchema.parse(
+        req.body
+      );
+    const data =
+      await featureService.bulkUpdateSchoolFeatures(
+        actor,
+        id,
+        input
+      );
+    return sendSuccess(
+      res,
+      200,
+      "School features updated successfully",
+      data
+    );
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
+// ==========================================
+// 5. RESET SCHOOL FEATURE TO DEFAULT
+// ==========================================
+export async function resetSchoolFeatureController(
+  req: Request,
+  res: Response
+) {
+  try {
+    const actor = getSuperAdminActor(res);
+    const { id, code } =
+      resetSchoolFeatureSchema.parse(
+        req.params
+      );
+    const data =
+      await featureService.resetSchoolFeature(
+        actor,
+        id,
+        code
+      );
+    return sendSuccess(
+      res,
+      200,
+      "School feature reset successfully",
+      data
+    );
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
+// ==========================================
+// 6. GET AUTHENTICATED SCHOOL FEATURE ACCESS
+// ==========================================
+// This controller must only be registered
+// behind existing school authentication.
+//
+// schoolId must come from the authenticated
+// session, not the request body or query.
+export async function getMySchoolFeaturesController(
+  req: Request,
+  res: Response
+) {
+  try {
+    const schoolId = getSchoolId(req);
+    const features =
+      await featureService.getSchoolFeatureAccess(
+        schoolId
+      );
+    return sendSuccess(
+      res,
+      200,
+      "School feature access retrieved successfully",
+      {
+        school_id: schoolId,
+        features,
+      }
+    );
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
+
+========================================
+E:\school_erp\backend\src\superAdminPortal\super-admin\middleware\feature-access.middleware.ts
+========================================
+import type {
+  Request,
+  Response,
+  NextFunction,
+  RequestHandler,
+} from "express";
+import {
+  getSchoolId,
+} from "../../../utils/tenant";
+import {
+  handleAcademicError,
+} from "../../../utils/academic-response";
+import {
+  getSchoolFeatureAccess,
+  isSchoolFeatureEnabled,
+} from "../services/feature.service";
+import {
+  featureCodeSchema,
+} from "../validations/feature.validation";
+// ==========================================
+// 1. FEATURE ACCESS DENIED RESPONSE
+// ==========================================
+function denyFeatureAccess(
+  res: Response,
+  featureCodes: readonly string[],
+  mode: "ALL" | "ANY"
+): void {
+  res.setHeader("Cache-Control", "no-store");
+  res.status(403).json({
+    success: false,
+    code: "FEATURE_DISABLED",
+    message:
+      "This feature is not available for your school",
+    data: {
+      required_features: featureCodes,
+      access_mode: mode,
+    },
+  });
+}
+// ==========================================
+// 2. VALIDATE FEATURE CONFIGURATION
+// ==========================================
+// Validate developer-provided feature codes
+// when the middleware is initialized.
+function validateFeatureCodes(
+  featureCodes: readonly string[]
+): string[] {
+  if (featureCodes.length === 0) {
+    throw new Error(
+      "At least one feature code is required"
+    );
+  }
+  const validated = featureCodes.map(code =>
+    featureCodeSchema.parse(code)
+  );
+  return [...new Set(validated)];
+}
+// ==========================================
+// 3. REQUIRE SINGLE FEATURE
+// ==========================================
+export function requireFeature(
+  featureCode: string
+): RequestHandler {
+  const [code] =
+    validateFeatureCodes([featureCode]);
+  return async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      // Must be called after school
+      // authentication middleware.
+      const schoolId = getSchoolId(req);
+      const enabled =
+        await isSchoolFeatureEnabled(
+          schoolId,
+          code!
+        );
+      if (!enabled) {
+        denyFeatureAccess(
+          res,
+          [code!],
+          "ALL"
+        );
+        return;
+      }
+    } catch (error) {
+      handleAcademicError(res, error);
+      return;
+    }
+    next();
+  };
+}
+// ==========================================
+// 4. REQUIRE ALL FEATURES
+// ==========================================
+// Example:
+// requireAllFeatures(
+//   "ATTENDANCE",
+//   "ATTENDANCE_REPORTS"
+// )
+export function requireAllFeatures(
+  ...featureCodes: string[]
+): RequestHandler {
+  const codes =
+    validateFeatureCodes(featureCodes);
+  return async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const schoolId = getSchoolId(req);
+      const access =
+        await getSchoolFeatureAccess(
+          schoolId
+        );
+      const allowed = codes.every(
+        code => access[code] === true
+      );
+      if (!allowed) {
+        denyFeatureAccess(
+          res,
+          codes,
+          "ALL"
+        );
+        return;
+      }
+    } catch (error) {
+      handleAcademicError(res, error);
+      return;
+    }
+    next();
+  };
+}
+// ==========================================
+// 5. REQUIRE ANY FEATURE
+// ==========================================
+// Use only where access to any one feature
+// is sufficient for the complete endpoint.
+//
+// Mixed data responses still require
+// feature-aware service-level filtering.
+export function requireAnyFeature(
+  ...featureCodes: string[]
+): RequestHandler {
+  const codes =
+    validateFeatureCodes(featureCodes);
+  return async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const schoolId = getSchoolId(req);
+      const access =
+        await getSchoolFeatureAccess(
+          schoolId
+        );
+      const allowed = codes.some(
+        code => access[code] === true
+      );
+      if (!allowed) {
+        denyFeatureAccess(
+          res,
+          codes,
+          "ANY"
+        );
+        return;
+      }
+    } catch (error) {
+      handleAcademicError(res, error);
+      return;
+    }
+    next();
+  };
+}
+
+========================================
+E:\school_erp\backend\src\superAdminPortal\super-admin\routes\feature.routes.ts
+========================================
+import { Router } from "express";
+import {
+  authenticateSuperAdmin,
+} from "../middleware/auth.middleware";
+import {
+  getProductFeaturesController,
+  getSchoolFeaturesController,
+  updateSchoolFeatureController,
+  bulkUpdateSchoolFeaturesController,
+  resetSchoolFeatureController,
+} from "../controllers/feature.controller";
+const router = Router();
+// All feature management routes require
+// verified Super Admin authentication.
+router.use(authenticateSuperAdmin);
+// ==========================================
+// PRODUCT FEATURE CATALOGUE
+// ==========================================
+router.get(
+  "/features",
+  getProductFeaturesController
+);
+// ==========================================
+// SCHOOL FEATURE CONFIGURATION
+// ==========================================
+router.get(
+  "/schools/:id/features",
+  getSchoolFeaturesController
+);
+// Register the static bulk route before
+// the dynamic feature code route.
+router.patch(
+  "/schools/:id/features/bulk",
+  bulkUpdateSchoolFeaturesController
+);
+router.patch(
+  "/schools/:id/features/:code",
+  updateSchoolFeatureController
+);
+router.delete(
+  "/schools/:id/features/:code",
+  resetSchoolFeatureController
+);
+export default router;
+
+========================================
+E:\school_erp\backend\src\superAdminPortal\super-admin\services\feature.service.ts
+========================================
+import { Prisma } from "@prisma/client";
+import prisma from "../../../lib/prisma";
+import { StudentError } from "../../../services/student.service";
+import {
+  requireActiveSuperAdmin,
+} from "./auth.service";
+import type {
+  SuperAdminActor,
+} from "./auth.service";
+import type {
+  FeatureListQueryInput,
+  SchoolFeatureQueryInput,
+  UpdateSchoolFeatureInput,
+  BulkUpdateSchoolFeaturesInput,
+} from "../validations/feature.validation";
+// ==========================================
+// 1. TYPES
+// ==========================================
+interface ProductFeature {
+  id: string;
+  feature_code: string;
+  feature_name: string;
+  description: string | null;
+  category: string;
+  is_core: boolean;
+  default_enabled: boolean;
+  is_available: boolean;
+  display_order: number;
+}
+interface SchoolFeature {
+  school_id: string;
+  feature_id: string;
+  feature_code: string;
+  feature_name: string;
+  category: string;
+  is_core: boolean;
+  is_available: boolean;
+  default_enabled: boolean;
+  school_override: boolean | null;
+  is_enabled: boolean;
+  reason: string | null;
+  display_order: number;
+}
+type Transaction = Prisma.TransactionClient;
+// Safety gate.
+// Do not enable disabling until all relevant ERP
+// routes, reports and dependent workflows are protected.
+const FEATURE_DISABLING_READY: boolean = false;
+// ==========================================
+// 2. VERIFY SCHOOL
+// ==========================================
+async function requireSchool(
+  tx: Transaction,
+  schoolId: string,
+  lock = false
+): Promise<void> {
+  const schools = await tx.$queryRaw<
+    { id: string }[]
+  >(Prisma.sql`
+    SELECT id
+    FROM school_erp.schools
+    WHERE id = ${schoolId}::uuid
+    ${lock ? Prisma.sql`FOR UPDATE` : Prisma.empty}
+  `);
+  if (!schools.length) {
+    throw new StudentError(
+      404,
+      "School not found"
+    );
+  }
+}
+// ==========================================
+// 3. VERIFY FEATURE
+// ==========================================
+async function requireFeature(
+  tx: Transaction,
+  featureCode: string
+): Promise<ProductFeature> {
+  const features = await tx.$queryRaw<
+    ProductFeature[]
+  >(Prisma.sql`
+    SELECT
+      id,
+      feature_code,
+      feature_name,
+      description,
+      category,
+      is_core,
+      default_enabled,
+      is_available,
+      display_order
+    FROM school_erp.product_features
+    WHERE feature_code = ${featureCode}
+    FOR SHARE
+  `);
+  if (!features.length) {
+    throw new StudentError(
+      404,
+      "Feature not found"
+    );
+  }
+  return features[0]!;
+}
+// ==========================================
+// 4. BUSINESS RULES
+// ==========================================
+function validateFeatureChange(
+  feature: ProductFeature,
+  enabled: boolean
+): void {
+  if (feature.is_core && !enabled) {
+    throw new StudentError(
+      409,
+      "Core features cannot be disabled"
+    );
+  }
+  if (!feature.is_available && enabled) {
+    throw new StudentError(
+      409,
+      "This feature is not available"
+    );
+  }
+  if (!enabled && !FEATURE_DISABLING_READY) {
+    throw new StudentError(
+      409,
+      "Feature disabling is not activated yet"
+    );
+  }
+}
+// ==========================================
+// 5. PLATFORM AUDIT
+// ==========================================
+async function recordFeatureAudit(
+  tx: Transaction,
+  actor: SuperAdminActor,
+  schoolId: string,
+  action: string,
+  description: string
+): Promise<void> {
+  await tx.$executeRaw`
+    INSERT INTO school_erp.super_admin_audit_logs (
+      super_admin_id,
+      school_id,
+      action,
+      module,
+      description
+    )
+    VALUES (
+      ${actor.id}::uuid,
+      ${schoolId}::uuid,
+      ${action},
+      'FEATURE_MANAGEMENT',
+      ${description}
+    )
+  `;
+}
+// ==========================================
+// 6. GET PRODUCT FEATURE CATALOGUE
+// ==========================================
+export async function getProductFeatures(
+  actor: SuperAdminActor,
+  query: FeatureListQueryInput
+) {
+  return prisma.$transaction(async tx => {
+    await requireActiveSuperAdmin(tx, actor);
+    const conditions: Prisma.Sql[] = [
+      Prisma.sql`TRUE`
+    ];
+    if (query.search) {
+      const search = `%${query.search}%`;
+      conditions.push(Prisma.sql`
+        (
+          feature_code ILIKE ${search}
+          OR feature_name ILIKE ${search}
+        )
+      `);
+    }
+    if (query.category !== undefined) {
+      conditions.push(Prisma.sql`
+        category = ${query.category}
+      `);
+    }
+    if (query.is_available !== undefined) {
+      conditions.push(Prisma.sql`
+        is_available = ${query.is_available}
+      `);
+    }
+    if (query.is_core !== undefined) {
+      conditions.push(Prisma.sql`
+        is_core = ${query.is_core}
+      `);
+    }
+    return tx.$queryRaw<ProductFeature[]>(
+      Prisma.sql`
+        SELECT
+          id,
+          feature_code,
+          feature_name,
+          description,
+          category,
+          is_core,
+          default_enabled,
+          is_available,
+          display_order
+        FROM school_erp.product_features
+        WHERE ${Prisma.join(conditions, " AND ")}
+        ORDER BY display_order, feature_code
+      `
+    );
+  });
+}
+// ==========================================
+// 7. GET SCHOOL FEATURE CONFIGURATION
+// ==========================================
+export async function getSchoolFeatures(
+  actor: SuperAdminActor,
+  schoolId: string,
+  query: SchoolFeatureQueryInput
+) {
+  return prisma.$transaction(async tx => {
+    await requireActiveSuperAdmin(tx, actor);
+    await requireSchool(tx, schoolId);
+    const conditions: Prisma.Sql[] = [
+      Prisma.sql`school_id = ${schoolId}::uuid`
+    ];
+    if (query.search) {
+      const search = `%${query.search}%`;
+      conditions.push(Prisma.sql`
+        (
+          feature_code ILIKE ${search}
+          OR feature_name ILIKE ${search}
+        )
+      `);
+    }
+    if (query.category !== undefined) {
+      conditions.push(Prisma.sql`
+        category = ${query.category}
+      `);
+    }
+    if (query.is_enabled !== undefined) {
+      conditions.push(Prisma.sql`
+        is_enabled = ${query.is_enabled}
+      `);
+    }
+    if (query.is_available !== undefined) {
+      conditions.push(Prisma.sql`
+        is_available = ${query.is_available}
+      `);
+    }
+    return tx.$queryRaw<SchoolFeature[]>(
+      Prisma.sql`
+        SELECT *
+        FROM school_erp.v_school_features
+        WHERE ${Prisma.join(conditions, " AND ")}
+        ORDER BY display_order, feature_code
+      `
+    );
+  });
+}
+// ==========================================
+// 8. INTERNAL FEATURE ACCESS RESOLUTION
+// ==========================================
+async function readSchoolFeature(
+  tx: Transaction,
+  schoolId: string,
+  featureCode: string
+): Promise<SchoolFeature> {
+  const rows = await tx.$queryRaw<
+    SchoolFeature[]
+  >`
+    SELECT *
+    FROM school_erp.v_school_features
+    WHERE school_id = ${schoolId}::uuid
+    AND feature_code = ${featureCode}
+  `;
+  if (!rows.length) {
+    throw new StudentError(
+      404,
+      "School feature not found"
+    );
+  }
+  return rows[0]!;
+}
+// ==========================================
+// 9. INTERNAL FEATURE UPSERT
+// ==========================================
+async function saveFeatureOverride(
+  tx: Transaction,
+  actor: SuperAdminActor,
+  schoolId: string,
+  feature: ProductFeature,
+  input: UpdateSchoolFeatureInput
+): Promise<SchoolFeature> {
+  validateFeatureChange(
+    feature,
+    input.is_enabled
+  );
+  const previous = await readSchoolFeature(
+    tx,
+    schoolId,
+    feature.feature_code
+  );
+  await tx.$executeRaw`
+    INSERT INTO school_erp.school_features (
+      school_id,
+      feature_id,
+      is_enabled,
+      reason,
+      updated_by_super_admin_id
+    )
+    VALUES (
+      ${schoolId}::uuid,
+      ${feature.id}::uuid,
+      ${input.is_enabled},
+      ${input.reason ?? null},
+      ${actor.id}::uuid
+    )
+    ON CONFLICT (school_id, feature_id)
+    DO UPDATE SET
+      is_enabled = EXCLUDED.is_enabled,
+      reason = EXCLUDED.reason,
+      updated_by_super_admin_id =
+        EXCLUDED.updated_by_super_admin_id,
+      updated_at = NOW()
+  `;
+  const updated = await readSchoolFeature(
+    tx,
+    schoolId,
+    feature.feature_code
+  );
+  await recordFeatureAudit(
+    tx,
+    actor,
+    schoolId,
+    "UPDATE",
+    JSON.stringify({
+      feature_code: feature.feature_code,
+      previous_enabled: previous.is_enabled,
+      previous_override: previous.school_override,
+      new_enabled: updated.is_enabled,
+      new_override: updated.school_override,
+      reason: input.reason ?? null,
+    })
+  );
+  return updated;
+}
+// ==========================================
+// 10. UPDATE INDIVIDUAL FEATURE
+// ==========================================
+export async function updateSchoolFeature(
+  actor: SuperAdminActor,
+  schoolId: string,
+  featureCode: string,
+  input: UpdateSchoolFeatureInput
+) {
+  return prisma.$transaction(async tx => {
+    await requireActiveSuperAdmin(tx, actor);
+    await requireSchool(tx, schoolId, true);
+    const feature = await requireFeature(
+      tx,
+      featureCode
+    );
+    return saveFeatureOverride(
+      tx,
+      actor,
+      schoolId,
+      feature,
+      input
+    );
+  });
+}
+// ==========================================
+// 11. BULK UPDATE SCHOOL FEATURES
+// ==========================================
+export async function bulkUpdateSchoolFeatures(
+  actor: SuperAdminActor,
+  schoolId: string,
+  input: BulkUpdateSchoolFeaturesInput
+) {
+  return prisma.$transaction(async tx => {
+    await requireActiveSuperAdmin(tx, actor);
+    await requireSchool(tx, schoolId, true);
+    const updated: SchoolFeature[] = [];
+    const codes = new Set<string>();
+    const features = [...input.features].sort(
+      (a, b) =>
+        a.feature_code.localeCompare(
+          b.feature_code
+        )
+    );
+    for (const item of features) {
+      if (codes.has(item.feature_code)) {
+        throw new StudentError(
+          400,
+          "Duplicate feature code"
+        );
+      }
+      codes.add(item.feature_code);
+      const feature = await requireFeature(
+        tx,
+        item.feature_code
+      );
+      const result = await saveFeatureOverride(
+        tx,
+        actor,
+        schoolId,
+        feature,
+        item
+      );
+      updated.push(result);
+    }
+    return {
+      school_id: schoolId,
+      updated_count: updated.length,
+      features: updated,
+    };
+  }, {
+    maxWait: 5000,
+    timeout: 30000,
+  });
+}
+// ==========================================
+// 12. RESET FEATURE TO PRODUCT DEFAULT
+// ==========================================
+export async function resetSchoolFeature(
+  actor: SuperAdminActor,
+  schoolId: string,
+  featureCode: string
+) {
+  return prisma.$transaction(async tx => {
+    await requireActiveSuperAdmin(tx, actor);
+    await requireSchool(tx, schoolId, true);
+    const feature = await requireFeature(
+      tx,
+      featureCode
+    );
+    const previous = await readSchoolFeature(
+      tx,
+      schoolId,
+      featureCode
+    );
+    const defaultAccess =
+      feature.is_available &&
+      (
+        feature.is_core ||
+        feature.default_enabled
+      );
+    if (
+      previous.is_enabled &&
+      !defaultAccess &&
+      !FEATURE_DISABLING_READY
+    ) {
+      throw new StudentError(
+        409,
+        "Reset would disable an active feature"
+      );
+    }
+    await tx.$executeRaw`
+      DELETE FROM school_erp.school_features
+      WHERE school_id = ${schoolId}::uuid
+      AND feature_id = ${feature.id}::uuid
+    `;
+    const updated = await readSchoolFeature(
+      tx,
+      schoolId,
+      featureCode
+    );
+    await recordFeatureAudit(
+      tx,
+      actor,
+      schoolId,
+      "RESET",
+      JSON.stringify({
+        feature_code: featureCode,
+        previous_enabled: previous.is_enabled,
+        previous_override: previous.school_override,
+        new_enabled: updated.is_enabled,
+        new_override: updated.school_override,
+      })
+    );
+    return updated;
+  });
+}
+// ==========================================
+// 13. GET EFFECTIVE SCHOOL FEATURE ACCESS
+// ==========================================
+// Internal helper.
+// The caller must obtain schoolId from verified
+// school authentication, never from an untrusted body.
+export async function getSchoolFeatureAccess(
+  schoolId: string
+): Promise<Record<string, boolean>> {
+  const rows = await prisma.$queryRaw<
+    {
+      feature_code: string;
+      is_enabled: boolean;
+    }[]
+  >`
+    SELECT
+      feature_code,
+      is_enabled
+    FROM school_erp.v_school_features
+    WHERE school_id = ${schoolId}::uuid
+  `;
+  const features: Record<string, boolean> = {};
+  for (const row of rows) {
+    features[row.feature_code] = row.is_enabled;
+  }
+  return features;
+}
+// ==========================================
+// 14. CHECK INDIVIDUAL FEATURE ACCESS
+// ==========================================
+// Unknown features deny access.
+// Database errors propagate to the caller;
+// they must never become an automatic allow.
+export async function isSchoolFeatureEnabled(
+  schoolId: string,
+  featureCode: string
+): Promise<boolean> {
+  const rows = await prisma.$queryRaw<
+    { is_enabled: boolean }[]
+  >`
+    SELECT is_enabled
+    FROM school_erp.v_school_features
+    WHERE school_id = ${schoolId}::uuid
+    AND feature_code = ${featureCode}
+  `;
+  return rows[0]?.is_enabled === true;
+}
+
+========================================
+E:\school_erp\backend\src\superAdminPortal\super-admin\validations\feature.validation.ts
+========================================
+import { z } from "zod";
+// ==========================================
+// 1. SCHOOL ID VALIDATION
+// ==========================================
+export const featureSchoolIdSchema = z.object({
+  id: z.uuid(),
+}).strict();
+// ==========================================
+// 2. FEATURE CODE VALIDATION
+// ==========================================
+export const featureCodeSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(80)
+  .regex(
+    /^[A-Z][A-Z0-9_]*$/,
+    "Invalid feature code"
+  );
+// ==========================================
+// 3. SCHOOL AND FEATURE PARAMETERS
+// ==========================================
+export const schoolFeatureParamsSchema = z.object({
+  id: z.uuid(),
+  code: featureCodeSchema,
+}).strict();
+// ==========================================
+// 4. FEATURE MASTER LIST FILTERS
+// ==========================================
+export const featureListQuerySchema = z.object({
+  search: z.string()
+    .trim()
+    .max(150)
+    .optional(),
+  category: z.string()
+    .trim()
+    .min(1)
+    .max(80)
+    .optional(),
+  is_available: z
+    .enum(["true", "false"])
+    .transform(value => value === "true")
+    .optional(),
+  is_core: z
+    .enum(["true", "false"])
+    .transform(value => value === "true")
+    .optional(),
+}).strict();
+// ==========================================
+// 5. SCHOOL FEATURE LIST FILTERS
+// ==========================================
+export const schoolFeatureQuerySchema = z.object({
+  search: z.string()
+    .trim()
+    .max(150)
+    .optional(),
+  category: z.string()
+    .trim()
+    .min(1)
+    .max(80)
+    .optional(),
+  is_enabled: z
+    .enum(["true", "false"])
+    .transform(value => value === "true")
+    .optional(),
+  is_available: z
+    .enum(["true", "false"])
+    .transform(value => value === "true")
+    .optional(),
+}).strict();
+// ==========================================
+// 6. FEATURE ENABLE / DISABLE
+// ==========================================
+const featureReasonSchema = z.string()
+  .trim()
+  .min(1)
+  .max(500);
+export const updateSchoolFeatureSchema = z.object({
+  is_enabled: z.boolean(),
+  reason: featureReasonSchema.optional(),
+}).strict().superRefine((data, ctx) => {
+  if (!data.is_enabled && !data.reason) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["reason"],
+      message: "Reason is required when disabling a feature",
+    });
+  }
+});
+// ==========================================
+// 7. BULK FEATURE UPDATE
+// ==========================================
+export const bulkFeatureItemSchema = z.object({
+  feature_code: featureCodeSchema,
+  is_enabled: z.boolean(),
+  reason: featureReasonSchema.optional(),
+}).strict().superRefine((data, ctx) => {
+  if (!data.is_enabled && !data.reason) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["reason"],
+      message: "Reason is required when disabling a feature",
+    });
+  }
+});
+export const bulkUpdateSchoolFeaturesSchema = z.object({
+  features: z.array(bulkFeatureItemSchema)
+    .min(1)
+    .max(100),
+}).strict().superRefine((data, ctx) => {
+  const codes = new Set<string>();
+  data.features.forEach((feature, index) => {
+    if (codes.has(feature.feature_code)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["features", index, "feature_code"],
+        message: "Duplicate feature code",
+      });
+    }
+    codes.add(feature.feature_code);
+  });
+});
+// ==========================================
+// 8. RESET FEATURE TO DEFAULT
+// ==========================================
+export const resetSchoolFeatureSchema =
+  schoolFeatureParamsSchema;
+// ==========================================
+// 9. FEATURE SETTINGS VALIDATION
+// ==========================================
+// Structural validation only.
+// Feature-specific setting schemas must be
+// enforced by the service before saving.
+export const updateFeatureSettingsSchema = z.object({
+  settings: z.record(
+    z.string().min(1).max(100),
+    z.json()
+  ),
+  expected_version: z.number()
+    .int()
+    .nonnegative(),
+}).strict().superRefine((data, ctx) => {
+  if (
+    Buffer.byteLength(
+      JSON.stringify(data.settings),
+      "utf8"
+    ) > 16384
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["settings"],
+      message: "Feature settings exceed 16 KB",
+    });
+  }
+});
+// ==========================================
+// 10. TYPESCRIPT TYPES
+// ==========================================
+export type FeatureSchoolIdInput =
+  z.infer<typeof featureSchoolIdSchema>;
+export type SchoolFeatureParamsInput =
+  z.infer<typeof schoolFeatureParamsSchema>;
+export type FeatureListQueryInput =
+  z.infer<typeof featureListQuerySchema>;
+export type SchoolFeatureQueryInput =
+  z.infer<typeof schoolFeatureQuerySchema>;
+export type UpdateSchoolFeatureInput =
+  z.infer<typeof updateSchoolFeatureSchema>;
+export type BulkUpdateSchoolFeaturesInput =
+  z.infer<typeof bulkUpdateSchoolFeaturesSchema>;
+export type UpdateFeatureSettingsInput =
+  z.infer<typeof updateFeatureSettingsSchema>;

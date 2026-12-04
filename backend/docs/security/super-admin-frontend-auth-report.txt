@@ -1,0 +1,1420 @@
+
+========================================
+E:\school_erp\frontend\src\superAdminPortal\super-admin\components\common\SuperAdminHeader.tsx
+========================================
+// src/layouts/superAdminHeader.tsx
+
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  Menu,
+  ChevronDown,
+  CircleUserRound,
+  ShieldCheck,
+  LogOut,
+} from "lucide-react";
+
+type Props = {
+  onMenuClick?: () => void;
+  sidebarOpen?: boolean;
+};
+
+export default function SuperAdminHeader({
+  onMenuClick,
+  sidebarOpen,
+}: Props) {
+  const navigate = useNavigate();
+
+  const [openMenu, setOpenMenu] = useState(false);
+
+  // Super Admin Logout
+  function logout() {
+    setOpenMenu(false);
+
+    localStorage.removeItem("logged_in_user");
+    localStorage.removeItem("role");
+    localStorage.removeItem("username");
+    localStorage.removeItem("token");
+
+    navigate("/super-admin/login", {
+      replace: true,
+    });
+  }
+
+  return (
+    <>
+      {/* Close dropdown when clicking outside */}
+      {openMenu && (
+        <div
+          className="fixed inset-0 z-[40]"
+          onClick={() => setOpenMenu(false)}
+        />
+      )}
+
+      {/* Super Admin Header */}
+      <header className="fixed left-0 right-0 top-0 z-[50] h-[72px] border-b border-gray-200 bg-white">
+
+        <div className="flex h-full items-center justify-between gap-2 px-3 sm:px-5 lg:pr-8">
+
+          {/* LEFT SIDE */}
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+
+            {/* Mobile Sidebar Toggle */}
+            <button
+              type="button"
+              onClick={onMenuClick}
+              className="shrink-0 rounded-lg p-2 text-[#2a2a63] hover:bg-gray-100"
+              aria-label="Toggle sidebar" aria-expanded={sidebarOpen} aria-controls="super-admin-sidebar"
+            >
+              <Menu size={24} />
+            </button>
+
+            {/* Company Logo */}
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#27348b]/10">
+
+              <ShieldCheck
+                size={27}
+                className="text-[#27348b]"
+              />
+
+            </div>
+
+            {/* Company Branding */}
+            <div className="min-w-0 leading-tight">
+
+              <h1 className="truncate text-[14px] font-semibold tracking-wide text-[#27348b] sm:text-[18px]">
+                ADEE TECH CONSULTANCY LLP
+              </h1>
+
+              <p className="hidden text-[11px] tracking-wider text-gray-500 sm:block">
+                ERP MANAGEMENT PORTAL
+              </p>
+
+            </div>
+
+          </div>
+
+          {/* RIGHT SIDE */}
+          <div className="flex shrink-0 items-center gap-3">
+
+            {/* Super Admin Profile */}
+            <div className="relative">
+
+              <button
+                type="button"
+                onClick={() => setOpenMenu((prev) => !prev)}
+                className="flex items-center gap-2 rounded-lg p-2 text-[15px] font-bold text-[#2a2a63] transition hover:bg-gray-50"
+                aria-label="Super Admin menu"
+                aria-expanded={openMenu}
+              >
+
+                <CircleUserRound size={25} />
+
+                <span className="hidden sm:inline">
+                  Super Admin
+                </span>
+
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${
+                    openMenu ? "rotate-180" : ""
+                  }`}
+                />
+
+              </button>
+
+              {/* Profile Dropdown */}
+              {openMenu && (
+                <div className="absolute right-0 top-full z-[60] mt-2 w-[220px] rounded-lg border border-gray-200 bg-white shadow-lg">
+
+                  {/* Profile Information */}
+                  <div className="border-b border-gray-200 px-4 py-3">
+
+                    <p className="text-sm font-semibold text-[#27348b]">
+                      Super Admin
+                    </p>
+
+                    <p className="mt-1 text-xs text-gray-500">
+                      Platform Administrator
+                    </p>
+
+                  </div>
+
+                  {/* Logout */}
+                  <button
+                    type="button"
+                    onClick={logout}
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-red-600 transition hover:bg-red-50"
+                  >
+                    <LogOut size={17} />
+                    Logout
+                  </button>
+
+                </div>
+              )}
+
+            </div>
+
+          </div>
+
+        </div>
+
+      </header>
+    </>
+  );
+}
+
+========================================
+E:\school_erp\frontend\src\superAdminPortal\super-admin\components\common\SuperAdminSidebar.tsx
+========================================
+import { useState } from "react";
+import {
+  NavLink,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
+import {
+  LayoutDashboard,
+  ChevronDown,
+  ChevronRight,
+  LogOut,
+} from "lucide-react";
+import {
+  navigationGroups,
+  SUPER_ADMIN_BASE,
+} from "../../constants/navigation";
+interface SuperAdminSidebarProps {
+  open: boolean;
+  onNavigate: () => void;
+}
+const dashboardPath = `${SUPER_ADMIN_BASE}/dashboard`;
+const menuGroups = navigationGroups.filter(
+  group => group.label !== "Workspace"
+);
+export default function SuperAdminSidebar({
+  open,
+  onNavigate,
+}: SuperAdminSidebarProps) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [openGroups, setOpenGroups] = useState<
+    Record<string, boolean>
+  >(() =>
+    Object.fromEntries(
+      menuGroups.map(group => [group.label, true])
+    )
+  );
+  function toggleGroup(label: string) {
+    setOpenGroups(previous => ({
+      ...previous,
+      [label]: !previous[label],
+    }));
+  }
+  function logout() {
+    localStorage.removeItem("logged_in_user");
+    localStorage.removeItem("role");
+    localStorage.removeItem("username");
+    localStorage.removeItem("token");
+    navigate(`${SUPER_ADMIN_BASE}/login`, {
+      replace: true,
+    });
+  }
+  const dashboardActive =
+    location.pathname === dashboardPath ||
+    location.pathname === SUPER_ADMIN_BASE;
+  return (
+    <aside
+      id="super-admin-sidebar"
+      aria-label="Super Admin sidebar"
+      aria-hidden={!open}
+      inert={!open}
+      className={`
+        fixed left-0 top-[72px] bottom-0 z-40
+        flex w-[270px] max-w-[85vw] flex-col
+        bg-[#27348b] text-white shadow-xl
+        transition-transform duration-300
+        print:hidden
+        ${open
+          ? "translate-x-0"
+          : "-translate-x-full"}
+      `}
+    >
+      {/* Profile card */}
+      <div className="flex items-center gap-2
+        border-b border-white/10 px-4 py-5">
+        <div className="flex-1 rounded-xl
+          bg-white/10 p-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0
+              items-center justify-center rounded-full
+              bg-white font-bold text-[#27348b]">
+              SA
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold">
+                Super Admin
+              </p>
+              <p className="text-xs text-blue-200">
+                Platform Administrator
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+      {/* Navigation */}
+      <nav className="mt-5 flex-1
+        overflow-y-auto px-3 pb-5">
+        {/* Dashboard */}
+        <NavLink
+          to={dashboardPath}
+          end
+          onClick={onNavigate}
+          className={`
+            mb-4 flex items-center gap-3
+            rounded-xl px-3 py-3
+            text-sm font-medium transition
+            ${dashboardActive
+              ? "bg-white text-[#27348b] shadow-sm"
+              : "text-blue-100 hover:bg-white/10 hover:text-white"}
+          `}
+        >
+          <LayoutDashboard
+            size={19}
+            className="shrink-0"
+          />
+          <span>Dashboard</span>
+        </NavLink>
+        {/* Expandable navigation groups */}
+        {menuGroups.map((group, index) => {
+          const isOpen = openGroups[group.label];
+          const groupId = `super-admin-menu-${index}`;
+          return (
+            <div key={group.label} className="mb-4">
+              <button
+                type="button"
+                onClick={() => toggleGroup(group.label)}
+                aria-expanded={isOpen}
+                aria-controls={groupId}
+                className="mb-1 flex w-full items-center
+                  justify-between gap-2 px-3 py-2
+                  text-left text-[11px] font-semibold
+                  uppercase tracking-wider text-blue-300"
+              >
+                <span>{group.label}</span>
+                {isOpen ? (
+                  <ChevronDown
+                    size={14}
+                    className="shrink-0"
+                  />
+                ) : (
+                  <ChevronRight
+                    size={14}
+                    className="shrink-0"
+                  />
+                )}
+              </button>
+              <div
+                id={groupId}
+                hidden={!isOpen}
+                className="space-y-1"
+              >
+                {group.items.map(item => {
+                  const Icon = item.icon;
+                  const schoolsPath =
+                    `${SUPER_ADMIN_BASE}/schools`;
+                  const schoolDetailActive =
+                    item.path === schoolsPath &&
+                    location.pathname.startsWith(
+                      `${schoolsPath}/`
+                    ) &&
+                    location.pathname !==
+                      `${schoolsPath}/create`;
+                  return (
+                    <NavLink
+                      key={item.path}
+                      to={item.path}
+                      end={item.end ?? false}
+                      onClick={onNavigate}
+                      className={({ isActive }) => `
+                        flex items-center gap-3
+                        rounded-lg px-3 py-2.5
+                        text-sm transition
+                        ${isActive || schoolDetailActive
+                          ? "bg-white/15 font-medium text-white"
+                          : "text-blue-100 hover:bg-white/10 hover:text-white"}
+                      `}
+                    >
+                      <Icon
+                        size={18}
+                        className="shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">
+                        {item.label}
+                      </span>
+                    </NavLink>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </nav>
+      {/* Logout */}
+      <div className="border-t border-white/10 p-3">
+        <button
+          type="button"
+          onClick={logout}
+          className="flex w-full items-center gap-3
+            rounded-lg px-3 py-2.5 text-sm
+            text-blue-100 transition
+            hover:bg-red-500/20 hover:text-white"
+        >
+          <LogOut size={18} />
+          <span>Logout</span>
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+========================================
+E:\school_erp\frontend\src\superAdminPortal\super-admin\layouts\SuperAdminLayout.tsx
+========================================
+import { Suspense as SASuspense } from "react";
+import { useEffect, useState } from "react";
+import { Outlet } from "react-router-dom";
+import SuperAdminSidebar from "../components/common/SuperAdminSidebar";
+import SuperAdminHeader from "../components/common/SuperAdminHeader";
+export default function SuperAdminLayout() {
+  // Desktop: open by default.
+  // Mobile: closed by default.
+  const [sidebarOpen, setSidebarOpen] = useState(
+    () => window.innerWidth >= 1024
+  );
+  function toggleSidebar() {
+    setSidebarOpen(previous => !previous);
+  }
+  function closeOnMobile() {
+    if (window.innerWidth < 1024) {
+      setSidebarOpen(false);
+    }
+  }
+  useEffect(() => {
+    const mediaQuery = window.matchMedia(
+      "(min-width: 1024px)"
+    );
+    function handleChange(event: MediaQueryListEvent) {
+      setSidebarOpen(event.matches);
+    }
+    mediaQuery.addEventListener(
+      "change",
+      handleChange
+    );
+    return () => {
+      mediaQuery.removeEventListener(
+        "change",
+        handleChange
+      );
+    };
+  }, []);
+  useEffect(() => {
+    function handleEscape(event: KeyboardEvent) {
+      if (
+        event.key === "Escape" &&
+        window.innerWidth < 1024
+      ) {
+        setSidebarOpen(false);
+      }
+    }
+    document.addEventListener(
+      "keydown",
+      handleEscape
+    );
+    return () => {
+      document.removeEventListener(
+        "keydown",
+        handleEscape
+      );
+    };
+  }, []);
+  return (
+    <div className="min-h-screen bg-slate-50
+      text-slate-800 print:min-h-0 print:bg-white">
+      {/* Fixed header */}
+      <div className="print:hidden">
+        <SuperAdminHeader
+          onMenuClick={toggleSidebar}
+          sidebarOpen={sidebarOpen}
+        />
+      </div>
+      {/* Mobile overlay */}
+      {sidebarOpen && (
+        <button
+          type="button"
+          aria-label="Close sidebar"
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-30
+            bg-black/40 lg:hidden print:hidden"
+        />
+      )}
+      {/* Sidebar */}
+      <SuperAdminSidebar
+        open={sidebarOpen}
+        onNavigate={closeOnMobile}
+      />
+      {/* Main content */}
+      <main
+        id="super-admin-content"
+        className={`
+          min-h-screen pt-[72px]
+          transition-all duration-300
+          print:ml-0 print:min-h-0 print:pt-0
+          ${sidebarOpen
+            ? "lg:ml-[270px]"
+            : "lg:ml-0"}
+        `}
+      >
+        <div className="min-h-[calc(100vh-72px)]
+          bg-gray-100 p-5 lg:p-8
+          print:min-h-0 print:bg-white print:p-0">
+          <div className="mx-auto max-w-[1500px]">
+            <SASuspense
+  fallback={
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex min-h-[280px] items-center justify-center"
+    >
+      <div className="flex flex-col items-center gap-3">
+        <div
+          className="h-8 w-8 animate-spin rounded-full
+            border-4 border-gray-200 border-t-[#27348b]"
+        />
+        <p className="text-sm text-gray-500">
+          Loading page...
+        </p>
+      </div>
+    </div>
+  }
+>
+  <Outlet />
+</SASuspense>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+========================================
+E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\login.tsx
+========================================
+import { useState } from "react";
+import { ShieldCheck } from "lucide-react";
+
+export default function SuperAdminLogin() {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gray-100">
+      <div className="w-full max-w-md bg-white rounded-xl shadow-lg p-8">
+
+        <div className="flex flex-col items-center mb-8">
+          <ShieldCheck size={48} className="text-[#27348B]" />
+
+          <h1 className="text-2xl font-bold text-[#27348B] mt-4">
+            ADEE TECH CONSULTANCY
+          </h1>
+
+          <p className="text-gray-500 mt-2">
+            Super Admin Portal
+          </p>
+        </div>
+
+        <form
+          className="space-y-5"
+          onSubmit={(e) => e.preventDefault()}
+        >
+          <div>
+            <label className="block font-medium text-[#27348B] mb-2">
+              User ID / Email
+            </label>
+
+            <input
+              type="text"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="Enter User ID"
+              className="w-full border rounded-md px-4 py-3"
+              autoComplete="username"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block font-medium text-[#27348B] mb-2">
+              Password
+            </label>
+
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter Password"
+              className="w-full border rounded-md px-4 py-3"
+              autoComplete="current-password"
+              required
+            />
+          </div>
+
+          <button
+            type="submit"
+            className="w-full bg-[#27348B] text-white rounded-md py-3 font-semibold hover:bg-blue-900 transition"
+          >
+            Login
+          </button>
+        </form>
+
+        <p className="text-center text-sm text-gray-500 mt-8">
+          Authorized company personnel only
+        </p>
+
+      </div>
+    </div>
+  );
+}
+
+===== E:\school_erp\frontend\src\App.tsx =====
+import { lazy as SALazy } from "react";
+const SchoolCustomization = SALazy(() => import("./superAdminPortal/super-admin/pages/schoolCustomization"));
+const FeatureManagement = SALazy(() => import("./superAdminPortal/super-admin/pages/featureManagement"));
+import SuperAdminLayout from "./superAdminPortal/super-admin/layouts/SuperAdminLayout";
+// import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+
+// Public Pages & Layouts
+import Login from "./pages/login";
+import Register from "./pages/Register";
+import ForgotPassword from "./pages/forgot-password";
+import DashboardLayout from "./layouts/DashboardLayout";
+
+
+// Dashboards
+import AdminDashboard from "./pages/AdminDashboard";
+import TeacherDashboard from "./pages/TeacherDashboard";
+import StudentDashboard from "./pages/StudentDashboard";
+import ParentDashboard from "./pages/ParentDashboard";
+
+
+// Admin Management Pages
+import SchoolProfile from "./pages/admin/SchoolProfile";
+import AcademicYears from "./pages/admin/AcademicYears";
+import ClassesSections from "./pages/admin/ClassesSections";
+import Subjects from "./pages/admin/Subjects";
+import ClassSubjectTeacherMapping from "./pages/admin/ClassSubjectTeacherMapping";
+import HolidaysCalendar from "./pages/admin/HolidaysCalendar";
+import GradingExamSettings from "./pages/admin/GradingExamSettings";
+import Users from "./pages/admin/Users";
+import RolesPermissions from "./pages/admin/adminRolesAndPermission";
+import Notifications from "./pages/admin/adminNotification";
+import SystemSetting from "./pages/admin/systemSetting";
+import AuditLog from "./pages/admin/AuditLog";
+
+// Student Management Pages (admin side)
+import Students from "./pages/admin/Students";
+import Admissions from "./pages/admin/Admissions";
+import StudentDocuments from "./pages/admin/StudentDocuments";
+import AdminTimetable from "./pages/admin/AdminTimetable";
+import AdminExams from "./pages/admin/AdminExams";
+import AdminMarksGrades from "./pages/admin/AdminMarksGrades";
+import AdminResults from "./pages/admin/AdminResults";
+import AcademicReports from "./pages/admin/AcademicReports";
+import StudentAttendance from "./pages/admin/StudentAttendance";
+import StaffAttendance from "./pages/admin/StaffAttendance";
+import AttendanceReports from "./pages/admin/AttendanceReports";
+import FeeStructure from "./pages/accountant/FeeStructure.tsx";
+import FeeCollection from "./pages/accountant/feeCollection.tsx";
+import Receipts from "./pages/accountant/Receipts.tsx";
+import PendingDues from "./pages/accountant/PendingDues.tsx";
+import FinanceReports from "./pages/accountant/FinanceReports.tsx";
+
+
+//student pages
+import MyClasses from "./pages/Student/MyClasses";
+import MyTimetable from "./pages/Student/MyTimetable";
+import MyHomework from "./pages/Student/MyHomework";
+import MyAttendance from "./pages/Student/MyAttendance";
+import MyExams from "./pages/Student/MyExams";
+import MyResults from "./pages/Student/MyResults.tsx";
+import MyAnnouncements from "./pages/Student/MyAnnouncements.tsx";
+import MyMessages from "./pages/Student/MyMessages.tsx";
+// Keep this import only if this file exists in your project.
+// import StudentProfile from "./pages/admin/StudentProfile";
+
+
+
+import TeacherMyClasses from "./pages/Teacher/MyClasses";
+import TeacherMyStudents from "./pages/Teacher/MyStudents";
+import TeacherMyTimetable from "./pages/Teacher/MyTimetable";
+import TeacherMarkAttendance from "./pages/Teacher/MarkAttendance";
+import TeacherAttendanceHistory from "./pages/Teacher/AttendanceHistory";
+import TeacherHomework from "./pages/Teacher/Homework";
+import TeacherEnterMarks from "./pages/Teacher/EnterMarks";
+import TeacherResults from "./pages/Teacher/Results";
+import TeacherAnnouncements from "./pages/Teacher/Announcements";
+import TeacherMessages from "./pages/Teacher/Messages";
+
+import MainHeader from "./layouts/mainHeader";
+// import SimpleHeader from "./layouts/simpleHeader";
+
+
+import Children from "./pages/Parent/Children";
+import Timetable from "./pages/Parent/Timetable";
+import ParentHomework from "./pages/Parent/Homework";
+import ParentResults from "./pages/Parent/Results";
+import ParentAttendance from "./pages/Parent/Attendance";
+import ParentFeeDetails from "./pages/Parent/FeeDetails";
+import ParentPaymentHistory from "./pages/Parent/PaymentHistory";
+import ParentAnnouncements from "./pages/Parent/Announcements";
+import ParentMessages from "./pages/Parent/Messages";
+//certificates
+import CertificateDashboard from "./pages/admin/certificates/certificateDashboard";
+import CreateCertificate from "./pages/admin/certificates/createCertificate";
+import ManageCertificates from "./pages/admin/certificates/manageCertificates";
+import BulkCertificate from "./pages/admin/certificates/bulkCertificate";
+import IndividualCertificate from "./pages/admin/certificates/individualCertificate";
+import Awards from "./pages/admin/certificates/awards";
+import TransferCertificate from "./pages/admin/certificates/transferCertificate";
+import CharacterCertificate from "./pages/admin/certificates/characterCertificate";
+import LockUnlockCertificate from "./pages/admin/certificates/lockUnlockCertificate";
+
+
+//communication routes
+
+import AdminAnnouncement from "./pages/admin/communication/announcements.tsx";
+import AdminNotices from "./pages/admin/communication/notices.tsx";
+import AdminMessages from "./pages/admin/communication/messages.tsx";
+
+
+
+//library
+import LibraryDashboard from "./pages/libraryDashboard";
+import AccountDashbaord from "./pages/accountantDashboard.tsx";
+import AuthorList from "./pages/admin/library/authorList.tsx";
+import ImportBookMaster from "./pages/admin/library/importBookMaster.tsx";
+import ChangeBookStatus from "./pages/admin/library/changeBookStatus.tsx";
+import BarcodeGenerator from "./pages/admin/library/barcodeGenerator.tsx";
+import StockVerification from "./pages/admin/library/stockVerification.tsx";
+import OrderBook from "./pages/admin/library/orderBook.tsx";
+import LibraryReports from "./pages/admin/library/libraryReports.tsx";
+import LibrarySetup from "./pages/admin/library/librarySetup.tsx";
+import BookMaster from "./pages/admin/library/bookMaster.tsx";
+import Members from "./pages/admin/library/Members";
+import IssueBook from "./pages/admin/library/IssueBook.tsx";
+import Fines from "./pages/admin/library/Fines";
+
+
+///my profile 
+import MyProfile from "./pages/common/myProfile.tsx";
+import ChangePassword from "./pages/common/changePassword.tsx";
+import Settings from "./pages/common/settings.tsx";
+import Teachers from "./pages/admin/addteachers.tsx";
+
+
+//teachher salary 
+import SalaryStructure from "./pages/accountant/payroll/salaryStructure.tsx";
+import MonthlyPayroll from "./pages/accountant/payroll/monthlyPayroll.tsx";
+import SalaryPayments from "./pages/accountant/payroll/salaryPayments.tsx";
+import Payslips from "./pages/accountant/payroll/paySlips.tsx";
+
+
+// accountant dashbbaord links 
+import FeeLogs from "./pages/accountant/feeLogs.tsx";
+import StudentFeeBill from "./pages/accountant/studentFeeBill.tsx";
+import FeeChallan from "./pages/accountant/feeChallan.tsx";
+import Reconclination from "./pages/accountant/reconciliation.tsx";
+import MisStatus from "./pages/accountant/misStatus.tsx";
+import MonthlyProjection from "./pages/accountant/monthlyProjection.tsx";
+import DayBookReport from "./pages/accountant/dayBookReport.tsx";
+
+
+
+
+
+// ================= SUPER ADMIN IMPORTS =================
+
+// Authentication and Dashboard
+import SuperAdminLogin from "./superAdminPortal/super-admin/pages/login.tsx";
+const SuperAdminDashboard = SALazy(() => import("./superAdminPortal/super-admin/pages/superAdminDashboard.tsx"));
+
+// Client Management
+const Organizations = SALazy(() => import("./superAdminPortal/super-admin/pages/organizations.tsx"));
+const Schools = SALazy(() => import("./superAdminPortal/super-admin/pages/schools.tsx"));
+const CreateSchool = SALazy(() => import("./superAdminPortal/super-admin/pages/createSchool.tsx"));
+const SchoolDetails = SALazy(() => import("./superAdminPortal/super-admin/pages/schoolDetails.tsx"));
+const SchoolAdmins = SALazy(() => import("./superAdminPortal/super-admin/pages/schoolAdmins.tsx"));
+
+// Subscription Management
+const SubscriptionPlans = SALazy(() => import("./superAdminPortal/super-admin/pages/subscriptionPlans.tsx"));
+const Subscriptions = SALazy(() => import("./superAdminPortal/super-admin/pages/subscriptions.tsx"));
+const Payments = SALazy(() => import("./superAdminPortal/super-admin/pages/payments.tsx"));
+const Renewals = SALazy(() => import("./superAdminPortal/super-admin/pages/renewals.tsx"));
+
+// Reports and Support
+const SuperAdminReports = SALazy(() => import("./superAdminPortal/super-admin/pages/reports.tsx"));
+const SuperAdminSupport = SALazy(() => import("./superAdminPortal/super-admin/pages/support.tsx"));
+
+// Administration
+const SuperAdminAuditLogs = SALazy(() => import("./superAdminPortal/super-admin/pages/auditLogs.tsx"));
+const SuperAdminSettings = SALazy(() => import("./superAdminPortal/super-admin/pages/settings.tsx"));
+
+
+
+
+function App() {
+  return (
+    <BrowserRouter>
+
+      <Routes>
+        {/* Public / Header Routes */}
+        <Route path="/" element={<Login />} />
+        <Route path="/auth/register" element={<Register />} />
+        <Route path="/forgotPassword" element={<ForgotPassword />} />
+        <Route path="/mainHeader" element={<MainHeader />} />
+        {/* <Route path="/simpleHeader" element={<SimpleHeader />} /> */}
+
+        {/* Protected Dashboard Layout Routes */}
+        <Route element={<DashboardLayout />}>
+          {/* Dashboards */}
+          <Route path="/admindashboard" element={<AdminDashboard />} />
+          <Route path="/teacherdashboard" element={<TeacherDashboard />} />
+          <Route path="/studentdashboard" element={<StudentDashboard />} />
+          <Route path="/parentdashboard" element={<ParentDashboard />} />
+
+          {/* Student pages (colleague) */}
+          <Route path="/student/classes" element={<MyClasses />} />
+          <Route path="/student/timetable" element={<MyTimetable />} />
+          <Route path="/student/homework" element={<MyHomework />} />
+          <Route path="/student/attendance" element={<MyAttendance />} />
+          <Route path="/student/exams" element={<MyExams />} />
+          <Route path="/student/results" element={<MyResults />} />
+          <Route path="/student/announcements" element={<MyAnnouncements />} />
+          <Route path="/student/MyMessages" element={<MyMessages />} />
+
+          {/* Teacher pages (colleague) */}
+          <Route path="/teacher/classes" element={<TeacherMyClasses />} />
+          <Route path="/teacher/students" element={<TeacherMyStudents />} />
+          <Route path="/teacher/timetable" element={<TeacherMyTimetable />} />
+          <Route path="/teacher/mark-attendance" element={<TeacherMarkAttendance />} />
+          <Route path="/teacher/attendance-history" element={<TeacherAttendanceHistory />} />
+          <Route path="/teacher/homework" element={<TeacherHomework />} />
+          <Route path="/teacher/enter-marks" element={<TeacherEnterMarks />} />
+          <Route path="/teacher/results" element={<TeacherResults />} />
+          <Route path="/teacher/announcements" element={<TeacherAnnouncements />} />
+          <Route path="/teacher/messages" element={<TeacherMessages />} />
+
+
+          <Route
+            path="/parentdashboard"
+            element={<ParentDashboard />}
+          />
+
+          {/* Admin management */}
+          <Route
+            path="/admin/school-profile"
+            element={<SchoolProfile />}
+          />
+          <Route
+            path="/admin/academic-years"
+            element={<AcademicYears />}
+          />
+          <Route
+            path="/admin/classes-sections"
+            element={<ClassesSections />}
+          />
+          <Route
+            path="/admin/subjects"
+            element={<Subjects />}
+          />
+          <Route
+            path="/admin/class-subject-teacher"
+            element={<ClassSubjectTeacherMapping />}
+          />
+          <Route path="/admin/timetable" element={<AdminTimetable />} />
+          <Route path="/admin/exams" element={<AdminExams />} />
+          <Route path="/admin/marks-grades" element={<AdminMarksGrades />} />
+          <Route path="/admin/results" element={<AdminResults />} />
+          <Route
+            path="/admin/academic-reports"
+            element={<AcademicReports />}
+          />
+
+          <Route
+            path="/admin/holidays-calendar"
+            element={<HolidaysCalendar />}
+          />
+          <Route
+            path="/admin/grading-exam-settings"
+            element={<GradingExamSettings />}
+          />
+          {/* Admin Management */}
+          <Route path="/admin/school-profile" element={<SchoolProfile />} />
+          <Route path="/admin/academic-years" element={<AcademicYears />} />
+          <Route path="/admin/classes-sections" element={<ClassesSections />} />
+          <Route path="/admin/subjects" element={<Subjects />} />
+          <Route path="/admin/class-subject-teacher" element={<ClassSubjectTeacherMapping />} />
+          <Route path="/admin/holidays-calendar" element={<HolidaysCalendar />} />
+          <Route path="/admin/grading-exam-settings" element={<GradingExamSettings />} />
+          <Route path="/admin/users" element={<Users />} />
+          <Route
+            path="/admin/roles-permissions"
+            element={<RolesPermissions />}
+          />
+          <Route
+            path="/admin/notifications"
+            element={<Notifications />}
+          />
+          <Route path="/admin/systemSetting" element={<SystemSetting />} />
+          <Route path="/admin/audit-log" element={<AuditLog />} />
+
+
+          {/* Library dashboards */}
+          <Route path="/librarydashboard" element={<LibraryDashboard />} />
+
+          {/* Library pages () */}
+          <Route path="/bookMaster" element={<BookMaster />} />
+          <Route path="/members" element={<Members />} />
+          <Route path="/issueBooks" element={<IssueBook />} />
+          <Route path="/fines" element={<Fines />} />
+          <Route path="/accountantDashboard" element={<AccountDashbaord />} />
+          <Route path="/authorList" element={<AuthorList />} />
+          <Route path="/importBookMaster" element={<ImportBookMaster />} />
+          <Route path="/changeBookStatus" element={<ChangeBookStatus />} />
+          <Route path="/barcodeGenerator" element={<BarcodeGenerator />} />
+          <Route path="/stockVerification" element={<StockVerification />} />
+          <Route path="/OrderBooks" element={<OrderBook />} />
+          <Route path="/libraryReports" element={<LibraryReports />} />
+          <Route path="/librarySetup" element={<LibrarySetup />} />
+
+
+
+
+          {/* Student Management (admin side) */}
+          <Route path="/admin/students" element={<Students />} />
+          <Route path="/admin/admissions" element={<Admissions />} />
+          <Route
+            path="/admin/student-documents"
+            element={<StudentDocuments />}
+          />
+          <Route path="/admin/student-attendance" element={<StudentAttendance />} />
+          <Route path="/admin/staff-attendance" element={<StaffAttendance />} />
+          <Route path="/admin/attendance-reports" element={<AttendanceReports />} />
+
+          <Route
+            path="/feeStructure"
+            element={<FeeStructure />}
+          />
+          <Route
+            path="/feeCollection"
+            element={<FeeCollection />}
+          />
+          <Route
+            path="/receipts" element={<Receipts />} />
+          <Route
+            path="pendingdues"
+            element={<PendingDues />}
+          />
+          <Route
+            path="/financeReports"
+            element={<FinanceReports />}
+          />
+
+
+          {/* Add StudentProfile route here if its component exists */}
+          <Route path="/admin/student-documents" element={<StudentDocuments />} />
+
+
+
+
+          <Route path="/parent/children" element={<Children />} />
+
+          <Route path="/parent/timetable" element={<Timetable />} />
+          <Route path="/parent/homework" element={<ParentHomework />} />
+          <Route path="/parent/results" element={<ParentResults />} />
+          <Route path="/parent/attendance" element={<ParentAttendance />} />
+          <Route path="/parent/fee-details" element={<ParentFeeDetails />} />
+          <Route path="/parent/payment-history" element={<ParentPaymentHistory />} />
+          <Route path="/parent/announcements" element={<ParentAnnouncements />} />
+          <Route path="/parent/messages" element={<ParentMessages />} />
+
+          {/* Certificates & Awards  */}
+          <Route
+            path="/certificateDashboard"
+            element={<CertificateDashboard />}
+          />          <Route path="/createCertificate" element={<CreateCertificate />} />
+          <Route path="/manageCertificates" element={<ManageCertificates />} />
+          <Route path="/bulkCertificate" element={<BulkCertificate />} />
+          <Route path="/individualCertificate" element={<IndividualCertificate />} />
+          <Route path="/awards" element={<Awards />} />
+          <Route path="/transferCertificate" element={<TransferCertificate />} />
+          <Route path="/characterCertificate" element={<CharacterCertificate />} />
+          <Route path="/lockUnlockCertificate" element={<LockUnlockCertificate />} />
+
+          {/* Communicaton routes) */}
+          <Route path="/announcements" element={<AdminAnnouncement />} />
+          <Route path="/notices" element={<AdminNotices />} />
+          <Route path="/messages" element={<AdminMessages />} />
+
+
+
+          {/* mainheader myProfile routes*/}
+          <Route path="/myProfile" element={<MyProfile />} />
+          <Route path="/myProChangePassword" element={<ChangePassword />} />
+          <Route path="/settings" element={<Settings />} />
+
+
+          {/*teacher */}
+          <Route path="/addTeachers" element={<Teachers />} />
+
+
+
+
+          {/*Accountant dashbaord links  */}
+          <Route path="/feeLogs" element={<FeeLogs />} />
+          <Route path="/studentFeeBill" element={<StudentFeeBill />} />
+          <Route path="/feeChallan" element={<FeeChallan />} />
+          <Route path="/reconciliation" element={<Reconclination />} />
+          <Route path="/misStatus" element={<MisStatus />} />
+          <Route path="/monthlyProjection" element={<MonthlyProjection />} />
+          <Route path="/dayBookReport" element={<DayBookReport />} />
+
+          {/*teacher salary  in accoutant dashboard*/}
+          <Route path="/salaryStructure" element={<SalaryStructure />} />
+          <Route path="/monthlyPayroll" element={<MonthlyPayroll />} />
+          <Route path="/salaryPayments" element={<SalaryPayments />} />
+          <Route path="/payslips" element={<Payslips />} />
+
+
+
+
+        </Route>
+{/* ================= SUPER ADMIN ROUTES ================= */}
+
+{/* Public Super Admin Login */}
+<Route
+  path="/super-admin/login"
+  element={<SuperAdminLogin />}
+/>
+
+{/* Super Admin Dashboard Routes */}
+<Route path="/super-admin" element={<SuperAdminLayout />}>
+
+  {/* Default Redirect */}
+  <Route
+    index
+    element={<Navigate to="dashboard" replace />}
+  />
+
+  {/* Dashboard */}
+  <Route
+    path="dashboard"
+    element={<SuperAdminDashboard />}
+  />
+
+  {/* Client Management */}
+  <Route path="organizations" element={<Organizations />} />
+  <Route path="schools" element={<Schools />} />
+  <Route path="schools/create" element={<CreateSchool />} />
+  <Route path="schools/:id" element={<SchoolDetails />} />
+  <Route path="school-admins" element={<SchoolAdmins />} />
+  <Route path="features" element={<FeatureManagement />} />
+  <Route path="customization" element={<SchoolCustomization />} />
+
+  {/* Subscription Management */}
+  <Route path="subscription-plans" element={<SubscriptionPlans />} />
+  <Route path="subscriptions" element={<Subscriptions />} />
+  <Route path="payments" element={<Payments />} />
+  <Route path="renewals" element={<Renewals />} />
+
+  {/* Reports and Support */}
+  <Route path="reports" element={<SuperAdminReports />} />
+  <Route path="support" element={<SuperAdminSupport />} />
+
+  {/* Administration */}
+  <Route path="audit-logs" element={<SuperAdminAuditLogs />} />
+  <Route path="settings" element={<SuperAdminSettings />} />
+
+</Route>
+
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
+export default App;
+
+
+===== E:\school_erp\frontend\src\main.tsx =====
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import './index.css'
+import App from './App.tsx'
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+)
+
+
+===== E:\school_erp\frontend\src\layouts\mainHeader.tsx =====
+// src/layouts/mainHeader.tsx
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+
+type Props = {
+  // Opens the sidebar on small screens. Optional, so the header also works on its own.
+  onMenuClick?: () => void;
+};
+
+// ---------- Small icons ----------
+
+function MenuIcon() {
+  return (
+    <svg
+      className="h-6 w-6"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+    >
+      <path d="M4 6h16M4 12h16M4 18h16" />
+    </svg>
+  );
+}
+
+function ChevronDown({ open = false }: { open?: boolean }) {
+  return (
+    <svg
+      className={`h-3 w-3 transition-transform ${open ? "rotate-180" : ""}`}
+      viewBox="0 0 12 12"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
+      <path d="M2 4l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function GridIcon() {
+  return (
+    <svg
+      className="h-[22px] w-[22px] shrink-0 text-[#8fb4ea]"
+      viewBox="0 0 22 22"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.2"
+    >
+      <rect x="2" y="2" width="18" height="18" rx="3" />
+      {[6, 11, 16].map((x) =>
+        [6, 11, 16].map((y) => (
+          <rect
+            key={`${x}-${y}`}
+            x={x - 1.2}
+            y={y - 1.2}
+            width="2.4"
+            height="2.4"
+            rx="0.4"
+            fill="currentColor"
+            stroke="none"
+          />
+        ))
+      )}
+    </svg>
+  );
+}
+
+function UserIcon() {
+  return (
+    <svg
+      className="h-[24px] w-[24px] shrink-0 text-[#2a2a63]"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+    >
+      <circle cx="12" cy="12" r="10.5" />
+      <circle cx="12" cy="9.5" r="3.6" fill="currentColor" stroke="none" />
+      <path
+        d="M5.2 18.6c1.4-2.6 3.8-3.9 6.8-3.9s5.4 1.3 6.8 3.9"
+        fill="currentColor"
+        stroke="none"
+      />
+    </svg>
+  );
+}
+
+// ---------- Campus dropdown (used in two places, so it is a small component) ----------
+
+function CampusSelect({
+  value,
+  onChange,
+  className = "",
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  className?: string;
+}) {
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className={`h-[34px] rounded-[5px] border border-[#2f4bb3] bg-white px-3 text-[14px] text-[#2a2a63] outline-none ${className}`}
+    >
+      <option value="">Select Campus</option>
+      <option value="main">Main Campus</option>
+      <option value="second">Second Campus</option>
+    </select>
+  );
+}
+
+// ---------- Role based menu (RBAC) ----------
+// Each role only sees the applications listed for it.
+const roleBasedApps: Record<string, string[]> = {
+  admin: [
+    "Student Management",
+    "Fee Management",
+    "Attendance",
+    "Exam & Results",
+    "Transport",
+    "Library",
+  ],
+  teacher: ["Student Management", "Attendance", "Exam & Results"],
+  library: ["Library", "Student Management"],
+  student: ["Attendance", "Exam & Results", "Library"],
+  parent: ["Fee Management", "Attendance", "Exam & Results"],
+};
+
+// Reads the role saved at login. Supports both ways your app stores it.
+function getUserRole(): string {
+  try {
+    const user = JSON.parse(localStorage.getItem("logged_in_user") || "{}");
+    if (user.role) return user.role;
+  } catch {
+    // ignore broken JSON and fall through
+  }
+  return localStorage.getItem("role") || "admin";
+}
+
+const adminList = ["My Profile", "Change Password", "Settings"];
+
+// ---------- Header ----------
+
+export default function MainHeader({ onMenuClick }: Props) {
+  const navigate = useNavigate();
+
+  const userRole = getUserRole();
+
+  // Applications menu is built from the user's role. Unknown role falls back to admin.
+  const applicationList = roleBasedApps[userRole] || roleBasedApps.admin;
+
+  // Label next to the user icon: "Admin", "Teacher", "Library" ...
+  const roleLabel = userRole.charAt(0).toUpperCase() + userRole.slice(1);
+
+  const [campus, setCampus] = useState("");
+  const [openMenu, setOpenMenu] = useState("");
+
+  function toggleMenu(name: string) {
+    setOpenMenu(openMenu === name ? "" : name);
+  }
+
+  function selectOption(option: string) {
+    setOpenMenu("");
+
+    if (option === "My Profile") {
+      navigate("/myProfile");
+    } else if (option === "Change Password") {
+      navigate("/myProChangePassword");
+    } else if (option === "Settings") {
+      navigate("/settings");
+    }
+  }
+
+  function logout() {
+    setOpenMenu("");
+    localStorage.removeItem("logged_in_user");
+    localStorage.removeItem("role");
+    localStorage.removeItem("token");
+    navigate("/");
+  }
+
+  const itemStyle =
+    "block w-full px-4 py-2 text-left text-[13px] text-slate-700 hover:bg-[#f4f7fe] hover:text-[#27348b]";
+
+  return (
+    <>
+      {/* Invisible screen behind the menus: clicking outside closes the menu */}
+      {openMenu !== "" && (
+        <div className="fixed inset-0 z-[40]" onClick={() => setOpenMenu("")} />
+      )}
+
+      {/* ================= HEADER ================= */}
+      {/* Fixed at the top. DashboardLayout keeps its sidebar and content below this 72px. */}
+      <header className="fixed left-0 right-0 top-0 z-[50] h-[72px] border-b border-gray-200 bg-white">
+        <div className="flex h-full items-center justify-between gap-2 px-3 sm:px-5 lg:pr-8">
+          {/* LEFT SIDE */}
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            {/* Hamburger: opens the sidebar, visible only below the lg breakpoint */}
+            <button
+              onClick={onMenuClick}
+              className="shrink-0 rounded-lg p-2 text-[#2a2a63] hover:bg-gray-100 lg:hidden"
+              aria-label="Open menu"
+            >
+              <MenuIcon />
+            </button>
+
+            {/* Logo (later: replace with <img src="/logo.png" />) */}
+            <div className="flex h-[40px] w-[32px] shrink-0 items-center justify-center rounded border border-gray-300 sm:h-[44px] sm:w-[34px]">
+              <span className="text-[8px] text-gray-500">LOGO</span>
+            </div>
+
+            {/* School name: one line on mobile, address hidden on mobile */}
+            <div className="min-w-0 leading-[1.1] text-[#3d5a3d]">
+              <div className="truncate text-[14px] tracking-wide sm:text-[18px]">
+                YOUR SCHOOL NAME
+              </div>
+              <div className="hidden truncate text-center text-[11px] tracking-[0.1em] sm:block">
+                YOUR SCHOOL ADDRESS
+              </div>
+            </div>
+          </div>
+
+          {/* RIGHT SIDE */}
+          <div className="flex shrink-0 items-center gap-1 sm:gap-3 lg:gap-5">
+            {/* Switch Campus: shown in the header on lg screens and bigger */}
+            <div className="hidden items-center gap-2 lg:flex">
+              <label className="text-[14px] text-[#2a2a63]">Switch Campus:</label>
+              <CampusSelect
+                value={campus}
+                onChange={setCampus}
+                className="w-[180px] xl:w-[200px]"
+              />
+            </div>
+
+            {/* APPLICATIONS */}
+            <div className="relative">
+              <button
+                onClick={() => toggleMenu("applications")}
+                className="flex items-center gap-2 rounded-lg p-2 text-[15px] font-bold text-[#2a2a63] hover:bg-gray-50"
+                aria-label="Applications"
+              >
+                <GridIcon />
+                {/* Text only from the md breakpoint, icon only on mobile */}
+                <span className="hidden md:inline">Applications</span>
+                <ChevronDown open={openMenu === "applications"} />
+              </button>
+
+              {openMenu === "applications" && (
+                <div className="absolute right-0 top-full z-[60] mt-2 w-[200px] rounded-[4px] border border-gray-200 bg-white py-1 shadow-lg">
+                  {applicationList.map((item) => (
+                    <button
+                      key={item}
+                      onClick={() => selectOption(item)}
+                      className={itemStyle}
+                    >
+                      {item}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* ADMIN */}
+            <div className="relative">
+              <button
+                onClick={() => toggleMenu("admin")}
+                className="flex items-center gap-2 rounded-lg p-2 text-[15px] font-bold text-[#2a2a63] hover:bg-gray-50"
+                aria-label={`${roleLabel} menu`}
+              >
+                <UserIcon />
+                <span className="hidden sm:inline">{roleLabel}</span>
+                <ChevronDown open={openMenu === "admin"} />
+              </button>
+
+              {openMenu === "admin" && (
+                <div className="absolute right-0 top-full z-[60] mt-2 w-[220px] rounded-[4px] border border-gray-200 bg-white py-1 shadow-lg">
+                  {/* Campus switcher inside this menu: only on screens smaller than lg */}
+                  <div className="border-b border-gray-200 px-4 py-2 lg:hidden">
+                    <label className="mb-1 block text-[11px] font-semibold uppercase text-gray-500">
+                      Campus
+                    </label>
+                    <CampusSelect value={campus} onChange={setCampus} className="w-full" />
+                  </div>
+
+                  {adminList.map((item) => (
+                    <button
+                      key={item}
+                      onClick={() => selectOption(item)}
+                      className={itemStyle}
+                    >
+                      {item}
+                    </button>
+                  ))}
+
+                  <div className="my-1 border-t border-gray-200" />
+
+                  <button onClick={logout} className={`${itemStyle} text-red-600`}>
+                    Logout
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </header>
+    </>
+  );
+}
+
+===== PACKAGE.JSON =====
+{
+  "name": "frontend",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+  "build": "tsc -b && vite build",
+    "lint": "eslint .",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "axios": "^1.20.0",
+    "lucide-react": "^1.53.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-icons": "^5.7.0",
+    "react-router-dom": "^7.18.4",
+    "tailwindcss": "^4.3.3"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.13.3",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.7",
+    "@vitejs/plugin-react": "^6.1.1",
+    "eslint": "^10.10.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.6",
+    "globals": "^17.12.0",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "^8.69.0",
+    "vite": "^8.3.0"
+  }
+}
+

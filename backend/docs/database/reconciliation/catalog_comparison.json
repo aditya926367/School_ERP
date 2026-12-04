@@ -1,0 +1,349 @@
+{
+  "tables": {
+    "missing": [],
+    "differences": []
+  },
+  "columns": {
+    "missing": [],
+    "differences": []
+  },
+  "constraints": {
+    "missing": [
+      {
+        "table_name": "announcements",
+        "name": "announcement_audience_check",
+        "type": "c",
+        "definition": "CHECK (((target_audience)::text = ANY (ARRAY[('all'::character varying)::text, ('admin'::character varying)::text, ('teacher'::character varying)::text, ('student'::character varying)::text, ('parent'::character varying)::text, ('accountant'::character varying)::text, ('librarian'::character varying)::text, ('students_parents'::character varying)::text]))) NOT VALID"
+      },
+      {
+        "table_name": "announcements",
+        "name": "announcement_expiry_check",
+        "type": "c",
+        "definition": "CHECK (((expires_at IS NULL) OR (published_at IS NULL) OR (expires_at > published_at))) NOT VALID"
+      },
+      {
+        "table_name": "announcements",
+        "name": "announcement_priority_check",
+        "type": "c",
+        "definition": "CHECK (((priority)::text = ANY (ARRAY[('normal'::character varying)::text, ('important'::character varying)::text, ('urgent'::character varying)::text])))"
+      },
+      {
+        "table_name": "announcements",
+        "name": "announcement_scope_check",
+        "type": "c",
+        "definition": "CHECK ((((section_id IS NULL) OR (class_id IS NOT NULL)) AND ((class_id IS NULL) OR ((academic_year_id IS NOT NULL) AND ((target_audience)::text = ANY (ARRAY[('student'::character varying)::text, ('parent'::character varying)::text, ('students_parents'::character varying)::text]))))))"
+      },
+      {
+        "table_name": "announcements",
+        "name": "announcement_status_check",
+        "type": "c",
+        "definition": "CHECK (((((status)::text = 'draft'::text) AND (published_at IS NULL) AND (archived_at IS NULL)) OR (((status)::text = 'published'::text) AND (published_at IS NOT NULL) AND (archived_at IS NULL)) OR (((status)::text = 'archived'::text) AND (archived_at IS NOT NULL) AND (archived_by_user_id IS NOT NULL))))"
+      },
+      {
+        "table_name": "issued_certificates",
+        "name": "certificate_revocation_check",
+        "type": "c",
+        "definition": "CHECK (((revoked_at IS NULL) OR ((is_locked = true) AND (revoked_by_user_id IS NOT NULL) AND (revocation_reason IS NOT NULL))))"
+      },
+      {
+        "table_name": "library_book_copies",
+        "name": "library_copies_price_check",
+        "type": "c",
+        "definition": "CHECK (((purchase_price IS NULL) OR (purchase_price >= (0)::numeric)))"
+      },
+      {
+        "table_name": "library_book_copies",
+        "name": "library_copies_status_check",
+        "type": "c",
+        "definition": "CHECK (((copy_status)::text = ANY (ARRAY[('available'::character varying)::text, ('issued'::character varying)::text, ('damaged'::character varying)::text, ('lost'::character varying)::text, ('withdrawn'::character varying)::text])))"
+      },
+      {
+        "table_name": "library_book_fines",
+        "name": "library_fines_balance_check",
+        "type": "c",
+        "definition": "CHECK (((amount > (0)::numeric) AND (paid_amount >= (0)::numeric) AND (waived_amount >= (0)::numeric) AND ((paid_amount + waived_amount) <= amount)))"
+      },
+      {
+        "table_name": "library_book_fines",
+        "name": "library_fines_settlement_check",
+        "type": "c",
+        "definition": "CHECK (((((status)::text = 'unpaid'::text) AND (paid_amount = (0)::numeric) AND (waived_amount = (0)::numeric)) OR (((status)::text = 'partially_paid'::text) AND (paid_amount > (0)::numeric) AND (paid_amount < amount) AND (waived_amount = (0)::numeric)) OR (((status)::text = 'paid'::text) AND (paid_amount = amount) AND (waived_amount = (0)::numeric)) OR (((status)::text = 'waived'::text) AND (waived_amount > (0)::numeric) AND ((paid_amount + waived_amount) = amount) AND (waived_by_user_id IS NOT NULL) AND (waived_at IS NOT NULL) AND (waiver_reason IS NOT NULL))))"
+      },
+      {
+        "table_name": "library_book_issues",
+        "name": "library_issue_dates_check",
+        "type": "c",
+        "definition": "CHECK (((original_due_date >= issued_on) AND (due_date >= original_due_date) AND ((returned_on IS NULL) OR (returned_on >= issued_on))))"
+      },
+      {
+        "table_name": "library_book_issues",
+        "name": "library_issue_renewal_check",
+        "type": "c",
+        "definition": "CHECK (((renewal_count >= 0) AND ((max_renewals >= 0) AND (max_renewals <= 10)) AND (renewal_count <= max_renewals) AND ((renewal_days >= 1) AND (renewal_days <= 90)) AND ((fine_per_day >= (0)::numeric) AND (fine_per_day <= (1000)::numeric))))"
+      },
+      {
+        "table_name": "library_book_issues",
+        "name": "library_issue_status_check",
+        "type": "c",
+        "definition": "CHECK (((((status)::text = 'issued'::text) AND (returned_on IS NULL) AND (return_condition IS NULL)) OR (((status)::text = 'returned'::text) AND (returned_on IS NOT NULL) AND (return_condition IS NOT NULL) AND ((return_condition)::text = ANY (ARRAY[('available'::character varying)::text, ('damaged'::character varying)::text, ('lost'::character varying)::text]))))) NOT VALID"
+      },
+      {
+        "table_name": "library_book_orders",
+        "name": "library_orders_quantity_check",
+        "type": "c",
+        "definition": "CHECK (((quantity > 0) AND (received_quantity >= 0) AND (received_quantity <= quantity) AND (unit_price >= (0)::numeric)))"
+      },
+      {
+        "table_name": "library_book_orders",
+        "name": "library_orders_status_check",
+        "type": "c",
+        "definition": "CHECK (((((status)::text = 'ordered'::text) AND (received_quantity = 0) AND (received_date IS NULL)) OR (((status)::text = 'partially_received'::text) AND (received_quantity > 0) AND (received_quantity < quantity) AND (received_date IS NULL)) OR (((status)::text = 'received'::text) AND (received_quantity = quantity) AND (received_date IS NOT NULL)) OR (((status)::text = 'cancelled'::text) AND (received_quantity = 0) AND (cancelled_at IS NOT NULL) AND (cancelled_by_user_id IS NOT NULL) AND (cancellation_reason IS NOT NULL))))"
+      },
+      {
+        "table_name": "library_books",
+        "name": "library_books_status_check",
+        "type": "c",
+        "definition": "CHECK (((status)::text = ANY (ARRAY[('active'::character varying)::text, ('inactive'::character varying)::text])))"
+      },
+      {
+        "table_name": "library_fine_payments",
+        "name": "library_fine_payment_amount_check",
+        "type": "c",
+        "definition": "CHECK ((amount > (0)::numeric))"
+      },
+      {
+        "table_name": "library_fine_payments",
+        "name": "library_fine_payment_mode_check",
+        "type": "c",
+        "definition": "CHECK (((payment_mode)::text = ANY (ARRAY[('cash'::character varying)::text, ('upi'::character varying)::text, ('bank_transfer'::character varying)::text, ('card'::character varying)::text, ('cheque'::character varying)::text, ('dd'::character varying)::text])))"
+      },
+      {
+        "table_name": "library_fine_payments",
+        "name": "library_fine_payment_reference_check",
+        "type": "c",
+        "definition": "CHECK ((((payment_mode)::text = 'cash'::text) OR ((transaction_reference IS NOT NULL) AND (length(TRIM(BOTH FROM transaction_reference)) > 0))))"
+      },
+      {
+        "table_name": "library_members",
+        "name": "library_members_limit_check",
+        "type": "c",
+        "definition": "CHECK (((borrowing_limit >= 1) AND (borrowing_limit <= 50)))"
+      },
+      {
+        "table_name": "library_members",
+        "name": "library_members_status_check",
+        "type": "c",
+        "definition": "CHECK (((status)::text = ANY (ARRAY[('active'::character varying)::text, ('inactive'::character varying)::text, ('suspended'::character varying)::text])))"
+      },
+      {
+        "table_name": "library_members",
+        "name": "library_members_type_check",
+        "type": "c",
+        "definition": "CHECK (((((member_type)::text = 'student'::text) AND (student_id IS NOT NULL) AND (staff_id IS NULL)) OR (((member_type)::text = 'staff'::text) AND (staff_id IS NOT NULL) AND (student_id IS NULL))))"
+      },
+      {
+        "table_name": "library_order_receipts",
+        "name": "library_order_receipts_received_quantity_check",
+        "type": "c",
+        "definition": "CHECK ((received_quantity > 0))"
+      },
+      {
+        "table_name": "library_order_receipts",
+        "name": "library_order_receipts_unit_price_check",
+        "type": "c",
+        "definition": "CHECK ((unit_price >= (0)::numeric))"
+      },
+      {
+        "table_name": "library_settings",
+        "name": "library_circulation_policy_check",
+        "type": "c",
+        "definition": "CHECK (((circulation_student_days >= 1) AND (circulation_student_days <= 365) AND ((circulation_staff_days >= 1) AND (circulation_staff_days <= 365)) AND ((circulation_renewal_days >= 1) AND (circulation_renewal_days <= 90)) AND ((circulation_max_renewals >= 0) AND (circulation_max_renewals <= 10)) AND ((circulation_daily_fine >= (0)::numeric) AND (circulation_daily_fine <= (1000)::numeric))))"
+      },
+      {
+        "table_name": "library_stock_verification_items",
+        "name": "library_stock_verification_items_expected_status_check",
+        "type": "c",
+        "definition": "CHECK (((expected_status)::text = ANY (ARRAY[('available'::character varying)::text, ('issued'::character varying)::text, ('damaged'::character varying)::text, ('lost'::character varying)::text])))"
+      },
+      {
+        "table_name": "library_stock_verification_items",
+        "name": "library_stock_verification_items_observed_status_check",
+        "type": "c",
+        "definition": "CHECK (((observed_status)::text = ANY (ARRAY[('pending'::character varying)::text, ('found'::character varying)::text, ('damaged'::character varying)::text, ('missing'::character varying)::text, ('accounted_issued'::character varying)::text, ('confirmed_lost'::character varying)::text])))"
+      },
+      {
+        "table_name": "notices",
+        "name": "notices_audience_check",
+        "type": "c",
+        "definition": "CHECK (((target_audience)::text = ANY (ARRAY[('all'::character varying)::text, ('admin'::character varying)::text, ('teacher'::character varying)::text, ('student'::character varying)::text, ('parent'::character varying)::text, ('accountant'::character varying)::text, ('librarian'::character varying)::text, ('students_parents'::character varying)::text, ('staff'::character varying)::text]))) NOT VALID"
+      },
+      {
+        "table_name": "notices",
+        "name": "notices_expiry_check",
+        "type": "c",
+        "definition": "CHECK (((expires_at IS NULL) OR (published_at IS NULL) OR (expires_at > published_at)))"
+      },
+      {
+        "table_name": "notices",
+        "name": "notices_priority_check",
+        "type": "c",
+        "definition": "CHECK (((priority)::text = ANY (ARRAY[('normal'::character varying)::text, ('important'::character varying)::text, ('urgent'::character varying)::text])))"
+      },
+      {
+        "table_name": "notices",
+        "name": "notices_status_check",
+        "type": "c",
+        "definition": "CHECK (((((status)::text = 'draft'::text) AND (published_at IS NULL) AND (archived_at IS NULL)) OR (((status)::text = 'published'::text) AND (published_at IS NOT NULL) AND (archived_at IS NULL)) OR (((status)::text = 'archived'::text) AND (archived_at IS NOT NULL) AND (archived_by_user_id IS NOT NULL))))"
+      },
+      {
+        "table_name": "notices",
+        "name": "notices_type_check",
+        "type": "c",
+        "definition": "CHECK (((notice_type)::text = ANY (ARRAY[('notice'::character varying)::text, ('circular'::character varying)::text])))"
+      },
+      {
+        "table_name": "notifications",
+        "name": "notifications_notification_type_check",
+        "type": "c",
+        "definition": "CHECK (((notification_type)::text = ANY (ARRAY[('general'::character varying)::text, ('message'::character varying)::text, ('announcement'::character varying)::text, ('notice'::character varying)::text, ('attendance'::character varying)::text, ('homework'::character varying)::text, ('exam'::character varying)::text, ('result'::character varying)::text, ('fee'::character varying)::text, ('library'::character varying)::text, ('payroll'::character varying)::text])))"
+      },
+      {
+        "table_name": "product_features",
+        "name": "valid_core_feature",
+        "type": "c",
+        "definition": "CHECK (((NOT is_core) OR (default_enabled AND is_available)))"
+      },
+      {
+        "table_name": "product_features",
+        "name": "valid_feature_code",
+        "type": "c",
+        "definition": "CHECK (((feature_code)::text ~ '^[A-Z][A-Z0-9_]*$'::text))"
+      },
+      {
+        "table_name": "school_feature_settings",
+        "name": "valid_settings_object",
+        "type": "c",
+        "definition": "CHECK ((jsonb_typeof(settings) = 'object'::text))"
+      },
+      {
+        "table_name": "school_feature_settings",
+        "name": "valid_settings_version",
+        "type": "c",
+        "definition": "CHECK ((version > 0))"
+      },
+      {
+        "table_name": "student_awards",
+        "name": "student_awards_achievement_level_check",
+        "type": "c",
+        "definition": "CHECK (((achievement_level)::text = ANY (ARRAY[('school'::character varying)::text, ('inter_school'::character varying)::text, ('district'::character varying)::text, ('state'::character varying)::text, ('national'::character varying)::text, ('international'::character varying)::text])))"
+      },
+      {
+        "table_name": "student_awards",
+        "name": "student_awards_category_check",
+        "type": "c",
+        "definition": "CHECK (((category)::text = ANY (ARRAY[('academic'::character varying)::text, ('sports'::character varying)::text, ('cultural'::character varying)::text, ('discipline'::character varying)::text, ('leadership'::character varying)::text, ('attendance'::character varying)::text, ('competition'::character varying)::text, ('other'::character varying)::text])))"
+      },
+      {
+        "table_name": "student_awards",
+        "name": "student_awards_check",
+        "type": "c",
+        "definition": "CHECK (((((status)::text = 'draft'::text) AND (published_at IS NULL) AND (archived_at IS NULL)) OR (((status)::text = 'published'::text) AND (published_at IS NOT NULL) AND (published_by_user_id IS NOT NULL) AND (archived_at IS NULL)) OR (((status)::text = 'archived'::text) AND (archived_at IS NOT NULL) AND (archived_by_user_id IS NOT NULL))))"
+      },
+      {
+        "table_name": "super_admin_sessions",
+        "name": "super_admin_sessions_check",
+        "type": "c",
+        "definition": "CHECK ((expires_at > created_at))"
+      },
+      {
+        "table_name": "super_admins",
+        "name": "super_admins_status_check",
+        "type": "c",
+        "definition": "CHECK (((status)::text = ANY (ARRAY[('active'::character varying)::text, ('inactive'::character varying)::text])))"
+      },
+      {
+        "table_name": "system_settings",
+        "name": "system_settings_attendance_check",
+        "type": "c",
+        "definition": "CHECK (((minimum_attendance_percentage >= (0)::numeric) AND (minimum_attendance_percentage <= (100)::numeric)))"
+      },
+      {
+        "table_name": "system_settings",
+        "name": "system_settings_term_date_check",
+        "type": "c",
+        "definition": "CHECK ((((term_start IS NULL) AND (term_end IS NULL)) OR ((term_start IS NOT NULL) AND (term_end IS NOT NULL) AND (term_start < term_end)))) NOT VALID"
+      },
+      {
+        "table_name": "system_settings",
+        "name": "system_settings_version_check",
+        "type": "c",
+        "definition": "CHECK ((version > 0))"
+      }
+    ],
+    "differences": []
+  },
+  "indexes": {
+    "missing": [
+      {
+        "table_name": "certificate_templates",
+        "name": "certificate_template_code_unique",
+        "definition": "CREATE UNIQUE INDEX certificate_template_code_unique ON school_erp.certificate_templates USING btree (school_id, lower((code)::text))"
+      },
+      {
+        "table_name": "library_book_copies",
+        "name": "library_copies_barcode_ci_unique",
+        "definition": "CREATE UNIQUE INDEX library_copies_barcode_ci_unique ON school_erp.library_book_copies USING btree (school_id, lower((barcode)::text))"
+      },
+      {
+        "table_name": "library_book_orders",
+        "name": "library_order_code_unique",
+        "definition": "CREATE UNIQUE INDEX library_order_code_unique ON school_erp.library_book_orders USING btree (school_id, lower((order_code)::text)) WHERE (order_code IS NOT NULL)"
+      },
+      {
+        "table_name": "library_books",
+        "name": "library_books_accession_ci_unique",
+        "definition": "CREATE UNIQUE INDEX library_books_accession_ci_unique ON school_erp.library_books USING btree (school_id, lower((accession_code)::text))"
+      },
+      {
+        "table_name": "library_members",
+        "name": "library_members_code_ci_unique",
+        "definition": "CREATE UNIQUE INDEX library_members_code_ci_unique ON school_erp.library_members USING btree (school_id, lower((member_code)::text))"
+      },
+      {
+        "table_name": "messages",
+        "name": "messages_school_id_id_unique",
+        "definition": "CREATE UNIQUE INDEX messages_school_id_id_unique ON school_erp.messages USING btree (school_id, id)"
+      },
+      {
+        "table_name": "notices",
+        "name": "notices_reference_unique",
+        "definition": "CREATE UNIQUE INDEX notices_reference_unique ON school_erp.notices USING btree (school_id, lower((reference_no)::text)) WHERE (reference_no IS NOT NULL)"
+      },
+      {
+        "table_name": "schools",
+        "name": "schools_code_lower_idx",
+        "definition": "CREATE UNIQUE INDEX schools_code_lower_idx ON school_erp.schools USING btree (lower((school_code)::text))"
+      },
+      {
+        "table_name": "super_admins",
+        "name": "super_admin_email_lower_idx",
+        "definition": "CREATE UNIQUE INDEX super_admin_email_lower_idx ON school_erp.super_admins USING btree (lower((email)::text))"
+      },
+      {
+        "table_name": "super_admins",
+        "name": "super_admin_username_lower_idx",
+        "definition": "CREATE UNIQUE INDEX super_admin_username_lower_idx ON school_erp.super_admins USING btree (lower((username)::text))"
+      }
+    ],
+    "differences": []
+  },
+  "views": {
+    "missing": [
+      {
+        "name": "v_school_features",
+        "definition": " SELECT s.id AS school_id,\n    f.id AS feature_id,\n    f.feature_code,\n    f.feature_name,\n    f.category,\n    f.is_core,\n    f.is_available,\n    f.default_enabled,\n    sf.is_enabled AS school_override,\n        CASE\n            WHEN (NOT f.is_available) THEN false\n            WHEN f.is_core THEN true\n            WHEN (sf.is_enabled IS NOT NULL) THEN sf.is_enabled\n            ELSE f.default_enabled\n        END AS is_enabled,\n    sf.reason,\n    f.display_order\n   FROM ((school_erp.schools s\n     CROSS JOIN school_erp.product_features f)\n     LEFT JOIN school_erp.school_features sf ON (((sf.school_id = s.id) AND (sf.feature_id = f.id))));"
+      }
+    ],
+    "differences": []
+  }
+}

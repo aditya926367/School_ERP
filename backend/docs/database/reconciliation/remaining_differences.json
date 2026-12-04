@@ -1,0 +1,1453 @@
+[
+    {
+        "Category":  "columns",
+        "Object":  "announcements.archived_at",
+        "Expected":  {
+                         "table_name":  "announcements",
+                         "name":  "archived_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  false,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  null
+                     },
+        "Actual":  {
+                       "table_name":  "announcements",
+                       "name":  "archived_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  false,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  null
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "announcements.updated_at",
+        "Expected":  {
+                         "table_name":  "announcements",
+                         "name":  "updated_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "announcements",
+                       "name":  "updated_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "certificate_templates.updated_at",
+        "Expected":  {
+                         "table_name":  "certificate_templates",
+                         "name":  "updated_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "certificate_templates",
+                       "name":  "updated_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "issued_certificates.locked_at",
+        "Expected":  {
+                         "table_name":  "issued_certificates",
+                         "name":  "locked_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  false,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  null
+                     },
+        "Actual":  {
+                       "table_name":  "issued_certificates",
+                       "name":  "locked_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  false,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  null
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "issued_certificates.revoked_at",
+        "Expected":  {
+                         "table_name":  "issued_certificates",
+                         "name":  "revoked_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  false,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  null
+                     },
+        "Actual":  {
+                       "table_name":  "issued_certificates",
+                       "name":  "revoked_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  false,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  null
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "issued_certificates.updated_at",
+        "Expected":  {
+                         "table_name":  "issued_certificates",
+                         "name":  "updated_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "issued_certificates",
+                       "name":  "updated_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "library_book_copies.created_at",
+        "Expected":  {
+                         "table_name":  "library_book_copies",
+                         "name":  "created_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "library_book_copies",
+                       "name":  "created_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "library_book_copies.updated_at",
+        "Expected":  {
+                         "table_name":  "library_book_copies",
+                         "name":  "updated_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "library_book_copies",
+                       "name":  "updated_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "library_book_fines.updated_at",
+        "Expected":  {
+                         "table_name":  "library_book_fines",
+                         "name":  "updated_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "library_book_fines",
+                       "name":  "updated_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "library_book_fines.waived_at",
+        "Expected":  {
+                         "table_name":  "library_book_fines",
+                         "name":  "waived_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  false,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  null
+                     },
+        "Actual":  {
+                       "table_name":  "library_book_fines",
+                       "name":  "waived_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  false,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  null
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "library_book_issues.created_at",
+        "Expected":  {
+                         "table_name":  "library_book_issues",
+                         "name":  "created_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "library_book_issues",
+                       "name":  "created_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "library_book_issues.last_renewed_at",
+        "Expected":  {
+                         "table_name":  "library_book_issues",
+                         "name":  "last_renewed_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  false,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  null
+                     },
+        "Actual":  {
+                       "table_name":  "library_book_issues",
+                       "name":  "last_renewed_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  false,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  null
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "library_book_issues.updated_at",
+        "Expected":  {
+                         "table_name":  "library_book_issues",
+                         "name":  "updated_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "library_book_issues",
+                       "name":  "updated_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "library_book_orders.cancelled_at",
+        "Expected":  {
+                         "table_name":  "library_book_orders",
+                         "name":  "cancelled_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  false,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  null
+                     },
+        "Actual":  {
+                       "table_name":  "library_book_orders",
+                       "name":  "cancelled_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  false,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  null
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "library_book_orders.updated_at",
+        "Expected":  {
+                         "table_name":  "library_book_orders",
+                         "name":  "updated_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "library_book_orders",
+                       "name":  "updated_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "library_books.updated_at",
+        "Expected":  {
+                         "table_name":  "library_books",
+                         "name":  "updated_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "library_books",
+                       "name":  "updated_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "library_fine_payments.created_at",
+        "Expected":  {
+                         "table_name":  "library_fine_payments",
+                         "name":  "created_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "library_fine_payments",
+                       "name":  "created_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "library_members.created_at",
+        "Expected":  {
+                         "table_name":  "library_members",
+                         "name":  "created_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "library_members",
+                       "name":  "created_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "library_members.updated_at",
+        "Expected":  {
+                         "table_name":  "library_members",
+                         "name":  "updated_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "library_members",
+                       "name":  "updated_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "library_order_receipts.created_at",
+        "Expected":  {
+                         "table_name":  "library_order_receipts",
+                         "name":  "created_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "library_order_receipts",
+                       "name":  "created_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "library_stock_verification_items.checked_at",
+        "Expected":  {
+                         "table_name":  "library_stock_verification_items",
+                         "name":  "checked_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  false,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  null
+                     },
+        "Actual":  {
+                       "table_name":  "library_stock_verification_items",
+                       "name":  "checked_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  false,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  null
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "library_stock_verification_items.created_at",
+        "Expected":  {
+                         "table_name":  "library_stock_verification_items",
+                         "name":  "created_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "library_stock_verification_items",
+                       "name":  "created_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "library_stock_verification_items.expected_updated_at",
+        "Expected":  {
+                         "table_name":  "library_stock_verification_items",
+                         "name":  "expected_updated_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  null
+                     },
+        "Actual":  {
+                       "table_name":  "library_stock_verification_items",
+                       "name":  "expected_updated_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  null
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "library_stock_verification_items.updated_at",
+        "Expected":  {
+                         "table_name":  "library_stock_verification_items",
+                         "name":  "updated_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "library_stock_verification_items",
+                       "name":  "updated_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "library_stock_verifications.approved_at",
+        "Expected":  {
+                         "table_name":  "library_stock_verifications",
+                         "name":  "approved_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  false,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  null
+                     },
+        "Actual":  {
+                       "table_name":  "library_stock_verifications",
+                       "name":  "approved_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  false,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  null
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "library_stock_verifications.created_at",
+        "Expected":  {
+                         "table_name":  "library_stock_verifications",
+                         "name":  "created_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "library_stock_verifications",
+                       "name":  "created_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "library_stock_verifications.submitted_at",
+        "Expected":  {
+                         "table_name":  "library_stock_verifications",
+                         "name":  "submitted_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  false,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  null
+                     },
+        "Actual":  {
+                       "table_name":  "library_stock_verifications",
+                       "name":  "submitted_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  false,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  null
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "library_stock_verifications.updated_at",
+        "Expected":  {
+                         "table_name":  "library_stock_verifications",
+                         "name":  "updated_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "library_stock_verifications",
+                       "name":  "updated_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "messages.read_at",
+        "Expected":  {
+                         "table_name":  "messages",
+                         "name":  "read_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  false,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  null
+                     },
+        "Actual":  {
+                       "table_name":  "messages",
+                       "name":  "read_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  false,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  null
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "messages.updated_at",
+        "Expected":  {
+                         "table_name":  "messages",
+                         "name":  "updated_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "messages",
+                       "name":  "updated_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "notice_documents.created_at",
+        "Expected":  {
+                         "table_name":  "notice_documents",
+                         "name":  "created_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "notice_documents",
+                       "name":  "created_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "notices.archived_at",
+        "Expected":  {
+                         "table_name":  "notices",
+                         "name":  "archived_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  false,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  null
+                     },
+        "Actual":  {
+                       "table_name":  "notices",
+                       "name":  "archived_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  false,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  null
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "notices.expires_at",
+        "Expected":  {
+                         "table_name":  "notices",
+                         "name":  "expires_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  false,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  null
+                     },
+        "Actual":  {
+                       "table_name":  "notices",
+                       "name":  "expires_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  false,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  null
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "notices.published_at",
+        "Expected":  {
+                         "table_name":  "notices",
+                         "name":  "published_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  false,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  null
+                     },
+        "Actual":  {
+                       "table_name":  "notices",
+                       "name":  "published_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  false,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  null
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "notices.updated_at",
+        "Expected":  {
+                         "table_name":  "notices",
+                         "name":  "updated_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "notices",
+                       "name":  "updated_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "notifications.created_at",
+        "Expected":  {
+                         "table_name":  "notifications",
+                         "name":  "created_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "notifications",
+                       "name":  "created_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "notifications.read_at",
+        "Expected":  {
+                         "table_name":  "notifications",
+                         "name":  "read_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  false,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  null
+                     },
+        "Actual":  {
+                       "table_name":  "notifications",
+                       "name":  "read_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  false,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  null
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "product_features.created_at",
+        "Expected":  {
+                         "table_name":  "product_features",
+                         "name":  "created_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "now()"
+                     },
+        "Actual":  {
+                       "table_name":  "product_features",
+                       "name":  "created_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "product_features.updated_at",
+        "Expected":  {
+                         "table_name":  "product_features",
+                         "name":  "updated_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "now()"
+                     },
+        "Actual":  {
+                       "table_name":  "product_features",
+                       "name":  "updated_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "school_feature_settings.created_at",
+        "Expected":  {
+                         "table_name":  "school_feature_settings",
+                         "name":  "created_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "now()"
+                     },
+        "Actual":  {
+                       "table_name":  "school_feature_settings",
+                       "name":  "created_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "school_feature_settings.updated_at",
+        "Expected":  {
+                         "table_name":  "school_feature_settings",
+                         "name":  "updated_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "now()"
+                     },
+        "Actual":  {
+                       "table_name":  "school_feature_settings",
+                       "name":  "updated_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "school_features.created_at",
+        "Expected":  {
+                         "table_name":  "school_features",
+                         "name":  "created_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "now()"
+                     },
+        "Actual":  {
+                       "table_name":  "school_features",
+                       "name":  "created_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "school_features.updated_at",
+        "Expected":  {
+                         "table_name":  "school_features",
+                         "name":  "updated_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "now()"
+                     },
+        "Actual":  {
+                       "table_name":  "school_features",
+                       "name":  "updated_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "student_awards.archived_at",
+        "Expected":  {
+                         "table_name":  "student_awards",
+                         "name":  "archived_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  false,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  null
+                     },
+        "Actual":  {
+                       "table_name":  "student_awards",
+                       "name":  "archived_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  false,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  null
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "student_awards.created_at",
+        "Expected":  {
+                         "table_name":  "student_awards",
+                         "name":  "created_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "student_awards",
+                       "name":  "created_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "student_awards.published_at",
+        "Expected":  {
+                         "table_name":  "student_awards",
+                         "name":  "published_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  false,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  null
+                     },
+        "Actual":  {
+                       "table_name":  "student_awards",
+                       "name":  "published_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  false,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  null
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "student_awards.updated_at",
+        "Expected":  {
+                         "table_name":  "student_awards",
+                         "name":  "updated_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "student_awards",
+                       "name":  "updated_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "super_admin_audit_logs.created_at",
+        "Expected":  {
+                         "table_name":  "super_admin_audit_logs",
+                         "name":  "created_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "super_admin_audit_logs",
+                       "name":  "created_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "super_admin_sessions.created_at",
+        "Expected":  {
+                         "table_name":  "super_admin_sessions",
+                         "name":  "created_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "super_admin_sessions",
+                       "name":  "created_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "super_admin_sessions.expires_at",
+        "Expected":  {
+                         "table_name":  "super_admin_sessions",
+                         "name":  "expires_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  null
+                     },
+        "Actual":  {
+                       "table_name":  "super_admin_sessions",
+                       "name":  "expires_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  null
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "super_admin_sessions.revoked_at",
+        "Expected":  {
+                         "table_name":  "super_admin_sessions",
+                         "name":  "revoked_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  false,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  null
+                     },
+        "Actual":  {
+                       "table_name":  "super_admin_sessions",
+                       "name":  "revoked_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  false,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  null
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "super_admins.created_at",
+        "Expected":  {
+                         "table_name":  "super_admins",
+                         "name":  "created_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "super_admins",
+                       "name":  "created_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "super_admins.last_login_at",
+        "Expected":  {
+                         "table_name":  "super_admins",
+                         "name":  "last_login_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  false,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  null
+                     },
+        "Actual":  {
+                       "table_name":  "super_admins",
+                       "name":  "last_login_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  false,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  null
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "columns",
+        "Object":  "super_admins.updated_at",
+        "Expected":  {
+                         "table_name":  "super_admins",
+                         "name":  "updated_at",
+                         "type":  "timestamp with time zone",
+                         "not_null":  true,
+                         "identity_type":  "",
+                         "generated_type":  "",
+                         "default_value":  "CURRENT_TIMESTAMP"
+                     },
+        "Actual":  {
+                       "table_name":  "super_admins",
+                       "name":  "updated_at",
+                       "type":  "timestamp(6) with time zone",
+                       "not_null":  true,
+                       "identity_type":  "",
+                       "generated_type":  "",
+                       "default_value":  "CURRENT_TIMESTAMP"
+                   },
+        "Unexpected":  null
+    },
+    {
+        "Category":  "indexes",
+        "Object":  "library_fine_payments.library_fine_payments_school_id_id_key",
+        "Expected":  null,
+        "Actual":  null,
+        "Unexpected":  {
+                           "table_name":  "library_fine_payments",
+                           "name":  "library_fine_payments_school_id_id_key",
+                           "definition":  "CREATE UNIQUE INDEX library_fine_payments_school_id_id_key ON school_erp.library_fine_payments USING btree (school_id, id)"
+                       }
+    },
+    {
+        "Category":  "indexes",
+        "Object":  "library_fine_payments.library_fine_payments_school_id_idempotency_key_key",
+        "Expected":  null,
+        "Actual":  null,
+        "Unexpected":  {
+                           "table_name":  "library_fine_payments",
+                           "name":  "library_fine_payments_school_id_idempotency_key_key",
+                           "definition":  "CREATE UNIQUE INDEX library_fine_payments_school_id_idempotency_key_key ON school_erp.library_fine_payments USING btree (school_id, idempotency_key)"
+                       }
+    },
+    {
+        "Category":  "indexes",
+        "Object":  "library_fine_payments.library_fine_payments_school_id_receipt_no_key",
+        "Expected":  null,
+        "Actual":  null,
+        "Unexpected":  {
+                           "table_name":  "library_fine_payments",
+                           "name":  "library_fine_payments_school_id_receipt_no_key",
+                           "definition":  "CREATE UNIQUE INDEX library_fine_payments_school_id_receipt_no_key ON school_erp.library_fine_payments USING btree (school_id, receipt_no)"
+                       }
+    },
+    {
+        "Category":  "indexes",
+        "Object":  "library_order_receipts.library_order_receipts_school_id_id_key",
+        "Expected":  null,
+        "Actual":  null,
+        "Unexpected":  {
+                           "table_name":  "library_order_receipts",
+                           "name":  "library_order_receipts_school_id_id_key",
+                           "definition":  "CREATE UNIQUE INDEX library_order_receipts_school_id_id_key ON school_erp.library_order_receipts USING btree (school_id, id)"
+                       }
+    },
+    {
+        "Category":  "indexes",
+        "Object":  "library_order_receipts.library_order_receipts_school_id_idempotency_key_key",
+        "Expected":  null,
+        "Actual":  null,
+        "Unexpected":  {
+                           "table_name":  "library_order_receipts",
+                           "name":  "library_order_receipts_school_id_idempotency_key_key",
+                           "definition":  "CREATE UNIQUE INDEX library_order_receipts_school_id_idempotency_key_key ON school_erp.library_order_receipts USING btree (school_id, idempotency_key)"
+                       }
+    },
+    {
+        "Category":  "indexes",
+        "Object":  "library_order_receipts.library_order_receipts_school_id_receipt_code_key",
+        "Expected":  null,
+        "Actual":  null,
+        "Unexpected":  {
+                           "table_name":  "library_order_receipts",
+                           "name":  "library_order_receipts_school_id_receipt_code_key",
+                           "definition":  "CREATE UNIQUE INDEX library_order_receipts_school_id_receipt_code_key ON school_erp.library_order_receipts USING btree (school_id, receipt_code)"
+                       }
+    },
+    {
+        "Category":  "indexes",
+        "Object":  "library_stock_verification_items.library_stock_verification_it_school_id_verification_id_cop_key",
+        "Expected":  null,
+        "Actual":  null,
+        "Unexpected":  {
+                           "table_name":  "library_stock_verification_items",
+                           "name":  "library_stock_verification_it_school_id_verification_id_cop_key",
+                           "definition":  "CREATE UNIQUE INDEX library_stock_verification_it_school_id_verification_id_cop_key ON school_erp.library_stock_verification_items USING btree (school_id, verification_id, copy_id)"
+                       }
+    },
+    {
+        "Category":  "indexes",
+        "Object":  "library_stock_verification_items.library_stock_verification_items_school_id_id_key",
+        "Expected":  null,
+        "Actual":  null,
+        "Unexpected":  {
+                           "table_name":  "library_stock_verification_items",
+                           "name":  "library_stock_verification_items_school_id_id_key",
+                           "definition":  "CREATE UNIQUE INDEX library_stock_verification_items_school_id_id_key ON school_erp.library_stock_verification_items USING btree (school_id, id)"
+                       }
+    },
+    {
+        "Category":  "indexes",
+        "Object":  "notice_documents.notice_documents_school_id_id_key",
+        "Expected":  null,
+        "Actual":  null,
+        "Unexpected":  {
+                           "table_name":  "notice_documents",
+                           "name":  "notice_documents_school_id_id_key",
+                           "definition":  "CREATE UNIQUE INDEX notice_documents_school_id_id_key ON school_erp.notice_documents USING btree (school_id, id)"
+                       }
+    },
+    {
+        "Category":  "indexes",
+        "Object":  "notice_documents.notice_documents_school_id_notice_id_file_asset_id_key",
+        "Expected":  null,
+        "Actual":  null,
+        "Unexpected":  {
+                           "table_name":  "notice_documents",
+                           "name":  "notice_documents_school_id_notice_id_file_asset_id_key",
+                           "definition":  "CREATE UNIQUE INDEX notice_documents_school_id_notice_id_file_asset_id_key ON school_erp.notice_documents USING btree (school_id, notice_id, file_asset_id)"
+                       }
+    },
+    {
+        "Category":  "indexes",
+        "Object":  "notifications.notifications_school_id_id_key",
+        "Expected":  null,
+        "Actual":  null,
+        "Unexpected":  {
+                           "table_name":  "notifications",
+                           "name":  "notifications_school_id_id_key",
+                           "definition":  "CREATE UNIQUE INDEX notifications_school_id_id_key ON school_erp.notifications USING btree (school_id, id)"
+                       }
+    },
+    {
+        "Category":  "indexes",
+        "Object":  "product_features.product_features_feature_code_key",
+        "Expected":  null,
+        "Actual":  null,
+        "Unexpected":  {
+                           "table_name":  "product_features",
+                           "name":  "product_features_feature_code_key",
+                           "definition":  "CREATE UNIQUE INDEX product_features_feature_code_key ON school_erp.product_features USING btree (feature_code)"
+                       }
+    },
+    {
+        "Category":  "indexes",
+        "Object":  "school_feature_settings.unique_school_feature_settings",
+        "Expected":  null,
+        "Actual":  null,
+        "Unexpected":  {
+                           "table_name":  "school_feature_settings",
+                           "name":  "unique_school_feature_settings",
+                           "definition":  "CREATE UNIQUE INDEX unique_school_feature_settings ON school_erp.school_feature_settings USING btree (school_id, feature_id)"
+                       }
+    },
+    {
+        "Category":  "indexes",
+        "Object":  "school_features.unique_school_feature",
+        "Expected":  null,
+        "Actual":  null,
+        "Unexpected":  {
+                           "table_name":  "school_features",
+                           "name":  "unique_school_feature",
+                           "definition":  "CREATE UNIQUE INDEX unique_school_feature ON school_erp.school_features USING btree (school_id, feature_id)"
+                       }
+    },
+    {
+        "Category":  "indexes",
+        "Object":  "student_awards.student_awards_school_id_award_code_key",
+        "Expected":  null,
+        "Actual":  null,
+        "Unexpected":  {
+                           "table_name":  "student_awards",
+                           "name":  "student_awards_school_id_award_code_key",
+                           "definition":  "CREATE UNIQUE INDEX student_awards_school_id_award_code_key ON school_erp.student_awards USING btree (school_id, award_code)"
+                       }
+    },
+    {
+        "Category":  "indexes",
+        "Object":  "student_awards.student_awards_school_id_id_key",
+        "Expected":  null,
+        "Actual":  null,
+        "Unexpected":  {
+                           "table_name":  "student_awards",
+                           "name":  "student_awards_school_id_id_key",
+                           "definition":  "CREATE UNIQUE INDEX student_awards_school_id_id_key ON school_erp.student_awards USING btree (school_id, id)"
+                       }
+    },
+    {
+        "Category":  "indexes",
+        "Object":  "super_admin_sessions.super_admin_sessions_token_hash_key",
+        "Expected":  null,
+        "Actual":  null,
+        "Unexpected":  {
+                           "table_name":  "super_admin_sessions",
+                           "name":  "super_admin_sessions_token_hash_key",
+                           "definition":  "CREATE UNIQUE INDEX super_admin_sessions_token_hash_key ON school_erp.super_admin_sessions USING btree (token_hash)"
+                       }
+    },
+    {
+        "Category":  "indexes",
+        "Object":  "super_admins.super_admins_email_key",
+        "Expected":  null,
+        "Actual":  null,
+        "Unexpected":  {
+                           "table_name":  "super_admins",
+                           "name":  "super_admins_email_key",
+                           "definition":  "CREATE UNIQUE INDEX super_admins_email_key ON school_erp.super_admins USING btree (email)"
+                       }
+    },
+    {
+        "Category":  "indexes",
+        "Object":  "super_admins.super_admins_username_key",
+        "Expected":  null,
+        "Actual":  null,
+        "Unexpected":  {
+                           "table_name":  "super_admins",
+                           "name":  "super_admins_username_key",
+                           "definition":  "CREATE UNIQUE INDEX super_admins_username_key ON school_erp.super_admins USING btree (username)"
+                       }
+    }
+]

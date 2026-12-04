@@ -1,0 +1,280 @@
+model master_categories {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code String @unique @db.VarChar(60)
+  name String @db.VarChar(120)
+  is_active Boolean @default(true)
+  values master_values[]
+  @@schema("school_erp")
+}
+
+model master_values {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  category_id String @db.Uuid
+  code String @db.VarChar(60)
+  name String @db.VarChar(160)
+  sort_order Int @default(0)
+  is_active Boolean @default(true)
+  category master_categories @relation(fields: [category_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organization_types organizations[]
+  school_types schools[] @relation("school_type_master")
+  education_boards schools[] @relation("education_board_master")
+  @@unique([category_id, code])
+  @@index([category_id, is_active, sort_order])
+  @@schema("school_erp")
+}
+
+model schools {
+  id                                            String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_code                                   String                          @unique @db.VarChar(50)
+  name                                          String                          @db.VarChar(200)
+  email                                         String?                         @db.VarChar(254)
+  phone                                         String?                         @db.VarChar(30)
+  address                                       String?
+  logo_file_id                                  String?                         @db.Uuid
+  status                                        String                          @default("active") @db.VarChar(20)
+  created_at                                    DateTime                        @default(now()) @db.Timestamptz(6)
+  legal_name                                    String?                         @db.VarChar(200)
+  website                                       String?
+  city                                          String?                         @db.VarChar(100)
+  state                                         String?                         @db.VarChar(100)
+  postal_code                                   String?                         @db.VarChar(20)
+  country                                       String                          @default("India") @db.VarChar(100)
+  timezone                                      String                          @default("Asia/Kolkata") @db.VarChar(80)
+  currency                                      String                          @default("INR") @db.Char(3)
+  logo_url                                      String?
+  organization_id                               String?                         @db.Uuid
+  updated_at                                    DateTime                        @default(now()) @db.Timestamptz(6)
+  academic_years                                academic_years?
+  admission_documents                           admission_documents[]
+  admissions                                    admissions[]
+  announcements                                 announcements[]
+  audit_logs                                    audit_logs[]
+  campuses                                      campuses[]
+  certificate_templates                         certificate_templates[]
+  class_subjects                                class_subjects[]
+  classes                                       classes[]
+  exam_results                                  exam_results[]
+  exam_subjects                                 exam_subjects[]
+  exams                                         exams[]
+  expenses                                      expenses[]
+  fee_discounts                                 fee_discounts[]
+  fee_heads                                     fee_heads[]
+  fee_payments                                  fee_payments[]
+  fee_structure_items                           fee_structure_items[]
+  fee_structures                                fee_structures[]
+  file_assets_file_assets_school_idToschools    file_assets[]                   @relation("file_assets_school_idToschools")
+  file_categories                               file_categories[]
+  grading_scale_items                           grading_scale_items[]
+  grading_scales                                grading_scales[]
+  guardian_documents                            guardian_documents[]
+  holidays                                      holidays[]
+  homework                                      homework[]
+  homework_documents                            homework_documents[]
+  homework_submission_documents                 homework_submission_documents[]
+  homework_submissions                          homework_submissions[]
+  invoice_items                                 invoice_items[]
+  issued_certificates                           issued_certificates[]
+  library_authors                               library_authors[]
+  library_book_authors                          library_book_authors[]
+  library_book_copies                           library_book_copies[]
+  library_book_fines                            library_book_fines[]
+  library_book_issues                           library_book_issues[]
+  library_book_orders                           library_book_orders[]
+  library_books                                 library_books[]
+  library_categories                            library_categories[]
+  library_fine_payments                         library_fine_payments[]
+  library_members                               library_members[]
+  library_order_receipts                        library_order_receipts[]
+  library_publishers                            library_publishers[]
+  library_settings                              library_settings?
+  library_stock_verifications                   library_stock_verifications[]
+  messages                                      messages[]
+  notices                                       notices[]
+  notifications                                 notifications[]
+  organization_memberships                      organization_memberships[]
+  parents_guardians                             parents_guardians[]
+  password_reset_tokens                         password_reset_tokens[]
+  payment_allocations                           payment_allocations[]
+  payroll_items                                 payroll_items[]
+  payroll_runs                                  payroll_runs[]
+  role_permissions                              role_permissions[]
+  roles                                         roles[]
+  salary_payments                               salary_payments[]
+  school_feature_settings                       school_feature_settings[]
+  school_features                               school_features[]
+  file_assets_schools_logo_file_idTofile_assets file_assets?                    @relation("schools_logo_file_idTofile_assets", fields: [logo_file_id], references: [id], onUpdate: NoAction)
+  organizations                                 organizations?                  @relation(fields: [organization_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sections                                      sections[]
+  staff                                         staff[]
+  staff_attendance                              staff_attendance[]
+  student_attendance                            student_attendance[]
+  student_awards                                student_awards[]
+  student_documents                             student_documents[]
+  student_enrollments                           student_enrollments[]
+  student_fee_assignment_items                  student_fee_assignment_items[]
+  student_fee_assignments                       student_fee_assignments[]
+  student_guardians                             student_guardians[]
+  student_invoices                              student_invoices[]
+  students                                      students[]
+  subjects                                      subjects[]
+  super_admin_audit_logs                        super_admin_audit_logs[]
+  system_settings                               system_settings?
+  teacher_profiles                              teacher_profiles[]
+  timetable_entries                             timetable_entries[]
+  user_notification_preferences                 user_notification_preferences[]
+  user_roles                                    user_roles[]
+  user_sessions                                 user_sessions[]
+  users                                         users[]
+  school_type_id String? @db.Uuid
+  education_board_id String? @db.Uuid
+  affiliation_number String? @db.VarChar(100)
+  contact_person String? @db.VarChar(180)
+  created_by_super_admin_id String? @db.Uuid
+  school_type master_values? @relation("school_type_master", fields: [school_type_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  education_board master_values? @relation("education_board_master", fields: [education_board_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  created_by_super_admin super_admins? @relation("school_creator", fields: [created_by_super_admin_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  subscriptions school_subscriptions[]
+  support_tickets support_tickets[]
+
+  @@unique([organization_id, id])
+  @@schema("school_erp")
+}
+
+model organizations {
+  id                       String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_code        String                     @unique @db.VarChar(40)
+  name                     String                     @db.VarChar(200)
+  status                   String                     @default("active") @db.VarChar(20)
+  created_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  organization_memberships organization_memberships[]
+  schools                  schools[]
+  organization_type_id String? @db.Uuid
+  contact_person String? @db.VarChar(180)
+  email String? @db.VarChar(254)
+  phone String? @db.VarChar(30)
+  address String?
+  city String? @db.VarChar(100)
+  state String? @db.VarChar(100)
+  postal_code String? @db.VarChar(20)
+  created_by_super_admin_id String? @db.Uuid
+  updated_at DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+  organization_type master_values? @relation(fields: [organization_type_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  created_by_super_admin super_admins? @relation("organization_creator", fields: [created_by_super_admin_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@schema("school_erp")
+}
+
+
+===== EXISTING DROPDOWN DEFINITIONS =====
+
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\constants\schoolOptions.ts:6:  "Cambridge",
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\constants\schoolOptions.ts:7:  "Other",
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\constants\schoolOptions.ts:8:];
+> E:\school_erp\frontend\src\superAdminPortal\super-admin\constants\schoolOptions.ts:9:export const SCHOOL_TYPE_OPTIONS = [
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\constants\schoolOptions.ts:10:  "Private",
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\constants\schoolOptions.ts:11:  "Government",
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\constants\schoolOptions.ts:12:  "Government Aided",
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\constants\schoolOptions.ts:13:];
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\constants\schoolOptions.ts:14:export const SCHOOL_STATUS_OPTIONS = [
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\constants\schoolOptions.ts:15:  "Active",
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\constants\schoolOptions.ts:16:  "Inactive",
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\constants\schoolOptions.ts:17:] as const;
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:17:
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:18:import {
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:19:  SCHOOL_BOARD_OPTIONS,
+> E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:20:  SCHOOL_TYPE_OPTIONS,
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:21:  SCHOOL_STATUS_OPTIONS,
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:22:} from "../constants/schoolOptions";
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:23:import {
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:24:  emptyCreateSchoolForm,
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:25:} from "../types/schoolForm.types";
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:26:import type {
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:27:  CreateSchoolForm,
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:28:} from "../types/schoolForm.types";
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:263:    };
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:264:    try {
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:265:      createPreviewSchool(record, {
+> E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:266:        schoolType: cleaned.schoolType,
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:267:        website: cleaned.website,
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:268:        pinCode: cleaned.pinCode,
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:269:        academicYear: cleaned.academicYear,
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:270:        startDate: cleaned.startDate,
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:271:        endDate: cleaned.endDate,
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:272:      });
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:273:      navigate(`${BASE}/schools`, {
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:274:        state: {
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:389:            <Field label="School Type" required>
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:390:              <select
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:391:                required
+> E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:392:                value={form.schoolType}
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:393:                className={inputClass}
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:394:                onChange={event =>
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:395:                  updateField(
+> E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:396:                    "schoolType",
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:397:                    event.target.value
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:398:                  )
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:399:                }
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:400:              >
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:401:                <option value="" disabled>
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:402:                  Select School Type
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:403:                </option>
+> E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:404:                {SCHOOL_TYPE_OPTIONS.map(item => (
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:405:                  <option key={item} value={item}>
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:406:                    {item}
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:407:                  </option>
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:408:                ))}
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:409:              </select>
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:410:            </Field>
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:411:            {renderInput(
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\createSchool.tsx:412:              "email",
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\schoolDetails.tsx:359:            />
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\schoolDetails.tsx:360:            <DetailField
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\schoolDetails.tsx:361:              label="School Type"
+> E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\schoolDetails.tsx:362:              value={details?.schoolType}
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\schoolDetails.tsx:363:            />
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\schoolDetails.tsx:364:            <DetailField
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\schoolDetails.tsx:365:              label="Registration Date"
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\schoolDetails.tsx:366:              value={formatDate(school.createdAt)}
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\schoolDetails.tsx:367:            />
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\schoolDetails.tsx:368:            <DetailField
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\schoolDetails.tsx:369:              label="School Status"
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\pages\schoolDetails.tsx:370:              value={
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:4:  schoolName: string;
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:5:  schoolCode: string;
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:6:  board: string;
+> E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:7:  schoolType: string;
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:8:  email: string;
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:9:  phone: string;
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:10:  website: string;
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:11:  address: string;
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:12:  city: string;
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:13:  state: string;
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:14:  pinCode: string;
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:15:  academicYear: string;
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:26:  schoolName: "",
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:27:  schoolCode: "",
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:28:  board: "",
+> E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:29:  schoolType: "",
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:30:  email: "",
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:31:  phone: "",
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:32:  website: "",
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:33:  address: "",
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:34:  city: "",
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:35:  state: "",
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:36:  pinCode: "",
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\types\schoolForm.types.ts:37:  academicYear: "",
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\utils\schoolPreviewStore.ts:2:import type { SchoolRecord } from "../types/school.types";
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\utils\schoolPreviewStore.ts:3:const STORAGE_KEY = "erp_super_admin_schools_preview_v1";
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\utils\schoolPreviewStore.ts:4:export interface SchoolPreviewDetails {
+> E:\school_erp\frontend\src\superAdminPortal\super-admin\utils\schoolPreviewStore.ts:5:  schoolType: string;
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\utils\schoolPreviewStore.ts:6:  website: string;
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\utils\schoolPreviewStore.ts:7:  pinCode: string;
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\utils\schoolPreviewStore.ts:8:  academicYear: string;
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\utils\schoolPreviewStore.ts:9:  startDate: string;
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\utils\schoolPreviewStore.ts:10:  endDate: string;
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\utils\schoolPreviewStore.ts:11:}
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\utils\schoolPreviewStore.ts:12:const DETAILS_KEY =
+  E:\school_erp\frontend\src\superAdminPortal\super-admin\utils\schoolPreviewStore.ts:13:  "erp_super_admin_school_details_preview_v1";
+
+
+

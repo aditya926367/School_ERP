@@ -1,9 +1,38 @@
+import type { FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
+import { loginSuperAdmin } from "../api/auth.api";
 import { useState } from "react";
 import { ShieldCheck } from "lucide-react";
 
 export default function SuperAdminLogin() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const navigate = useNavigate();
+  async function handleLogin(
+    event: FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+    if (loading) return;
+    setLoading(true);
+    setError("");
+    try {
+      await loginSuperAdmin(username, password);
+      setPassword("");
+      navigate("/super-admin/dashboard", {
+        replace: true,
+      });
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to sign in"
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-100">
@@ -23,11 +52,11 @@ export default function SuperAdminLogin() {
 
         <form
           className="space-y-5"
-          onSubmit={(e) => e.preventDefault()}
+          onSubmit={handleLogin}
         >
           <div>
             <label className="block font-medium text-[#27348B] mb-2">
-              User ID / Email
+              User ID / Username
             </label>
 
             <input
@@ -57,11 +86,20 @@ export default function SuperAdminLogin() {
             />
           </div>
 
+          {error && (
+            <p
+              role="alert"
+              className="rounded-md bg-red-50 p-3 text-sm text-red-600"
+            >
+              {error}
+            </p>
+          )}
           <button
             type="submit"
+            disabled={loading}
             className="w-full bg-[#27348B] text-white rounded-md py-3 font-semibold hover:bg-blue-900 transition"
           >
-            Login
+            {loading ? "Signing in..." : "Login"}
           </button>
         </form>
 

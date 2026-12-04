@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   School,
@@ -23,45 +23,53 @@ import type { DataTableColumn } from "../../../components/common/DataTable";
 import StatusBadge from "../../../components/common/StatusBadge";
 import {
   getDashboardSnapshot,
-} from "../utils/dashboardPreviewStore";
+} from "../api/dashboard.api";
 import {
   formatSubscriptionAmount,
   formatSubscriptionDate,
-  getSubscriptionStatus,
+
 } from "../utils/subscriptionPreviewStore";
-import type {
-  DashboardSnapshot,
-} from "../types/dashboard.types";
-import type {
-  SchoolSubscription,
-} from "../types/subscription.types";
+import type { LiveDashboardSnapshot } from "../api/dashboard.api";
+import type { DashboardRenewal } from "../api/dashboard.api";
 const BASE = "/super-admin";
 const panel =
   "rounded-xl border border-gray-200 bg-white shadow-sm";
 const secondary =
   "inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50";
-function loadDashboard(): {
-  snapshot: DashboardSnapshot | null;
-  error: string;
-} {
-  try {
-    return {
-      snapshot: getDashboardSnapshot(),
-      error: "",
-    };
-  } catch (cause) {
-    return {
-      snapshot: null,
-      error: cause instanceof Error
-        ? cause.message
-        : "Unable to load dashboard preview records.",
-    };
-  }
-}
 export default function SuperAdminDashboard() {
   const navigate = useNavigate();
-  const [result, setResult] = useState(loadDashboard);
-  const snapshot = result.snapshot;
+  const [snapshot, setSnapshot] =
+    useState<LiveDashboardSnapshot | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [refreshKey, setRefreshKey] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError("");
+    setSnapshot(null);
+    getDashboardSnapshot(controller.signal)
+      .then(data => {
+        if (!controller.signal.aborted) {
+          setSnapshot(data);
+        }
+      })
+      .catch(cause => {
+        if (!controller.signal.aborted) {
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "Unable to load dashboard."
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
+    return () => controller.abort();
+  }, [refreshKey]);
   const stats = snapshot?.stats;
   const cards = stats ? [
     {
@@ -132,34 +140,33 @@ export default function SuperAdminDashboard() {
     },
   ];
   const renewalColumns:
-    DataTableColumn<SchoolSubscription>[] = [
+    DataTableColumn<DashboardRenewal>[] = [
     {
       key: "school",
       header: "School",
       render: row =>
-        snapshot?.schoolNames[row.schoolId]
-          ?? "School unavailable",
+        row.school_name,
     },
     {
       key: "plan",
       header: "Plan",
-      render: row => row.planName,
+      render: row => row.plan_name,
     },
     {
       key: "endDate",
       header: "Expiry Date",
-      render: row => formatSubscriptionDate(row.endDate),
+      render: row => formatSubscriptionDate(row.end_date),
     },
     {
       key: "amount",
-      header: "Amount",
-      render: row => formatSubscriptionAmount(row.amount),
+      header: "Invoiced Amount",
+      render: row => row.invoiced_amount === null ? "Not invoiced" : Number(row.invoiced_amount).toLocaleString("en-IN", { style: "currency", currency: row.currency }),
     },
     {
       key: "status",
       header: "Status",
       render: row => (
-        <StatusBadge status={getSubscriptionStatus(row)} />
+        <StatusBadge status={"Expiring Soon"} />
       ),
     },
   ];
@@ -167,7 +174,7 @@ export default function SuperAdminDashboard() {
     ? Math.round(stats.activeSchools / stats.totalSchools * 100)
     : 0;
   const inactivePercentage = stats?.totalSchools
-    ? 100 - activePercentage
+    ? Math.round(stats.inactiveSchools / stats.totalSchools * 100)
     : 0;
   return (
     <div className="space-y-6">
@@ -178,7 +185,7 @@ export default function SuperAdminDashboard() {
           <button
             type="button"
             className={secondary}
-            onClick={() => setResult(loadDashboard())}
+            disabled={loading} onClick={() => setRefreshKey(value => value + 1)}
           >
             <RefreshCw size={16} />
             Refresh
@@ -186,13 +193,17 @@ export default function SuperAdminDashboard() {
         }
       />
       <p className="text-xs text-gray-500">
-        Dashboard statistics are calculated from local preview records.
-        Organization counts use the shared organization preview store.
+        Dashboard statistics are retrieved from the platform database.
       </p>
-      {result.error && (
+      {error && (
         <p role="alert"
           className="rounded-lg border border-red-200 bg-white p-4 text-sm text-red-700">
-          {result.error}
+          {error}
+        </p>
+      )}
+      {loading && (
+        <p role="status" className="rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-600">
+          Loading dashboard data...
         </p>
       )}
       {snapshot && stats && (
@@ -394,7 +405,7 @@ export default function SuperAdminDashboard() {
             </div>
             {snapshot.activities.length === 0 && (
               <p className="py-6 text-center text-sm text-gray-500">
-                No recorded preview activities.
+                No recorded activities.
               </p>
             )}
             <div className="divide-y divide-gray-200">

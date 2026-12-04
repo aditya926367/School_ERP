@@ -1,0 +1,625 @@
+
+========================================
+E:\school_erp\backend\src\superAdminPortal\super-admin\controllers\auth.controller.ts
+========================================
+
+import type {
+  Request,
+  Response,
+} from "express";
+
+import {
+  sendSuccess,
+  handleAcademicError,
+} from "../../../utils/academic-response";
+
+import {
+  getSuperAdminActor,
+} from "../middleware/auth.middleware";
+
+import {
+  superAdminLoginSchema,
+} from "../validations/super-admin.validation";
+
+import {
+  loginSuperAdmin,
+  logoutSuperAdmin,
+} from "../services/auth.service";
+
+export async function loginSuperAdminController(
+  req: Request,
+  res: Response
+) {
+  try {
+    const data = await loginSuperAdmin(
+      superAdminLoginSchema.parse(req.body)
+    );
+
+    return sendSuccess(
+      res,
+      200,
+      "Super Admin login successful",
+      data
+    );
+
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
+
+export async function logoutSuperAdminController(
+  _req: Request,
+  res: Response
+) {
+  try {
+    const data = await logoutSuperAdmin(
+      getSuperAdminActor(res)
+    );
+
+    return sendSuccess(
+      res,
+      200,
+      "Super Admin logout successful",
+      data
+    );
+
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
+
+export function getSuperAdminProfileController(
+  _req: Request,
+  res: Response
+) {
+  try {
+    const actor = getSuperAdminActor(res);
+
+    return sendSuccess(
+      res,
+      200,
+      "Super Admin profile retrieved",
+      {
+        id: actor.id,
+        username: actor.username,
+        email: actor.email,
+        full_name: actor.full_name,
+        role: "super_admin",
+      }
+    );
+
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
+
+
+========================================
+E:\school_erp\backend\src\superAdminPortal\super-admin\middleware\auth.middleware.ts
+========================================
+
+import type {
+  Request,
+  Response,
+  NextFunction,
+} from "express";
+
+import { StudentError } from "../../../services/student.service";
+
+import {
+  authenticateSuperAdminToken,
+} from "../../../services/super-admin-auth.service";
+
+import type {
+  SuperAdminActor,
+} from "../../../services/super-admin-auth.service";
+
+import {
+  handleAcademicError,
+} from "../../../utils/academic-response";
+
+export async function authenticateSuperAdmin(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  try {
+    const authorization =
+      req.headers.authorization;
+
+    const match = authorization?.match(
+      /^Bearer ([a-f0-9]{64})$/i
+    );
+
+    if (!match?.[1]) {
+      throw new StudentError(
+        401,
+        "Super Admin authentication required"
+      );
+    }
+
+    const actor =
+      await authenticateSuperAdminToken(match[1]);
+
+    res.locals.superAdmin = actor;
+
+    res.setHeader("Cache-Control", "no-store");
+
+    return next();
+
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
+
+export function getSuperAdminActor(
+  res: Response
+): SuperAdminActor {
+
+  const actor = res.locals.superAdmin as
+    SuperAdminActor | undefined;
+
+  if (!actor) {
+    throw new StudentError(
+      401,
+      "Super Admin authentication required"
+    );
+  }
+
+  return actor;
+}
+
+
+========================================
+E:\school_erp\backend\src\superAdminPortal\super-admin\services\auth.service.ts
+========================================
+
+import { Prisma } from "@prisma/client";
+
+import {
+  randomBytes,
+  createHash,
+} from "node:crypto";
+
+import bcrypt from "bcryptjs";
+
+import prisma from "../../../lib/prisma";
+import { StudentError } from "../../../services/student.service";
+
+import type {
+  SuperAdminLoginInput,
+} from "../../../validations/super-admin.validation";
+
+export interface SuperAdminActor {
+  id: string;
+  username: string;
+  email: string;
+  full_name: string;
+  session_id: string;
+}
+
+interface SuperAdminRecord {
+  id: string;
+  username: string;
+  email: string;
+  full_name: string;
+  password_hash: string;
+  status: string;
+}
+
+const dummyHash = bcrypt.hashSync(
+  randomBytes(32).toString("hex"),
+  12
+);
+
+function hashToken(token: string) {
+  return createHash("sha256")
+    .update(token)
+    .digest("hex");
+}
+
+// Internal platform authorization check.
+
+export async function requireActiveSuperAdmin(
+  tx: Prisma.TransactionClient,
+  actor: SuperAdminActor
+) {
+  const rows = await tx.$queryRaw<
+    { id: string }[]
+  >(Prisma.sql`
+    SELECT a.id
+
+    FROM school_erp.super_admins a
+
+    JOIN school_erp.super_admin_sessions s
+      ON s.super_admin_id = a.id
+
+    WHERE a.id = ${actor.id}::uuid
+      AND s.id = ${actor.session_id}::uuid
+      AND a.status = 'active'
+      AND s.revoked_at IS NULL
+      AND s.expires_at > CURRENT_TIMESTAMP
+  `);
+
+  if (!rows[0]) {
+    throw new StudentError(
+      401,
+      "Super Admin session is invalid"
+    );
+  }
+}
+
+// 1. Super Admin Login
+
+export async function loginSuperAdmin(
+  data: SuperAdminLoginInput
+) {
+  const rows = await prisma.$queryRaw<
+    SuperAdminRecord[]
+  >(Prisma.sql`
+    SELECT
+      id,
+      username,
+      email,
+      full_name,
+      password_hash,
+      status
+
+    FROM school_erp.super_admins
+
+    WHERE LOWER(username) = ${data.username}
+
+    LIMIT 1
+  `);
+
+  const account = rows[0];
+
+  const validPassword = await bcrypt.compare(
+    data.password,
+    account?.password_hash ?? dummyHash
+  );
+
+  if (
+    !account ||
+    !validPassword ||
+    account.status !== "active" ||
+    Buffer.byteLength(data.password, "utf8") > 72
+  ) {
+    throw new StudentError(
+      401,
+      "Invalid username or password"
+    );
+  }
+
+  const token = randomBytes(32).toString("hex");
+  const tokenHash = hashToken(token);
+
+  return prisma.$transaction(async tx => {
+    const active = await tx.$queryRaw<
+      { id: string }[]
+    >(Prisma.sql`
+      SELECT id
+
+      FROM school_erp.super_admins
+
+      WHERE id = ${account.id}::uuid
+        AND status = 'active'
+        AND password_hash = ${account.password_hash}
+
+      FOR UPDATE
+    `);
+
+    if (!active[0]) {
+      throw new StudentError(
+        401,
+        "Invalid credentials"
+      );
+    }
+
+    const sessions = await tx.$queryRaw<
+      {
+        id: string;
+        expires_at: Date;
+      }[]
+    >(Prisma.sql`
+      INSERT INTO school_erp.super_admin_sessions (
+        super_admin_id,
+        token_hash,
+        expires_at
+      )
+
+      VALUES (
+        ${account.id}::uuid,
+        ${tokenHash},
+        CURRENT_TIMESTAMP + INTERVAL '30 minutes'
+      )
+
+      RETURNING id, expires_at
+    `);
+
+    await tx.$executeRaw(Prisma.sql`
+      UPDATE school_erp.super_admins
+
+      SET last_login_at = CURRENT_TIMESTAMP
+
+      WHERE id = ${account.id}::uuid
+    `);
+
+    await tx.$executeRaw(Prisma.sql`
+      INSERT INTO school_erp.super_admin_audit_logs (
+        super_admin_id,
+        action,
+        module,
+        description
+      )
+
+      VALUES (
+        ${account.id}::uuid,
+        'LOGIN',
+        'authentication',
+        'Super Admin signed in'
+      )
+    `);
+
+    return {
+      access_token: token,
+      token_type: "Bearer",
+      expires_at: sessions[0]!.expires_at,
+
+      user: {
+        id: account.id,
+        username: account.username,
+        email: account.email,
+        full_name: account.full_name,
+        role: "super_admin",
+      },
+    };
+
+  }, {
+    isolationLevel: "Serializable",
+  });
+}
+
+// 2. Authenticate session
+
+export async function authenticateSuperAdminToken(
+  token: string
+): Promise<SuperAdminActor> {
+
+  if (!/^[a-f0-9]{64}$/.test(token)) {
+    throw new StudentError(
+      401,
+      "Invalid Super Admin token"
+    );
+  }
+
+  const rows = await prisma.$queryRaw<
+    SuperAdminActor[]
+  >(Prisma.sql`
+    SELECT
+      a.id,
+      a.username,
+      a.email,
+      a.full_name,
+      s.id AS session_id
+
+    FROM school_erp.super_admin_sessions s
+
+    JOIN school_erp.super_admins a
+      ON a.id = s.super_admin_id
+
+    WHERE s.token_hash = ${hashToken(token)}
+      AND s.revoked_at IS NULL
+      AND s.expires_at > CURRENT_TIMESTAMP
+      AND a.status = 'active'
+
+    LIMIT 1
+  `);
+
+  if (!rows[0]) {
+    throw new StudentError(
+      401,
+      "Super Admin session expired or invalid"
+    );
+  }
+
+  return rows[0];
+}
+
+// 3. Logout
+
+export async function logoutSuperAdmin(
+  actor: SuperAdminActor
+) {
+
+  await prisma.$transaction(async tx => {
+    await tx.$executeRaw(Prisma.sql`
+      UPDATE school_erp.super_admin_sessions
+
+      SET revoked_at = CURRENT_TIMESTAMP
+
+      WHERE id = ${actor.session_id}::uuid
+        AND super_admin_id = ${actor.id}::uuid
+        AND revoked_at IS NULL
+    `);
+
+    await tx.$executeRaw(Prisma.sql`
+      INSERT INTO school_erp.super_admin_audit_logs (
+        super_admin_id,
+        action,
+        module,
+        description
+      )
+
+      VALUES (
+        ${actor.id}::uuid,
+        'LOGOUT',
+        'authentication',
+        'Super Admin signed out'
+      )
+    `);
+  });
+
+  return {
+    logged_out: true,
+  };
+}
+
+
+===== E:\school_erp\backend\src\app.ts =====
+
+===== E:\school_erp\backend\src\server.ts =====
+
+import "dotenv/config";
+import express from "express";
+import prisma from "./lib/prisma"; 
+import apiRoutes from "./routes";
+import cors from "cors";
+import cookieParser from "cookie-parser";
+import { env } from "./config/env";
+
+
+const app = express();
+const PORT = env.port;
+
+app.use(express.json());
+
+app.use(cookieParser());
+
+app.use(
+  cors({
+    origin: env.clientUrl,
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
+
+app.use("/api", apiRoutes);
+
+// Database connection check
+async function startServer() {
+  try {
+    await prisma.$connect();
+    console.log("Database connected successfully!");
+
+    app.listen(PORT, () => {
+      console.log(`School ERP backend running on http://localhost:${PORT}`);
+    });
+  } catch (error) {
+    console.error("Database connection failed:", error);
+    process.exit(1);
+  }
+}
+
+startServer();
+
+===== super_admins =====
+model super_admins {
+  id                     String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  username               String                   @unique @db.VarChar(100)
+  email                  String                   @unique @db.VarChar(254)
+  full_name              String                   @db.VarChar(180)
+  password_hash          String
+  status                 String                   @default("active") @db.VarChar(20)
+  last_login_at          DateTime?                @db.Timestamptz(6)
+  created_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  school_features        school_features[]
+  super_admin_audit_logs super_admin_audit_logs[]
+  super_admin_sessions   super_admin_sessions[]
+  created_organizations organizations[] @relation("organization_creator")
+  created_schools schools[] @relation("school_creator")
+  recorded_subscription_payments subscription_payments[]
+  subscription_renewals subscription_renewals[]
+  assigned_support_tickets support_tickets[]
+  support_ticket_messages support_ticket_messages[]
+  updated_platform_settings platform_settings[]
+  password_changed_at DateTime? @db.Timestamptz(6)
+
+  @@schema("school_erp")
+}
+
+===== super_admin_sessions =====
+model super_admin_sessions {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  super_admin_id String       @db.Uuid
+  token_hash     String       @unique @db.VarChar(64)
+  expires_at     DateTime     @db.Timestamptz(6)
+  revoked_at     DateTime?    @db.Timestamptz(6)
+  created_at     DateTime     @default(now()) @db.Timestamptz(6)
+  super_admins   super_admins @relation(fields: [super_admin_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  last_seen_at DateTime? @db.Timestamptz(6)
+  last_rotated_at DateTime? @db.Timestamptz(6)
+  ip_address String? @db.VarChar(64)
+  user_agent String?
+  revocation_reason String? @db.VarChar(80)
+  @@index([expires_at])
+
+  @@index([super_admin_id], map: "super_admin_sessions_actor_idx")
+  @@schema("school_erp")
+}
+
+===== user_sessions =====
+model user_sessions {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id  String    @db.Uuid
+  user_id    String    @db.Uuid
+  token_hash String    @unique
+  expires_at DateTime  @db.Timestamptz(6)
+  revoked_at DateTime? @db.Timestamptz(6)
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  schools    schools   @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users      users     @relation(fields: [school_id, user_id], references: [school_id, id], onDelete: Cascade, onUpdate: NoAction)
+  last_seen_at DateTime? @db.Timestamptz(6)
+  last_rotated_at DateTime? @db.Timestamptz(6)
+  ip_address String? @db.VarChar(64)
+  user_agent String?
+  revocation_reason String? @db.VarChar(80)
+  @@index([expires_at])
+
+  @@index([school_id, user_id, expires_at])
+  @@schema("school_erp")
+}
+
+===== PACKAGE.JSON =====
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "description": "School ERP Backend",
+  "main": "dist/server.js",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@prisma/adapter-mariadb": "^7.10.1",
+    "@prisma/adapter-pg": "7.10.0",
+    "@prisma/client": "7.10.0",
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.7.5",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.23.1",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "^1.4.10",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.5",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^24.7.2",
+    "@types/pg": "^8.23.1",
+    "prisma": "7.10.0",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  }
+}
+

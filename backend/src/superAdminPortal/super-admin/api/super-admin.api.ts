@@ -29,6 +29,18 @@ export const SUPER_ADMIN_API = {
       method: "POST",
       path: `${BASE}/organizations`,
     },
+    GET_BY_ID: {
+      method: "GET",
+      path: `${BASE}/organizations/:id`,
+    },
+    UPDATE: {
+      method: "PATCH",
+      path: `${BASE}/organizations/:id`,
+    },
+    UPDATE_STATUS: {
+      method: "PATCH",
+      path: `${BASE}/organizations/:id/status`,
+    },
   },
   SCHOOLS: {
     LIST: {

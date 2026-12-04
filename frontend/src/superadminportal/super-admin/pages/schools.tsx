@@ -1,5 +1,8 @@
-import { getPreviewOrganizations } from "../utils/organizationPreviewStore";
-import { useEffect, useState } from "react";
+import { getSchoolTypes, getEducationBoards } from "../api/master-data.api";
+import type { MasterValue } from "../types/master-data.types";
+import type { UpdateSchoolPayload } from "../types/school-api.types";
+
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -21,7 +24,19 @@ import type { DataTableColumn } from "../../../components/common/DataTable";
 import Pagination from "../../../components/common/Pagination";
 import StatusBadge from "../../../components/common/StatusBadge";
 import ActionButtons from "../../../components/common/ActionButtons";
-import { getPreviewSchools, savePreviewSchools } from "../utils/schoolPreviewStore";
+import {
+  getSchools,
+  getSchoolById,
+  updateSchool,
+  updateSchoolStatus,
+} from "../api/school.api";
+import { getOrganizations } from "../api/organization.api";
+import type {
+  OrganizationApiRecord,
+} from "../types/organization-api.types";
+import type {
+  SchoolApiRecord,
+} from "../types/school-api.types";
 
 import type {
   SchoolRecord,
@@ -35,15 +50,110 @@ const secondaryButton =
   "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50";
 const inputClass =
   "mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
-const organizationNames = getPreviewOrganizations().map(
-  item => item.name
-);
-function getOrganizationName(id: string) {
-  return getPreviewOrganizations().find(
-    item => item.id === id
-  )?.name ?? "Unassigned";
+type FullSchoolEditForm = SchoolEditForm & {
+  schoolTypeId: string;
+  educationBoardId: string;
+  legalName: string;
+  affiliationNumber: string;
+  contactPerson: string;
+  website: string;
+  postalCode: string;
+};
+const additionalFields = {
+  schoolTypeId: "",
+  educationBoardId: "",
+  legalName: "",
+  affiliationNumber: "",
+  contactPerson: "",
+  website: "",
+  postalCode: "",
+};
+type LiveSchoolRecord = SchoolRecord & {
+  organizationName: string;
+};
+function mapSchool(
+  row: SchoolApiRecord
+): LiveSchoolRecord {
+  if (
+    row.status !== "active" &&
+    row.status !== "inactive"
+  ) {
+    throw new Error("Unsupported school status.");
+  }
+  return {
+    id: row.id,
+    code: row.school_code,
+    name: row.name,
+    organizationId: row.organization_id ?? "",
+    organizationName:
+      row.organization_name ?? "Unassigned",
+    board: row.education_board_name ?? "",
+    city: row.city ?? "",
+    state: row.state ?? "",
+    email: row.email ?? "",
+    phone: row.phone ?? "",
+    address: row.address ?? "",
+    studentCount: row.total_students ?? 0,
+    status:
+      row.status === "active"
+        ? "Active"
+        : "Inactive",
+    createdAt: row.created_at.slice(0, 10),
+  };
 }
-const fields: {
+async function loadAllOrganizations(
+  signal: AbortSignal
+) {
+  const records: OrganizationApiRecord[] = [];
+  let page = 1;
+  let totalPages = 1;
+  do {
+    const result = await getOrganizations(
+      { page, limit: 100 },
+      signal
+    );
+    records.push(...result.records);
+    totalPages = result.pagination.totalPages;
+    page++;
+  } while (page <= totalPages);
+  return Array.from(
+    new Map(
+      records.map(item => [item.id, item])
+    ).values()
+  );
+}
+async function loadSchoolSummary(
+  signal: AbortSignal
+) {
+  let page = 1;
+  let totalPages = 1;
+  const records = new Map<string, SchoolApiRecord>();
+  do {
+    const result = await getSchools(
+      { page, limit: 100 },
+      signal
+    );
+    result.records.forEach(item =>
+      records.set(item.id, item)
+    );
+    totalPages = result.pagination.totalPages;
+    page++;
+  } while (page <= totalPages);
+  const schools = Array.from(records.values());
+  return {
+    total: schools.length,
+    active: schools.filter(
+      item => item.status === "active"
+    ).length,
+    inactive: schools.filter(
+      item => item.status === "inactive"
+    ).length,
+    students: schools.reduce(
+      (sum, item) => sum + (item.total_students ?? 0),
+      0
+    ),
+  };
+}const fields: {
   key: keyof SchoolEditForm;
   label: string;
   type: string;
@@ -57,27 +167,35 @@ const fields: {
 export default function Schools() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [records, setRecords] = useState<SchoolRecord[]>(
-    getPreviewSchools
-  );
-  useEffect(() => {
-    try {
-      savePreviewSchools(records);
-    } catch {
-      setMessage(
-        "Preview storage is unavailable. Changes may not survive navigation."
-      );
-    }
-  }, [records]);
-  const [search, setSearch] = useState("");
+  const [records, setRecords] =
+    useState<LiveSchoolRecord[]>([]);
+  const [organizations, setOrganizations] =
+    useState<OrganizationApiRecord[]>([]);
+  const [summary, setSummary] = useState<{
+    total: number;
+    active: number;
+    inactive: number;
+    students: number;
+  } | null>(null);
+  const [pagination, setPagination] = useState({
+    total: 0,
+    totalPages: 0,
+  });
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [listError, setListError] = useState("");
+  const [summaryError, setSummaryError] = useState("");
+  const [organizationError, setOrganizationError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const operationLock = useRef(false);const [search, setSearch] = useState("");
   const [organization, setOrganization] = useState("All");
   const [status, setStatus] = useState("All");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
   const [mode, setMode] = useState<DialogMode>(null);
   const [selected, setSelected] =
-    useState<SchoolRecord | null>(null);
-  const [form, setForm] = useState<SchoolEditForm>({
+    useState<LiveSchoolRecord | null>(null);
+  const [form, setForm] = useState<FullSchoolEditForm>({ ...additionalFields,
     name: "",
     email: "",
     phone: "",
@@ -85,72 +203,215 @@ export default function Schools() {
     state: "",
     address: "",
   });
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState<string>(() => location.state?.previewMessage ?? "");
+  const [schoolTypes, setSchoolTypes] = useState<MasterValue[]>([]);
+  const [boards, setBoards] = useState<MasterValue[]>([]);
+  const [editReady, setEditReady] = useState(false);
+  const [editLoadError, setEditLoadError] = useState("");
+  const [editRetry, setEditRetry] = useState(0);
+  const editId = selected?.id;
   useEffect(() => {
-    const editSchoolId = location.state?.editSchoolId;
-    if (typeof editSchoolId !== "string") return;
-    const record = getPreviewSchools().find(
-      item => item.id === editSchoolId
-    );
-    if (record) {
-      setSelected(record);
+    if (mode !== "edit" || !editId) return;
+    const controller = new AbortController();
+    setEditReady(false);
+    setEditLoadError("");
+    Promise.all([
+      getSchoolById(editId, controller.signal),
+      getSchoolTypes(controller.signal),
+      getEducationBoards(controller.signal),
+    ]).then(([result, types, boardOptions]) => {
+      if (controller.signal.aborted) return;
+      const row = result.school;
       setForm({
-        name: record.name,
-        email: record.email,
-        phone: record.phone,
-        city: record.city,
-        state: record.state,
-        address: record.address,
+        name: row.name,
+        email: row.email ?? "",
+        phone: row.phone ?? "",
+        city: row.city ?? "",
+        state: row.state ?? "",
+        address: row.address ?? "",
+        schoolTypeId: row.school_type_id ?? "",
+        educationBoardId: row.education_board_id ?? "",
+        legalName: row.legal_name ?? "",
+        affiliationNumber: row.affiliation_number ?? "",
+        contactPerson: row.contact_person ?? "",
+        website: row.website ?? "",
+        postalCode: row.postal_code ?? "",
       });
-      setError("");
-      setMode("edit");
-    } else {
-      setMessage("School record not found.");
-    }
-    navigate(location.pathname + location.search, {
-      replace: true,
-      state: null,
+      setSchoolTypes(types);
+      setBoards(boardOptions);
+      if (!types.length || !boardOptions.length) {
+        setEditLoadError("Required master data is unavailable.");
+        return;
+      }
+      setEditReady(true);
+    }).catch(cause => {
+      if (!controller.signal.aborted) {
+        setEditLoadError(
+          cause instanceof Error
+            ? cause.message
+            : "Unable to load school profile."
+        );
+      }
     });
-  }, [location.state, location.pathname, location.search, navigate]);
-  // ========================================
-  // SEARCH, FILTER AND PAGINATION
-  // ========================================
-  const filtered = records.filter(item => {
-    const organizationName = getOrganizationName(
-      item.organizationId
-    );
-    const searchValue = [
-      item.name,
-      item.code,
-      item.city,
-      item.state,
-      organizationName,
-    ].join(" ").toLowerCase();
-    return (
-      searchValue.includes(search.trim().toLowerCase()) &&
-      (
-        organization === "All" ||
-        organization === "" ||
-        organizationName === organization
-      ) &&
-      (
-        status === "All" ||
-        status === "" ||
-        item.status === status
-      )
-    );
-  });
+    return () => controller.abort();
+  }, [mode, editId, editRetry]);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState<string>(() => location.state?.message ?? "");
+  const organizationOptions = organizations.map(item =>
+    `${item.name} (${item.organization_code})`
+  );
+  const organizationId = organizations.find(item =>
+    `${item.name} (${item.organization_code})` === organization
+  )?.id;
+  useEffect(() => {
+    const controller = new AbortController();
+    setOrganizationError("");
+    loadAllOrganizations(controller.signal)
+      .then(data => {
+        if (!controller.signal.aborted) {
+          setOrganizations(data);
+        }
+      })
+      .catch(cause => {
+        if (!controller.signal.aborted) {
+          setOrganizationError(
+            cause instanceof Error
+              ? cause.message
+              : "Unable to load organizations."
+          );
+        }
+      });
+    return () => controller.abort();
+  }, [refreshKey]);
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setListError("");
+    setRecords([]);
+    const timer = window.setTimeout(() => {
+      getSchools({
+        page,
+        limit: pageSize,
+        search: search.trim(),
+        ...(organizationId
+          ? { organization_id: organizationId }
+          : {}),
+        ...(status === "Active"
+          ? { status: "active" as const }
+          : status === "Inactive"
+          ? { status: "inactive" as const }
+          : {}),
+      }, controller.signal)
+        .then(data => {
+          if (controller.signal.aborted) return;
+          const lastPage = Math.max(
+            1,
+            data.pagination.totalPages
+          );
+          if (page > lastPage) {
+            setPage(lastPage);
+            return;
+          }
+          setRecords(data.records.map(mapSchool));
+          setPagination(data.pagination);
+        })
+        .catch(cause => {
+          if (!controller.signal.aborted) {
+            setListError(
+              cause instanceof Error
+                ? cause.message
+                : "Unable to load schools."
+            );
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) {
+            setLoading(false);
+          }
+        });
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [
+    page,
+    pageSize,
+    search,
+    status,
+    organizationId,
+    refreshKey,
+  ]);
+  useEffect(() => {
+    const controller = new AbortController();
+    setSummary(null);
+    setSummaryError("");
+    loadSchoolSummary(controller.signal)
+      .then(data => {
+        if (!controller.signal.aborted) {
+          setSummary(data);
+        }
+      })
+      .catch(cause => {
+        if (!controller.signal.aborted) {
+          setSummaryError(
+            cause instanceof Error
+              ? cause.message
+              : "School summary unavailable."
+          );
+        }
+      });
+    return () => controller.abort();
+  }, [refreshKey]);
+  // Open edit dialog from School Details page.
+  useEffect(() => {
+    const id = location.state?.editSchoolId;
+    if (typeof id !== "string") return;
+    const controller = new AbortController();
+    getSchoolById(id, controller.signal)
+      .then(data => {
+        if (controller.signal.aborted) return;
+        const record = mapSchool(data.school);
+        setEditReady(false); setSelected(record);
+        setForm({ ...additionalFields, name: record.name,
+          email: record.email,
+          phone: record.phone,
+          city: record.city,
+          state: record.state,
+          address: record.address,
+        });
+        setError("");
+        setMode("edit");
+      })
+      .catch(cause => {
+        if (!controller.signal.aborted) {
+          setListError(
+            cause instanceof Error
+              ? cause.message
+              : "School record unavailable."
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          navigate(
+            location.pathname + location.search,
+            { replace: true, state: null }
+          );
+        }
+      });
+    return () => controller.abort();
+  }, [
+    location.state,
+    location.pathname,
+    location.search,
+    navigate,
+  ]);
   const totalPages = Math.max(
     1,
-    Math.ceil(filtered.length / pageSize)
+    pagination.totalPages
   );
   const currentPage = Math.min(page, totalPages);
-  const visibleRecords = filtered.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize
-  );
-  function resetFilters() {
+  const visibleRecords = records;function resetFilters() {
     setSearch("");
     setOrganization("All");
     setStatus("All");
@@ -162,29 +423,23 @@ export default function Schools() {
   const stats = [
     {
       label: "Total Schools",
-      value: records.length,
+      value: summary?.total ?? "-",
       icon: School,
     },
     {
       label: "Active Schools",
-      value: records.filter(
-        item => item.status === "Active"
-      ).length,
+      value: summary?.active ?? "-",
       icon: CheckCircle,
     },
     {
       label: "Inactive Schools",
-      value: records.filter(
-        item => item.status === "Inactive"
-      ).length,
+      value: summary?.inactive ?? "-",
       icon: CircleOff,
     },
     {
       label: "Total Students",
-      value: records.reduce(
-        (sum, item) => sum + item.studentCount,
-        0
-      ).toLocaleString("en-IN"),
+      value:
+        summary?.students.toLocaleString("en-IN") ?? "-",
       icon: Users,
     },
   ];
@@ -199,7 +454,7 @@ export default function Schools() {
   useEffect(() => {
     if (!mode) return;
     function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !busy) {
         setMode(null);
         setSelected(null);
         setError("");
@@ -212,15 +467,15 @@ export default function Schools() {
         handleEscape
       );
     };
-  }, [mode]);
+  }, [mode, busy]);
   function openRecord(
-    record: SchoolRecord,
+    record: LiveSchoolRecord,
     action: "view" | "edit" | "status"
   ) {
-    setSelected(record);
+    if (operationLock.current) return;
+    setEditReady(false); setSelected(record);
     setError("");
-    setForm({
-      name: record.name,
+    setForm({ ...additionalFields, name: record.name,
       email: record.email,
       phone: record.phone,
       city: record.city,
@@ -229,65 +484,87 @@ export default function Schools() {
     });
     setMode(action);
   }
-  // ========================================
-  // EDIT SCHOOL
-  // ========================================
-  function saveSchool(
-    event: FormEvent<HTMLFormElement>
-  ) {
+  async function saveSchool(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selected) return;
-    const cleaned: SchoolEditForm = {
+    if (!selected || operationLock.current || !editReady) return;
+    setError("");
+    if (!schoolTypes.some(item => item.id === form.schoolTypeId) ||
+        !boards.some(item => item.id === form.educationBoardId)) {
+      setError("Select an active school type and education board.");
+      return;
+    }
+    if (!/^[1-9]\d{5}$/.test(form.postalCode.trim())) {
+      setError("Enter a valid PIN code.");
+      return;
+    }
+    if (!/^[6-9]\d{9}$/.test(form.phone.trim())) {
+      setError("Enter a valid mobile number.");
+      return;
+    }
+    const payload: UpdateSchoolPayload = {
       name: form.name.trim(),
       email: form.email.trim(),
       phone: form.phone.trim(),
       city: form.city.trim(),
       state: form.state.trim(),
       address: form.address.trim(),
+      school_type_id: form.schoolTypeId,
+      education_board_id: form.educationBoardId,
+      legal_name: form.legalName.trim() || null,
+      affiliation_number: form.affiliationNumber.trim() || null,
+      contact_person: form.contactPerson.trim(),
+      website: form.website.trim() || null,
+      postal_code: form.postalCode.trim(),
     };
-    if (Object.values(cleaned).some(value => !value)) {
+    if (Object.values(payload).some(value => value === "")) {
       setError("Please complete all required fields.");
       return;
     }
-    if (!/^[6-9]\d{9}$/.test(cleaned.phone)) {
-      setError("Enter a valid 10-digit mobile number.");
-      return;
+    operationLock.current = true;
+    setBusy(true);
+    try {
+      await updateSchool(selected.id, payload);
+      setMessage("School profile updated successfully.");
+      setRefreshKey(value => value + 1);
+      closeDialog();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to update school."
+      );
+    } finally {
+      operationLock.current = false;
+      setBusy(false);
     }
-    setRecords(previous =>
-      previous.map(item =>
-        item.id === selected.id
-          ? { ...item, ...cleaned }
-          : item
-      )
-    );
-    setMessage("School updated in preview.");
-    closeDialog();
-  }
-  // ========================================
-  // CHANGE SCHOOL STATUS
-  // ========================================
-  function changeStatus() {
-    if (!selected) return;
-    const nextStatus =
-      selected.status === "Active"
-        ? "Inactive"
-        : "Active";
-    setRecords(previous =>
-      previous.map(item =>
-        item.id === selected.id
-          ? { ...item, status: nextStatus }
-          : item
-      )
-    );
-    setMessage(
-      `School marked ${nextStatus.toLowerCase()} in preview.`
-    );
-    closeDialog();
-  }
-  // ========================================
-  // TABLE COLUMNS
-  // ========================================
-  const columns: DataTableColumn<SchoolRecord>[] = [
+  }async function changeStatus() {
+    if (!selected || operationLock.current) return;
+    operationLock.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const nextStatus =
+        selected.status === "Active"
+          ? "inactive"
+          : "active";
+      await updateSchoolStatus(
+        selected.id,
+        nextStatus
+      );
+      setMessage(
+        `School marked ${nextStatus} successfully.`
+      );
+      setRefreshKey(value => value + 1);
+      closeDialog();
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to update school status."
+      );
+    } finally {
+      operationLock.current = false;
+      setBusy(false);
+    }
+  }const columns: DataTableColumn<LiveSchoolRecord>[] = [
     {
       key: "name",
       header: "School Name",
@@ -305,9 +582,7 @@ export default function Schools() {
     {
       key: "organization",
       header: "Organization",
-      render: row => getOrganizationName(
-        row.organizationId
-      ),
+      render: row => row.organizationName,
     },
     {
       key: "board",
@@ -390,7 +665,30 @@ export default function Schools() {
         }
       />
       <p className="text-xs text-gray-500">
-        Demonstration data - changes are not saved to the database.
+        Schools are retrieved from the platform database.
+      </p>
+      {loading && (
+        <p role="status" className="text-sm text-gray-500">
+          Loading schools...
+        </p>
+      )}
+      {(listError || summaryError || organizationError) && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-white p-4 text-sm text-red-700">
+          {[listError, summaryError, organizationError]
+            .filter(Boolean)
+            .join(" ")}
+          <button
+            type="button"
+            className="ml-3 underline"
+            onClick={() =>
+              setRefreshKey(value => value + 1)
+            }
+          >
+            Retry
+          </button>
+        </div>
+      )}
+      <p className="hidden">
       </p>
       {/* Feedback */}
       {message && (
@@ -454,7 +752,7 @@ export default function Schools() {
             </div>
             <FilterSelect
               value={organization}
-              options={organizationNames}
+              options={organizationOptions}
               placeholder="All organizations"
               onChange={value => {
                 setOrganization(value);
@@ -494,7 +792,7 @@ export default function Schools() {
                     className="mx-auto mb-3 text-gray-400"
                   />
                   <p className="font-medium text-gray-700">
-                    No schools found
+                    {loading ? "Loading schools..." : listError ? "Schools unavailable" : "No schools found"}
                   </p>
                   <p className="mt-1 text-sm text-gray-500">
                     Try changing the search or filters.
@@ -508,7 +806,7 @@ export default function Schools() {
         <Pagination
           currentPage={currentPage}
           totalPages={totalPages}
-          totalItems={filtered.length}
+          totalItems={pagination.total}
           pageSize={pageSize}
           onPageChange={setPage}
           onPageSizeChange={value => {
@@ -544,7 +842,7 @@ export default function Schools() {
               <button
                 type="button"
                 aria-label="Close dialog"
-                onClick={closeDialog}
+                onClick={closeDialog} disabled={busy}
                 className="rounded-md p-2 text-gray-500
                   hover:bg-gray-100"
               >
@@ -576,7 +874,7 @@ export default function Schools() {
                   <div className="grid grid-cols-1
                     gap-5 sm:grid-cols-2">
                     {[
-                      ["Organization", getOrganizationName(selected.organizationId)],
+                      ["Organization", selected.organizationName],
                       ["Board", selected.board],
                       ["Email", selected.email],
                       ["Contact Number", selected.phone],
@@ -602,7 +900,7 @@ export default function Schools() {
                   gap-3 border-t border-gray-200 px-6 py-4">
                   <button
                     type="button"
-                    onClick={closeDialog}
+                    onClick={closeDialog} disabled={busy}
                     className={secondaryButton}
                   >
                     Close
@@ -620,6 +918,20 @@ export default function Schools() {
             {/* Edit School */}
             {mode === "edit" && (
               <form onSubmit={saveSchool}>
+                {!editReady && (
+                  <p className="p-4 text-sm text-gray-500" role="status">
+                    {editLoadError || "Loading latest school profile..."}
+                  </p>
+                )}
+                {editLoadError && (
+                  <button
+                    type="button"
+                    className="ml-4 text-sm text-blue-600 underline"
+                    onClick={() => setEditRetry(value => value + 1)}
+                  >
+                    Retry
+                  </button>
+                )}
                 <div className="space-y-4 p-6">
                   <div className="grid grid-cols-1
                     gap-4 sm:grid-cols-2">
@@ -636,13 +948,59 @@ export default function Schools() {
                       font-medium text-gray-700">
                       Organization
                       <input
-                        value={getOrganizationName(
-                          selected.organizationId
-                        )}
+                        value={selected.organizationName}
                         readOnly
                         className={`${inputClass} bg-gray-50`}
                       />
                     </label>
+                    {([
+                      ["schoolTypeId", "School Type", schoolTypes],
+                      ["educationBoardId", "Education Board", boards],
+                    ] as const).map(([key, label, options]) => (
+                      <label key={key} className="block text-sm font-medium text-gray-700">
+                        {label} *
+                        <select
+                          required
+                          disabled={!editReady || busy}
+                          value={form[key]}
+                          className={inputClass}
+                          onChange={event => setForm(previous => ({
+                            ...previous,
+                            [key]: event.target.value,
+                          }))}
+                        >
+                          <option value="">Select {label}</option>
+                          {options.map(item => (
+                            <option key={item.id} value={item.id}>
+                              {item.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ))}
+                    {([
+                      ["legalName", "Legal Name", "text", false, 200],
+                      ["affiliationNumber", "Affiliation Number", "text", false, 100],
+                      ["contactPerson", "Contact Person", "text", true, 180],
+                      ["website", "Website", "url", false, 250],
+                      ["postalCode", "PIN Code", "text", true, 6],
+                    ] as const).map(([key, label, type, required, maxLength]) => (
+                      <label key={key} className="block text-sm font-medium text-gray-700">
+                        {label}{required ? " *" : ""}
+                        <input
+                          type={type}
+                          required={required}
+                          disabled={!editReady || busy}
+                          maxLength={maxLength}
+                          value={form[key]}
+                          className={inputClass}
+                          onChange={event => setForm(previous => ({
+                            ...previous,
+                            [key]: event.target.value,
+                          }))}
+                        />
+                      </label>
+                    ))}
                     {fields.map(field => (
                       <label
                         key={field.key}
@@ -654,7 +1012,7 @@ export default function Schools() {
                         <input
                           required
                           type={field.type}
-                          value={form[field.key]}
+                          value={form[field.key]} disabled={!editReady || busy}
                           maxLength={field.key === "phone"
                             ? 10
                             : 180}
@@ -677,7 +1035,7 @@ export default function Schools() {
                     <textarea
                       required
                       rows={3}
-                      value={form.address}
+                      value={form.address} disabled={!editReady || busy}
                       onChange={event =>
                         setForm(previous => ({
                           ...previous,
@@ -701,13 +1059,13 @@ export default function Schools() {
                   border-t border-gray-200 px-6 py-4">
                   <button
                     type="button"
-                    onClick={closeDialog}
+                    onClick={closeDialog} disabled={busy}
                     className={secondaryButton}
                   >
                     Cancel
                   </button>
                   <button
-                    type="submit"
+                    type="submit" disabled={busy || !editReady}
                     className={primaryButton}
                   >
                     Save Changes
@@ -716,6 +1074,9 @@ export default function Schools() {
               </form>
             )}
             {/* Activate / Deactivate */}
+            {mode === "status" && error && (
+              <p role="alert" className="p-4 text-sm text-red-700">{error}</p>
+            )}
             {mode === "status" && (
               <>
                 <div className="space-y-4 p-6">
@@ -729,23 +1090,21 @@ export default function Schools() {
                   <p className="rounded-lg border
                     border-gray-200 bg-gray-50 p-3
                     text-sm text-gray-600">
-                    This action changes demonstration records only.
-                    Live school access and student records
-                    will not be affected.
+                    Deactivation blocks school access and revokes active school sessions. Existing student records are retained.
                   </p>
                 </div>
                 <div className="flex justify-end gap-3
                   border-t border-gray-200 px-6 py-4">
                   <button
                     type="button"
-                    onClick={closeDialog}
+                    onClick={closeDialog} disabled={busy}
                     className={secondaryButton}
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
-                    onClick={changeStatus}
+                    onClick={changeStatus} disabled={busy}
                     className={
                       selected.status === "Active"
                         ? "rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
