@@ -20,12 +20,15 @@ model academic_years {
   created_at          DateTime              @default(now()) @db.Timestamptz(6)
   schools             schools               @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   admissions          admissions[]
+  announcements       announcements[]
   class_subjects      class_subjects[]
   exams               exams[]
   fee_structures      fee_structures[]
   holidays            holidays[]
   homework            homework[]
+  issued_certificates issued_certificates[]
   student_attendance  student_attendance[]
+  student_awards      student_awards[]
   student_enrollments student_enrollments[]
   student_invoices    student_invoices[]
   timetable_entries   timetable_entries[]
@@ -77,19 +80,37 @@ model admissions {
 }
 
 model announcements {
-  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  school_id       String    @db.Uuid
-  title           String    @db.VarChar(200)
-  content         String
-  target_audience String    @default("all") @db.VarChar(40)
-  published_at    DateTime  @default(now()) @db.Timestamptz(6)
-  expires_at      DateTime? @db.Timestamptz(6)
-  created_by_user String?   @db.Uuid
-  created_at      DateTime  @default(now()) @db.Timestamptz(6)
-  users           users?    @relation(fields: [school_id, created_by_user], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
-  schools         schools   @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id                                                        String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id                                                 String          @db.Uuid
+  title                                                     String          @db.VarChar(200)
+  content                                                   String
+  target_audience                                           String          @default("all") @db.VarChar(40)
+  published_at                                              DateTime?       @db.Timestamptz(6)
+  expires_at                                                DateTime?       @db.Timestamptz(6)
+  created_by_user                                           String?         @db.Uuid
+  created_at                                                DateTime        @default(now()) @db.Timestamptz(6)
+  academic_year_id                                          String?         @db.Uuid
+  class_id                                                  String?         @db.Uuid
+  section_id                                                String?         @db.Uuid
+  priority                                                  String          @default("normal") @db.VarChar(20)
+  status                                                    String          @default("draft") @db.VarChar(20)
+  published_by_user_id                                      String?         @db.Uuid
+  archived_by_user_id                                       String?         @db.Uuid
+  archived_at                                               DateTime?       @db.Timestamptz(6)
+  updated_at                                                DateTime        @default(now()) @db.Timestamptz(6)
+  users_announcements_school_id_archived_by_user_idTousers  users?          @relation("announcements_school_id_archived_by_user_idTousers", fields: [school_id, archived_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "announcement_archiver_fk")
+  classes                                                   classes?        @relation(fields: [school_id, class_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "announcement_class_fk")
+  users_announcements_school_id_published_by_user_idTousers users?          @relation("announcements_school_id_published_by_user_idTousers", fields: [school_id, published_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "announcement_publisher_fk")
+  sections                                                  sections?       @relation(fields: [school_id, class_id, section_id], references: [school_id, class_id, id], onDelete: NoAction, onUpdate: NoAction, map: "announcement_section_fk")
+  academic_years                                            academic_years? @relation(fields: [school_id, academic_year_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "announcement_year_fk")
+  users                                                     users?          @relation(fields: [school_id, created_by_user], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  schools                                                   schools         @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([school_id, id])
+  @@index([school_id, target_audience, status], map: "announcements_audience_idx")
+  @@index([school_id, academic_year_id, class_id, section_id], map: "announcements_class_section_idx")
+  @@index([school_id, created_by_user], map: "announcements_creator_idx")
+  @@index([school_id, status, published_at(sort: Desc)], map: "announcements_status_idx")
   @@schema("school_erp")
 }
 
@@ -105,11 +126,21 @@ model audit_logs {
   ip_address  String?  @db.VarChar(64)
   status      String   @default("Success") @db.VarChar(20)
   created_at  DateTime @default(now()) @db.Timestamptz(6)
+  entity_type String?  @db.VarChar(100)
+  entity_id   String?  @db.Uuid
+  old_values  Json?
+  new_values  Json?
+  request_id  String?  @db.VarChar(100)
   schools     schools  @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   users       users?   @relation(fields: [school_id, user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([school_id, id])
   @@index([school_id, created_at])
+  @@index([school_id, action], map: "audit_logs_action_idx")
+  @@index([school_id, entity_type, entity_id], map: "audit_logs_entity_idx")
+  @@index([school_id, module, created_at(sort: Desc)], map: "audit_logs_module_idx")
+  @@index([school_id, created_at(sort: Desc)], map: "audit_logs_school_date_idx")
+  @@index([school_id, user_id, created_at(sort: Desc)], map: "audit_logs_user_idx")
   @@schema("school_erp")
 }
 
@@ -133,6 +164,7 @@ model campuses {
   @@schema("school_erp")
 }
 
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model certificate_templates {
   id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   school_id           String                @db.Uuid
@@ -143,6 +175,7 @@ model certificate_templates {
   background_file_id  String?               @db.Uuid
   is_active           Boolean               @default(true)
   created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
   file_assets         file_assets?          @relation(fields: [school_id, background_file_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
   schools             schools               @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   issued_certificates issued_certificates[]
@@ -177,6 +210,7 @@ model classes {
   name                String                @db.VarChar(80)
   sort_order          Int?
   status              String                @default("active") @db.VarChar(20)
+  announcements       announcements[]
   class_subjects      class_subjects[]
   campuses            campuses?             @relation(fields: [school_id, campus_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
   schools             schools               @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
@@ -307,7 +341,7 @@ model fee_discounts {
   students                                                                                               students                 @relation(fields: [school_id, student_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
   student_invoices_student_invoices_school_id_student_id_assignment_id_source_discount_idTofee_discounts student_invoices[]       @relation("student_invoices_school_id_student_id_assignment_id_source_discount_idTofee_discounts")
 
-  @@unique([school_id, assignment_id], map: "fee_discounts_active_assignment_key", where: raw("((assignment_id IS NOT NULL) AND ((status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying])::text[])))"))
+  @@unique([school_id, assignment_id], map: "fee_discounts_active_assignment_key", where: raw("((assignment_id IS NOT NULL) AND ((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('approved'::character varying)::text])))"))
   @@unique([school_id, student_id, assignment_id, id], map: "fee_discounts_assignment_discount_key")
   @@index([school_id, assignment_id, status], map: "fee_discounts_assignment_idx")
   @@schema("school_erp")
@@ -421,6 +455,7 @@ model file_assets {
   guardian_documents                                     guardian_documents[]
   homework_documents                                     homework_documents[]
   homework_submission_documents                          homework_submission_documents[]
+  notice_documents                                       notice_documents[]
   schools_schools_logo_file_idTofile_assets              schools[]                       @relation("schools_logo_file_idTofile_assets")
   staff                                                  staff[]
   student_documents                                      student_documents[]
@@ -615,23 +650,41 @@ model invoice_items {
 }
 
 model issued_certificates {
-  id                    String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  school_id             String                @db.Uuid
-  template_id           String                @db.Uuid
-  student_id            String                @db.Uuid
-  certificate_no        String                @db.VarChar(80)
-  issue_date            DateTime              @default(dbgenerated("CURRENT_DATE")) @db.Date
-  is_locked             Boolean               @default(false)
-  remarks               String?
-  issued_by_user_id     String?               @db.Uuid
-  created_at            DateTime              @default(now()) @db.Timestamptz(6)
-  schools               schools               @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  users                 users?                @relation(fields: [school_id, issued_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
-  students              students              @relation(fields: [school_id, student_id], references: [school_id, id], onDelete: Cascade, onUpdate: NoAction)
-  certificate_templates certificate_templates @relation(fields: [school_id, template_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  id                                                            String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id                                                     String                @db.Uuid
+  template_id                                                   String                @db.Uuid
+  student_id                                                    String                @db.Uuid
+  certificate_no                                                String                @db.VarChar(80)
+  issue_date                                                    DateTime              @default(dbgenerated("CURRENT_DATE")) @db.Date
+  is_locked                                                     Boolean               @default(false)
+  remarks                                                       String?
+  issued_by_user_id                                             String?               @db.Uuid
+  created_at                                                    DateTime              @default(now()) @db.Timestamptz(6)
+  academic_year_id                                              String?               @db.Uuid
+  certificate_type                                              String?               @db.VarChar(40)
+  certificate_title                                             String?               @db.VarChar(160)
+  rendered_body                                                 String?
+  student_snapshot                                              Json?
+  school_snapshot                                               Json?
+  locked_at                                                     DateTime?             @db.Timestamptz(6)
+  locked_by_user_id                                             String?               @db.Uuid
+  revoked_at                                                    DateTime?             @db.Timestamptz(6)
+  revoked_by_user_id                                            String?               @db.Uuid
+  revocation_reason                                             String?
+  updated_at                                                    DateTime              @default(now()) @db.Timestamptz(6)
+  academic_years                                                academic_years?       @relation(fields: [school_id, academic_year_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "certificate_academic_year_fk")
+  users_issued_certificates_school_id_locked_by_user_idTousers  users?                @relation("issued_certificates_school_id_locked_by_user_idTousers", fields: [school_id, locked_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "certificate_locked_by_fk")
+  users_issued_certificates_school_id_revoked_by_user_idTousers users?                @relation("issued_certificates_school_id_revoked_by_user_idTousers", fields: [school_id, revoked_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "certificate_revoked_by_fk")
+  schools                                                       schools               @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users                                                         users?                @relation(fields: [school_id, issued_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  students                                                      students              @relation(fields: [school_id, student_id], references: [school_id, id], onDelete: Cascade, onUpdate: NoAction)
+  certificate_templates                                         certificate_templates @relation(fields: [school_id, template_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([school_id, certificate_no])
   @@unique([school_id, id])
+  @@index([school_id, is_locked, revoked_at], map: "certificates_status_idx")
+  @@index([school_id, student_id], map: "certificates_student_idx")
+  @@index([school_id, academic_year_id], map: "certificates_year_idx")
   @@schema("school_erp")
 }
 
@@ -660,102 +713,158 @@ model library_book_authors {
   @@schema("school_erp")
 }
 
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model library_book_copies {
-  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  school_id           String                @db.Uuid
-  book_id             String                @db.Uuid
-  barcode             String                @db.VarChar(80)
-  copy_status         String                @default("available") @db.VarChar(20)
-  acquired_on         DateTime?             @db.Date
-  purchase_price      Decimal?              @db.Decimal(12, 2)
-  condition_notes     String?
-  library_books       library_books         @relation(fields: [school_id, book_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
-  schools             schools               @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  library_book_issues library_book_issues[]
+  id                               String                             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id                        String                             @db.Uuid
+  book_id                          String                             @db.Uuid
+  barcode                          String                             @db.VarChar(80)
+  copy_status                      String                             @default("available") @db.VarChar(20)
+  acquired_on                      DateTime?                          @db.Date
+  purchase_price                   Decimal?                           @db.Decimal(12, 2)
+  condition_notes                  String?
+  created_at                       DateTime                           @default(now()) @db.Timestamptz(6)
+  updated_at                       DateTime                           @default(now()) @db.Timestamptz(6)
+  order_receipt_id                 String?                            @db.Uuid
+  library_books                    library_books                      @relation(fields: [school_id, book_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  schools                          schools                            @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  library_order_receipts           library_order_receipts?            @relation(fields: [school_id, order_receipt_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "library_copies_order_receipt_fk")
+  library_book_issues              library_book_issues?
+  library_stock_verification_items library_stock_verification_items[]
 
   @@unique([school_id, barcode])
   @@unique([school_id, id])
+  @@index([school_id, order_receipt_id], map: "library_copies_order_receipt_idx")
+  @@index([school_id, book_id, copy_status], map: "library_copies_status_idx")
   @@schema("school_erp")
 }
 
 model library_book_fines {
-  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  school_id           String              @db.Uuid
-  issue_id            String              @db.Uuid
-  amount              Decimal             @db.Decimal(10, 2)
-  paid_amount         Decimal             @default(0) @db.Decimal(10, 2)
-  status              String              @default("unpaid") @db.VarChar(20)
-  created_at          DateTime            @default(now()) @db.Timestamptz(6)
-  schools             schools             @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  library_book_issues library_book_issues @relation(fields: [school_id, issue_id], references: [school_id, id], onDelete: Cascade, onUpdate: NoAction)
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id             String                  @db.Uuid
+  issue_id              String                  @db.Uuid
+  amount                Decimal                 @db.Decimal(10, 2)
+  paid_amount           Decimal                 @default(0) @db.Decimal(10, 2)
+  status                String                  @default("unpaid") @db.VarChar(20)
+  created_at            DateTime                @default(now()) @db.Timestamptz(6)
+  waived_amount         Decimal                 @default(0) @db.Decimal(10, 2)
+  waived_by_user_id     String?                 @db.Uuid
+  waived_at             DateTime?               @db.Timestamptz(6)
+  waiver_reason         String?
+  updated_at            DateTime                @default(now()) @db.Timestamptz(6)
+  schools               schools                 @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  library_book_issues   library_book_issues     @relation(fields: [school_id, issue_id], references: [school_id, id], onDelete: Cascade, onUpdate: NoAction)
+  users                 users?                  @relation(fields: [school_id, waived_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "library_fines_waived_by_fk")
+  library_fine_payments library_fine_payments[]
 
   @@unique([school_id, id])
+  @@unique([school_id, issue_id], map: "library_fines_issue_unique")
+  @@index([school_id, status], map: "library_fines_status_idx")
   @@schema("school_erp")
 }
 
 model library_book_issues {
-  id                  String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  school_id           String               @db.Uuid
-  copy_id             String               @db.Uuid
-  member_id           String               @db.Uuid
-  issued_on           DateTime             @default(dbgenerated("CURRENT_DATE")) @db.Date
-  due_date            DateTime             @db.Date
-  returned_on         DateTime?            @db.Date
-  status              String               @default("issued") @db.VarChar(20)
-  library_book_fines  library_book_fines[]
-  library_book_copies library_book_copies  @relation(fields: [school_id, copy_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
-  schools             schools              @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  library_members     library_members      @relation(fields: [school_id, member_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  id                                                             String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id                                                      String              @db.Uuid
+  copy_id                                                        String              @db.Uuid
+  member_id                                                      String              @db.Uuid
+  issued_on                                                      DateTime            @default(dbgenerated("CURRENT_DATE")) @db.Date
+  due_date                                                       DateTime            @db.Date
+  returned_on                                                    DateTime?           @db.Date
+  status                                                         String              @default("issued") @db.VarChar(20)
+  original_due_date                                              DateTime            @db.Date
+  renewal_count                                                  Int                 @default(0)
+  last_renewed_at                                                DateTime?           @db.Timestamptz(6)
+  renewal_days                                                   Int                 @default(7)
+  max_renewals                                                   Int                 @default(2)
+  fine_per_day                                                   Decimal             @default(2.00) @db.Decimal(10, 2)
+  issued_by_user_id                                              String?             @db.Uuid
+  returned_by_user_id                                            String?             @db.Uuid
+  renewed_by_user_id                                             String?             @db.Uuid
+  return_condition                                               String?             @db.VarChar(20)
+  issue_remarks                                                  String?
+  return_remarks                                                 String?
+  created_at                                                     DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at                                                     DateTime            @default(now()) @db.Timestamptz(6)
+  library_book_fines                                             library_book_fines?
+  library_book_copies                                            library_book_copies @relation(fields: [school_id, copy_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  schools                                                        schools             @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  library_members                                                library_members     @relation(fields: [school_id, member_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  users_library_book_issues_school_id_issued_by_user_idTousers   users?              @relation("library_book_issues_school_id_issued_by_user_idTousers", fields: [school_id, issued_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "library_issues_issued_by_fk")
+  users_library_book_issues_school_id_renewed_by_user_idTousers  users?              @relation("library_book_issues_school_id_renewed_by_user_idTousers", fields: [school_id, renewed_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "library_issues_renewed_by_fk")
+  users_library_book_issues_school_id_returned_by_user_idTousers users?              @relation("library_book_issues_school_id_returned_by_user_idTousers", fields: [school_id, returned_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "library_issues_returned_by_fk")
 
   @@unique([school_id, id])
+  @@unique([school_id, copy_id], map: "library_one_open_issue_per_copy", where: raw("(returned_on IS NULL)"))
+  @@index([school_id, due_date], map: "library_issues_due_date_idx", where: raw("(returned_on IS NULL)"))
+  @@index([school_id, member_id, returned_on], map: "library_issues_member_idx")
   @@schema("school_erp")
 }
 
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model library_book_orders {
-  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  school_id          String    @db.Uuid
-  order_code         String?   @db.VarChar(60)
-  title              String    @db.VarChar(220)
-  author_name        String?   @db.VarChar(180)
-  supplier_name      String    @db.VarChar(180)
-  quantity           Int       @default(1)
-  unit_price         Decimal   @default(0) @db.Decimal(10, 2)
-  order_date         DateTime  @default(dbgenerated("CURRENT_DATE")) @db.Date
-  received_date      DateTime? @db.Date
-  status             String    @default("Ordered") @db.VarChar(30)
-  created_by_user_id String?   @db.Uuid
-  created_at         DateTime  @default(now()) @db.Timestamptz(6)
-  users              users?    @relation(fields: [school_id, created_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
-  schools            schools   @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id                                                              String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id                                                       String                   @db.Uuid
+  order_code                                                      String?                  @db.VarChar(60)
+  title                                                           String                   @db.VarChar(220)
+  author_name                                                     String?                  @db.VarChar(180)
+  supplier_name                                                   String                   @db.VarChar(180)
+  quantity                                                        Int                      @default(1)
+  unit_price                                                      Decimal                  @default(0) @db.Decimal(10, 2)
+  order_date                                                      DateTime                 @default(dbgenerated("CURRENT_DATE")) @db.Date
+  received_date                                                   DateTime?                @db.Date
+  status                                                          String                   @default("ordered") @db.VarChar(30)
+  created_by_user_id                                              String?                  @db.Uuid
+  created_at                                                      DateTime                 @default(now()) @db.Timestamptz(6)
+  book_id                                                         String?                  @db.Uuid
+  received_quantity                                               Int                      @default(0)
+  supplier_phone                                                  String?                  @db.VarChar(30)
+  supplier_email                                                  String?                  @db.VarChar(254)
+  remarks                                                         String?
+  cancelled_at                                                    DateTime?                @db.Timestamptz(6)
+  cancelled_by_user_id                                            String?                  @db.Uuid
+  cancellation_reason                                             String?
+  updated_at                                                      DateTime                 @default(now()) @db.Timestamptz(6)
+  users                                                           users?                   @relation(fields: [school_id, created_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  schools                                                         schools                  @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  library_books                                                   library_books?           @relation(fields: [school_id, book_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "library_orders_book_fk")
+  users_library_book_orders_school_id_cancelled_by_user_idTousers users?                   @relation("library_book_orders_school_id_cancelled_by_user_idTousers", fields: [school_id, cancelled_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "library_orders_cancelled_by_fk")
+  library_order_receipts                                          library_order_receipts[]
 
   @@unique([school_id, id])
+  @@index([school_id, status], map: "library_orders_status_idx")
   @@schema("school_erp")
 }
 
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model library_books {
-  id                          String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  school_id                   String                        @db.Uuid
-  category_id                 String?                       @db.Uuid
-  publisher_id                String?                       @db.Uuid
-  isbn                        String?                       @db.VarChar(30)
-  accession_code              String                        @db.VarChar(60)
-  title                       String                        @db.VarChar(240)
-  edition                     String?                       @db.VarChar(60)
-  publication_year            Int?                          @db.SmallInt
-  language                    String?                       @db.VarChar(60)
-  shelf_location              String?                       @db.VarChar(100)
+  id                          String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id                   String                       @db.Uuid
+  category_id                 String?                      @db.Uuid
+  publisher_id                String?                      @db.Uuid
+  isbn                        String?                      @db.VarChar(30)
+  accession_code              String                       @db.VarChar(60)
+  title                       String                       @db.VarChar(240)
+  edition                     String?                      @db.VarChar(60)
+  publication_year            Int?                         @db.SmallInt
+  language                    String?                      @db.VarChar(60)
+  shelf_location              String?                      @db.VarChar(100)
   description                 String?
-  status                      String                        @default("active") @db.VarChar(20)
-  created_at                  DateTime                      @default(now()) @db.Timestamptz(6)
+  status                      String                       @default("active") @db.VarChar(20)
+  created_at                  DateTime                     @default(now()) @db.Timestamptz(6)
+  updated_at                  DateTime                     @default(now()) @db.Timestamptz(6)
   library_book_authors        library_book_authors[]
   library_book_copies         library_book_copies[]
-  library_categories          library_categories?           @relation(fields: [school_id, category_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
-  schools                     schools                       @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  library_publishers          library_publishers?           @relation(fields: [school_id, publisher_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
-  library_stock_verifications library_stock_verifications[]
+  library_book_orders         library_book_orders[]
+  library_categories          library_categories?          @relation(fields: [school_id, category_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  schools                     schools                      @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  library_publishers          library_publishers?          @relation(fields: [school_id, publisher_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  library_stock_verifications library_stock_verifications?
 
   @@unique([school_id, accession_code])
   @@unique([school_id, id])
+  @@index([school_id, category_id], map: "library_books_category_idx")
+  @@index([school_id, isbn], map: "library_books_isbn_idx")
   @@schema("school_erp")
 }
 
@@ -773,6 +882,7 @@ model library_categories {
   @@schema("school_erp")
 }
 
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model library_members {
   id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   school_id           String                @db.Uuid
@@ -782,6 +892,10 @@ model library_members {
   member_type         String                @db.VarChar(20)
   joined_on           DateTime              @default(dbgenerated("CURRENT_DATE")) @db.Date
   status              String                @default("active") @db.VarChar(20)
+  borrowing_limit     Int                   @default(3)
+  remarks             String?
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
   library_book_issues library_book_issues[]
   schools             schools               @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   staff               staff?                @relation(fields: [school_id, staff_id], references: [school_id, id], onDelete: Cascade, onUpdate: NoAction)
@@ -789,6 +903,9 @@ model library_members {
 
   @@unique([school_id, id])
   @@unique([school_id, member_code])
+  @@unique([school_id, staff_id], map: "library_members_staff_unique", where: raw("(staff_id IS NOT NULL)"))
+  @@unique([school_id, student_id], map: "library_members_student_unique", where: raw("(student_id IS NOT NULL)"))
+  @@index([school_id, status, member_type], map: "library_members_status_idx")
   @@schema("school_erp")
 }
 
@@ -808,77 +925,121 @@ model library_publishers {
 }
 
 model library_settings {
-  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  school_id            String   @unique @db.Uuid
-  library_name         String   @default("Central Library") @db.VarChar(160)
-  open_time            String   @default("08:00") @db.VarChar(20)
-  close_time           String   @default("16:00") @db.VarChar(20)
-  working_days         String[] @default(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"])
-  student_max_books    Int      @default(2)
-  student_loan_days    Int      @default(14)
-  student_max_renewals Int      @default(1)
-  staff_max_books      Int      @default(5)
-  staff_loan_days      Int      @default(30)
-  staff_max_renewals   Int      @default(2)
-  fine_per_day         Decimal  @default(5) @db.Decimal(10, 2)
-  grace_days           Int      @default(0)
-  max_fine             Decimal  @default(500) @db.Decimal(10, 2)
-  updated_at           DateTime @default(now()) @db.Timestamptz(6)
-  schools              schools  @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id                String   @unique @db.Uuid
+  library_name             String   @default("Central Library") @db.VarChar(160)
+  open_time                String   @default("08:00") @db.VarChar(20)
+  close_time               String   @default("16:00") @db.VarChar(20)
+  working_days             String[] @default(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"])
+  student_max_books        Int      @default(2)
+  student_loan_days        Int      @default(14)
+  student_max_renewals     Int      @default(1)
+  staff_max_books          Int      @default(5)
+  staff_loan_days          Int      @default(30)
+  staff_max_renewals       Int      @default(2)
+  fine_per_day             Decimal  @default(5) @db.Decimal(10, 2)
+  grace_days               Int      @default(0)
+  max_fine                 Decimal  @default(500) @db.Decimal(10, 2)
+  updated_at               DateTime @default(now()) @db.Timestamptz(6)
+  circulation_student_days Int      @default(14)
+  circulation_staff_days   Int      @default(30)
+  circulation_renewal_days Int      @default(7)
+  circulation_max_renewals Int      @default(2)
+  circulation_daily_fine   Decimal  @default(2.00) @db.Decimal(10, 2)
+  schools                  schools  @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([school_id, id])
   @@schema("school_erp")
 }
 
 model library_stock_verifications {
-  id                  String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  school_id           String        @db.Uuid
-  book_id             String        @db.Uuid
-  system_copies       Int
-  physical_count      Int?
-  difference          Int           @default(0)
-  status              String        @default("Not counted") @db.VarChar(30)
-  remarks             String?
-  verified_by_user_id String?       @db.Uuid
-  verified_at         DateTime      @default(now()) @db.Timestamptz(6)
-  library_books       library_books @relation(fields: [school_id, book_id], references: [school_id, id], onDelete: Cascade, onUpdate: NoAction)
-  schools             schools       @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  users               users?        @relation(fields: [school_id, verified_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  id                                                                     String                             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id                                                              String                             @db.Uuid
+  book_id                                                                String                             @db.Uuid
+  system_copies                                                          Int
+  physical_count                                                         Int?
+  difference                                                             Int                                @default(0)
+  status                                                                 String                             @default("draft") @db.VarChar(30)
+  remarks                                                                String?
+  verified_by_user_id                                                    String?                            @db.Uuid
+  verified_at                                                            DateTime                           @default(now()) @db.Timestamptz(6)
+  verification_code                                                      String?                            @db.VarChar(60)
+  created_by_user_id                                                     String?                            @db.Uuid
+  submitted_at                                                           DateTime?                          @db.Timestamptz(6)
+  approved_at                                                            DateTime?                          @db.Timestamptz(6)
+  approved_by_user_id                                                    String?                            @db.Uuid
+  rejection_reason                                                       String?
+  created_at                                                             DateTime                           @default(now()) @db.Timestamptz(6)
+  updated_at                                                             DateTime                           @default(now()) @db.Timestamptz(6)
+  library_stock_verification_items                                       library_stock_verification_items[]
+  users_library_stock_verifications_school_id_approved_by_user_idTousers users?                             @relation("library_stock_verifications_school_id_approved_by_user_idTousers", fields: [school_id, approved_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "library_stock_approved_by_fk")
+  users_library_stock_verifications_school_id_created_by_user_idTousers  users?                             @relation("library_stock_verifications_school_id_created_by_user_idTousers", fields: [school_id, created_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "library_stock_created_by_fk")
+  library_books                                                          library_books                      @relation(fields: [school_id, book_id], references: [school_id, id], onDelete: Cascade, onUpdate: NoAction)
+  schools                                                                schools                            @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users                                                                  users?                             @relation(fields: [school_id, verified_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([school_id, id])
+  @@unique([school_id, book_id], map: "library_one_open_verification_per_book", where: raw("((status)::text = ANY ((ARRAY['draft'::character varying, 'submitted'::character varying])::text[]))"))
+  @@unique([school_id, verification_code], map: "library_stock_verification_code_unique", where: raw("(verification_code IS NOT NULL)"))
+  @@index([school_id, status], map: "library_stock_verification_status_idx")
   @@schema("school_erp")
 }
 
 model messages {
-  id                                               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  school_id                                        String   @db.Uuid
-  sender_user_id                                   String   @db.Uuid
-  receiver_user_id                                 String?  @db.Uuid
-  subject                                          String?  @db.VarChar(200)
+  id                                               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id                                        String     @db.Uuid
+  sender_user_id                                   String     @db.Uuid
+  receiver_user_id                                 String?    @db.Uuid
+  subject                                          String?    @db.VarChar(200)
   body                                             String
-  is_read                                          Boolean  @default(false)
-  sent_at                                          DateTime @default(now()) @db.Timestamptz(6)
-  schools                                          schools  @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  users_messages_school_id_receiver_user_idTousers users?   @relation("messages_school_id_receiver_user_idTousers", fields: [school_id, receiver_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
-  users_messages_school_id_sender_user_idTousers   users    @relation("messages_school_id_sender_user_idTousers", fields: [school_id, sender_user_id], references: [school_id, id], onDelete: Cascade, onUpdate: NoAction)
+  is_read                                          Boolean    @default(false)
+  sent_at                                          DateTime   @default(now()) @db.Timestamptz(6)
+  read_at                                          DateTime?  @db.Timestamptz(6)
+  reply_to_message_id                              String?    @db.Uuid
+  updated_at                                       DateTime   @default(now()) @db.Timestamptz(6)
+  messages                                         messages?  @relation("messagesTomessages", fields: [school_id, reply_to_message_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "messages_reply_fk")
+  other_messages                                   messages[] @relation("messagesTomessages")
+  schools                                          schools    @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users_messages_school_id_receiver_user_idTousers users?     @relation("messages_school_id_receiver_user_idTousers", fields: [school_id, receiver_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  users_messages_school_id_sender_user_idTousers   users      @relation("messages_school_id_sender_user_idTousers", fields: [school_id, sender_user_id], references: [school_id, id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([school_id, id])
+  @@unique([school_id, id], map: "messages_school_id_id_unique")
+  @@index([school_id, receiver_user_id, sent_at(sort: Desc)], map: "messages_inbox_idx")
+  @@index([school_id, sender_user_id, sent_at(sort: Desc)], map: "messages_sent_idx")
+  @@index([school_id, receiver_user_id], map: "messages_unread_idx", where: raw("(is_read = false)"))
   @@schema("school_erp")
 }
 
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model notices {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  school_id       String   @db.Uuid
-  title           String   @db.VarChar(200)
-  body            String
-  target_audience String   @default("all") @db.VarChar(40)
-  notice_date     DateTime @default(dbgenerated("CURRENT_DATE")) @db.Date
-  created_by_user String?  @db.Uuid
-  created_at      DateTime @default(now()) @db.Timestamptz(6)
-  users           users?   @relation(fields: [school_id, created_by_user], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
-  schools         schools  @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id                                                  String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id                                           String             @db.Uuid
+  title                                               String             @db.VarChar(200)
+  body                                                String
+  target_audience                                     String             @default("all") @db.VarChar(40)
+  notice_date                                         DateTime           @default(dbgenerated("CURRENT_DATE")) @db.Date
+  created_by_user                                     String?            @db.Uuid
+  created_at                                          DateTime           @default(now()) @db.Timestamptz(6)
+  reference_no                                        String?            @db.VarChar(80)
+  notice_type                                         String             @default("notice") @db.VarChar(20)
+  priority                                            String             @default("normal") @db.VarChar(20)
+  status                                              String             @default("draft") @db.VarChar(20)
+  published_at                                        DateTime?          @db.Timestamptz(6)
+  published_by_user_id                                String?            @db.Uuid
+  expires_at                                          DateTime?          @db.Timestamptz(6)
+  archived_at                                         DateTime?          @db.Timestamptz(6)
+  archived_by_user_id                                 String?            @db.Uuid
+  updated_at                                          DateTime           @default(now()) @db.Timestamptz(6)
+  notice_documents                                    notice_documents[]
+  users_notices_school_id_archived_by_user_idTousers  users?             @relation("notices_school_id_archived_by_user_idTousers", fields: [school_id, archived_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "notices_archiver_fk")
+  users_notices_school_id_published_by_user_idTousers users?             @relation("notices_school_id_published_by_user_idTousers", fields: [school_id, published_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "notices_publisher_fk")
+  users                                               users?             @relation(fields: [school_id, created_by_user], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  schools                                             schools            @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([school_id, id])
+  @@index([school_id, target_audience, status], map: "notices_audience_idx")
+  @@index([school_id, status, published_at(sort: Desc)], map: "notices_status_idx")
   @@schema("school_erp")
 }
 
@@ -906,6 +1067,18 @@ model organizations {
   created_at               DateTime                   @default(now()) @db.Timestamptz(6)
   organization_memberships organization_memberships[]
   schools                  schools[]
+  organization_type_id String? @db.Uuid
+  contact_person String? @db.VarChar(180)
+  email String? @db.VarChar(254)
+  phone String? @db.VarChar(30)
+  address String?
+  city String? @db.VarChar(100)
+  state String? @db.VarChar(100)
+  postal_code String? @db.VarChar(20)
+  created_by_super_admin_id String? @db.Uuid
+  updated_at DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+  organization_type master_values? @relation(fields: [organization_type_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  created_by_super_admin super_admins? @relation("organization_creator", fields: [created_by_super_admin_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
 
   @@schema("school_erp")
 }
@@ -1063,6 +1236,7 @@ model salary_payments {
   @@schema("school_erp")
 }
 
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model schools {
   id                                            String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   school_code                                   String                          @unique @db.VarChar(50)
@@ -1122,12 +1296,15 @@ model schools {
   library_book_orders                           library_book_orders[]
   library_books                                 library_books[]
   library_categories                            library_categories[]
+  library_fine_payments                         library_fine_payments[]
   library_members                               library_members[]
+  library_order_receipts                        library_order_receipts[]
   library_publishers                            library_publishers[]
   library_settings                              library_settings?
   library_stock_verifications                   library_stock_verifications[]
   messages                                      messages[]
   notices                                       notices[]
+  notifications                                 notifications[]
   organization_memberships                      organization_memberships[]
   parents_guardians                             parents_guardians[]
   password_reset_tokens                         password_reset_tokens[]
@@ -1137,12 +1314,15 @@ model schools {
   role_permissions                              role_permissions[]
   roles                                         roles[]
   salary_payments                               salary_payments[]
+  school_feature_settings                       school_feature_settings[]
+  school_features                               school_features[]
   file_assets_schools_logo_file_idTofile_assets file_assets?                    @relation("schools_logo_file_idTofile_assets", fields: [logo_file_id], references: [id], onUpdate: NoAction)
   organizations                                 organizations?                  @relation(fields: [organization_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   sections                                      sections[]
   staff                                         staff[]
   staff_attendance                              staff_attendance[]
   student_attendance                            student_attendance[]
+  student_awards                                student_awards[]
   student_documents                             student_documents[]
   student_enrollments                           student_enrollments[]
   student_fee_assignment_items                  student_fee_assignment_items[]
@@ -1151,6 +1331,7 @@ model schools {
   student_invoices                              student_invoices[]
   students                                      students[]
   subjects                                      subjects[]
+  super_admin_audit_logs                        super_admin_audit_logs[]
   system_settings                               system_settings?
   teacher_profiles                              teacher_profiles[]
   timetable_entries                             timetable_entries[]
@@ -1158,6 +1339,16 @@ model schools {
   user_roles                                    user_roles[]
   user_sessions                                 user_sessions[]
   users                                         users[]
+  school_type_id String? @db.Uuid
+  education_board_id String? @db.Uuid
+  affiliation_number String? @db.VarChar(100)
+  contact_person String? @db.VarChar(180)
+  created_by_super_admin_id String? @db.Uuid
+  school_type master_values? @relation("school_type_master", fields: [school_type_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  education_board master_values? @relation("education_board_master", fields: [education_board_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  created_by_super_admin super_admins? @relation("school_creator", fields: [created_by_super_admin_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  subscriptions school_subscriptions[]
+  support_tickets support_tickets[]
 
   @@unique([organization_id, id])
   @@schema("school_erp")
@@ -1172,6 +1363,7 @@ model sections {
   capacity               Int?
   status                 String                @default("active") @db.VarChar(20)
   class_teacher_staff_id String?               @db.Uuid
+  announcements          announcements[]
   exam_subjects          exam_subjects[]
   homework               homework[]
   classes                classes               @relation(fields: [school_id, class_id], references: [school_id, id], onDelete: Cascade, onUpdate: NoAction)
@@ -1214,7 +1406,7 @@ model staff {
   class_subjects    class_subjects[]
   exam_results      exam_results[]
   homework          homework[]
-  library_members   library_members[]
+  library_members   library_members?
   payroll_items     payroll_items[]
   sections          sections[]
   campuses          campuses?           @relation(fields: [school_id, campus_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -1330,7 +1522,7 @@ model student_fee_assignments {
   status                       String                         @default("active") @db.VarChar(20)
   created_at                   DateTime                       @default(now()) @db.Timestamptz(6)
   updated_at                   DateTime                       @default(now()) @db.Timestamptz(6)
-  fee_discounts                fee_discounts[]
+  fee_discounts                fee_discounts?
   student_fee_assignment_items student_fee_assignment_items[]
   schools                      schools                        @relation(fields: [school_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "student_fee_assignments_school_fkey")
   fee_structures               fee_structures                 @relation(fields: [school_id, fee_structure_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "student_fee_assignments_structure_fkey")
@@ -1420,8 +1612,9 @@ model students {
   fee_payments            fee_payments[]
   homework_submissions    homework_submissions[]
   issued_certificates     issued_certificates[]
-  library_members         library_members[]
+  library_members         library_members?
   student_attendance      student_attendance[]
+  student_awards          student_awards[]
   student_documents       student_documents[]
   student_enrollments     student_enrollments[]
   student_fee_assignments student_fee_assignments[]
@@ -1458,23 +1651,29 @@ model subjects {
 }
 
 model system_settings {
-  id                       String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  school_id                String    @unique @db.Uuid
-  timezone                 String    @default("Asia/Kolkata") @db.VarChar(80)
-  date_format              String    @default("DD/MM/YYYY") @db.VarChar(30)
-  term_start               DateTime? @db.Date
-  term_end                 DateTime? @db.Date
-  email_notifications      Boolean   @default(true)
-  sms_notifications        Boolean   @default(false)
-  whatsapp_notifications   Boolean   @default(false)
-  admission_prefix         String    @default("ADM") @db.VarChar(30)
-  receipt_prefix           String    @default("REC") @db.VarChar(30)
-  student_id_prefix        String    @default("STU") @db.VarChar(30)
-  session_timeout_mins     Int       @default(30)
-  require_strong_passwords Boolean   @default(true)
-  two_factor_for_admins    Boolean   @default(false)
-  updated_at               DateTime  @default(now()) @db.Timestamptz(6)
-  schools                  schools   @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id                            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id                     String    @unique @db.Uuid
+  timezone                      String    @default("Asia/Kolkata") @db.VarChar(80)
+  date_format                   String    @default("DD/MM/YYYY") @db.VarChar(30)
+  term_start                    DateTime? @db.Date
+  term_end                      DateTime? @db.Date
+  email_notifications           Boolean   @default(true)
+  sms_notifications             Boolean   @default(false)
+  whatsapp_notifications        Boolean   @default(false)
+  admission_prefix              String    @default("ADM") @db.VarChar(30)
+  receipt_prefix                String    @default("REC") @db.VarChar(30)
+  student_id_prefix             String    @default("STU") @db.VarChar(30)
+  session_timeout_mins          Int       @default(30)
+  require_strong_passwords      Boolean   @default(true)
+  two_factor_for_admins         Boolean   @default(false)
+  updated_at                    DateTime  @default(now()) @db.Timestamptz(6)
+  minimum_attendance_percentage Decimal   @default(75) @db.Decimal(5, 2)
+  invoice_prefix                String    @default("INV") @db.VarChar(30)
+  in_app_notifications          Boolean   @default(true)
+  updated_by_user_id            String?   @db.Uuid
+  version                       Int       @default(1)
+  schools                       schools   @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users                         users?    @relation(fields: [school_id, updated_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "system_settings_updated_by_fk")
 
   @@unique([school_id, id])
   @@schema("school_erp")
@@ -1563,6 +1762,12 @@ model user_sessions {
   created_at DateTime  @default(now()) @db.Timestamptz(6)
   schools    schools   @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   users      users     @relation(fields: [school_id, user_id], references: [school_id, id], onDelete: Cascade, onUpdate: NoAction)
+  last_seen_at DateTime? @db.Timestamptz(6)
+  last_rotated_at DateTime? @db.Timestamptz(6)
+  ip_address String? @db.VarChar(64)
+  user_agent String?
+  revocation_reason String? @db.VarChar(80)
+  @@index([expires_at])
 
   @@index([school_id, user_id, expires_at])
   @@schema("school_erp")
@@ -1570,54 +1775,552 @@ model user_sessions {
 
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model users {
-  id                                                                String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  school_id                                                         String                          @db.Uuid
-  campus_id                                                         String?                         @db.Uuid
-  email                                                             String                          @db.VarChar(254)
-  phone                                                             String?                         @db.VarChar(30)
-  password_hash                                                     String
-  full_name                                                         String                          @db.VarChar(180)
-  avatar_file_id                                                    String?                         @db.Uuid
-  status                                                            String                          @default("active") @db.VarChar(20)
-  created_at                                                        DateTime                        @default(now()) @db.Timestamptz(6)
-  username                                                          String                          @db.VarChar(100)
-  avatar_url                                                        String?
-  email_verified_at                                                 DateTime?                       @db.Timestamptz(6)
-  last_login_at                                                     DateTime?                       @db.Timestamptz(6)
-  password_changed_at                                               DateTime?                       @db.Timestamptz(6)
-  updated_at                                                        DateTime                        @default(now()) @db.Timestamptz(6)
-  announcements                                                     announcements[]
-  audit_logs                                                        audit_logs[]
-  expenses                                                          expenses[]
-  fee_discounts_fee_discounts_school_id_requested_by_user_idTousers fee_discounts[]                 @relation("fee_discounts_school_id_requested_by_user_idTousers")
-  fee_discounts_fee_discounts_school_id_approved_by_user_idTousers  fee_discounts[]                 @relation("fee_discounts_school_id_approved_by_user_idTousers")
-  fee_payments                                                      fee_payments[]
-  file_assets_file_assets_school_id_uploaded_by_user_idTousers      file_assets[]                   @relation("file_assets_school_id_uploaded_by_user_idTousers")
-  issued_certificates                                               issued_certificates[]
-  library_book_orders                                               library_book_orders[]
-  library_stock_verifications                                       library_stock_verifications[]
-  messages_messages_school_id_receiver_user_idTousers               messages[]                      @relation("messages_school_id_receiver_user_idTousers")
-  messages_messages_school_id_sender_user_idTousers                 messages[]                      @relation("messages_school_id_sender_user_idTousers")
-  notices                                                           notices[]
-  organization_memberships                                          organization_memberships[]
-  parents_guardians                                                 parents_guardians?
-  password_reset_tokens                                             password_reset_tokens[]
-  payroll_runs_payroll_runs_school_id_approved_by_user_idTousers    payroll_runs[]                  @relation("payroll_runs_school_id_approved_by_user_idTousers")
-  payroll_runs_payroll_runs_school_id_generated_by_user_idTousers   payroll_runs[]                  @relation("payroll_runs_school_id_generated_by_user_idTousers")
-  salary_payments                                                   salary_payments[]
-  staff                                                             staff?
-  student_fee_assignments                                           student_fee_assignments[]
-  student_invoices                                                  student_invoices[]
-  students                                                          students?
-  user_notification_preferences                                     user_notification_preferences[]
-  user_roles                                                        user_roles[]
-  user_sessions                                                     user_sessions[]
-  file_assets_users_school_id_avatar_file_idTofile_assets           file_assets?                    @relation("users_school_id_avatar_file_idTofile_assets", fields: [school_id, avatar_file_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
-  campuses                                                          campuses?                       @relation(fields: [school_id, campus_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
-  schools                                                           schools                         @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id                                                                                           String                             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id                                                                                    String                             @db.Uuid
+  campus_id                                                                                    String?                            @db.Uuid
+  email                                                                                        String                             @db.VarChar(254)
+  phone                                                                                        String?                            @db.VarChar(30)
+  password_hash                                                                                String
+  full_name                                                                                    String                             @db.VarChar(180)
+  avatar_file_id                                                                               String?                            @db.Uuid
+  status                                                                                       String                             @default("active") @db.VarChar(20)
+  created_at                                                                                   DateTime                           @default(now()) @db.Timestamptz(6)
+  username                                                                                     String                             @db.VarChar(100)
+  avatar_url                                                                                   String?
+  email_verified_at                                                                            DateTime?                          @db.Timestamptz(6)
+  last_login_at                                                                                DateTime?                          @db.Timestamptz(6)
+  password_changed_at                                                                          DateTime?                          @db.Timestamptz(6)
+  updated_at                                                                                   DateTime                           @default(now()) @db.Timestamptz(6)
+  announcements_announcements_school_id_archived_by_user_idTousers                             announcements[]                    @relation("announcements_school_id_archived_by_user_idTousers")
+  announcements_announcements_school_id_published_by_user_idTousers                            announcements[]                    @relation("announcements_school_id_published_by_user_idTousers")
+  announcements                                                                                announcements[]
+  audit_logs                                                                                   audit_logs[]
+  expenses                                                                                     expenses[]
+  fee_discounts_fee_discounts_school_id_requested_by_user_idTousers                            fee_discounts[]                    @relation("fee_discounts_school_id_requested_by_user_idTousers")
+  fee_discounts_fee_discounts_school_id_approved_by_user_idTousers                             fee_discounts[]                    @relation("fee_discounts_school_id_approved_by_user_idTousers")
+  fee_payments                                                                                 fee_payments[]
+  file_assets_file_assets_school_id_uploaded_by_user_idTousers                                 file_assets[]                      @relation("file_assets_school_id_uploaded_by_user_idTousers")
+  issued_certificates_issued_certificates_school_id_locked_by_user_idTousers                   issued_certificates[]              @relation("issued_certificates_school_id_locked_by_user_idTousers")
+  issued_certificates_issued_certificates_school_id_revoked_by_user_idTousers                  issued_certificates[]              @relation("issued_certificates_school_id_revoked_by_user_idTousers")
+  issued_certificates                                                                          issued_certificates[]
+  library_book_fines                                                                           library_book_fines[]
+  library_book_issues_library_book_issues_school_id_issued_by_user_idTousers                   library_book_issues[]              @relation("library_book_issues_school_id_issued_by_user_idTousers")
+  library_book_issues_library_book_issues_school_id_renewed_by_user_idTousers                  library_book_issues[]              @relation("library_book_issues_school_id_renewed_by_user_idTousers")
+  library_book_issues_library_book_issues_school_id_returned_by_user_idTousers                 library_book_issues[]              @relation("library_book_issues_school_id_returned_by_user_idTousers")
+  library_book_orders                                                                          library_book_orders[]
+  library_book_orders_library_book_orders_school_id_cancelled_by_user_idTousers                library_book_orders[]              @relation("library_book_orders_school_id_cancelled_by_user_idTousers")
+  library_fine_payments                                                                        library_fine_payments[]
+  library_order_receipts                                                                       library_order_receipts[]
+  library_stock_verification_items                                                             library_stock_verification_items[]
+  library_stock_verifications_library_stock_verifications_school_id_approved_by_user_idTousers library_stock_verifications[]      @relation("library_stock_verifications_school_id_approved_by_user_idTousers")
+  library_stock_verifications_library_stock_verifications_school_id_created_by_user_idTousers  library_stock_verifications[]      @relation("library_stock_verifications_school_id_created_by_user_idTousers")
+  library_stock_verifications                                                                  library_stock_verifications[]
+  messages_messages_school_id_receiver_user_idTousers                                          messages[]                         @relation("messages_school_id_receiver_user_idTousers")
+  messages_messages_school_id_sender_user_idTousers                                            messages[]                         @relation("messages_school_id_sender_user_idTousers")
+  notice_documents                                                                             notice_documents[]
+  notices_notices_school_id_archived_by_user_idTousers                                         notices[]                          @relation("notices_school_id_archived_by_user_idTousers")
+  notices_notices_school_id_published_by_user_idTousers                                        notices[]                          @relation("notices_school_id_published_by_user_idTousers")
+  notices                                                                                      notices[]
+  notifications                                                                                notifications[]
+  organization_memberships                                                                     organization_memberships[]
+  parents_guardians                                                                            parents_guardians?
+  password_reset_tokens                                                                        password_reset_tokens[]
+  payroll_runs_payroll_runs_school_id_approved_by_user_idTousers                               payroll_runs[]                     @relation("payroll_runs_school_id_approved_by_user_idTousers")
+  payroll_runs_payroll_runs_school_id_generated_by_user_idTousers                              payroll_runs[]                     @relation("payroll_runs_school_id_generated_by_user_idTousers")
+  salary_payments                                                                              salary_payments[]
+  staff                                                                                        staff?
+  student_awards_student_awards_school_id_archived_by_user_idTousers                           student_awards[]                   @relation("student_awards_school_id_archived_by_user_idTousers")
+  student_awards_student_awards_school_id_created_by_user_idTousers                            student_awards[]                   @relation("student_awards_school_id_created_by_user_idTousers")
+  student_awards_student_awards_school_id_published_by_user_idTousers                          student_awards[]                   @relation("student_awards_school_id_published_by_user_idTousers")
+  student_fee_assignments                                                                      student_fee_assignments[]
+  student_invoices                                                                             student_invoices[]
+  students                                                                                     students?
+  system_settings                                                                              system_settings?
+  user_notification_preferences                                                                user_notification_preferences[]
+  user_roles                                                                                   user_roles[]
+  user_sessions                                                                                user_sessions[]
+  file_assets_users_school_id_avatar_file_idTofile_assets                                      file_assets?                       @relation("users_school_id_avatar_file_idTofile_assets", fields: [school_id, avatar_file_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  campuses                                                                                     campuses?                          @relation(fields: [school_id, campus_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  schools                                                                                      schools                            @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  opened_support_tickets support_tickets[]
+  support_ticket_messages support_ticket_messages[]
 
   @@unique([school_id, email])
   @@unique([school_id, id])
   @@unique([school_id, username])
+  @@schema("school_erp")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model library_fine_payments {
+  id                    String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id             String             @db.Uuid
+  fine_id               String             @db.Uuid
+  receipt_no            String             @db.VarChar(60)
+  payment_date          DateTime           @default(dbgenerated("CURRENT_DATE")) @db.Date
+  amount                Decimal            @db.Decimal(10, 2)
+  payment_mode          String             @db.VarChar(30)
+  transaction_reference String?            @db.VarChar(120)
+  collected_by_user_id  String             @db.Uuid
+  idempotency_key       String             @db.Uuid
+  request_hash          String             @db.VarChar(64)
+  remarks               String?
+  created_at            DateTime           @default(now()) @db.Timestamptz(6)
+  library_book_fines    library_book_fines @relation(fields: [school_id, fine_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "library_fine_payment_fine_fk")
+  schools               schools            @relation(fields: [school_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "library_fine_payment_school_fk")
+  users                 users              @relation(fields: [school_id, collected_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "library_fine_payment_user_fk")
+
+  @@unique([school_id, payment_mode, transaction_reference], map: "library_fine_payment_reference_unique", where: raw("(transaction_reference IS NOT NULL)"))
+  @@unique([school_id, id])
+  @@unique([school_id, idempotency_key])
+  @@unique([school_id, receipt_no])
+  @@index([school_id, payment_date], map: "library_fine_payments_date_idx")
+  @@index([school_id, fine_id], map: "library_fine_payments_fine_idx")
+  @@schema("school_erp")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model library_order_receipts {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id           String                @db.Uuid
+  order_id            String                @db.Uuid
+  receipt_code        String                @db.VarChar(60)
+  received_quantity   Int
+  received_date       DateTime              @db.Date
+  received_by_user_id String                @db.Uuid
+  unit_price          Decimal               @db.Decimal(10, 2)
+  idempotency_key     String                @db.Uuid
+  request_hash        String                @db.VarChar(64)
+  remarks             String?
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  library_book_copies library_book_copies[]
+  schools             schools               @relation(fields: [school_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  library_book_orders library_book_orders   @relation(fields: [school_id, order_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  users               users                 @relation(fields: [school_id, received_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([school_id, id])
+  @@unique([school_id, idempotency_key])
+  @@unique([school_id, receipt_code])
+  @@index([school_id, order_id], map: "library_order_receipts_order_idx")
+  @@schema("school_erp")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model library_stock_verification_items {
+  id                          String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id                   String                      @db.Uuid
+  verification_id             String                      @db.Uuid
+  copy_id                     String                      @db.Uuid
+  barcode                     String                      @db.VarChar(80)
+  expected_status             String                      @db.VarChar(20)
+  expected_updated_at         DateTime                    @db.Timestamptz(6)
+  observed_status             String                      @default("pending") @db.VarChar(30)
+  remarks                     String?
+  checked_by_user_id          String?                     @db.Uuid
+  checked_at                  DateTime?                   @db.Timestamptz(6)
+  created_at                  DateTime                    @default(now()) @db.Timestamptz(6)
+  updated_at                  DateTime                    @default(now()) @db.Timestamptz(6)
+  users                       users?                      @relation(fields: [school_id, checked_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "library_stock_verification_it_school_id_checked_by_user_id_fkey")
+  library_book_copies         library_book_copies         @relation(fields: [school_id, copy_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  library_stock_verifications library_stock_verifications @relation(fields: [school_id, verification_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([school_id, verification_id, copy_id], map: "library_stock_verification_it_school_id_verification_id_cop_key")
+  @@unique([school_id, id])
+  @@index([school_id, verification_id, observed_status], map: "library_stock_verification_items_idx")
+  @@schema("school_erp")
+}
+
+model notice_documents {
+  id                  String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id           String      @db.Uuid
+  notice_id           String      @db.Uuid
+  file_asset_id       String      @db.Uuid
+  title               String?     @db.VarChar(180)
+  attached_by_user_id String      @db.Uuid
+  created_at          DateTime    @default(now()) @db.Timestamptz(6)
+  users               users       @relation(fields: [school_id, attached_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  file_assets         file_assets @relation(fields: [school_id, file_asset_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  notices             notices     @relation(fields: [school_id, notice_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([school_id, id])
+  @@unique([school_id, notice_id, file_asset_id])
+  @@index([school_id, notice_id], map: "notice_documents_notice_idx")
+  @@schema("school_erp")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model notifications {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id         String    @db.Uuid
+  user_id           String    @db.Uuid
+  title             String    @db.VarChar(200)
+  body              String
+  notification_type String    @default("general") @db.VarChar(40)
+  reference_id      String?   @db.Uuid
+  is_read           Boolean   @default(false)
+  read_at           DateTime? @db.Timestamptz(6)
+  created_at        DateTime  @default(now()) @db.Timestamptz(6)
+  schools           schools   @relation(fields: [school_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users             users     @relation(fields: [school_id, user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([school_id, user_id, notification_type, reference_id], map: "notifications_reference_unique", where: raw("(reference_id IS NOT NULL)"))
+  @@unique([school_id, id])
+  @@index([school_id, user_id], map: "notifications_unread_idx", where: raw("(is_read = false)"))
+  @@index([school_id, user_id, created_at(sort: Desc)], map: "notifications_user_idx")
+  @@schema("school_erp")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model product_features {
+  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  feature_code            String                    @unique @db.VarChar(80)
+  feature_name            String                    @db.VarChar(150)
+  description             String?
+  category                String                    @db.VarChar(80)
+  is_core                 Boolean                   @default(false)
+  default_enabled         Boolean                   @default(false)
+  is_available            Boolean                   @default(true)
+  display_order           Int                       @default(0)
+  created_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  school_feature_settings school_feature_settings[]
+  school_features         school_features[]
+  subscription_plan_features subscription_plan_features[]
+
+  @@index([category], map: "idx_product_features_category")
+  @@schema("school_erp")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model school_feature_settings {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id        String           @db.Uuid
+  feature_id       String           @db.Uuid
+  settings         Json             @default("{}")
+  version          Int              @default(1)
+  created_at       DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime         @default(now()) @db.Timestamptz(6)
+  product_features product_features @relation(fields: [feature_id], references: [id], onUpdate: NoAction, map: "fk_feature_settings_feature")
+  schools          schools          @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_feature_settings_school")
+
+  @@unique([school_id, feature_id], map: "unique_school_feature_settings")
+  @@index([feature_id], map: "idx_school_feature_settings_feature")
+  @@schema("school_erp")
+}
+
+model school_features {
+  id                        String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id                 String           @db.Uuid
+  feature_id                String           @db.Uuid
+  is_enabled                Boolean
+  reason                    String?
+  updated_by_super_admin_id String?          @db.Uuid
+  created_at                DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at                DateTime         @default(now()) @db.Timestamptz(6)
+  product_features          product_features @relation(fields: [feature_id], references: [id], onUpdate: NoAction, map: "fk_school_features_feature")
+  schools                   schools          @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_school_features_school")
+  super_admins              super_admins?    @relation(fields: [updated_by_super_admin_id], references: [id], onUpdate: NoAction, map: "fk_school_features_super_admin")
+
+  @@unique([school_id, feature_id], map: "unique_school_feature")
+  @@index([feature_id], map: "idx_school_features_feature")
+  @@index([updated_by_super_admin_id], map: "idx_school_features_super_admin")
+  @@schema("school_erp")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model student_awards {
+  id                                                         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id                                                  String         @db.Uuid
+  student_id                                                 String         @db.Uuid
+  academic_year_id                                           String         @db.Uuid
+  award_code                                                 String         @db.VarChar(60)
+  title                                                      String         @db.VarChar(200)
+  category                                                   String         @db.VarChar(40)
+  description                                                String?
+  award_date                                                 DateTime       @db.Date
+  achievement_level                                          String         @default("school") @db.VarChar(30)
+  position                                                   String?        @db.VarChar(60)
+  organized_by                                               String?        @db.VarChar(180)
+  status                                                     String         @default("draft") @db.VarChar(20)
+  created_by_user_id                                         String         @db.Uuid
+  published_by_user_id                                       String?        @db.Uuid
+  published_at                                               DateTime?      @db.Timestamptz(6)
+  archived_by_user_id                                        String?        @db.Uuid
+  archived_at                                                DateTime?      @db.Timestamptz(6)
+  created_at                                                 DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at                                                 DateTime       @default(now()) @db.Timestamptz(6)
+  academic_years                                             academic_years @relation(fields: [school_id, academic_year_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  users_student_awards_school_id_archived_by_user_idTousers  users?         @relation("student_awards_school_id_archived_by_user_idTousers", fields: [school_id, archived_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  users_student_awards_school_id_created_by_user_idTousers   users          @relation("student_awards_school_id_created_by_user_idTousers", fields: [school_id, created_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  schools                                                    schools        @relation(fields: [school_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_student_awards_school_id_published_by_user_idTousers users?         @relation("student_awards_school_id_published_by_user_idTousers", fields: [school_id, published_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  students                                                   students       @relation(fields: [school_id, student_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([school_id, award_code])
+  @@unique([school_id, id])
+  @@index([school_id, category], map: "student_awards_category_idx")
+  @@index([school_id, status], map: "student_awards_status_idx")
+  @@index([school_id, student_id, award_date(sort: Desc)], map: "student_awards_student_idx")
+  @@index([school_id, academic_year_id], map: "student_awards_year_idx")
+  @@schema("school_erp")
+}
+
+model super_admin_audit_logs {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  super_admin_id String       @db.Uuid
+  school_id      String?      @db.Uuid
+  action         String       @db.VarChar(50)
+  module         String       @db.VarChar(100)
+  description    String
+  created_at     DateTime     @default(now()) @db.Timestamptz(6)
+  schools        schools?     @relation(fields: [school_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  super_admins   super_admins @relation(fields: [super_admin_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([created_at(sort: Desc)], map: "super_admin_audit_date_idx")
+  @@schema("school_erp")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model super_admin_sessions {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  super_admin_id String       @db.Uuid
+  token_hash     String       @unique @db.VarChar(64)
+  expires_at     DateTime     @db.Timestamptz(6)
+  revoked_at     DateTime?    @db.Timestamptz(6)
+  created_at     DateTime     @default(now()) @db.Timestamptz(6)
+  super_admins   super_admins @relation(fields: [super_admin_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  last_seen_at DateTime? @db.Timestamptz(6)
+  last_rotated_at DateTime? @db.Timestamptz(6)
+  ip_address String? @db.VarChar(64)
+  user_agent String?
+  revocation_reason String? @db.VarChar(80)
+  @@index([expires_at])
+
+  @@index([super_admin_id], map: "super_admin_sessions_actor_idx")
+  @@schema("school_erp")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model super_admins {
+  id                     String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  username               String                   @unique @db.VarChar(100)
+  email                  String                   @unique @db.VarChar(254)
+  full_name              String                   @db.VarChar(180)
+  password_hash          String
+  status                 String                   @default("active") @db.VarChar(20)
+  last_login_at          DateTime?                @db.Timestamptz(6)
+  created_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  school_features        school_features[]
+  super_admin_audit_logs super_admin_audit_logs[]
+  super_admin_sessions   super_admin_sessions[]
+  created_organizations organizations[] @relation("organization_creator")
+  created_schools schools[] @relation("school_creator")
+  recorded_subscription_payments subscription_payments[]
+  subscription_renewals subscription_renewals[]
+  assigned_support_tickets support_tickets[]
+  support_ticket_messages support_ticket_messages[]
+  updated_platform_settings platform_settings[]
+  password_changed_at DateTime? @db.Timestamptz(6)
+
+  @@schema("school_erp")
+}
+
+// Proposed platform additions; existing AWS models preserved.
+
+model master_categories {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code String @unique @db.VarChar(60)
+  name String @db.VarChar(120)
+  is_active Boolean @default(true)
+  values master_values[]
+  @@schema("school_erp")
+}
+
+model master_values {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  category_id String @db.Uuid
+  code String @db.VarChar(60)
+  name String @db.VarChar(160)
+  sort_order Int @default(0)
+  is_active Boolean @default(true)
+  category master_categories @relation(fields: [category_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organization_types organizations[]
+  school_types schools[] @relation("school_type_master")
+  education_boards schools[] @relation("education_board_master")
+  @@unique([category_id, code])
+  @@index([category_id, is_active, sort_order])
+  @@schema("school_erp")
+}
+
+model subscription_plans {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code String @unique @db.VarChar(60)
+  name String @db.VarChar(160)
+  description String?
+  pricing_model String @db.VarChar(30)
+  billing_cycle String @db.VarChar(30)
+  unit_price Decimal @db.Decimal(12, 2)
+  setup_fee Decimal @default(0) @db.Decimal(12, 2)
+  currency String @default("INR") @db.Char(3)
+  max_students Int?
+  status String @default("active") @db.VarChar(20)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+  features subscription_plan_features[]
+  subscriptions school_subscriptions[]
+  @@schema("school_erp")
+}
+
+model subscription_plan_features {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  plan_id String @db.Uuid
+  feature_id String @db.Uuid
+  enabled Boolean @default(true)
+  plan subscription_plans @relation(fields: [plan_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  feature product_features @relation(fields: [feature_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([plan_id, feature_id])
+  @@index([feature_id])
+  @@schema("school_erp")
+}
+
+model school_subscriptions {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id String @db.Uuid
+  plan_id String @db.Uuid
+  pricing_model String @db.VarChar(30)
+  billing_cycle String @db.VarChar(30)
+  billable_student_count Int @default(0)
+  agreed_unit_price Decimal @db.Decimal(12, 2)
+  setup_fee Decimal @default(0) @db.Decimal(12, 2)
+  discount_amount Decimal @default(0) @db.Decimal(12, 2)
+  currency String @default("INR") @db.Char(3)
+  start_date DateTime @db.Date
+  end_date DateTime @db.Date
+  status String @default("pending") @db.VarChar(20)
+  notes String?
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+  school schools @relation(fields: [school_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  plan subscription_plans @relation(fields: [plan_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  invoices subscription_invoices[]
+  renewals_from subscription_renewals? @relation("renewal_previous")
+  renewals_to subscription_renewals? @relation("renewal_next")
+  @@unique([school_id, id])
+  @@unique([school_id], map: "one_active_platform_subscription_per_school", where: raw("status = 'active'"))
+  @@index([school_id, status, end_date])
+  @@index([status, end_date])
+  @@schema("school_erp")
+}
+
+model subscription_invoices {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id String @db.Uuid
+  subscription_id String @db.Uuid
+  invoice_no String @unique @db.VarChar(60)
+  issue_date DateTime @default(dbgenerated("CURRENT_DATE")) @db.Date
+  due_date DateTime @db.Date
+  subtotal Decimal @db.Decimal(12, 2)
+  discount_amount Decimal @default(0) @db.Decimal(12, 2)
+  tax_amount Decimal @default(0) @db.Decimal(12, 2)
+  total_amount Decimal @db.Decimal(12, 2)
+  currency String @default("INR") @db.Char(3)
+  status String @default("unpaid") @db.VarChar(20)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  subscription school_subscriptions @relation(fields: [school_id, subscription_id], references: [school_id, id], onDelete: Restrict, onUpdate: NoAction)
+  payments subscription_payments[]
+  @@unique([school_id, id])
+  @@index([school_id, status, due_date])
+  @@schema("school_erp")
+}
+
+model subscription_payments {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id String @db.Uuid
+  invoice_id String @db.Uuid
+  receipt_no String @unique @db.VarChar(60)
+  amount Decimal @db.Decimal(12, 2)
+  payment_date DateTime @default(dbgenerated("CURRENT_DATE")) @db.Date
+  payment_method String @db.VarChar(30)
+  transaction_reference String? @db.VarChar(120)
+  idempotency_key String? @unique @db.Uuid
+  status String @default("pending") @db.VarChar(20)
+  notes String?
+  recorded_by_super_admin_id String? @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  invoice subscription_invoices @relation(fields: [school_id, invoice_id], references: [school_id, id], onDelete: Restrict, onUpdate: NoAction)
+  recorded_by super_admins? @relation(fields: [recorded_by_super_admin_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  @@index([school_id, payment_date, status])
+  @@schema("school_erp")
+}
+
+model subscription_renewals {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id String @db.Uuid
+  previous_subscription_id String @db.Uuid
+  new_subscription_id String @unique @db.Uuid
+  renewed_by_super_admin_id String? @db.Uuid
+  notes String?
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  previous_subscription school_subscriptions @relation("renewal_previous", fields: [school_id, previous_subscription_id], references: [school_id, id], onDelete: Restrict, onUpdate: NoAction)
+  new_subscription school_subscriptions @relation("renewal_next", fields: [school_id, new_subscription_id], references: [school_id, id], onDelete: Restrict, onUpdate: NoAction)
+  renewed_by super_admins? @relation(fields: [renewed_by_super_admin_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  @@unique([school_id, new_subscription_id])
+  @@unique([school_id, previous_subscription_id])
+  @@schema("school_erp")
+}
+
+model support_tickets {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id String @db.Uuid
+  ticket_no String @unique @db.VarChar(60)
+  contact_person String @db.VarChar(180)
+  contact_email String @db.VarChar(254)
+  subject String @db.VarChar(200)
+  category String @db.VarChar(60)
+  priority String @default("medium") @db.VarChar(20)
+  description String
+  status String @default("open") @db.VarChar(20)
+  assigned_super_admin_id String? @db.Uuid
+  opened_by_user_id String? @db.Uuid
+  resolution_notes String?
+  resolved_at DateTime? @db.Timestamptz(6)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+  school schools @relation(fields: [school_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  assigned_super_admin super_admins? @relation(fields: [assigned_super_admin_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  opened_by_user users? @relation(fields: [school_id, opened_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  messages support_ticket_messages[]
+  @@unique([school_id, id])
+  @@index([school_id, status])
+  @@index([assigned_super_admin_id, status])
+  @@schema("school_erp")
+}
+
+model support_ticket_messages {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id String @db.Uuid
+  ticket_id String @db.Uuid
+  sender_super_admin_id String? @db.Uuid
+  sender_user_id String? @db.Uuid
+  body String
+  is_internal Boolean @default(false)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  ticket support_tickets @relation(fields: [school_id, ticket_id], references: [school_id, id], onDelete: Restrict, onUpdate: NoAction)
+  sender_super_admin super_admins? @relation(fields: [sender_super_admin_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  sender_user users? @relation(fields: [school_id, sender_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
+  @@index([school_id, ticket_id, created_at])
+  @@schema("school_erp")
+}
+
+model platform_settings {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key String @unique @db.VarChar(100)
+  value Json
+  description String?
+  updated_by_super_admin_id String? @db.Uuid
+  updated_at DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+  updated_by super_admins? @relation(fields: [updated_by_super_admin_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
   @@schema("school_erp")
 }
