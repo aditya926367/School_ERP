@@ -1522,7 +1522,7 @@ model student_fee_assignments {
   status                       String                         @default("active") @db.VarChar(20)
   created_at                   DateTime                       @default(now()) @db.Timestamptz(6)
   updated_at                   DateTime                       @default(now()) @db.Timestamptz(6)
-  fee_discounts                fee_discounts?
+  fee_discounts                fee_discounts[]
   student_fee_assignment_items student_fee_assignment_items[]
   schools                      schools                        @relation(fields: [school_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "student_fee_assignments_school_fkey")
   fee_structures               fee_structures                 @relation(fields: [school_id, fee_structure_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "student_fee_assignments_structure_fkey")
@@ -1835,7 +1835,7 @@ model users {
   student_fee_assignments                                                                      student_fee_assignments[]
   student_invoices                                                                             student_invoices[]
   students                                                                                     students?
-  system_settings                                                                              system_settings?
+  system_settings                                                                              system_settings[]
   user_notification_preferences                                                                user_notification_preferences[]
   user_roles                                                                                   user_roles[]
   user_sessions                                                                                user_sessions[]
