@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+
 import { Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import prisma from "../../../lib/prisma";
@@ -161,9 +161,25 @@ export async function createSchool(
       data.education_board_id,
       "EDUCATION_BOARD"
     );
-    const schoolCode =
-      data.school_code ??
-      `SCH-${randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
+    const sequence = await tx.$queryRaw<
+  { next_code: number }[]
+>(Prisma.sql`
+  SELECT nextval(
+    'school_erp.school_code_seq'
+  )::integer AS next_code
+`);
+
+const nextCode = sequence[0]?.next_code;
+
+if (!nextCode || nextCode > 999) {
+  throw new StudentError(
+    409,
+    "School code limit reached"
+  );
+}
+
+const schoolCode =
+  `SC${String(nextCode).padStart(3, "0")}`;
     const schools = await tx.$queryRaw<
       SchoolRecord[]
     >(Prisma.sql`
@@ -893,5 +909,35 @@ export async function updateSchoolStatus(
 
   }, {
     isolationLevel: "Serializable",
+  });
+}
+
+export async function getNextSchoolCode(
+  actor: SuperAdminActor
+) {
+  return prisma.$transaction(async tx => {
+    await requireActiveSuperAdmin(tx, actor);
+    const rows = await tx.$queryRaw<
+      { next_code: number }[]
+    >(Prisma.sql`
+      SELECT (
+        CASE
+          WHEN is_called THEN last_value + 1
+          ELSE last_value
+        END
+      )::integer AS next_code
+      FROM school_erp.school_code_seq
+    `);
+    const nextCode = rows[0]?.next_code;
+    if (!nextCode || nextCode > 999) {
+      throw new StudentError(
+        409,
+        "School code limit reached"
+      );
+    }
+    return {
+      school_code:
+        "SC" + String(nextCode).padStart(3, "0"),
+    };
   });
 }

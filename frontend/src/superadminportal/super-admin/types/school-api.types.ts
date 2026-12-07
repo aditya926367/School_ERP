@@ -54,7 +54,6 @@ export interface SchoolAdminPayload {
 export interface CreateSchoolPayload
   extends SchoolProfilePayload {
   organization_id: string;
-  school_code?: string;
   admin: SchoolAdminPayload;
 }
 export type UpdateSchoolPayload =

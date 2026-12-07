@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
@@ -18,6 +17,7 @@ import PageHeader from "../../../components/common/PageHeader";
 import {
   createSchool,
   getSchoolFormOptions,
+  getNextSchoolCode,
 } from "../api/school.api";
 import type {
   CreateSchoolPayload,
@@ -28,7 +28,6 @@ type SchoolFormOptions =
 const emptyCreateSchoolForm = {
   organizationId: "",
   schoolName: "",
-  schoolCode: "",
   legalName: "",
   schoolType: "",
   board: "",
@@ -123,6 +122,8 @@ export default function CreateSchool() {
       ...emptyCreateSchoolForm,
     });
   const [error, setError] = useState("");
+  const [nextSchoolCode, setNextSchoolCode] =
+    useState("");
   const [optionsError, setOptionsError] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -140,8 +141,14 @@ export default function CreateSchool() {
     const controller = new AbortController();
     setLoading(true);
     setOptionsError("");
-    getSchoolFormOptions(controller.signal)
-      .then(data => {
+    setNextSchoolCode("");
+    Promise.all([
+      getSchoolFormOptions(controller.signal),
+      getNextSchoolCode(controller.signal),
+    ])
+      .then(([data, code]) => {
+        if (controller.signal.aborted) return;
+        setNextSchoolCode(code.school_code);
         if (controller.signal.aborted) return;
         setOptions(data);
         if (data.organizations.length === 0) {
@@ -201,17 +208,14 @@ export default function CreateSchool() {
           maxLength={maxLength}
           className={inputClass}
           onChange={event => {
-            const value = key === "schoolCode"
-              ? event.target.value.toUpperCase()
-              : event.target.value;
-            updateField(key, value);
+            updateField(key, event.target.value);
           }}
         />
       </Field>
     );
   }
   // ========================================
-  // FORM VALIDATION AND PREVIEW CREATION
+  // FORM VALIDATION AND SCHOOL CREATION
   // ========================================
   async function handleSubmit(
     event: FormEvent<HTMLFormElement>
@@ -263,12 +267,6 @@ export default function CreateSchool() {
       setError("Select a valid education board.");
       return;
     }
-    const code =
-      form.schoolCode.trim().toUpperCase();
-    if (code && !/^[A-Z0-9_-]{2,40}$/.test(code)) {
-      setError("Invalid school code.");
-      return;
-    }
     if (!/^[6-9]\d{9}$/.test(form.phone.trim())) {
       setError("Enter a valid Indian mobile number.");
       return;
@@ -302,7 +300,6 @@ export default function CreateSchool() {
     }
     const payload: CreateSchoolPayload = {
       organization_id: form.organizationId,
-      ...(code ? { school_code: code } : {}),
       name: form.schoolName.trim(),
       legal_name:
         form.legalName.trim() || null,
@@ -476,14 +473,18 @@ export default function CreateSchool() {
               "School Name",
               "Enter school name"
             )}
-            {renderInput(
-              "schoolCode",
-              "School Code",
-              "Leave blank for automatic generation",
-              false,
-              "text",
-              40
-            )}
+            <Field label="School Code">
+              <input
+                readOnly
+                value={nextSchoolCode || (
+                  loading ? "Generating..." : "Unavailable"
+                )}
+                className={`${inputClass} bg-gray-50 text-gray-500`}
+              />
+              <span className="mt-1 block text-xs text-gray-500">
+                Next available code. Final code is assigned when saved.
+              </span>
+            </Field>
             {renderInput(
               "legalName",
               "Legal Name",
