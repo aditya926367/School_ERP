@@ -36,6 +36,46 @@ interface SuperAdminRecord {
   status: string;
 }
 
+function readSessionMinutes(
+  name: string,
+  fallback: number,
+  minimum: number,
+  maximum: number
+): number {
+  const raw = process.env[name];
+  const value = raw === undefined
+    ? fallback
+    : Number(raw);
+  if (
+    !Number.isInteger(value) ||
+    value < minimum ||
+    value > maximum
+  ) {
+    throw new Error(`Invalid session configuration: ${name}`);
+  }
+  return value;
+}
+const SUPER_ADMIN_SESSION_DURATION_MINUTES =
+  readSessionMinutes(
+    "SUPER_ADMIN_SESSION_DURATION_MINUTES",
+    240,
+    15,
+    480
+  );
+const SUPER_ADMIN_IDLE_TIMEOUT_MINUTES =
+  readSessionMinutes(
+    "SUPER_ADMIN_IDLE_TIMEOUT_MINUTES",
+    30,
+    5,
+    SUPER_ADMIN_SESSION_DURATION_MINUTES
+  );
+const SUPER_ADMIN_ACTIVITY_UPDATE_MINUTES =
+  readSessionMinutes(
+    "SUPER_ADMIN_ACTIVITY_UPDATE_MINUTES",
+    5,
+    1,
+    SUPER_ADMIN_IDLE_TIMEOUT_MINUTES - 1
+  );
 const dummyHash = bcrypt.hashSync(
   randomBytes(32).toString("hex"),
   12
@@ -68,6 +108,9 @@ export async function requireActiveSuperAdmin(
       AND a.status = 'active'
       AND s.revoked_at IS NULL
       AND s.expires_at > CURRENT_TIMESTAMP
+      AND COALESCE(s.last_seen_at, s.created_at) >
+        CURRENT_TIMESTAMP -
+        (${SUPER_ADMIN_IDLE_TIMEOUT_MINUTES}::integer * INTERVAL '1 minute')
       AND (
         a.password_changed_at IS NULL
         OR s.created_at >= a.password_changed_at
@@ -168,7 +211,7 @@ export async function loginSuperAdmin(
       VALUES (
         ${account.id}::uuid,
         ${tokenHash},
-        CURRENT_TIMESTAMP + INTERVAL '30 minutes',
+        CURRENT_TIMESTAMP + (${SUPER_ADMIN_SESSION_DURATION_MINUTES}::integer * INTERVAL '1 minute'),
         ${metadata.ipAddress?.slice(0, 64) ?? null},
         ${metadata.userAgent?.slice(0, 1000) ?? null},
         CURRENT_TIMESTAMP
@@ -251,6 +294,9 @@ export async function authenticateSuperAdminToken(
     WHERE s.token_hash = ${hashToken(token)}
       AND s.revoked_at IS NULL
       AND s.expires_at > CURRENT_TIMESTAMP
+      AND COALESCE(s.last_seen_at, s.created_at) >
+        CURRENT_TIMESTAMP -
+        (${SUPER_ADMIN_IDLE_TIMEOUT_MINUTES}::integer * INTERVAL '1 minute')
       AND (
         a.password_changed_at IS NULL
         OR s.created_at >= a.password_changed_at
@@ -274,10 +320,14 @@ export async function authenticateSuperAdminToken(
     WHERE id = ${actor.session_id}::uuid
       AND revoked_at IS NULL
       AND expires_at > CURRENT_TIMESTAMP
+      AND COALESCE(last_seen_at, created_at) >
+        CURRENT_TIMESTAMP -
+        (${SUPER_ADMIN_IDLE_TIMEOUT_MINUTES}::integer * INTERVAL '1 minute')
       AND (
         last_seen_at IS NULL
         OR last_seen_at <
-          CURRENT_TIMESTAMP - INTERVAL '5 minutes'
+          CURRENT_TIMESTAMP -
+          (${SUPER_ADMIN_ACTIVITY_UPDATE_MINUTES}::integer * INTERVAL '1 minute')
       )
   `);
   return actor;

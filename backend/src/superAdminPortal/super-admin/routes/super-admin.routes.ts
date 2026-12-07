@@ -24,16 +24,20 @@ import {
 } from "../controllers/auth.controller";
 
 import {
-
-
   createSchoolController,
   getSchoolsController,
   getSchoolByIdController,
   updateSchoolController,
   updateSchoolStatusController,
+} from "../controllers/school.controller";
+
+import {
   getSuperAdminDashboardController,
+} from "../controllers/dashboard.controller";
+
+import {
   getPlatformAuditLogsController,
-} from "../../../controllers/super-admin/school.controller";
+} from "../controllers/audit.controller";
 
 const router = Router();
 
