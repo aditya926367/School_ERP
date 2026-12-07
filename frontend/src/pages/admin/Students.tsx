@@ -8,6 +8,7 @@
 // The form can also create the academic year, classes and sections it needs
 // (academic_years, classes, sections tables), so they appear everywhere else too.
 
+import DotsLoader from "../../components/common/DotsLoader";
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import DataTable from "../../components/common/DataTable";
@@ -912,7 +913,6 @@ export default function Students() {
             <Filter size={18} className="text-blue-600" />
             <h2 className="font-semibold text-gray-900">Student Directory</h2>
             <span className="text-sm text-gray-500">({totalItems} results)</span>
-            {loading && <Loader2 size={16} className="animate-spin text-gray-400" />}
             {options?.current_academic_year && (
               <span className="ml-auto text-xs text-gray-500">Academic year {options.current_academic_year.name}</span>
             )}
@@ -1022,11 +1022,12 @@ export default function Students() {
               },
             ]}
             emptyState={
+              loading ? (
+                <DotsLoader block label="Loading students" />
+              ) : (
               <>
                 <Users className="mx-auto text-gray-300" size={32} />
-                <p className="mt-2 text-sm font-medium text-gray-700">
-                  {loading ? "Loading students..." : "No students found"}
-                </p>
+                <p className="mt-2 text-sm font-medium text-gray-700">No students found</p>
                 {!loading && (
                   <p className="mt-1 text-sm text-gray-500">
                     {totalItems === 0 && !filters.search && classFilter === "All"
@@ -1035,6 +1036,7 @@ export default function Students() {
                   </p>
                 )}
               </>
+              )
             }
           />
         )}
@@ -1057,7 +1059,7 @@ export default function Students() {
           {selected?.error ? (
             <p className="text-red-600">{selected.error}</p>
           ) : (
-            <p className="flex items-center justify-center gap-2 text-gray-500"><Loader2 size={16} className="animate-spin" /> Loading profile...</p>
+            <DotsLoader block label="Loading profile" />
           )}
         </section>
       )}
@@ -1270,7 +1272,7 @@ export default function Students() {
                 </div>
               </>
             ) : (
-              <p className="flex items-center gap-2 text-gray-500"><Loader2 size={16} className="animate-spin" /> Loading form...</p>
+              <DotsLoader block label="Loading form" />
             )}
           </div>
         </div>

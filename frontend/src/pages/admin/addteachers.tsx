@@ -6,6 +6,7 @@
 //   staff + teacher_profiles -> teacher record
 //   file_assets              -> photo (optional)
 
+import DotsLoader from "../../components/common/DotsLoader";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -1204,9 +1205,7 @@ export default function Teachers() {
               </div>
             </>
           ) : (
-            <p className="flex items-center gap-2 text-gray-500">
-              <Loader2 size={16} className="animate-spin" /> Loading form...
-            </p>
+            <DotsLoader block label="Loading form" />
           )}
         </div>
       );
@@ -1426,7 +1425,6 @@ export default function Teachers() {
             <Filter size={20} className="text-blue-600" />
             <h2 className="text-lg font-bold text-gray-900">Teacher Directory</h2>
             <span className="text-sm text-gray-500">({totalItems} results)</span>
-            {loading && <Loader2 size={16} className="animate-spin text-gray-400" />}
           </div>
 
           {/* Search and filters */}
@@ -1559,8 +1557,8 @@ export default function Teachers() {
               )}
               {loading && teachers.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-5 py-12 text-center text-gray-400">
-                    Loading teachers...
+                  <td colSpan={9} className="px-5 py-4">
+                    <DotsLoader block label="Loading teachers" />
                   </td>
                 </tr>
               )}

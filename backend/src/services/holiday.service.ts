@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../lib/prisma";
 
+import { HOLIDAY_TYPES } from "../validations/holiday.validation";
 import type {
   CreateHolidayInput,
   UpdateHolidayInput,
@@ -192,6 +193,9 @@ export async function createHoliday(
     {
       isolationLevel:
         Prisma.TransactionIsolationLevel.Serializable,
+      // remote database: allow more than the 5s default
+      timeout: 30000,
+      maxWait: 10000,
     }
   );
 }
@@ -269,6 +273,9 @@ export async function updateHoliday(
     {
       isolationLevel:
         Prisma.TransactionIsolationLevel.Serializable,
+      // remote database: allow more than the 5s default
+      timeout: 30000,
+      maxWait: 10000,
     }
   );
 }
@@ -288,4 +295,28 @@ export async function deleteHoliday(
   if (result.count === 0) {
     throw new HolidayError(404, "Holiday not found");
   }
+}
+// Dropdown data for the Academic Calendar page
+export async function getHolidayOptions(schoolId: string) {
+  const years = await prisma.academic_years.findMany({
+    where: { school_id: schoolId },
+    select: {
+      id: true,
+      name: true,
+      start_date: true,
+      end_date: true,
+      is_current: true,
+      status: true,
+    },
+    orderBy: { start_date: "desc" },
+  });
+
+  return {
+    academic_years: years.map((y) => ({
+      ...y,
+      start_date: y.start_date.toISOString().slice(0, 10),
+      end_date: y.end_date.toISOString().slice(0, 10),
+    })),
+    holiday_types: HOLIDAY_TYPES,
+  };
 }

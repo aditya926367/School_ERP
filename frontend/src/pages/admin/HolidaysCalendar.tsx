@@ -1,266 +1,349 @@
+// Admin > Academic Calendar
+// Holidays and events of an academic year. Loaded from and saved to the
+// backend (/api/admin/holidays); academic years and types come from
+// /api/admin/holidays/options, so nothing is hardcoded here.
 
-import { useMemo, useState } from "react";
+import DotsLoader from "../../components/common/DotsLoader";
+import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { CalendarDays, Plus, X } from "lucide-react";
-import Pagination from "../../components/common/Pagination";
+import { CalendarCheck, CalendarDays, CalendarRange, Plus, X } from "lucide-react";
 
+import Pagination from "../../components/common/Pagination";
 import DataTable from "../../components/common/DataTable";
 import type { DataTableColumn } from "../../components/common/DataTable";
+import SummaryCard from "../../components/common/SummaryCard";
+import { EditButton, DeleteButton } from "../../components/common/ActionButtons";
 
 import {
-  EditButton,
-  DeleteButton,
-} from "../../components/common/ActionButtons";
+  createHoliday,
+  deleteHoliday,
+  getCalendarOptions,
+  getHolidays,
+  updateHoliday,
+} from "../../../api/holidayApi";
+import type { ApiHoliday, CalendarOptions, HolidayInput } from "../../../api/holidayApi";
 
-type HolidayCategory =
-  | "Public Holiday"
-  | "School Holiday"
-  | "Event";
-
-interface Holiday {
-  id: number;
-  name: string;
-  date: string;
-  category: HolidayCategory;
+type Holiday = {
+  id: string;
+  title: string;
+  start: string; // YYYY-MM-DD
+  end: string | null; // YYYY-MM-DD, only for more than one day
+  type: string;
   description: string;
-}
-
-type HolidayForm = Omit<Holiday, "id">;
-
-const INITIAL_HOLIDAYS: Holiday[] = [
- 
-];
-
-const EMPTY_FORM: HolidayForm = {
-  name: "",
-  date: "",
-  category: "School Holiday",
-  description: "",
 };
 
+type HolidayForm = {
+  title: string;
+  start: string;
+  end: string;
+  type: string;
+  description: string;
+};
+
+const PAGE_SIZES = [5, 10, 20, 50];
+
+const TYPE_STYLES = [
+  "bg-blue-50 text-blue-700",
+  "bg-green-50 text-green-700",
+  "bg-purple-50 text-purple-700",
+  "bg-amber-50 text-amber-700",
+  "bg-pink-50 text-pink-700",
+];
+
 const inputClass =
-  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none focus:border-[#27348b] focus:ring-2 focus:ring-[#27348b]/10";
+  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none focus:border-[#27348b] focus:ring-2 focus:ring-[#27348b]/10 disabled:bg-gray-100";
 
-function formatDate(value: string): string {
-  if (!value) return "—";
-
-  const date = new Date(`${value}T00:00:00`);
-
-  if (Number.isNaN(date.getTime())) return value;
-
-  return date.toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+function toHoliday(row: ApiHoliday): Holiday {
+  const start = row.holiday_date.slice(0, 10);
+  const end = row.end_date ? row.end_date.slice(0, 10) : null;
+  return {
+    id: row.id,
+    title: row.title,
+    start,
+    end: end && end !== start ? end : null,
+    type: row.holiday_type,
+    description: row.description ?? "",
+  };
 }
 
-export default function HolidaysCalender() {
-  const [holidays, setHolidays] =
-    useState<Holiday[]>(INITIAL_HOLIDAYS);
+function formatDate(value: string): string {
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function dayCount(holiday: Holiday) {
+  if (!holiday.end) return 1;
+  const ms = new Date(`${holiday.end}T00:00:00Z`).getTime() - new Date(`${holiday.start}T00:00:00Z`).getTime();
+  return Math.round(ms / 86400000) + 1;
+}
+
+function todayIso() {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 10);
+}
+
+// Month names for the filter, from the browser's locale (no hardcoded list)
+function monthLabel(month: string) {
+  return new Date(2000, Number(month) - 1, 1).toLocaleDateString("en-IN", { month: "long" });
+}
+
+function errorText(error: unknown) {
+  return error instanceof Error ? error.message : "Something went wrong";
+}
+
+export default function HolidaysCalendar() {
+  const [options, setOptions] = useState<CalendarOptions | null>(null);
+  const [optionsError, setOptionsError] = useState("");
+  const [yearId, setYearId] = useState("");
+
+  const [reloadKey, setReloadKey] = useState(0);
+  const [loaded, setLoaded] = useState<{ key: string; rows: Holiday[]; error: string }>({
+    key: "",
+    rows: [],
+    error: "",
+  });
 
   const [search, setSearch] = useState("");
-  const [selectedMonth, setSelectedMonth] = useState("All");
-  const [selectedYear, setSelectedYear] = useState("All");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [monthFilter, setMonthFilter] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const PAGE_SIZES = [5, 10, 20, 50];
+
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [form, setForm] = useState<HolidayForm>(EMPTY_FORM);
-  const [error, setError] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState<HolidayForm>({ title: "", start: "", end: "", type: "", description: "" });
+  const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  const filteredHolidays = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    return holidays
-      .filter((holiday) => {
-        const matchesSearch = [
-          holiday.name,
-          holiday.date,
-          holiday.category,
-          holiday.description,
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(query);
-
-        const [year, month] = holiday.date.split("-");
-        const matchesMonth =
-          selectedMonth === "All" || month === selectedMonth;
-        const matchesYear =
-          selectedYear === "All" || year === selectedYear;
-
-        return matchesSearch && matchesMonth && matchesYear;
+  // Academic years + types
+  useEffect(() => {
+    let cancelled = false;
+    getCalendarOptions()
+      .then((data) => {
+        if (cancelled) return;
+        setOptions(data);
+        const current = data.academic_years.find((y) => y.is_current) ?? data.academic_years[0];
+        setYearId(current?.id ?? "");
       })
-      .sort((a, b) => a.date.localeCompare(b.date));
-  }, [holidays, search, selectedMonth, selectedYear]);
+      .catch((err) => {
+        if (!cancelled) setOptionsError(errorText(err));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  const totalPages = Math.max(1, Math.ceil(filteredHolidays.length / pageSize));
+  // Holidays of the selected year
+  const requestKey = `${yearId}:${reloadKey}`;
+  useEffect(() => {
+    if (!yearId) return;
+    let cancelled = false;
+    getHolidays(yearId)
+      .then((rows) => {
+        if (!cancelled) setLoaded({ key: requestKey, rows: rows.map(toHoliday), error: "" });
+      })
+      .catch((err) => {
+        if (!cancelled) setLoaded({ key: requestKey, rows: [], error: errorText(err) });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [yearId, requestKey]);
+
+  const loading = Boolean(yearId) && loaded.key !== requestKey;
+  // One loader while the years or the holidays are still coming
+  const pageLoading = (!options && !optionsError) || loading;
+  const holidays = useMemo(() => (loaded.key.startsWith(`${yearId}:`) ? loaded.rows : []), [loaded, yearId]);
+  const year = options?.academic_years.find((y) => y.id === yearId) ?? null;
+  const yearClosed = year?.status === "completed";
+
+  const typeLabel = useMemo(() => {
+    const map = new Map(options?.holiday_types.map((t) => [t.value, t.label]) ?? []);
+    return (value: string) => map.get(value) ?? value.charAt(0).toUpperCase() + value.slice(1);
+  }, [options]);
+
+  const typeStyle = useMemo(() => {
+    const order = options?.holiday_types.map((t) => t.value) ?? [];
+    return (value: string) => {
+      const index = order.indexOf(value);
+      return TYPE_STYLES[(index >= 0 ? index : order.length) % TYPE_STYLES.length];
+    };
+  }, [options]);
+
+  // Months that fall inside the selected academic year, in order
+  const monthOptions = useMemo(() => {
+    if (!year) return [];
+    const result: { value: string; label: string }[] = [];
+    const cursor = new Date(`${year.start_date.slice(0, 7)}-01T00:00:00`);
+    const last = new Date(`${year.end_date.slice(0, 7)}-01T00:00:00`);
+    while (cursor <= last && result.length < 24) {
+      const ym = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}`;
+      result.push({ value: ym, label: `${monthLabel(ym.slice(5))} ${cursor.getFullYear()}` });
+      cursor.setMonth(cursor.getMonth() + 1);
+    }
+    return result;
+  }, [year]);
+
+  const filtered = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return holidays.filter((h) => {
+      if (typeFilter && h.type !== typeFilter) return false;
+      if (monthFilter) {
+        const from = `${monthFilter}-01`;
+        const to = `${monthFilter}-31`;
+        if ((h.end ?? h.start) < from || h.start > to) return false;
+      }
+      if (!query) return true;
+      return [h.title, h.description, typeLabel(h.type), h.start].join(" ").toLowerCase().includes(query);
+    });
+  }, [holidays, search, typeFilter, monthFilter, typeLabel]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
-  const paginatedHolidays = filteredHolidays.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize,
-  );
+  const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
-  const availableYears = Array.from(
-    new Set([
-      String(new Date().getFullYear()),
-      ...holidays.map((holiday) => holiday.date.slice(0, 4)),
-    ]),
-  ).sort((a, b) => Number(b) - Number(a));
+  const today = todayIso();
+  const summary = useMemo(() => {
+    const upcoming = holidays.filter((h) => (h.end ?? h.start) >= today);
+    return {
+      total: holidays.length,
+      days: holidays.reduce((sum, h) => sum + dayCount(h), 0),
+      upcoming: upcoming.length,
+      next: upcoming[0] ?? null,
+    };
+  }, [holidays, today]);
 
-  const monthOptions = [
-    { value: "01", label: "January" },
-    { value: "02", label: "February" },
-    { value: "03", label: "March" },
-    { value: "04", label: "April" },
-    { value: "05", label: "May" },
-    { value: "06", label: "June" },
-    { value: "07", label: "July" },
-    { value: "08", label: "August" },
-    { value: "09", label: "September" },
-    { value: "10", label: "October" },
-    { value: "11", label: "November" },
-    { value: "12", label: "December" },
-  ];
-
-  const openAddForm = () => {
+  function openAddForm() {
     setEditingId(null);
-    setForm(EMPTY_FORM);
-    setError("");
-    setIsFormOpen(true);
-  };
-
-  const openEditForm = (holiday: Holiday) => {
-    setEditingId(holiday.id);
-
     setForm({
-      name: holiday.name,
-      date: holiday.date,
-      category: holiday.category,
+      title: "",
+      start: "",
+      end: "",
+      type: options?.holiday_types[0]?.value ?? "",
+      description: "",
+    });
+    setFormError("");
+    setIsFormOpen(true);
+  }
+
+  function openEditForm(holiday: Holiday) {
+    setEditingId(holiday.id);
+    setForm({
+      title: holiday.title,
+      start: holiday.start,
+      end: holiday.end ?? "",
+      type: holiday.type,
       description: holiday.description,
     });
-
-    setError("");
+    setFormError("");
     setIsFormOpen(true);
-  };
+  }
 
-  const closeForm = () => {
+  function closeForm() {
     setIsFormOpen(false);
     setEditingId(null);
-    setForm(EMPTY_FORM);
-    setError("");
-  };
+    setFormError("");
+  }
 
-  const handleDelete = (id: number) => {
-    const holiday = holidays.find((item) => item.id === id);
+  async function handleDelete(holiday: Holiday) {
+    if (!window.confirm(`Delete "${holiday.title}"?`)) return;
+    setNotice(null);
+    try {
+      await deleteHoliday(holiday.id);
+      setNotice({ type: "success", text: `"${holiday.title}" deleted` });
+      setReloadKey((k) => k + 1);
+    } catch (err) {
+      setNotice({ type: "error", text: errorText(err) });
+    }
+  }
 
-    if (!holiday) return;
-
-    const confirmed = window.confirm(
-      `Are you sure you want to delete "${holiday.name}"?`,
-    );
-
-    if (!confirmed) return;
-
-    setHolidays((current) =>
-      current.filter((item) => item.id !== id),
-    );
-  };
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError("");
+    if (saving || !year) return;
 
-    const name = form.name.trim();
-
-    if (!name || !form.date) {
-      setError("Holiday name and date are required.");
+    const title = form.title.trim();
+    if (!title || !form.start) {
+      setFormError("Title and date are required.");
       return;
     }
-
-    const duplicate = holidays.some(
-      (holiday) =>
-        holiday.id !== editingId &&
-        holiday.date === form.date &&
-        holiday.name.toLowerCase() === name.toLowerCase(),
-    );
-
-    if (duplicate) {
-      setError(
-        "A holiday with this name and date already exists.",
+    if (!form.type) {
+      setFormError("Select a type.");
+      return;
+    }
+    if (form.end && form.end < form.start) {
+      setFormError("End date cannot be before the start date.");
+      return;
+    }
+    const lastDay = form.end || form.start;
+    if (form.start < year.start_date.slice(0, 10) || lastDay > year.end_date.slice(0, 10)) {
+      setFormError(
+        `Dates must be within ${year.name} (${formatDate(year.start_date)} to ${formatDate(year.end_date)}).`
       );
       return;
     }
 
-    if (editingId !== null) {
-      setHolidays((current) =>
-        current.map((holiday) =>
-          holiday.id === editingId
-            ? { ...holiday, ...form, name }
-            : holiday,
-        ),
-      );
-    } else {
-      const newHoliday: Holiday = {
-        ...form,
-        name,
-        id: Date.now(),
-      };
+    const input: HolidayInput = {
+      title,
+      holiday_date: form.start,
+      end_date: form.end && form.end !== form.start ? form.end : null,
+      holiday_type: form.type,
+      description: form.description.trim() || null,
+      academic_year_id: year.id,
+    };
 
-      setHolidays((current) => [...current, newHoliday]);
+    setSaving(true);
+    setFormError("");
+    try {
+      if (editingId) await updateHoliday(editingId, input);
+      else await createHoliday(input);
+      setNotice({ type: "success", text: editingId ? `"${title}" updated` : `"${title}" added` });
+      closeForm();
+      setReloadKey((k) => k + 1);
+    } catch (err) {
+      setFormError(errorText(err));
+    } finally {
+      setSaving(false);
     }
-
-    closeForm();
-  };
+  }
 
   const columns: DataTableColumn<Holiday>[] = [
     {
-      key: "holiday",
-      header: "Holiday",
-      render: (holiday) => (
+      key: "title",
+      header: "Holiday / Event",
+      render: (h) => (
         <div>
-          <p className="font-medium text-gray-800">
-            {holiday.name}
-          </p>
-
-          {holiday.description && (
-            <p className="mt-1 text-xs text-gray-500">
-              {holiday.description}
-            </p>
-          )}
+          <p className="font-medium text-gray-800">{h.title}</p>
+          {h.description && <p className="mt-1 text-xs text-gray-500">{h.description}</p>}
         </div>
       ),
     },
     {
       key: "date",
       header: "Date",
-      render: (holiday) => (
-        <span className="whitespace-nowrap text-sm text-gray-600">
-          {formatDate(holiday.date)}
-        </span>
+      render: (h) => (
+        <div className="whitespace-nowrap text-sm text-gray-600">
+          {formatDate(h.start)}
+          {h.end && <> - {formatDate(h.end)}</>}
+          {(h.end ?? h.start) < today && <span className="ml-2 text-xs text-gray-400">(past)</span>}
+        </div>
       ),
     },
     {
-      key: "category",
-      header: "Category",
-      render: (holiday) => {
-        const categoryClass =
-          holiday.category === "Public Holiday"
-            ? "bg-blue-50 text-blue-700"
-            : holiday.category === "Event"
-              ? "bg-purple-50 text-purple-700"
-              : "bg-green-50 text-green-700";
-
-        return (
-          <span
-            className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${categoryClass}`}
-          >
-            {holiday.category}
-          </span>
-        );
-      },
+      key: "days",
+      header: "Days",
+      render: (h) => <span className="text-sm text-gray-600">{dayCount(h)}</span>,
+    },
+    {
+      key: "type",
+      header: "Type",
+      render: (h) => (
+        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${typeStyle(h.type)}`}>
+          {typeLabel(h.type)}
+        </span>
+      ),
     },
     {
       key: "actions",
@@ -268,130 +351,205 @@ export default function HolidaysCalender() {
       className: "w-28",
       headerClassName: "text-right",
       cellClassName: "text-right",
-      render: (holiday) => (
+      render: (h) => (
         <div className="flex items-center justify-end gap-2">
-          <EditButton
-            onClick={() => openEditForm(holiday)}
-          />
-
-          <DeleteButton
-            onClick={() => handleDelete(holiday.id)}
-          />
+          <EditButton onClick={yearClosed ? undefined : () => openEditForm(h)} />
+          <DeleteButton onClick={yearClosed ? undefined : () => void handleDelete(h)} />
         </div>
       ),
     },
   ];
 
+  const noYears = options !== null && options.academic_years.length === 0;
+
   return (
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
-      {/* Page header */}
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div className="flex items-start gap-3">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#27348b]/10 text-[#27348b]">
             <CalendarDays size={22} />
           </div>
-
           <div>
-            <h1 className="text-2xl font-bold text-gray-800">
-              Holidays Calendar
-            </h1>
-
-            <p className="mt-1 text-sm text-gray-500">
-              Manage school holidays and events.
-            </p>
+            <h1 className="text-2xl font-bold text-gray-800">Academic Calendar</h1>
+            <p className="mt-1 text-sm text-gray-500">Holidays and school events for each academic year.</p>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={openAddForm}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#1f2a70]"
-        >
-          <Plus size={18} />
-          Add Holiday
-        </button>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          {options && options.academic_years.length > 0 && (
+            <select
+              value={yearId}
+              onChange={(e) => {
+                setYearId(e.target.value);
+                setMonthFilter("");
+                setPage(1);
+              }}
+              aria-label="Academic year"
+              className={`${inputClass} sm:w-48`}
+            >
+              {options.academic_years.map((y) => (
+                <option key={y.id} value={y.id}>
+                  {y.name}
+                  {y.is_current ? " (current)" : ""}
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            type="button"
+            onClick={openAddForm}
+            disabled={!year || yearClosed}
+            title={yearClosed ? "This academic year is completed" : undefined}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#1f2a70] disabled:opacity-60"
+          >
+            <Plus size={18} />
+            Add Holiday / Event
+          </button>
+        </div>
       </header>
 
-      {/* Holiday table */}
+      {optionsError && (
+        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          {optionsError}
+        </p>
+      )}
+
+      {noYears && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          No academic year exists yet. Add one first (Admin &gt; Students, Add Student form, or Academic
+          Years), then add holidays here.
+        </p>
+      )}
+
+      {yearClosed && (
+        <p className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-600">
+          {year?.name} is completed, so its calendar is read-only.
+        </p>
+      )}
+
+      {notice && (
+        <div
+          role={notice.type === "error" ? "alert" : "status"}
+          className={`flex items-start justify-between gap-3 rounded-lg p-3 text-sm ${
+            notice.type === "error" ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"
+          }`}
+        >
+          <span>{notice.text}</span>
+          <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss" className="opacity-70 hover:opacity-100">
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <SummaryCard
+          label="Holidays & events"
+          value={summary.total}
+          icon={<CalendarDays size={22} />}
+          iconBackgroundClassName="bg-[#27348b]/10"
+          iconClassName="text-[#27348b]"
+        />
+        <SummaryCard
+          label="Total days"
+          value={summary.days}
+          icon={<CalendarRange size={22} />}
+          iconBackgroundClassName="bg-green-50"
+          iconClassName="text-green-600"
+        />
+        <SummaryCard
+          label={summary.next ? `Next: ${summary.next.title} (${formatDate(summary.next.start)})` : "Upcoming"}
+          value={summary.upcoming}
+          icon={<CalendarCheck size={22} />}
+          iconBackgroundClassName="bg-purple-50"
+          iconClassName="text-purple-600"
+        />
+      </div>
+
       <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="text-base font-semibold text-gray-800">
-              Holiday Schedule
+              {year ? `Calendar ${year.name}` : "Calendar"}
             </h2>
-
             <p className="mt-1 text-sm text-gray-500">
-              {filteredHolidays.length}{" "}
-              {filteredHolidays.length === 1
-                ? "record"
-                : "records"}
+              {pageLoading ? "" : `${filtered.length} ${filtered.length === 1 ? "record" : "records"}`}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <input
               type="search"
               value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
+              onChange={(e) => {
+                setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="Search holidays..."
+              placeholder="Search..."
               aria-label="Search holidays"
               className={inputClass}
             />
-
             <select
-              value={selectedMonth}
-              onChange={(event) => {
-                setSelectedMonth(event.target.value);
+              value={monthFilter}
+              onChange={(e) => {
+                setMonthFilter(e.target.value);
                 setPage(1);
               }}
               aria-label="Filter by month"
               className={inputClass}
             >
-              <option value="All">All months</option>
-              {monthOptions.map((month) => (
-                <option key={month.value} value={month.value}>
-                  {month.label}
+              <option value="">All months</option>
+              {monthOptions.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
                 </option>
               ))}
             </select>
-
             <select
-              value={selectedYear}
-              onChange={(event) => {
-                setSelectedYear(event.target.value);
+              value={typeFilter}
+              onChange={(e) => {
+                setTypeFilter(e.target.value);
                 setPage(1);
               }}
-              aria-label="Filter by year"
+              aria-label="Filter by type"
               className={inputClass}
             >
-              <option value="All">All years</option>
-              {availableYears.map((year) => (
-                <option key={year} value={year}>
-                  {year}
+              <option value="">All types</option>
+              {options?.holiday_types.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
                 </option>
               ))}
             </select>
           </div>
         </div>
 
-        <DataTable
-          data={paginatedHolidays}
-          columns={columns}
-          rowKey={(holiday) => holiday.id}
-          emptyState={
-            <p className="text-sm text-gray-500">
-              No holidays found. Add a holiday or change your search.
-            </p>
-          }
-        />
+        {loaded.error && loaded.key === requestKey ? (
+          <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+            {loaded.error}
+          </p>
+        ) : (
+          <DataTable
+            data={pageRows}
+            columns={columns}
+            rowKey={(h) => h.id}
+            emptyState={
+              pageLoading ? (
+                <DotsLoader block label="Loading calendar" />
+              ) : (
+              <p className="text-sm text-gray-500">
+                {holidays.length === 0
+                    ? "No holidays or events yet for this year. Click \"Add Holiday / Event\"."
+                    : "Nothing matches your filters."}
+              </p>
+              )
+            }
+          />
+        )}
 
         <Pagination
           currentPage={currentPage}
           totalPages={totalPages}
-          totalItems={filteredHolidays.length}
+          totalItems={filtered.length}
           pageSize={pageSize}
           onPageChange={setPage}
           onPageSizeChange={(size) => {
@@ -402,38 +560,28 @@ export default function HolidaysCalender() {
         />
       </section>
 
-      {/* Add/Edit modal */}
-      {isFormOpen && (
+      {isFormOpen && year && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              closeForm();
-            }
+            if (event.target === event.currentTarget) closeForm();
           }}
         >
           <section
             role="dialog"
             aria-modal="true"
             aria-labelledby="holiday-form-title"
-            className="w-full max-w-lg overflow-hidden rounded-xl bg-white shadow-xl"
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white shadow-xl"
           >
             <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
               <div>
-                <h2
-                  id="holiday-form-title"
-                  className="text-lg font-semibold text-gray-800"
-                >
-                  {editingId === null
-                    ? "Add Holiday"
-                    : "Edit Holiday"}
+                <h2 id="holiday-form-title" className="text-lg font-semibold text-gray-800">
+                  {editingId ? "Edit Holiday / Event" : "Add Holiday / Event"}
                 </h2>
-
                 <p className="mt-1 text-sm text-gray-500">
-                  Enter the holiday details.
+                  {year.name}: {formatDate(year.start_date)} to {formatDate(year.end_date)}
                 </p>
               </div>
-
               <button
                 type="button"
                 onClick={closeForm}
@@ -444,116 +592,94 @@ export default function HolidaysCalender() {
               </button>
             </div>
 
-            <form
-              onSubmit={handleSubmit}
-              className="space-y-4 p-6"
-            >
-              {error && (
-                <p
-                  role="alert"
-                  className="rounded-lg bg-red-50 p-3 text-sm text-red-700"
-                >
-                  {error}
+            <form onSubmit={handleSubmit} className="space-y-4 p-6">
+              {formError && (
+                <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                  {formError}
                 </p>
               )}
 
               <div>
-                <label
-                  htmlFor="holiday-name"
-                  className="mb-1.5 block text-sm font-medium text-gray-700"
-                >
-                  Holiday Name *
+                <label htmlFor="holiday-title" className="mb-1.5 block text-sm font-medium text-gray-700">
+                  Title *
                 </label>
-
                 <input
-                  id="holiday-name"
-                  value={form.name}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      name: event.target.value,
-                    }))
-                  }
+                  id="holiday-title"
+                  value={form.title}
+                  onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
                   className={inputClass}
                   placeholder="e.g. Republic Day"
-                  maxLength={100}
-                  required
+                  maxLength={160}
+                  autoFocus
                 />
               </div>
 
-              <div>
-                <label
-                  htmlFor="holiday-date"
-                  className="mb-1.5 block text-sm font-medium text-gray-700"
-                >
-                  Date *
-                </label>
-
-                <input
-                  id="holiday-date"
-                  type="date"
-                  value={form.date}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      date: event.target.value,
-                    }))
-                  }
-                  className={inputClass}
-                  required
-                />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="holiday-start" className="mb-1.5 block text-sm font-medium text-gray-700">
+                    Date *
+                  </label>
+                  <input
+                    id="holiday-start"
+                    type="date"
+                    value={form.start}
+                    min={year.start_date.slice(0, 10)}
+                    max={year.end_date.slice(0, 10)}
+                    onChange={(e) => setForm((f) => ({ ...f, start: e.target.value }))}
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="holiday-end" className="mb-1.5 block text-sm font-medium text-gray-700">
+                    End date
+                  </label>
+                  <input
+                    id="holiday-end"
+                    type="date"
+                    value={form.end}
+                    min={form.start || year.start_date.slice(0, 10)}
+                    max={year.end_date.slice(0, 10)}
+                    onChange={(e) => setForm((f) => ({ ...f, end: e.target.value }))}
+                    className={inputClass}
+                  />
+                  <p className="mt-1 text-xs text-gray-500">Only for more than one day (e.g. vacations).</p>
+                </div>
               </div>
 
               <div>
-                <label
-                  htmlFor="holiday-category"
-                  className="mb-1.5 block text-sm font-medium text-gray-700"
-                >
-                  Category
+                <label htmlFor="holiday-type" className="mb-1.5 block text-sm font-medium text-gray-700">
+                  Type *
                 </label>
-
                 <select
-                  id="holiday-category"
-                  value={form.category}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      category: event.target.value as HolidayCategory,
-                    }))
-                  }
+                  id="holiday-type"
+                  value={form.type}
+                  onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}
                   className={inputClass}
                 >
-                  <option value="Public Holiday">
-                    Public Holiday
-                  </option>
-                  <option value="School Holiday">
-                    School Holiday
-                  </option>
-                  <option value="Event">Event</option>
+                  {/* keep an older saved type selectable */}
+                  {form.type && !options?.holiday_types.some((t) => t.value === form.type) && (
+                    <option value={form.type}>{typeLabel(form.type)}</option>
+                  )}
+                  {options?.holiday_types.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
+                    </option>
+                  ))}
                 </select>
               </div>
 
               <div>
-                <label
-                  htmlFor="holiday-description"
-                  className="mb-1.5 block text-sm font-medium text-gray-700"
-                >
+                <label htmlFor="holiday-description" className="mb-1.5 block text-sm font-medium text-gray-700">
                   Description
                 </label>
-
                 <textarea
                   id="holiday-description"
                   value={form.description}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      description: event.target.value,
-                    }))
-                  }
+                  onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
                   className={`${inputClass} resize-y`}
                   rows={3}
                   placeholder="Optional details"
-                  maxLength={300}
+                  maxLength={2000}
                 />
               </div>
 
@@ -565,14 +691,12 @@ export default function HolidaysCalender() {
                 >
                   Cancel
                 </button>
-
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1f2a70]"
+                  disabled={saving}
+                  className="rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1f2a70] disabled:opacity-60"
                 >
-                  {editingId === null
-                    ? "Add Holiday"
-                    : "Save Changes"}
+                  {saving ? "Saving..." : editingId ? "Save Changes" : "Add"}
                 </button>
               </div>
             </form>

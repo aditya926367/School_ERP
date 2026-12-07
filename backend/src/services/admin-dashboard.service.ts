@@ -74,7 +74,10 @@ export async function getAdminDashboard(
     throw new StudentError(403, "Admin access required");
   }
 
-  return prisma.$transaction(async tx => {
+  // The queries are independent, so they run in parallel instead of one after
+  // another in a transaction (much faster on the remote database).
+  const tx = prisma;
+  return (async () => {
     const schoolId = actor.schoolId;
 
     const year = await resolveDashboardYear(
@@ -87,7 +90,7 @@ export async function getAdminDashboard(
 
     // School details
 
-    const schools = await tx.$queryRaw<
+    const schoolsQuery = tx.$queryRaw<
       Record<string, unknown>[]
     >(Prisma.sql`
       SELECT
@@ -101,13 +104,9 @@ export async function getAdminDashboard(
       WHERE id = ${schoolId}::uuid
     `);
 
-    if (!schools[0]) {
-      throw new StudentError(404, "School not found");
-    }
-
     // Main dashboard cards
 
-    const summaries = await tx.$queryRaw<
+    const summariesQuery = tx.$queryRaw<
       Record<string, unknown>[]
     >(Prisma.sql`
       SELECT
@@ -205,7 +204,7 @@ export async function getAdminDashboard(
 
     // Today's student attendance
 
-    const attendance = await tx.$queryRaw<
+    const attendanceQuery = tx.$queryRaw<
       Record<string, unknown>[]
     >(Prisma.sql`
       SELECT
@@ -249,7 +248,7 @@ export async function getAdminDashboard(
 
     // Today's staff attendance
 
-    const staffAttendance = await tx.$queryRaw<
+    const staffAttendanceQuery = tx.$queryRaw<
       Record<string, unknown>[]
     >(Prisma.sql`
       SELECT
@@ -279,7 +278,7 @@ export async function getAdminDashboard(
 
     // School-wide cash collection
 
-    const finance = await tx.$queryRaw<
+    const financeQuery = tx.$queryRaw<
       Record<string, unknown>[]
     >(Prisma.sql`
       SELECT
@@ -311,7 +310,7 @@ export async function getAdminDashboard(
 
     // Student distribution by class
 
-    const classDistribution = await tx.$queryRaw(
+    const classDistributionQuery = tx.$queryRaw(
       Prisma.sql`
         SELECT
           c.id AS class_id,
@@ -342,7 +341,7 @@ export async function getAdminDashboard(
 
     // Last seven days attendance
 
-    const attendanceTrend = await tx.$queryRaw(
+    const attendanceTrendQuery = tx.$queryRaw(
       Prisma.sql`
         SELECT
           attendance_date::text AS date,
@@ -387,7 +386,7 @@ export async function getAdminDashboard(
 
     // Last six calendar months fee collection
 
-    const feeTrend = await tx.$queryRaw(
+    const feeTrendQuery = tx.$queryRaw(
       Prisma.sql`
         WITH months AS (
           SELECT GENERATE_SERIES(
@@ -439,7 +438,7 @@ export async function getAdminDashboard(
 
     // Upcoming examinations
 
-    const upcomingExams = await tx.$queryRaw(
+    const upcomingExamsQuery = tx.$queryRaw(
       Prisma.sql`
         SELECT
           id,
@@ -464,7 +463,7 @@ export async function getAdminDashboard(
 
     // Upcoming and ongoing holidays
 
-    const upcomingHolidays = await tx.$queryRaw(
+    const upcomingHolidaysQuery = tx.$queryRaw(
       Prisma.sql`
         SELECT
           id,
@@ -495,7 +494,7 @@ export async function getAdminDashboard(
 
     // Recent admissions
 
-    const recentAdmissions = await tx.$queryRaw(
+    const recentAdmissionsQuery = tx.$queryRaw(
       Prisma.sql`
         SELECT
           id,
@@ -518,7 +517,7 @@ export async function getAdminDashboard(
 
     // Recent audit activity
 
-    const recentActivity = await tx.$queryRaw(
+    const recentActivityQuery = tx.$queryRaw(
       Prisma.sql`
         SELECT
           id,
@@ -539,7 +538,7 @@ export async function getAdminDashboard(
       `
     );
 
-    const announcements = await tx.$queryRaw(
+    const announcementsQuery = tx.$queryRaw(
       Prisma.sql`
         SELECT
           id,
@@ -568,6 +567,65 @@ export async function getAdminDashboard(
       `
     );
 
+    // Fee collected in the selected academic year
+    const yearCollectionQuery = tx.$queryRaw<{ total: string }[]>(Prisma.sql`
+      SELECT COALESCE(SUM(amount), 0)::text AS total
+      FROM school_erp.fee_payments
+      WHERE school_id = ${schoolId}::uuid
+        AND status = 'success'
+        AND payment_date BETWEEN ${year?.start_date ?? null}::date AND ${year?.end_date ?? null}::date
+    `);
+
+    // Students added most recently (Admin > Students), with their class
+    const recentStudentsQuery = tx.$queryRaw(
+      Prisma.sql`
+        SELECT
+          st.id,
+          st.admission_no,
+          TRIM(st.first_name || ' ' || COALESCE(st.last_name, '')) AS name,
+          COALESCE(st.admission_date, st.created_at::date)::text AS admission_date,
+          c.name AS class_name,
+          s.name AS section_name
+
+        FROM school_erp.students st
+
+        LEFT JOIN school_erp.student_enrollments e
+          ON e.school_id = st.school_id
+          AND e.student_id = st.id
+          AND e.academic_year_id = ${yearId}::uuid
+
+        LEFT JOIN school_erp.classes c
+          ON c.school_id = e.school_id
+          AND c.id = e.class_id
+
+        LEFT JOIN school_erp.sections s
+          ON s.school_id = e.school_id
+          AND s.id = e.section_id
+
+        WHERE st.school_id = ${schoolId}::uuid
+
+        ORDER BY st.created_at DESC, st.id
+
+        LIMIT ${filters.recent_limit}
+      `
+    );
+
+    const [
+      schools, summaries, attendance, staffAttendance, finance,
+      classDistribution, attendanceTrend, feeTrend, upcomingExams,
+      upcomingHolidays, recentAdmissions, recentActivity, announcements,
+      yearCollection, recentStudents,
+    ] = await Promise.all([
+      schoolsQuery, summariesQuery, attendanceQuery, staffAttendanceQuery, financeQuery,
+      classDistributionQuery, attendanceTrendQuery, feeTrendQuery, upcomingExamsQuery,
+      upcomingHolidaysQuery, recentAdmissionsQuery, recentActivityQuery, announcementsQuery,
+      yearCollectionQuery, recentStudentsQuery,
+    ]);
+
+    if (!schools[0]) {
+      throw new StudentError(404, "School not found");
+    }
+
     return {
       school: schools[0],
       academic_year: year,
@@ -579,7 +637,7 @@ export async function getAdminDashboard(
       student_attendance: attendance[0],
       staff_attendance: staffAttendance[0],
 
-      finance: finance[0],
+      finance: { ...finance[0], year_collection: yearCollection[0]?.total ?? "0" },
 
       charts: {
         class_distribution: classDistribution,
@@ -590,14 +648,12 @@ export async function getAdminDashboard(
       upcoming_exams: upcomingExams,
       upcoming_holidays: upcomingHolidays,
       recent_admissions: recentAdmissions,
+      recent_students: recentStudents,
       recent_activity: recentActivity,
       recent_announcements: announcements,
 
       generated_at: new Date().toISOString(),
     };
 
-  }, {
-    isolationLevel: "RepeatableRead",
-    timeout: 30000,
-  });
+  })();
 }
