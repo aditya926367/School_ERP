@@ -189,6 +189,22 @@ export async function getSchoolAdmins(
             mode: "insensitive",
           },
         },
+        {
+          schools: {
+            name: {
+              contains: search,
+              mode: "insensitive",
+            },
+          },
+        },
+        {
+          schools: {
+            school_code: {
+              contains: search,
+              mode: "insensitive",
+            },
+          },
+        },
       ];
     }
     const records = await tx.users.findMany({
@@ -223,12 +239,18 @@ export async function getSchoolAdmins(
         status: "inactive",
       },
     });
+    const assignedSchoolGroups = await tx.users.groupBy({
+      by: ["school_id"],
+      where: summaryScope,
+    });
+    const assignedSchools = assignedSchoolGroups.length;
     return {
       records,
       summary: {
         total_admins: totalAdmins,
         active_admins: activeAdmins,
         inactive_admins: inactiveAdmins,
+        assigned_schools: assignedSchools,
       },
       pagination: {
         page: filters.page,
@@ -376,6 +398,10 @@ export async function updateSchoolAdmin(
         where: { id },
         data: {
           ...data,
+          ...(data.email !== undefined &&
+            data.email !== existing.email
+            ? { email_verified_at: null }
+            : {}),
           updated_at: new Date(),
         },
       });
@@ -384,7 +410,9 @@ export async function updateSchoolAdmin(
         (data.username !== undefined &&
           data.username !== existing.username) ||
         (data.email !== undefined &&
-          data.email !== existing.email)
+          data.email !== existing.email) ||
+        (data.campus_id !== undefined &&
+          data.campus_id !== existing.campus_id)
       ) {
         revoked = await revokeSessions(
           tx,
@@ -432,15 +460,9 @@ export async function updateSchoolAdminStatus(
           revoked_sessions: 0,
         };
       }
-      if (
-        status === "active" &&
-        school.status !== "active"
-      ) {
-        throw new StudentError(
-          409,
-          "Activate the school first"
-        );
-      }
+      // Administrator activation is independent of school access.
+      // An inactive school still cannot authenticate its users.
+      // This permits recovery of schools with no active administrator.
       if (
         status === "inactive" &&
         school.status === "active"
