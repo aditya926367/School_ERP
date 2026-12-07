@@ -11,8 +11,15 @@ import { env } from "./config/env";
 const app = express();
 const PORT = env.port;
 
-// 1 MB: room for small base64 photos (e.g. teacher photo from the camera)
-app.use(express.json({ limit: "1mb" }));
+// 1 MB: room for small base64 photos (e.g. teacher photo from the camera).
+// School branding uploads (letterhead PDF up to 5 MB, sent as base64) get 8 MB.
+const jsonDefault = express.json({ limit: "1mb" });
+const jsonBranding = express.json({ limit: "8mb" });
+app.use((req, res, next) =>
+  req.path.startsWith("/api/admin/school-profile/branding/")
+    ? jsonBranding(req, res, next)
+    : jsonDefault(req, res, next)
+);
 
 app.use(cookieParser());
 

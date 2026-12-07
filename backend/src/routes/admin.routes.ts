@@ -2,10 +2,7 @@ import { requireFeature } from "../superAdminPortal/super-admin/middleware/featu
 
 import { Router } from "express";
 
-import {
-  getSchoolProfileController,
-  updateSchoolProfileController,
-} from "../controllers/admin/admin.controller";
+import adminSchoolProfileRoutes from "./admin-school-profile.routes";
 
 // Academic Management
 import academicYearRoutes from "./academic-year.routes";
@@ -94,8 +91,8 @@ const router = Router();
 // SCHOOL PROFILE
 // ==========================================
 
-router.get("/school-profile", getSchoolProfileController);
-router.patch("/school-profile", updateSchoolProfileController);
+// School Profile: information, board and branding files (schools + system_settings)
+router.use("/school-profile", adminSchoolProfileRoutes);
 
 // ==========================================
 // ACADEMIC MANAGEMENT
