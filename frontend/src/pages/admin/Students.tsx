@@ -1,4 +1,14 @@
-import { useMemo, useState } from "react";
+// src/pages/admin/Students.tsx
+// Admin > Students: list, add, edit, view profile.
+//
+// Data is saved in the backend (/api/admin/student-records):
+//   students                              -> student record
+//   student_enrollments                   -> class + section + roll no. (current academic year)
+//   parents_guardians + student_guardians -> father / mother
+// The form can also create the academic year, classes and sections it needs
+// (academic_years, classes, sections tables), so they appear everywhere else too.
+
+import { useEffect, useMemo, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import DataTable from "../../components/common/DataTable";
 import FilterSelect from "../../components/common/FilterSelect";
@@ -8,8 +18,28 @@ import SearchBar from "../../components/common/SearchBar";
 import StatusBadge from "../../components/common/StatusBadge";
 import SummaryCard from "../../components/common/SummaryCard";
 import ActionButtons from "../../components/common/ActionButtons";
-import { useStudents } from "../../store/studentStore";
-import type { Student, StudentStatus, Gender } from "../../store/studentStore";
+import {
+  addAcademicYear,
+  addClass,
+  addSection,
+  createStudentRecord,
+  getAllStudentRecords,
+  getStudentFormOptions,
+  getStudentRecord,
+  getStudentRecords,
+  updateStudentRecord,
+} from "../../../api/studentApi";
+import type {
+  Option,
+  ParentInput,
+  StudentFormOptions,
+  StudentGender,
+  StudentListResult,
+  StudentRecord,
+  StudentRecordDetail,
+  StudentRecordInput,
+  StudentRecordStatus,
+} from "../../../api/studentApi";
 import {
   Plus,
   Users,
@@ -28,6 +58,7 @@ import {
   Printer,
   Save,
   Filter,
+  Loader2,
 } from "lucide-react";
 
 type Tab = "Overview" | "Academics" | "Attendance" | "Fees" | "Documents";
@@ -35,30 +66,64 @@ type Tab = "Overview" | "Academics" | "Attendance" | "Fees" | "Documents";
 const inputClass =
   "mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
 const buttonClass =
-  "inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-[#27348b] px-3 py-2 text-sm font-medium text-white";
+  "inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-[#27348b] px-3 py-2 text-sm font-medium text-white disabled:opacity-60";
+const lightButtonClass =
+  "inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60";
 
 const tabs: Tab[] = ["Overview", "Academics", "Attendance", "Fees", "Documents"];
 
-function Detail({ label, value }: { label: string; value: string | number | undefined }) {
+// =====================================================================
+// Helpers
+// =====================================================================
+function fullName(s: { first_name: string; last_name: string }) {
+  return `${s.first_name} ${s.last_name}`.trim();
+}
+
+function initials(s: { first_name: string; last_name: string }) {
+  return fullName(s).split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase();
+}
+
+function classLabel(s: StudentRecord) {
+  if (!s.enrollment) return "Not enrolled";
+  return `${s.enrollment.class_name} - ${s.enrollment.section_name ?? "-"}`;
+}
+
+const label = <T extends string>(list: Option<T>[] | undefined, value: T | null | undefined) =>
+  list?.find((o) => o.value === value)?.label ?? value ?? "";
+
+function formatDate(iso: string | null) {
+  if (!iso) return "";
+  return new Date(iso + "T00:00:00").toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function rupees(value: number) {
+  return `₹${value.toLocaleString("en-IN")}`;
+}
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : "Something went wrong. Please try again.";
+}
+
+function todayIso() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function Detail({ label: itemLabel, value }: { label: string; value: string | number | null | undefined }) {
   return (
     <div className="min-w-0">
-      <p className="text-xs font-medium text-gray-500">{label}</p>
+      <p className="text-xs font-medium text-gray-500">{itemLabel}</p>
       <p className="mt-1 break-words text-sm font-medium text-gray-900">
-        {value === undefined || value === "" ? "Not provided" : value}
+        {value === undefined || value === null || value === "" ? "Not provided" : value}
       </p>
     </div>
   );
 }
 
-function SectionCard({
-  title,
-  icon,
-  children,
-}: {
-  title: string;
-  icon: ReactNode;
-  children: ReactNode;
-}) {
+function SectionCard({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
   return (
     <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
       <div className="mb-5 flex items-center gap-2">
@@ -70,151 +135,677 @@ function SectionCard({
   );
 }
 
+// =====================================================================
+// Academic year setup (shown when the school has no current year)
+// =====================================================================
+function AcademicYearSetup({ onCreated }: { onCreated: () => void }) {
+  // Indian session default: 1 April to 31 March
+  const now = new Date();
+  const startYear = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+  const [name, setName] = useState(`${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}`);
+  const [start, setStart] = useState(`${startYear}-04-01`);
+  const [end, setEnd] = useState(`${startYear + 1}-03-31`);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function save() {
+    setSaving(true);
+    setError("");
+    try {
+      await addAcademicYear(name.trim(), start, end);
+      onCreated();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+      <p className="text-sm font-semibold text-amber-900">Set up the current academic year first</p>
+      <p className="mt-1 text-xs text-amber-800">
+        Students are enrolled in a class for an academic year. This school has none yet.
+      </p>
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-4">
+        <label className="text-sm font-medium text-gray-700">Name
+          <input value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
+        </label>
+        <label className="text-sm font-medium text-gray-700">Start date
+          <input type="date" value={start} onChange={(e) => setStart(e.target.value)} className={inputClass} />
+        </label>
+        <label className="text-sm font-medium text-gray-700">End date
+          <input type="date" value={end} onChange={(e) => setEnd(e.target.value)} className={inputClass} />
+        </label>
+        <div className="flex items-end">
+          <button type="button" onClick={save} disabled={saving || !name.trim()} className={`${buttonClass} w-full`}>
+            {saving ? "Saving..." : "Create academic year"}
+          </button>
+        </div>
+      </div>
+      {error && <p className="mt-2 text-xs font-medium text-red-600">{error}</p>}
+    </div>
+  );
+}
+
+// =====================================================================
+// "+ Add" input under a dropdown (class / section)
+// =====================================================================
+function InlineAdd({
+  placeholder,
+  withCapacity,
+  onSave,
+  onCancel,
+}: {
+  placeholder: string;
+  withCapacity?: boolean;
+  onSave: (name: string, capacity: number | null) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [capacity, setCapacity] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function save() {
+    if (!name.trim()) {
+      setError("Enter a name");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      await onSave(name.trim(), capacity ? Number(capacity) : null);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="mt-2">
+      <div className="flex gap-2">
+        <input
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              void save();
+            }
+            if (e.key === "Escape") onCancel();
+          }}
+          placeholder={placeholder}
+          className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+        />
+        {withCapacity && (
+          <input
+            type="number"
+            min={1}
+            value={capacity}
+            onChange={(e) => setCapacity(e.target.value)}
+            placeholder="Seats"
+            className="w-20 rounded-lg border border-gray-300 px-2 py-2 text-sm outline-none focus:border-blue-500"
+          />
+        )}
+        <button type="button" onClick={save} disabled={saving} className={buttonClass}>
+          {saving ? "..." : "Add"}
+        </button>
+        <button type="button" onClick={onCancel} disabled={saving} className={lightButtonClass}>
+          <X size={14} />
+        </button>
+      </div>
+      {error && <p className="mt-1 text-xs font-medium text-red-600">{error}</p>}
+    </div>
+  );
+}
+
+// =====================================================================
+// Add / Edit form
+// =====================================================================
+type ParentForm = { name: string; phone: string; occupation: string };
+
+type FormState = {
+  firstName: string;
+  lastName: string;
+  admissionNo: string;
+  gender: StudentGender;
+  dateOfBirth: string;
+  bloodGroup: string;
+  admissionDate: string;
+  status: "active" | "inactive";
+  classId: string;
+  sectionId: string;
+  rollNo: string;
+  phone: string;
+  email: string;
+  address: string;
+  father: ParentForm;
+  mother: ParentForm;
+  guardianEmail: string;
+  previousResult: string;
+  previousPercentage: string;
+};
+
+const emptyParent: ParentForm = { name: "", phone: "", occupation: "" };
+
+function formFromStudent(s: StudentRecord | null): FormState {
+  return {
+    firstName: s?.first_name ?? "",
+    lastName: s?.last_name ?? "",
+    admissionNo: s?.admission_no ?? "",
+    gender: s?.gender ?? "male",
+    dateOfBirth: s?.date_of_birth ?? "",
+    bloodGroup: s?.blood_group ?? "",
+    admissionDate: s?.admission_date ?? (s ? "" : todayIso()),
+    status: s?.status === "inactive" ? "inactive" : "active",
+    classId: s?.enrollment?.class_id ?? "",
+    sectionId: s?.enrollment?.section_id ?? "",
+    rollNo: s?.enrollment?.roll_no ?? "",
+    phone: s?.phone ?? "",
+    email: s?.email ?? "",
+    address: s?.address ?? "",
+    father: s?.father ? { name: s.father.name, phone: s.father.phone, occupation: s.father.occupation ?? "" } : { ...emptyParent },
+    mother: s?.mother ? { name: s.mother.name, phone: s.mother.phone, occupation: s.mother.occupation ?? "" } : { ...emptyParent },
+    guardianEmail: s?.guardian_email ?? "",
+    previousResult: s?.previous_result ?? "",
+    previousPercentage: s?.previous_percentage != null ? String(s.previous_percentage) : "",
+  };
+}
+
+const orNull = (v: string) => (v.trim() === "" ? null : v.trim());
+
+function parentInput(p: ParentForm): ParentInput | null {
+  if (!p.name.trim() && !p.phone.trim()) return null;
+  return { name: p.name.trim(), phone: p.phone.trim(), occupation: orNull(p.occupation) };
+}
+
+function toInput(f: FormState): StudentRecordInput {
+  return {
+    first_name: f.firstName.trim(),
+    last_name: orNull(f.lastName),
+    admission_no: orNull(f.admissionNo),
+    gender: f.gender,
+    date_of_birth: orNull(f.dateOfBirth),
+    blood_group: orNull(f.bloodGroup),
+    admission_date: orNull(f.admissionDate),
+    phone: orNull(f.phone),
+    email: orNull(f.email)?.toLowerCase() ?? null,
+    address: orNull(f.address),
+    previous_result: orNull(f.previousResult),
+    previous_percentage: f.previousPercentage === "" ? null : Number(f.previousPercentage),
+    status: f.status,
+    class_id: f.classId,
+    section_id: f.sectionId,
+    roll_no: orNull(f.rollNo),
+    father: parentInput(f.father),
+    mother: parentInput(f.mother),
+    guardian_email: orNull(f.guardianEmail)?.toLowerCase() ?? null,
+  };
+}
+
+function StudentForm({
+  initial,
+  options,
+  onOptionsChanged,
+  onSaved,
+  onCancel,
+}: {
+  initial: StudentRecord | null;
+  options: StudentFormOptions;
+  onOptionsChanged: () => Promise<StudentFormOptions | null>;
+  onSaved: (student: StudentRecord, isNew: boolean) => void;
+  onCancel: () => void;
+}) {
+  const isEdit = initial !== null;
+  const [form, setForm] = useState<FormState>(() => formFromStudent(initial));
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [addingClass, setAddingClass] = useState(false);
+  const [addingSection, setAddingSection] = useState(false);
+
+  const sections = options.classes.find((c) => c.id === form.classId)?.sections ?? [];
+
+  function set<K extends keyof FormState>(key: K, value: FormState[K]) {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    setErrors((prev) => {
+      if (!prev[key as string] && !prev.form) return prev;
+      const rest = { ...prev };
+      delete rest[key as string];
+      delete rest.form;
+      return rest;
+    });
+  }
+
+  function setParent(which: "father" | "mother", key: keyof ParentForm, value: string) {
+    setForm((prev) => ({ ...prev, [which]: { ...prev[which], [key]: value } }));
+    setErrors((prev) => {
+      const rest = { ...prev };
+      delete rest[which];
+      delete rest.form;
+      return rest;
+    });
+  }
+
+  function validate() {
+    const e: Record<string, string> = {};
+    if (!form.firstName.trim()) e.firstName = "First name is required";
+    if (!options.current_academic_year) e.form = "Create the academic year first (box at the top).";
+    if (!form.classId) e.classId = "Select a class";
+    if (!form.sectionId) e.sectionId = "Select a section";
+    if (form.phone && !/^\d{10}$/.test(form.phone)) e.phone = "Phone number must be 10 digits";
+    if (form.email && !/^\S+@\S+\.\S+$/.test(form.email.trim())) e.email = "Enter a valid email";
+    if (form.guardianEmail && !/^\S+@\S+\.\S+$/.test(form.guardianEmail.trim())) e.guardianEmail = "Enter a valid email";
+    if (form.dateOfBirth && form.dateOfBirth > todayIso()) e.dateOfBirth = "Cannot be in the future";
+    if (form.previousPercentage !== "" && (Number(form.previousPercentage) < 0 || Number(form.previousPercentage) > 100))
+      e.previousPercentage = "Enter 0 to 100";
+
+    for (const which of ["father", "mother"] as const) {
+      const p = form[which];
+      if (p.name.trim() || p.phone.trim()) {
+        if (!p.name.trim()) e[which] = "Name is required";
+        else if (!/^\d{10}$/.test(p.phone)) e[which] = "Phone must be 10 digits";
+      }
+    }
+    if (form.guardianEmail && !parentInput(form.father) && !parentInput(form.mother))
+      e.guardianEmail = "Add father or mother details first";
+    return e;
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving) return;
+    const found = validate();
+    setErrors(found);
+    if (Object.keys(found).length > 0) return;
+
+    setSaving(true);
+    try {
+      const input = toInput(form);
+      const saved = initial ? await updateStudentRecord(initial.id, input) : await createStudentRecord(input);
+      onSaved(saved, !initial);
+    } catch (error) {
+      setErrors({ form: errorMessage(error) });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const err = (key: string) =>
+    errors[key] ? <span className="mt-1 block text-xs font-medium text-red-600">{errors[key]}</span> : null;
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/40 p-4 print:hidden">
+      <div className="my-auto max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white shadow-xl">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-white p-5">
+          <div>
+            <h2 className="text-lg font-semibold text-gray-900">{isEdit ? "Edit Student" : "Add Student"}</h2>
+            <p className="mt-1 text-sm text-gray-500">
+              {options.current_academic_year
+                ? `Academic year ${options.current_academic_year.name}`
+                : "No current academic year yet"}
+            </p>
+          </div>
+          <button onClick={onCancel} className="rounded-lg p-2 hover:bg-gray-100" aria-label="Close form"><X size={20} /></button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-6 p-5" noValidate>
+          {!options.current_academic_year && <AcademicYearSetup onCreated={() => void onOptionsChanged()} />}
+
+          {errors.form && (
+            <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+              {errors.form}
+            </div>
+          )}
+
+          <div>
+            <h3 className="mb-3 font-semibold text-gray-900">Personal & Admission Details</h3>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <label className="text-sm font-medium text-gray-700">First Name *
+                <input value={form.firstName} onChange={(e) => set("firstName", e.target.value)} className={inputClass} />
+                {err("firstName")}
+              </label>
+              <label className="text-sm font-medium text-gray-700">Last Name
+                <input value={form.lastName} onChange={(e) => set("lastName", e.target.value)} className={inputClass} />
+              </label>
+              <label className="text-sm font-medium text-gray-700">Admission Number
+                <input
+                  value={form.admissionNo}
+                  onChange={(e) => set("admissionNo", e.target.value)}
+                  placeholder={isEdit ? "" : `Auto: ${options.next_admission_no}`}
+                  className={inputClass}
+                />
+              </label>
+
+              {/* Class (classes table) */}
+              <div className="text-sm font-medium text-gray-700">
+                <label htmlFor="student-class">Class *</label>
+                <select
+                  id="student-class"
+                  value={form.classId}
+                  onChange={(e) => {
+                    if (e.target.value === "__add__") {
+                      setAddingClass(true);
+                      return;
+                    }
+                    set("classId", e.target.value);
+                    set("sectionId", "");
+                  }}
+                  className={inputClass}
+                >
+                  <option value="">Select class</option>
+                  {options.classes.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                  <option value="__add__">+ Add new class...</option>
+                </select>
+                {err("classId")}
+                {addingClass && (
+                  <InlineAdd
+                    placeholder="e.g. Class 6"
+                    onCancel={() => setAddingClass(false)}
+                    onSave={async (name) => {
+                      const created = await addClass(name);
+                      await onOptionsChanged();
+                      setAddingClass(false);
+                      set("classId", created.id);
+                      set("sectionId", "");
+                    }}
+                  />
+                )}
+              </div>
+
+              {/* Section (sections table) */}
+              <div className="text-sm font-medium text-gray-700">
+                <label htmlFor="student-section">Section *</label>
+                <select
+                  id="student-section"
+                  value={form.sectionId}
+                  disabled={!form.classId}
+                  onChange={(e) => {
+                    if (e.target.value === "__add__") {
+                      setAddingSection(true);
+                      return;
+                    }
+                    set("sectionId", e.target.value);
+                  }}
+                  className={`${inputClass} disabled:bg-gray-100`}
+                >
+                  <option value="">{form.classId ? "Select section" : "Select a class first"}</option>
+                  {sections.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.student_count}{s.capacity ? `/${s.capacity}` : ""} students)
+                    </option>
+                  ))}
+                  {form.classId && <option value="__add__">+ Add new section...</option>}
+                </select>
+                {err("sectionId")}
+                {addingSection && form.classId && (
+                  <InlineAdd
+                    placeholder="e.g. A"
+                    withCapacity
+                    onCancel={() => setAddingSection(false)}
+                    onSave={async (name, capacity) => {
+                      const created = await addSection(form.classId, name, capacity);
+                      await onOptionsChanged();
+                      setAddingSection(false);
+                      set("sectionId", created.id);
+                    }}
+                  />
+                )}
+              </div>
+
+              <label className="text-sm font-medium text-gray-700">Roll Number
+                <input value={form.rollNo} onChange={(e) => set("rollNo", e.target.value)} className={inputClass} />
+              </label>
+              <label className="text-sm font-medium text-gray-700">Date of Birth
+                <input type="date" max={todayIso()} value={form.dateOfBirth} onChange={(e) => set("dateOfBirth", e.target.value)} className={inputClass} />
+                {err("dateOfBirth")}
+              </label>
+              <label className="text-sm font-medium text-gray-700">Gender *
+                <select value={form.gender} onChange={(e) => set("gender", e.target.value as StudentGender)} className={inputClass}>
+                  {options.genders.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+                </select>
+              </label>
+              <label className="text-sm font-medium text-gray-700">Blood Group
+                <select value={form.bloodGroup} onChange={(e) => set("bloodGroup", e.target.value)} className={inputClass}>
+                  <option value="">Unknown</option>
+                  {options.blood_groups.map((b) => <option key={b} value={b}>{b}</option>)}
+                </select>
+              </label>
+              <label className="text-sm font-medium text-gray-700">Admission Date
+                <input type="date" max={todayIso()} value={form.admissionDate} onChange={(e) => set("admissionDate", e.target.value)} className={inputClass} />
+              </label>
+              <label className="text-sm font-medium text-gray-700">Status
+                <select value={form.status} onChange={(e) => set("status", e.target.value as "active" | "inactive")} className={inputClass}>
+                  {options.statuses.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="mb-3 font-semibold text-gray-900">Contact & Guardian Details</h3>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <label className="text-sm font-medium text-gray-700">Student Phone
+                <input type="tel" maxLength={10} inputMode="numeric" value={form.phone} onChange={(e) => set("phone", e.target.value.replace(/\D/g, ""))} className={inputClass} />
+                {err("phone")}
+              </label>
+              <label className="text-sm font-medium text-gray-700">Student Email
+                <input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} className={inputClass} />
+                {err("email")}
+              </label>
+              <label className="text-sm font-medium text-gray-700">Guardian Email
+                <input type="email" value={form.guardianEmail} onChange={(e) => set("guardianEmail", e.target.value)} className={inputClass} />
+                {err("guardianEmail")}
+              </label>
+
+              {(["father", "mother"] as const).map((which) => {
+                const title = which === "father" ? "Father" : "Mother";
+                return (
+                  <div key={which} className="contents">
+                    <label className="text-sm font-medium text-gray-700">{title}'s Name
+                      <input value={form[which].name} onChange={(e) => setParent(which, "name", e.target.value)} className={inputClass} />
+                      {err(which)}
+                    </label>
+                    <label className="text-sm font-medium text-gray-700">{title}'s Phone
+                      <input type="tel" maxLength={10} inputMode="numeric" value={form[which].phone} onChange={(e) => setParent(which, "phone", e.target.value.replace(/\D/g, ""))} className={inputClass} />
+                    </label>
+                    <label className="text-sm font-medium text-gray-700">{title}'s Occupation
+                      <input value={form[which].occupation} onChange={(e) => setParent(which, "occupation", e.target.value)} className={inputClass} />
+                    </label>
+                  </div>
+                );
+              })}
+
+              <label className="text-sm font-medium text-gray-700 sm:col-span-2 lg:col-span-3">Address
+                <textarea rows={2} value={form.address} onChange={(e) => set("address", e.target.value)} className={inputClass} />
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="mb-3 font-semibold text-gray-900">Previous Academics</h3>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <label className="text-sm font-medium text-gray-700">Previous Result
+                <input value={form.previousResult} onChange={(e) => set("previousResult", e.target.value)} placeholder="e.g. Passed Class 5" className={inputClass} />
+              </label>
+              <label className="text-sm font-medium text-gray-700">Previous Percentage
+                <input type="number" min="0" max="100" step="0.01" value={form.previousPercentage} onChange={(e) => set("previousPercentage", e.target.value)} className={inputClass} />
+                {err("previousPercentage")}
+              </label>
+            </div>
+            <p className="mt-3 text-xs text-gray-500">
+              Attendance and fees are not typed here. They come from the Attendance and Fees modules
+              and show on the student's profile.
+            </p>
+          </div>
+
+          <div className="flex flex-col-reverse justify-end gap-3 border-t border-gray-100 pt-4 sm:flex-row">
+            <button type="button" onClick={onCancel} disabled={saving} className={lightButtonClass}>Cancel</button>
+            <button type="submit" disabled={saving} className={buttonClass}>
+              {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+              {saving ? "Saving..." : isEdit ? "Save Changes" : "Add Student"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// =====================================================================
+// Page
+// =====================================================================
+type Notice = { kind: "success" | "error"; text: string } | null;
+
 export default function Students() {
-  const [students, setStudents] = useStudents();
+  // Dropdown data
+  const [options, setOptions] = useState<StudentFormOptions | null>(null);
+  const [optionsError, setOptionsError] = useState("");
+
+  // List
+  const [result, setResult] = useState<StudentListResult | null>(null);
+  const [settled, setSettled] = useState<{ key: string; error: string } | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  // Filters
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [classFilter, setClassFilter] = useState("All");
   const [sectionFilter, setSectionFilter] = useState("All");
   const [genderFilter, setGenderFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
-  const [showForm, setShowForm] = useState(false);
-  const [selectedStudentId, setSelectedStudentId] = useState<number | null>(null);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [activeTab, setActiveTab] = useState<Tab>("Overview");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
-  const emptyForm = (): Omit<Student, "id"> => ({
-    admissionNo: "",
-    name: "",
-    className: "Class 1",
-    section: "A",
-    rollNo: "",
-    parentName: "",
-    fatherName: "",
-    fatherPhone: "",
-    fatherOccupation: "",
-    motherName: "",
-    motherPhone: "",
-    motherOccupation: "",
-    guardianEmail: "",
-    phone: "",
-    email: "",
-    address: "",
-    dateOfBirth: "",
-    gender: "Male",
-    bloodGroup: "Unknown",
-    admissionDate: "",
-    academicYear: "2026-2027",
-    status: "Active",
-    attendance: 0,
-    presentDays: 0,
-    absentDays: 0,
-    totalFee: 0,
-    paidFee: 0,
-    previousResult: "Not available",
-    previousPercentage: 0,
-    documents: [],
-  });
+  // Form / profile
+  const [formMode, setFormMode] = useState<{ student: StudentRecord | null } | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<{ id: string; data: StudentRecordDetail | null; error: string } | null>(null);
+  const [detailKey, setDetailKey] = useState(0);
+  const [activeTab, setActiveTab] = useState<Tab>("Overview");
+  const [notice, setNotice] = useState<Notice>(null);
+  const [busy, setBusy] = useState(false);
 
-  const [form, setForm] = useState<Omit<Student, "id">>(emptyForm());
-  const pageSize = 5;
-
-  const classOptions = useMemo(
-    () =>
-      [...new Set(students.map((student) => student.className))].sort(
-        (a, b) => Number(a.replace("Class ", "")) - Number(b.replace("Class ", ""))
-      ),
-    [students]
-  );
-
-  const sectionOptions = useMemo(
-    () =>
-      [...new Set(
-        students
-          .filter((student) => classFilter === "All" || student.className === classFilter)
-          .map((student) => student.section)
-      )].sort(),
-    [students, classFilter]
-  );
-
-  const filteredStudents = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return students.filter((student) => {
-      const matchesSearch =
-        !query ||
-        student.name.toLowerCase().includes(query) ||
-        student.admissionNo.toLowerCase().includes(query) ||
-        student.parentName.toLowerCase().includes(query) ||
-        student.fatherName.toLowerCase().includes(query) ||
-        student.motherName.toLowerCase().includes(query);
-      return (
-        matchesSearch &&
-        (classFilter === "All" || student.className === classFilter) &&
-        (sectionFilter === "All" || student.section === sectionFilter) &&
-        (genderFilter === "All" || student.gender === genderFilter) &&
-        (statusFilter === "All" || student.status === statusFilter)
-      );
-    });
-  }, [students, search, classFilter, sectionFilter, genderFilter, statusFilter]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredStudents.length / pageSize));
-  const currentPage = Math.min(page, totalPages);
-  const startIndex = (currentPage - 1) * pageSize;
-  const visibleStudents = filteredStudents.slice(startIndex, startIndex + pageSize);
-  const selectedStudent = students.find((student) => student.id === selectedStudentId) ?? null;
-
-  const activeCount = students.filter((student) => student.status === "Active").length;
-  const maleCount = students.filter((student) => student.gender === "Male").length;
-  const femaleCount = students.filter((student) => student.gender === "Female").length;
-
-  function resetForm() {
-    setForm(emptyForm());
-    setEditingId(null);
-    setShowForm(false);
+  async function loadOptions() {
+    try {
+      const data = await getStudentFormOptions();
+      setOptions(data);
+      setOptionsError("");
+      return data;
+    } catch (error) {
+      setOptionsError(errorMessage(error));
+      return null;
+    }
   }
+
+  useEffect(() => {
+    let active = true;
+    getStudentFormOptions()
+      .then((data) => {
+        if (active) setOptions(data);
+      })
+      .catch((error) => {
+        if (active) setOptionsError(errorMessage(error));
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Wait until typing stops before searching
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const filters = useMemo(
+    () => ({
+      search: debouncedSearch || undefined,
+      class_id: classFilter !== "All" ? classFilter : undefined,
+      section_id: sectionFilter !== "All" ? sectionFilter : undefined,
+      gender: genderFilter !== "All" ? (genderFilter as StudentGender) : undefined,
+      status: statusFilter !== "All" ? (statusFilter as StudentRecordStatus) : undefined,
+    }),
+    [debouncedSearch, classFilter, sectionFilter, genderFilter, statusFilter]
+  );
+
+  const requestKey = JSON.stringify({ filters, page, pageSize, reloadKey });
+
+  useEffect(() => {
+    let active = true;
+    getStudentRecords({ ...filters, page, limit: pageSize })
+      .then((data) => {
+        if (!active) return;
+        setResult(data);
+        setSettled({ key: requestKey, error: "" });
+        if (page > data.pagination.totalPages) setPage(data.pagination.totalPages);
+      })
+      .catch((error) => {
+        if (active) setSettled({ key: requestKey, error: errorMessage(error) });
+      });
+    return () => {
+      active = false;
+    };
+  }, [filters, page, pageSize, requestKey]);
+
+  const loading = settled?.key !== requestKey;
+  const loadError = !loading ? settled?.error ?? "" : "";
+
+  // Profile details (attendance, fees, documents come from their modules)
+  useEffect(() => {
+    if (!selectedId) return;
+    let active = true;
+    getStudentRecord(selectedId)
+      .then((data) => {
+        if (active) setDetail({ id: selectedId, data, error: "" });
+      })
+      .catch((error) => {
+        if (active) setDetail({ id: selectedId, data: null, error: errorMessage(error) });
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedId, detailKey]);
+
+  const selected = detail && detail.id === selectedId ? detail : null;
+
+  const reload = () => setReloadKey((k) => k + 1);
 
   function openAddForm() {
-    setForm({
-      ...emptyForm(),
-      admissionNo: `ADM2026${String(Math.max(0, ...students.map((s) => s.id)) + 1).padStart(3, "0")}`,
+    setNotice(null);
+    void loadOptions();
+    setFormMode({ student: null });
+  }
+
+  function openEditForm(student: StudentRecord) {
+    setNotice(null);
+    void loadOptions();
+    setFormMode({ student });
+  }
+
+  function handleSaved(student: StudentRecord, isNew: boolean) {
+    setFormMode(null);
+    setNotice({
+      kind: "success",
+      text: isNew
+        ? `${fullName(student)} (${student.admission_no}) was added to ${classLabel(student)}`
+        : `${fullName(student)} was updated`,
     });
-    setEditingId(null);
-    setShowForm(true);
-  }
-
-  function openEditForm(student: Student) {
-    const { id: _id, ...studentForm } = student;
-    setForm(studentForm);
-    setEditingId(student.id);
-    setShowForm(true);
-    setSelectedStudentId(null);
-  }
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (editingId !== null) {
-      setStudents((previous) =>
-        previous.map((student) => (student.id === editingId ? { ...student, ...form } : student))
-      );
-      setSelectedStudentId(editingId);
-    } else {
-      const newStudent: Student = {
-        id: Math.max(0, ...students.map((student) => student.id)) + 1,
-        ...form,
-      };
-      setStudents((previous) => [newStudent, ...previous]);
-      setSelectedStudentId(newStudent.id);
-      setPage(1);
-    }
-    resetForm();
-  }
-
-  function updateForm<K extends keyof Omit<Student, "id">>(field: K, value: Omit<Student, "id">[K]) {
-    setForm((previous) => ({ ...previous, [field]: value }));
+    if (isNew) setPage(1);
+    reload();
+    void loadOptions(); // student counts per section changed
+    setSelectedId(student.id);
+    setActiveTab("Overview");
+    setDetailKey((k) => k + 1);
   }
 
   function resetFilters() {
     setSearch("");
+    setDebouncedSearch("");
     setClassFilter("All");
     setSectionFilter("All");
     setGenderFilter("All");
@@ -222,71 +813,97 @@ export default function Students() {
     setPage(1);
   }
 
-  function exportStudents() {
-    const columns: (keyof Student)[] = [
-      "admissionNo", "name", "className", "section", "rollNo", "gender",
-      "dateOfBirth", "phone", "email", "parentName", "fatherPhone", "status",
-      "attendance", "totalFee", "paidFee",
-    ];
-    const escapeCsv = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
-    const csv = [
-      columns.join(","),
-      ...filteredStudents.map((student) => columns.map((column) => escapeCsv(student[column])).join(",")),
-    ].join("\r\n");
-    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "student-records.csv";
-    link.click();
-    URL.revokeObjectURL(url);
+  async function exportStudents() {
+    setBusy(true);
+    try {
+      const all = await getAllStudentRecords(filters);
+      const header = [
+        "Admission No", "Name", "Class", "Section", "Roll No", "Gender", "Date of Birth",
+        "Phone", "Email", "Father", "Father Phone", "Mother", "Mother Phone", "Status",
+      ];
+      const rows = all.map((s) => [
+        s.admission_no, fullName(s), s.enrollment?.class_name ?? "", s.enrollment?.section_name ?? "",
+        s.enrollment?.roll_no ?? "", label(options?.genders, s.gender), s.date_of_birth ?? "",
+        s.phone ?? "", s.email ?? "", s.father?.name ?? "", s.father?.phone ?? "",
+        s.mother?.name ?? "", s.mother?.phone ?? "", s.status,
+      ]);
+      const escapeCsv = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+      const csv = [header, ...rows].map((r) => r.map(escapeCsv).join(",")).join("\r\n");
+      const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "student-records.csv";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setNotice({ kind: "error", text: errorMessage(error) });
+    } finally {
+      setBusy(false);
+    }
   }
 
-  function printStudent(student?: Student) {
-    if (student) setSelectedStudentId(student.id);
-    window.print();
-  }
+  const students = result?.students ?? [];
+  const totalItems = result?.pagination.total ?? 0;
+  const totalPages = result?.pagination.totalPages ?? 1;
+
+  const classOptions = (options?.classes ?? []).map((c) => ({ label: c.name, value: c.id }));
+  const sectionOptions = (options?.classes ?? [])
+    .filter((c) => classFilter === "All" || c.id === classFilter)
+    .flatMap((c) =>
+      c.sections.map((s) => ({ label: classFilter === "All" ? `${c.name} - ${s.name}` : s.name, value: s.id }))
+    );
+
+  const student = selected?.data ?? null;
 
   return (
     <div className="min-h-screen space-y-6 bg-gray-50 p-4 sm:p-6 print:bg-white print:p-0">
       <PageHeader
         breadcrumb="School Management / Students"
         title="Student Management"
-        description="Manage student records, profiles, academics, attendance and fees in one place."
+        description="Manage student records, classes, parents, attendance and fees in one place."
         actions={
-  <div className="flex w-full flex-wrap justify-end gap-2">
-    <button
-      onClick={exportStudents}
-      className={buttonClass}
-    >
-      <Download size={16} />
-      Export CSV
-    </button>
-
-    <button
-      onClick={() => window.print()}
-      className={buttonClass}
-    >
-      <Printer size={16} />
-      Print
-    </button>
-
-    <button
-      onClick={openAddForm}
-      className={buttonClass}
-    >
-      <Plus size={18} />
-      Add Student
-    </button>
-  </div>
-}
+          <div className="flex w-full flex-wrap justify-end gap-2">
+            <button onClick={exportStudents} disabled={busy} className={buttonClass}>
+              <Download size={16} />
+              Export CSV
+            </button>
+            <button onClick={() => window.print()} className={buttonClass}>
+              <Printer size={16} />
+              Print
+            </button>
+            <button onClick={openAddForm} className={buttonClass}>
+              <Plus size={18} />
+              Add Student
+            </button>
+          </div>
+        }
       />
 
+      {notice && (
+        <div
+          role={notice.kind === "error" ? "alert" : "status"}
+          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium print:hidden ${
+            notice.kind === "error" ? "border-red-200 bg-red-50 text-red-700" : "border-green-200 bg-green-50 text-green-800"
+          }`}
+        >
+          <span>{notice.text}</span>
+          <button onClick={() => setNotice(null)} aria-label="Dismiss" className="opacity-70 hover:opacity-100"><X size={18} /></button>
+        </div>
+      )}
+
+      {optionsError && !options && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 print:hidden">
+          Could not load classes: {optionsError}{" "}
+          <button onClick={() => void loadOptions()} className="font-semibold underline">Retry</button>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard label="Total Students" value={students.length} icon={<Users size={22} />} iconClassName="text-blue-600" iconBackgroundClassName="bg-blue-50" />
-        <SummaryCard label="Active Students" value={activeCount} icon={<UserCheck size={22} />} iconClassName="text-green-600" iconBackgroundClassName="bg-green-50" />
-        <SummaryCard label="Male Students" value={maleCount} icon={<UserRound size={22} />} iconClassName="text-indigo-600" iconBackgroundClassName="bg-indigo-50" />
-        <SummaryCard label="Female Students" value={femaleCount} icon={<UserPlus size={22} />} iconClassName="text-purple-600" iconBackgroundClassName="bg-purple-50" />
+        <SummaryCard label="Total Students" value={result?.stats.total ?? 0} icon={<Users size={22} />} iconClassName="text-blue-600" iconBackgroundClassName="bg-blue-50" />
+        <SummaryCard label="Active Students" value={result?.stats.active ?? 0} icon={<UserCheck size={22} />} iconClassName="text-green-600" iconBackgroundClassName="bg-green-50" />
+        <SummaryCard label="Male Students" value={result?.stats.male ?? 0} icon={<UserRound size={22} />} iconClassName="text-indigo-600" iconBackgroundClassName="bg-indigo-50" />
+        <SummaryCard label="Female Students" value={result?.stats.female ?? 0} icon={<UserPlus size={22} />} iconClassName="text-purple-600" iconBackgroundClassName="bg-purple-50" />
       </div>
 
       <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm print:hidden">
@@ -294,14 +911,18 @@ export default function Students() {
           <div className="mb-4 flex items-center gap-2">
             <Filter size={18} className="text-blue-600" />
             <h2 className="font-semibold text-gray-900">Student Directory</h2>
-            <span className="text-sm text-gray-500">({filteredStudents.length} results)</span>
+            <span className="text-sm text-gray-500">({totalItems} results)</span>
+            {loading && <Loader2 size={16} className="animate-spin text-gray-400" />}
+            {options?.current_academic_year && (
+              <span className="ml-auto text-xs text-gray-500">Academic year {options.current_academic_year.name}</span>
+            )}
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
             <div className="xl:col-span-2">
               <SearchBar
                 value={search}
                 onChange={(value) => { setSearch(value); setPage(1); }}
-                placeholder="Name, admission no. or parent"
+                placeholder="Name, admission no., phone or parent"
               />
             </div>
             <FilterSelect
@@ -320,13 +941,13 @@ export default function Students() {
               value={genderFilter}
               onChange={(value) => { setGenderFilter(value); setPage(1); }}
               placeholder="All Genders"
-              options={["Male", "Female"]}
+              options={options?.genders ?? []}
             />
             <FilterSelect
               value={statusFilter}
               onChange={(value) => { setStatusFilter(value); setPage(1); }}
               placeholder="All Statuses"
-              options={["Active", "Inactive"]}
+              options={options?.statuses ?? []}
             />
           </div>
           <div className="mt-3 flex justify-end">
@@ -334,72 +955,114 @@ export default function Students() {
           </div>
         </div>
 
-        <DataTable
-          data={visibleStudents}
-          rowKey={(student: Student) => student.id}
-          tableClassName="min-w-[900px]"
-          columns={[
-            {
-              key: "student",
-              header: "Student",
-              render: (student: Student) => (
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-semibold text-blue-700">
-                    {student.name.split(" ").map((part) => part[0]).join("").slice(0, 2)}
+        {loadError ? (
+          <div className="px-5 py-10 text-center">
+            <p className="text-sm text-red-600">{loadError}</p>
+            <button onClick={reload} className={`${buttonClass} mt-3`}>Retry</button>
+          </div>
+        ) : (
+          <DataTable
+            data={students}
+            rowKey={(s: StudentRecord) => s.id}
+            tableClassName="min-w-[900px]"
+            columns={[
+              {
+                key: "student",
+                header: "Student",
+                render: (s: StudentRecord) => (
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-semibold text-blue-700">
+                      {initials(s)}
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-gray-900">{fullName(s)}</p>
+                      <p className="text-xs text-gray-500">Roll No. {s.enrollment?.roll_no || "—"}</p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-sm font-medium text-gray-900">{student.name}</p>
-                    <p className="text-xs text-gray-500">Roll No. {student.rollNo || "—"}</p>
-                  </div>
-                </div>
-              ),
-            },
-            { key: "admissionNo", header: "Admission No.", render: (student: Student) => <span className="text-sm text-gray-600">{student.admissionNo}</span> },
-            { key: "class", header: "Class / Section", render: (student: Student) => <span className="text-sm text-gray-600">{student.className} - {student.section}</span> },
-            { key: "parent", header: "Parent / Guardian", render: (student: Student) => <span className="text-sm text-gray-600">{student.parentName}</span> },
-            { key: "phone", header: "Phone", render: (student: Student) => <span className="text-sm text-gray-600">{student.phone}</span> },
-            { key: "status", header: "Status", render: (student: Student) => <StatusBadge status={student.status} /> },
-           {
-  key: "actions",
-  header: "Actions",
-  render: (student: Student) => (
-    <ActionButtons
-      onView={() => {
-        setSelectedStudentId(student.id);
-        setActiveTab("Overview");
-        setShowForm(false);
-      }}
-      onEdit={() => openEditForm(student)}
-      onPrint={() => printStudent(student)}
-      showPrint={true}
-      showDelete={false}
-      viewTitle={`View ${student.name}`}
-      editTitle={`Edit ${student.name}`}
-      printTitle={`Print ${student.name}'s profile`}
-    />
-  ),
-},
-          ]}
-          emptyState={
-            <>
-              <Users className="mx-auto text-gray-300" size={32} />
-              <p className="mt-2 text-sm font-medium text-gray-700">No students found</p>
-              <p className="mt-1 text-sm text-gray-500">Try changing your search or filters.</p>
-            </>
-          }
-        />
+                ),
+              },
+              { key: "admissionNo", header: "Admission No.", render: (s: StudentRecord) => <span className="text-sm text-gray-600">{s.admission_no}</span> },
+              { key: "class", header: "Class / Section", render: (s: StudentRecord) => <span className="text-sm text-gray-600">{classLabel(s)}</span> },
+              {
+                key: "parent",
+                header: "Parent / Guardian",
+                render: (s: StudentRecord) => (
+                  <span className="text-sm text-gray-600">{s.father?.name ?? s.mother?.name ?? "—"}</span>
+                ),
+              },
+              {
+                key: "phone",
+                header: "Phone",
+                render: (s: StudentRecord) => (
+                  <span className="text-sm text-gray-600">{s.phone ?? s.father?.phone ?? s.mother?.phone ?? "—"}</span>
+                ),
+              },
+              { key: "status", header: "Status", render: (s: StudentRecord) => <StatusBadge status={label(options?.statuses as Option[] | undefined, s.status) || s.status} /> },
+              {
+                key: "actions",
+                header: "Actions",
+                render: (s: StudentRecord) => (
+                  <ActionButtons
+                    onView={() => {
+                      setSelectedId(s.id);
+                      setActiveTab("Overview");
+                    }}
+                    onEdit={() => openEditForm(s)}
+                    onPrint={() => {
+                      setSelectedId(s.id);
+                      window.setTimeout(() => window.print(), 300);
+                    }}
+                    showPrint={true}
+                    showDelete={false}
+                    viewTitle={`View ${fullName(s)}`}
+                    editTitle={`Edit ${fullName(s)}`}
+                    printTitle={`Print ${fullName(s)}'s profile`}
+                  />
+                ),
+              },
+            ]}
+            emptyState={
+              <>
+                <Users className="mx-auto text-gray-300" size={32} />
+                <p className="mt-2 text-sm font-medium text-gray-700">
+                  {loading ? "Loading students..." : "No students found"}
+                </p>
+                {!loading && (
+                  <p className="mt-1 text-sm text-gray-500">
+                    {totalItems === 0 && !filters.search && classFilter === "All"
+                      ? "Click Add Student to add the first student."
+                      : "Try changing your search or filters."}
+                  </p>
+                )}
+              </>
+            }
+          />
+        )}
 
         <Pagination
-          currentPage={currentPage}
+          currentPage={Math.min(page, totalPages)}
           totalPages={totalPages}
-          totalItems={filteredStudents.length}
+          totalItems={totalItems}
           pageSize={pageSize}
           onPageChange={setPage}
+          onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+          pageSizes={[5, 10, 25, 50]}
           itemLabel="students"
         />
       </section>
 
-      {selectedStudent && (
+      {/* ---------------- Profile ---------------- */}
+      {selectedId && !student && (
+        <section className="rounded-xl border border-gray-200 bg-white p-6 text-center text-sm shadow-sm print:hidden">
+          {selected?.error ? (
+            <p className="text-red-600">{selected.error}</p>
+          ) : (
+            <p className="flex items-center justify-center gap-2 text-gray-500"><Loader2 size={16} className="animate-spin" /> Loading profile...</p>
+          )}
+        </section>
+      )}
+
+      {student && (
         <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm" id="student-profile">
           <div className="h-2 bg-blue-600" />
           <div className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center sm:p-6">
@@ -407,17 +1070,21 @@ export default function Students() {
               <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-700"><UserRound size={32} /></div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-xl font-bold text-gray-900">{selectedStudent.name}</h2>
-                  <StatusBadge status={selectedStudent.status} />
+                  <h2 className="text-xl font-bold text-gray-900">{fullName(student)}</h2>
+                  <StatusBadge status={label(options?.statuses as Option[] | undefined, student.status) || student.status} />
                 </div>
-                <p className="mt-1 text-sm text-gray-500">{selectedStudent.admissionNo}</p>
-                <p className="mt-1 text-sm font-medium text-blue-700">{selectedStudent.className} · Section {selectedStudent.section}</p>
+                <p className="mt-1 text-sm text-gray-500">{student.admission_no}</p>
+                <p className="mt-1 text-sm font-medium text-blue-700">
+                  {student.enrollment
+                    ? `${student.enrollment.class_name} · Section ${student.enrollment.section_name ?? "-"}`
+                    : "Not enrolled in the current academic year"}
+                </p>
               </div>
             </div>
             <div className="flex flex-wrap gap-2 print:hidden">
-              <button onClick={() => openEditForm(selectedStudent)} className={buttonClass}><Pencil size={16} /> Edit Profile</button>
+              <button onClick={() => openEditForm(student)} className={buttonClass}><Pencil size={16} /> Edit Profile</button>
               <button onClick={() => window.print()} className={buttonClass}><Printer size={16} /> Print Profile</button>
-              <button onClick={() => setSelectedStudentId(null)} className={buttonClass}><X size={16} /> Close</button>
+              <button onClick={() => setSelectedId(null)} className={buttonClass}><X size={16} /> Close</button>
             </div>
           </div>
 
@@ -434,43 +1101,47 @@ export default function Students() {
               <>
                 <SectionCard title="Personal Information" icon={<UserRound size={19} />}>
                   <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                    <Detail label="Full Name" value={selectedStudent.name} />
-                    <Detail label="Admission Number" value={selectedStudent.admissionNo} />
-                    <Detail label="Date of Birth" value={selectedStudent.dateOfBirth} />
-                    <Detail label="Gender" value={selectedStudent.gender} />
-                    <Detail label="Blood Group" value={selectedStudent.bloodGroup} />
-                    <Detail label="Admission Date" value={selectedStudent.admissionDate} />
-                    <Detail label="Phone" value={selectedStudent.phone} />
-                    <Detail label="Email" value={selectedStudent.email} />
-                    <Detail label="Address" value={selectedStudent.address} />
+                    <Detail label="Full Name" value={fullName(student)} />
+                    <Detail label="Admission Number" value={student.admission_no} />
+                    <Detail label="Date of Birth" value={formatDate(student.date_of_birth)} />
+                    <Detail label="Gender" value={label(options?.genders, student.gender)} />
+                    <Detail label="Blood Group" value={student.blood_group} />
+                    <Detail label="Admission Date" value={formatDate(student.admission_date)} />
+                    <Detail label="Phone" value={student.phone} />
+                    <Detail label="Email" value={student.email} />
+                    <Detail label="Address" value={student.address} />
                   </div>
                 </SectionCard>
                 <SectionCard title="Parent & Guardian Details" icon={<Users size={19} />}>
                   <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                    <Detail label="Father's Name" value={selectedStudent.fatherName} />
-                    <Detail label="Father's Phone" value={selectedStudent.fatherPhone} />
-                    <Detail label="Father's Occupation" value={selectedStudent.fatherOccupation} />
-                    <Detail label="Mother's Name" value={selectedStudent.motherName} />
-                    <Detail label="Mother's Phone" value={selectedStudent.motherPhone} />
-                    <Detail label="Mother's Occupation" value={selectedStudent.motherOccupation} />
-                    <Detail label="Guardian Email" value={selectedStudent.guardianEmail} />
+                    <Detail label="Father's Name" value={student.father?.name} />
+                    <Detail label="Father's Phone" value={student.father?.phone} />
+                    <Detail label="Father's Occupation" value={student.father?.occupation} />
+                    <Detail label="Mother's Name" value={student.mother?.name} />
+                    <Detail label="Mother's Phone" value={student.mother?.phone} />
+                    <Detail label="Mother's Occupation" value={student.mother?.occupation} />
+                    <Detail label="Guardian Email" value={student.guardian_email} />
                   </div>
                 </SectionCard>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                   <div className="rounded-xl border border-gray-200 p-5">
                     <div className="flex items-center gap-2 text-gray-500"><ClipboardCheck size={18} /><span className="text-sm">Attendance</span></div>
-                    <p className="mt-3 text-2xl font-bold text-gray-900">{selectedStudent.attendance}%</p>
-                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-blue-600" style={{ width: `${selectedStudent.attendance}%` }} /></div>
+                    <p className="mt-3 text-2xl font-bold text-gray-900">
+                      {student.attendance.percentage !== null ? `${student.attendance.percentage}%` : "No records"}
+                    </p>
+                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-blue-600" style={{ width: `${student.attendance.percentage ?? 0}%` }} /></div>
                   </div>
                   <div className="rounded-xl border border-gray-200 p-5">
                     <div className="flex items-center gap-2 text-gray-500"><IndianRupee size={18} /><span className="text-sm">Pending Fees</span></div>
-                    <p className="mt-3 text-2xl font-bold text-gray-900">₹{Math.max(0, selectedStudent.totalFee - selectedStudent.paidFee).toLocaleString("en-IN")}</p>
-                    <p className="mt-1 text-xs text-gray-500">Out of ₹{selectedStudent.totalFee.toLocaleString("en-IN")}</p>
+                    <p className="mt-3 text-2xl font-bold text-gray-900">{rupees(student.fees.pending)}</p>
+                    <p className="mt-1 text-xs text-gray-500">Out of {rupees(student.fees.total)}</p>
                   </div>
                   <div className="rounded-xl border border-gray-200 p-5">
                     <div className="flex items-center gap-2 text-gray-500"><GraduationCap size={18} /><span className="text-sm">Previous Result</span></div>
-                    <p className="mt-3 text-2xl font-bold text-gray-900">{selectedStudent.previousPercentage}%</p>
-                    <p className="mt-1 text-xs text-gray-500">{selectedStudent.previousResult}</p>
+                    <p className="mt-3 text-2xl font-bold text-gray-900">
+                      {student.previous_percentage !== null ? `${student.previous_percentage}%` : "—"}
+                    </p>
+                    <p className="mt-1 text-xs text-gray-500">{student.previous_result ?? "Not available"}</p>
                   </div>
                 </div>
               </>
@@ -480,19 +1151,19 @@ export default function Students() {
               <div className="space-y-5">
                 <SectionCard title="Academic Information" icon={<GraduationCap size={19} />}>
                   <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                    <Detail label="Class" value={selectedStudent.className} />
-                    <Detail label="Section" value={selectedStudent.section} />
-                    <Detail label="Roll Number" value={selectedStudent.rollNo} />
-                    <Detail label="Academic Session" value={selectedStudent.academicYear} />
-                    <Detail label="Previous Result" value={selectedStudent.previousResult} />
-                    <Detail label="Previous Percentage" value={`${selectedStudent.previousPercentage}%`} />
+                    <Detail label="Class" value={student.enrollment?.class_name} />
+                    <Detail label="Section" value={student.enrollment?.section_name} />
+                    <Detail label="Roll Number" value={student.enrollment?.roll_no} />
+                    <Detail label="Academic Session" value={student.enrollment?.academic_year_name} />
+                    <Detail label="Previous Result" value={student.previous_result} />
+                    <Detail label="Previous Percentage" value={student.previous_percentage !== null ? `${student.previous_percentage}%` : null} />
                   </div>
                 </SectionCard>
                 <SectionCard title="Previous Academic Result" icon={<BookOpen size={19} />}>
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm">
                       <thead className="bg-gray-50 text-gray-500"><tr><th className="px-4 py-3">Session</th><th className="px-4 py-3">Result</th><th className="px-4 py-3">Percentage</th></tr></thead>
-                      <tbody><tr className="border-t border-gray-100"><td className="px-4 py-3">Previous Session</td><td className="px-4 py-3">{selectedStudent.previousResult}</td><td className="px-4 py-3">{selectedStudent.previousPercentage}%</td></tr></tbody>
+                      <tbody><tr className="border-t border-gray-100"><td className="px-4 py-3">Previous Session</td><td className="px-4 py-3">{student.previous_result ?? "Not available"}</td><td className="px-4 py-3">{student.previous_percentage !== null ? `${student.previous_percentage}%` : "—"}</td></tr></tbody>
                     </table>
                   </div>
                 </SectionCard>
@@ -503,17 +1174,18 @@ export default function Students() {
               <div className="space-y-5">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   {[
-                    { title: "Attendance", value: `${selectedStudent.attendance}%` },
-                    { title: "Present Days", value: selectedStudent.presentDays },
-                    { title: "Absent Days", value: selectedStudent.absentDays },
+                    { title: "Attendance", value: student.attendance.percentage !== null ? `${student.attendance.percentage}%` : "—" },
+                    { title: "Present Days", value: student.attendance.present_days },
+                    { title: "Absent Days", value: student.attendance.absent_days },
                   ].map((item) => <div key={item.title} className="rounded-xl border border-gray-200 p-5"><p className="text-sm text-gray-500">{item.title}</p><p className="mt-2 text-2xl font-bold text-gray-900">{item.value}</p></div>)}
                 </div>
-                <SectionCard title="Attendance History" icon={<CalendarDays size={19} />}>
+                <SectionCard title="Attendance Summary" icon={<CalendarDays size={19} />}>
                   <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                    <Detail label="Academic Session" value={selectedStudent.academicYear} />
-                    <Detail label="Present Days" value={selectedStudent.presentDays} />
-                    <Detail label="Absent Days" value={selectedStudent.absentDays} />
+                    <Detail label="Academic Session" value={student.attendance.academic_year} />
+                    <Detail label="Days Marked" value={student.attendance.total_days} />
+                    <Detail label="Present Days (incl. late)" value={student.attendance.present_days} />
                   </div>
+                  <p className="mt-4 text-xs text-gray-500">From attendance marked in the Attendance module.</p>
                 </SectionCard>
               </div>
             )}
@@ -521,102 +1193,85 @@ export default function Students() {
             {activeTab === "Fees" && (
               <div className="space-y-5">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <div className="rounded-xl border border-gray-200 p-5"><p className="text-sm text-gray-500">Total Fees</p><p className="mt-2 text-2xl font-bold">₹{selectedStudent.totalFee.toLocaleString("en-IN")}</p></div>
-                  <div className="rounded-xl border border-gray-200 p-5"><p className="text-sm text-gray-500">Paid Amount</p><p className="mt-2 text-2xl font-bold text-green-700">₹{selectedStudent.paidFee.toLocaleString("en-IN")}</p></div>
-                  <div className="rounded-xl border border-gray-200 p-5"><p className="text-sm text-gray-500">Pending Amount</p><p className="mt-2 text-2xl font-bold text-red-600">₹{Math.max(0, selectedStudent.totalFee - selectedStudent.paidFee).toLocaleString("en-IN")}</p></div>
+                  <div className="rounded-xl border border-gray-200 p-5"><p className="text-sm text-gray-500">Total Fees</p><p className="mt-2 text-2xl font-bold">{rupees(student.fees.total)}</p></div>
+                  <div className="rounded-xl border border-gray-200 p-5"><p className="text-sm text-gray-500">Paid Amount</p><p className="mt-2 text-2xl font-bold text-green-700">{rupees(student.fees.paid)}</p></div>
+                  <div className="rounded-xl border border-gray-200 p-5"><p className="text-sm text-gray-500">Pending Amount</p><p className="mt-2 text-2xl font-bold text-red-600">{rupees(student.fees.pending)}</p></div>
                 </div>
                 <SectionCard title="Fee Payment Summary" icon={<IndianRupee size={19} />}>
-                  <div className="mb-3 flex items-center justify-between"><span className="text-sm text-gray-600">Fees paid</span><span className="text-sm font-semibold">{selectedStudent.totalFee > 0 ? Math.min(100, selectedStudent.paidFee / selectedStudent.totalFee * 100).toFixed(0) : 0}%</span></div>
-                  <div className="h-3 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-green-600" style={{ width: `${selectedStudent.totalFee > 0 ? Math.min(100, selectedStudent.paidFee / selectedStudent.totalFee * 100) : 0}%` }} /></div>
+                  {(() => {
+                    const pct = student.fees.total > 0 ? Math.min(100, (student.fees.paid / student.fees.total) * 100) : 0;
+                    return (
+                      <>
+                        <div className="mb-3 flex items-center justify-between"><span className="text-sm text-gray-600">Fees paid</span><span className="text-sm font-semibold">{pct.toFixed(0)}%</span></div>
+                        <div className="h-3 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-green-600" style={{ width: `${pct}%` }} /></div>
+                      </>
+                    );
+                  })()}
                   <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <Detail label="Payment Status" value={selectedStudent.paidFee >= selectedStudent.totalFee ? "Paid in Full" : selectedStudent.paidFee === 0 ? "Unpaid" : "Partially Paid"} />
-                    <Detail label="Academic Session" value={selectedStudent.academicYear} />
+                    <Detail
+                      label="Payment Status"
+                      value={
+                        student.fees.total === 0
+                          ? "No fee invoices yet"
+                          : student.fees.paid >= student.fees.total
+                            ? "Paid in Full"
+                            : student.fees.paid === 0
+                              ? "Unpaid"
+                              : "Partially Paid"
+                      }
+                    />
+                    <Detail label="Academic Session" value={student.fees.academic_year} />
                   </div>
+                  <p className="mt-4 text-xs text-gray-500">From invoices and payments in the Fees module.</p>
                 </SectionCard>
               </div>
             )}
 
             {activeTab === "Documents" && (
               <SectionCard title="Student Documents" icon={<FileText size={19} />}>
-                {selectedStudent.documents.length ? (
+                {student.documents.length ? (
                   <div className="space-y-3">
-                    {selectedStudent.documents.map((document) => (
-                      <div key={document} className="flex items-center gap-3 rounded-lg border border-gray-200 p-4">
+                    {student.documents.map((doc) => (
+                      <div key={doc.id} className="flex items-center gap-3 rounded-lg border border-gray-200 p-4">
                         <div className="rounded-lg bg-blue-50 p-2 text-blue-600"><FileText size={20} /></div>
-                        <div><p className="text-sm font-medium text-gray-900">{document}</p><p className="text-xs text-gray-500">Document record · Sample</p></div>
+                        <div>
+                          <p className="text-sm font-medium text-gray-900">{doc.title ?? doc.doc_type ?? "Document"}</p>
+                          <p className="text-xs text-gray-500">{doc.doc_type ?? "Document"} · {formatDate(doc.created_at.slice(0, 10))}</p>
+                        </div>
                       </div>
                     ))}
                   </div>
-                ) : <p className="text-sm text-gray-500">No documents have been listed.</p>}
+                ) : <p className="text-sm text-gray-500">No documents uploaded yet.</p>}
               </SectionCard>
             )}
           </div>
         </section>
       )}
 
-      {showForm && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/40 p-4 print:hidden">
-          <div className="my-auto max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white shadow-xl">
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-white p-5">
-              <div>
-                <h2 className="text-lg font-semibold text-gray-900">{editingId !== null ? "Edit Student" : "Add Student"}</h2>
-                <p className="mt-1 text-sm text-gray-500">Manage personal, academic, guardian, attendance and fee details.</p>
-              </div>
-              <button onClick={resetForm} className="rounded-lg p-2 hover:bg-gray-100" aria-label="Close form"><X size={20} /></button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-6 p-5">
-              <div>
-                <h3 className="mb-3 font-semibold text-gray-900">Personal & Admission Details</h3>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  <label className="text-sm font-medium text-gray-700">Student Name *<input required value={form.name} onChange={(e) => updateForm("name", e.target.value)} className={inputClass} /></label>
-                  <label className="text-sm font-medium text-gray-700">Admission Number *<input required value={form.admissionNo} onChange={(e) => updateForm("admissionNo", e.target.value)} className={inputClass} /></label>
-                  <label className="text-sm font-medium text-gray-700">Class *<select value={form.className} onChange={(e) => updateForm("className", e.target.value)} className={inputClass}>{Array.from({ length: 12 }, (_, i) => `Class ${i + 1}`).map((c) => <option key={c}>{c}</option>)}</select></label>
-                  <label className="text-sm font-medium text-gray-700">Section *<select value={form.section} onChange={(e) => updateForm("section", e.target.value)} className={inputClass}>{["A", "B", "C", "D"].map((s) => <option key={s}>{s}</option>)}</select></label>
-                  <label className="text-sm font-medium text-gray-700">Roll Number<input value={form.rollNo} onChange={(e) => updateForm("rollNo", e.target.value)} className={inputClass} /></label>
-                  <label className="text-sm font-medium text-gray-700">Date of Birth<input type="date" value={form.dateOfBirth} onChange={(e) => updateForm("dateOfBirth", e.target.value)} className={inputClass} /></label>
-                  <label className="text-sm font-medium text-gray-700">Gender<select value={form.gender} onChange={(e) => updateForm("gender", e.target.value as Gender)} className={inputClass}><option>Male</option><option>Female</option></select></label>
-                  <label className="text-sm font-medium text-gray-700">Blood Group<select value={form.bloodGroup} onChange={(e) => updateForm("bloodGroup", e.target.value)} className={inputClass}>{["Unknown", "A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"].map((b) => <option key={b}>{b}</option>)}</select></label>
-                  <label className="text-sm font-medium text-gray-700">Admission Date<input type="date" value={form.admissionDate} onChange={(e) => updateForm("admissionDate", e.target.value)} className={inputClass} /></label>
-                  <label className="text-sm font-medium text-gray-700">Academic Session<input value={form.academicYear} onChange={(e) => updateForm("academicYear", e.target.value)} className={inputClass} /></label>
-                  <label className="text-sm font-medium text-gray-700">Status<select value={form.status} onChange={(e) => updateForm("status", e.target.value as StudentStatus)} className={inputClass}><option>Active</option><option>Inactive</option></select></label>
+      {formMode && options && (
+        <StudentForm
+          key={formMode.student?.id ?? "new"}
+          initial={formMode.student}
+          options={options}
+          onOptionsChanged={loadOptions}
+          onSaved={handleSaved}
+          onCancel={() => setFormMode(null)}
+        />
+      )}
+      {formMode && !options && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4">
+          <div className="rounded-xl bg-white p-6 text-sm">
+            {optionsError ? (
+              <>
+                <p className="text-red-600">Could not load the form: {optionsError}</p>
+                <div className="mt-3 flex gap-2">
+                  <button onClick={() => void loadOptions()} className={buttonClass}>Retry</button>
+                  <button onClick={() => setFormMode(null)} className={lightButtonClass}>Close</button>
                 </div>
-              </div>
-
-              <div>
-                <h3 className="mb-3 font-semibold text-gray-900">Contact & Guardian Details</h3>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  <label className="text-sm font-medium text-gray-700">Student Phone<input type="tel" value={form.phone} onChange={(e) => updateForm("phone", e.target.value)} className={inputClass} /></label>
-                  <label className="text-sm font-medium text-gray-700">Student Email<input type="email" value={form.email} onChange={(e) => updateForm("email", e.target.value)} className={inputClass} /></label>
-                  <label className="text-sm font-medium text-gray-700">Father's Name<input value={form.fatherName} onChange={(e) => { updateForm("fatherName", e.target.value); updateForm("parentName", e.target.value); }} className={inputClass} /></label>
-                  <label className="text-sm font-medium text-gray-700">Father's Phone<input type="tel" value={form.fatherPhone} onChange={(e) => updateForm("fatherPhone", e.target.value)} className={inputClass} /></label>
-                  <label className="text-sm font-medium text-gray-700">Father's Occupation<input value={form.fatherOccupation} onChange={(e) => updateForm("fatherOccupation", e.target.value)} className={inputClass} /></label>
-                  <label className="text-sm font-medium text-gray-700">Mother's Name<input value={form.motherName} onChange={(e) => updateForm("motherName", e.target.value)} className={inputClass} /></label>
-                  <label className="text-sm font-medium text-gray-700">Mother's Phone<input type="tel" value={form.motherPhone} onChange={(e) => updateForm("motherPhone", e.target.value)} className={inputClass} /></label>
-                  <label className="text-sm font-medium text-gray-700">Mother's Occupation<input value={form.motherOccupation} onChange={(e) => updateForm("motherOccupation", e.target.value)} className={inputClass} /></label>
-                  <label className="text-sm font-medium text-gray-700">Guardian Email<input type="email" value={form.guardianEmail} onChange={(e) => updateForm("guardianEmail", e.target.value)} className={inputClass} /></label>
-                  <label className="text-sm font-medium text-gray-700 sm:col-span-2 lg:col-span-3">Address<textarea rows={2} value={form.address} onChange={(e) => updateForm("address", e.target.value)} className={inputClass} /></label>
-                </div>
-              </div>
-
-              <div>
-                <h3 className="mb-3 font-semibold text-gray-900">Academics, Attendance & Fees</h3>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  <label className="text-sm font-medium text-gray-700">Previous Result<input value={form.previousResult} onChange={(e) => updateForm("previousResult", e.target.value)} className={inputClass} /></label>
-                  <label className="text-sm font-medium text-gray-700">Previous Percentage<input type="number" min="0" max="100" value={form.previousPercentage} onChange={(e) => updateForm("previousPercentage", Number(e.target.value))} className={inputClass} /></label>
-                  <label className="text-sm font-medium text-gray-700">Attendance %<input type="number" min="0" max="100" value={form.attendance} onChange={(e) => updateForm("attendance", Number(e.target.value))} className={inputClass} /></label>
-                  <label className="text-sm font-medium text-gray-700">Present Days<input type="number" min="0" value={form.presentDays} onChange={(e) => updateForm("presentDays", Number(e.target.value))} className={inputClass} /></label>
-                  <label className="text-sm font-medium text-gray-700">Absent Days<input type="number" min="0" value={form.absentDays} onChange={(e) => updateForm("absentDays", Number(e.target.value))} className={inputClass} /></label>
-                  <label className="text-sm font-medium text-gray-700">Total Fees (₹)<input type="number" min="0" value={form.totalFee} onChange={(e) => updateForm("totalFee", Number(e.target.value))} className={inputClass} /></label>
-                  <label className="text-sm font-medium text-gray-700">Paid Fees (₹)<input type="number" min="0" value={form.paidFee} onChange={(e) => updateForm("paidFee", Number(e.target.value))} className={inputClass} /></label>
-                </div>
-              </div>
-
-              <div className="flex flex-col-reverse justify-end gap-3 border-t border-gray-100 pt-4 sm:flex-row">
-                <button type="button" onClick={resetForm} className={buttonClass}>Cancel</button>
-                <button type="submit" className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2 text-sm font-medium text-white "><Save size={16} />{editingId !== null ? "Save Changes" : "Add Student"}</button>
-              </div>
-            </form>
+              </>
+            ) : (
+              <p className="flex items-center gap-2 text-gray-500"><Loader2 size={16} className="animate-spin" /> Loading form...</p>
+            )}
           </div>
         </div>
       )}

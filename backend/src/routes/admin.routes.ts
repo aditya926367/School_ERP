@@ -18,6 +18,8 @@ import userRoutes from "./user.routes";
 import studentManagementRoutes from "./student-management.routes";
 import admissionRoutes from "./admission.routes";
 import teacherManagementRoutes from "./teacher-management.routes";
+import adminTeacherRoutes from "./admin-teacher.routes";
+import adminStudentRoutes from "./admin-student.routes";
 import parentManagementRoutes from "./parent-management.routes";
 
 // Attendance and Academics
@@ -111,6 +113,8 @@ router.use("/", userRoutes);
 router.use("/students", studentManagementRoutes);
 router.use("/admissions", requireFeature("ADMISSION"), admissionRoutes);
 router.use("/", teacherManagementRoutes);
+router.use("/teachers", adminTeacherRoutes);
+router.use("/student-records", adminStudentRoutes);
 router.use("/parents", parentManagementRoutes);
 
 // ==========================================

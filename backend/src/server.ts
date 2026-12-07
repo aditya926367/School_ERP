@@ -11,7 +11,8 @@ import { env } from "./config/env";
 const app = express();
 const PORT = env.port;
 
-app.use(express.json());
+// 1 MB: room for small base64 photos (e.g. teacher photo from the camera)
+app.use(express.json({ limit: "1mb" }));
 
 app.use(cookieParser());
 
