@@ -2,7 +2,6 @@ import type { SchoolStatus } from "./school.types";
 export interface CreateSchoolForm {
   organizationId: string;
   schoolName: string;
-  schoolCode: string;
   board: string;
   schoolType: string;
   email: string;
@@ -24,7 +23,7 @@ export interface CreateSchoolForm {
 export const emptyCreateSchoolForm: CreateSchoolForm = {
   organizationId: "",
   schoolName: "",
-  schoolCode: "",
+
   board: "",
   schoolType: "",
   email: "",

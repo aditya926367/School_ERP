@@ -122,7 +122,6 @@ const schoolProfileFields = {
 };
 export const createSchoolSchema = z.object({
   organization_id: z.uuid(),
-  school_code: codeSchema.optional(),
   ...schoolProfileFields,
   admin: z.object({
     full_name: z.string()

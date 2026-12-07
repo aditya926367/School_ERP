@@ -162,3 +162,16 @@ export async function getSchoolFormOptions(
     educationBoards,
   };
 }
+export function getNextSchoolCode(
+  signal?: AbortSignal
+) {
+  return superAdminRequest<{
+    school_code: string;
+  }>(
+    "/schools/next-code",
+    {
+      method: "GET",
+      signal,
+    }
+  );
+}

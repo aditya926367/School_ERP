@@ -39,6 +39,9 @@ import {
   getPlatformAuditLogsController,
 } from "../controllers/audit.controller";
 
+import {
+  getNextSchoolCodeController,
+} from "../controllers/school.controller";
 const router = Router();
 
 const loginLimiter = rateLimit({
@@ -130,6 +133,10 @@ router.post(
   createSchoolController
 );
 
+router.get(
+  "/schools/next-code",
+  getNextSchoolCodeController
+);
 router.get(
   "/schools/:id",
   getSchoolByIdController

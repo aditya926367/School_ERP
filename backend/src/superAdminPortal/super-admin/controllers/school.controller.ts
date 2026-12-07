@@ -107,3 +107,22 @@ export async function updateSchoolStatusController(
     return handleAcademicError(res, error);
   }
 }
+
+export async function getNextSchoolCodeController(
+  _req: Request,
+  res: Response
+) {
+  try {
+    const data = await service.getNextSchoolCode(
+      getSuperAdminActor(res)
+    );
+    return sendSuccess(
+      res,
+      200,
+      "Next school code retrieved",
+      data
+    );
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
