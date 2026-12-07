@@ -10,6 +10,7 @@ import Login from "./pages/login";
 import Register from "./pages/Register";
 import ForgotPassword from "./pages/forgot-password";
 import DashboardLayout from "./layouts/DashboardLayout";
+import SchoolSessionGuard from "./layouts/SchoolSessionGuard";
 
 
 // Dashboards
@@ -197,6 +198,7 @@ function App() {
         {/* <Route path="/simpleHeader" element={<SimpleHeader />} /> */}
 
         {/* Protected Dashboard Layout Routes */}
+        <Route element={<SchoolSessionGuard />}>
         <Route element={<DashboardLayout />}>
           {/* Dashboards */}
           <Route path="/admindashboard" element={<AdminDashboard />} />
@@ -410,6 +412,7 @@ function App() {
 
 
 
+        </Route>
         </Route>
 {/* ================= SUPER ADMIN ROUTES ================= */}
 

@@ -1,3 +1,4 @@
+import { schoolAuthFetch } from "../src/utils/schoolAuth";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "/api";
@@ -13,7 +14,8 @@ async function request<T>(
 ): Promise<T> {
   const { method = "GET", body } = options;
 
-  const response = await fetch(
+  // Attaches the access token and silently refreshes it when it expires.
+  const response = await schoolAuthFetch(
     `${API_BASE_URL}${endpoint}`,
     {
       method,

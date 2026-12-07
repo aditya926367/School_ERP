@@ -1,8 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
-import { loginDemoUser } from "../utils/demoAuth";
+import {
+  schoolLogin,
+  getLastSchoolCode,
+  getSchoolProfile,
+  pickPrimaryRole,
+  DASHBOARD_ROUTES,
+} from "../utils/schoolAuth";
 
 
 const NAVY = "#27348b";
@@ -98,44 +104,50 @@ function Dots({ className = "" }) {
 
 /* ---------- Page ---------- */
 export default function AdminLogin() {
-  const [userId, setUserId] = useState("");
+  const [schoolCode, setSchoolCode] = useState(getLastSchoolCode);
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  // const [year, setYear] = useState("2026");
   const [error, setError] = useState("");
-const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
 
+  // Already have a valid session? Go straight to the dashboard.
+  useEffect(() => {
+    if (!localStorage.getItem("token")) return;
 
-// const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
-//   e.preventDefault();
-//   console.log({ userId, password, year });
-// };
+    const controller = new AbortController();
+    getSchoolProfile(controller.signal)
+      .then((user) => {
+        const role = pickPrimaryRole(user.roles);
+        if (role) navigate(DASHBOARD_ROUTES[role], { replace: true });
+      })
+      .catch(() => {
+        // Not logged in (or server down): just show the login form.
+      });
 
-const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
-  e.preventDefault();
-  setError("");
+    return () => controller.abort();
+  }, [navigate]);
 
-  const user = loginDemoUser(userId, password);
+  // Login with the credentials created by the super admin (users table).
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError("");
 
-  if (!user) {
-    setError("Invalid User ID or Password.");
-    return;
-  }
+    if (!schoolCode.trim() || !username.trim() || !password) {
+      setError("Please enter school code, username and password.");
+      return;
+    }
 
-  localStorage.setItem("role", user.role);
-  localStorage.setItem("username", user.userId);
-  localStorage.setItem("demoLoggedIn", "true");
-
-  const dashboardRoutes = {
-    admin: "/admindashboard",
-    teacher: "/teacherdashboard",
-    student: "/studentdashboard",
-    parent: "/parentdashboard",
-    library: "/librarydashboard",
-    accountant: "/accountantDashboard",
+    setLoading(true);
+    try {
+      const { role } = await schoolLogin(schoolCode, username, password);
+      navigate(DASHBOARD_ROUTES[role], { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Login failed.");
+    } finally {
+      setLoading(false);
+    }
   };
-
-  navigate(dashboardRoutes[user.role]);
-};
 
 
   const inputCls =
@@ -186,15 +198,29 @@ const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
           </h1>
 
           <form onSubmit={handleSubmit} className="mt-6">
-            <label htmlFor="userId" className="block mb-1 text-[11px] font-bold text-[#27348b]">
-              Emp Id / User Id
+            <label htmlFor="schoolCode" className="block mb-1 text-[11px] font-bold text-[#27348b]">
+              School code
             </label>
             <input
-              id="userId"
+              id="schoolCode"
               type="text"
-              placeholder="Enter User Id"
-              value={userId}
-              onChange={(e) => setUserId(e.target.value)}
+              placeholder="Enter School Code (e.g. SC001)"
+              autoComplete="organization"
+              value={schoolCode}
+              onChange={(e) => setSchoolCode(e.target.value)}
+              className={inputCls}
+            />
+
+            <label htmlFor="username" className="block mt-3 mb-1 text-[11px] font-bold text-[#27348b]">
+              Username
+            </label>
+            <input
+              id="username"
+              type="text"
+              placeholder="Enter Username"
+              autoComplete="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
               className={inputCls}
             />
 
@@ -205,6 +231,7 @@ const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
               id="password"
               type="password"
               placeholder="Enter Password"
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className={inputCls}
@@ -242,9 +269,10 @@ const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
 
             <button
               type="submit"
-              className="mt-5 w-full h-[36px] rounded-[3px] bg-[#27348b] text-white text-[13px] font-semibold hover:bg-[#1f2a73] transition-colors"
+              disabled={loading}
+              className="mt-5 w-full h-[36px] rounded-[3px] bg-[#27348b] text-white text-[13px] font-semibold hover:bg-[#1f2a73] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              Login
+              {loading ? "Logging in..." : "Login"}
             </button>
           </form>
 
