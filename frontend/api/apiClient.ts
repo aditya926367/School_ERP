@@ -1,3 +1,4 @@
+import { schoolAuthFetch } from "../src/utils/schoolAuth";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "/api";
@@ -7,13 +8,23 @@ type RequestOptions = {
   body?: unknown;
 };
 
+// Returns null when the body is empty or not JSON (e.g. an HTML error page)
+function parseJson(text: string) {
+  try {
+    return text ? JSON.parse(text) : null;
+  } catch {
+    return null;
+  }
+}
+
 async function request<T>(
   endpoint: string,
   options: RequestOptions = {}
 ): Promise<T> {
   const { method = "GET", body } = options;
 
-  const response = await fetch(
+  // Attaches the access token and silently refreshes it when it expires.
+  const response = await schoolAuthFetch(
     `${API_BASE_URL}${endpoint}`,
     {
       method,
@@ -29,12 +40,14 @@ async function request<T>(
 //   const data = await response.json().catch(() => null);
 const responseText = await response.text();
 
-const data = responseText
-  ? JSON.parse(responseText)
-  : null;
+const data = parseJson(responseText);
 
   if (!response.ok) {
+    // For "Validation failed" show the first real reason (e.g. "Phone number must be 10 digits")
+    const firstIssue = Array.isArray(data?.errors) ? data.errors[0]?.message : undefined;
+
     throw new Error(
+      firstIssue ||
       data?.message ||
       data?.error ||
       `API Error: ${response.status}`

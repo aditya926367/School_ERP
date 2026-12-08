@@ -1377,6 +1377,7 @@ model schools {
   user_notification_preferences                 user_notification_preferences[]
   user_roles                                    user_roles[]
   user_sessions                                 user_sessions[]
+  staff_lookup_values                           staff_lookup_values[]
   users                                         users[]
   school_type_id                                String?                         @db.Uuid
   education_board_id                            String?                         @db.Uuid
@@ -1448,6 +1449,12 @@ model staff {
   date_of_birth            DateTime?                  @db.Date
   address                  String?
   updated_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  blood_group              String?                    @db.VarChar(5)
+  city                     String?                    @db.VarChar(100)
+  state                    String?                    @db.VarChar(100)
+  postal_code              String?                    @db.VarChar(10)
+  emergency_contact_name   String?                    @db.VarChar(150)
+  emergency_contact_phone  String?                    @db.VarChar(30)
   class_subjects           class_subjects[]
   exam_results             exam_results[]
   homework                 homework[]
@@ -1654,6 +1661,13 @@ model students {
   status                  String                    @default("active") @db.VarChar(20)
   created_at              DateTime                  @default(now()) @db.Timestamptz(6)
   user_id                 String?                   @db.Uuid
+  blood_group             String?                   @db.VarChar(5)
+  phone                   String?                   @db.VarChar(30)
+  email                   String?                   @db.VarChar(254)
+  address                 String?
+  admission_date          DateTime?                 @db.Date
+  previous_result         String?                   @db.VarChar(120)
+  previous_percentage     Decimal?                  @db.Decimal(5, 2)
   admissions              admissions[]
   exam_results            exam_results[]
   fee_discounts           fee_discounts[]
@@ -1742,6 +1756,8 @@ model teacher_profiles {
   class_teacher_section_id  String?   @db.Uuid
   teaching_experience_years Decimal?  @db.Decimal(5, 2)
   employment_notes          String?
+  employment_type           String?   @db.VarChar(30)
+  subjects                  String[]  @default([])
   sections                  sections? @relation(fields: [school_id, class_teacher_section_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "teacher_profiles_class_teacher_section_fk")
   schools                   schools   @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   staff                     staff     @relation(fields: [school_id, staff_id], references: [school_id, id], onDelete: Cascade, onUpdate: NoAction)
@@ -2188,6 +2204,23 @@ model super_admins {
   password_changed_at            DateTime?                 @db.Timestamptz(6)
   updated_school_settings        system_settings[]
 
+  @@schema("school_erp")
+}
+
+/// Per-school dropdown lists for staff forms (Admin > Add Teacher).
+/// category: designation | department | qualification (check constraint in SQL)
+model staff_lookup_values {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id  String   @db.Uuid
+  category   String   @db.VarChar(30)
+  name       String   @db.VarChar(120)
+  sort_order Int      @default(0)
+  is_active  Boolean  @default(true)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  schools    schools  @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([school_id, category, name])
+  @@index([school_id, category, is_active, sort_order])
   @@schema("school_erp")
 }
 

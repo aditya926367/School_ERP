@@ -583,7 +583,22 @@ export async function assignClassTeacher(
   staffId: string | null
 ) {
   return prisma.$transaction(
-    async (tx) => {
+    (tx) =>
+      assignClassTeacherTx(tx, schoolId, sectionId, staffId),
+    {
+      isolationLevel: "Serializable",
+    }
+  );
+}
+
+// Same as assignClassTeacher, but runs inside the caller's transaction
+// (used when a teacher is created/updated from the Add Teacher form).
+export async function assignClassTeacherTx(
+  tx: Prisma.TransactionClient,
+  schoolId: string,
+  sectionId: string,
+  staffId: string | null
+) {
       const section = await tx.sections.findUnique({
         where: {
           school_id_id: {
@@ -695,11 +710,6 @@ export async function assignClassTeacher(
       }
 
       return updated;
-    },
-    {
-      isolationLevel: "Serializable",
-    }
-  );
 }
 
 // ==========================================

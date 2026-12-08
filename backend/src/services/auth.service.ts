@@ -19,7 +19,10 @@ export async function login(input: LoginInput) {
   // 1. Find active school
   const school = await prisma.schools.findFirst({
     where: {
-      school_code: schoolCode,
+      school_code: {
+        equals: schoolCode,
+        mode: "insensitive",
+      },
       status: "active",
     },
   });

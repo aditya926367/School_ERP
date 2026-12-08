@@ -1,6 +1,7 @@
 // src/layouts/mainHeader.tsx
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { schoolLogout } from "../utils/schoolAuth";
 
 type Props = {
   // Opens the sidebar on small screens. Optional, so the header also works on its own.
@@ -172,12 +173,10 @@ export default function MainHeader({ onMenuClick }: Props) {
     }
   }
 
-  function logout() {
+  async function logout() {
     setOpenMenu("");
-    localStorage.removeItem("logged_in_user");
-    localStorage.removeItem("role");
-    localStorage.removeItem("token");
-    navigate("/");
+    await schoolLogout();
+    navigate("/", { replace: true });
   }
 
   const itemStyle =

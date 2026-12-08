@@ -5,6 +5,7 @@ import type { ElementType } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import MainHeader from "./mainHeader";
 import SuperAdminHeader from "./superAdminHeader";
+import { schoolLogout } from "../utils/schoolAuth";
 import {
   ShoppingCart,
   Upload,
@@ -590,10 +591,8 @@ const currentMenuGroups = roleMenus[currentRole] ?? roleMenus.admin;
   //   navigate("/");
   // };
 
-  const handleLogout = () => {
-  localStorage.removeItem("role");
-  localStorage.removeItem("username");
-  localStorage.removeItem("token");
+  const handleLogout = async () => {
+  await schoolLogout();
 
   navigate(
     currentRole === "super-admin"

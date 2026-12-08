@@ -160,7 +160,7 @@ export async function validateAcademicYear(
 }
 
 // Validate class and section
-async function validateClassSection(
+export async function validateClassSection(
   tx: Prisma.TransactionClient,
   schoolId: string,
   classId: string,
@@ -209,7 +209,7 @@ async function validateClassSection(
 }
 
 // Validate capacity and duplicate roll numbers
-async function validateEnrollmentAvailability(
+export async function validateEnrollmentAvailability(
   tx: Prisma.TransactionClient,
   schoolId: string,
   yearId: string,

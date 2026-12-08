@@ -79,3 +79,12 @@ export type UpdateHolidayInput = z.infer<
 export type HolidayQueryInput = z.infer<
   typeof holidayQuerySchema
 >;
+// Types offered by the Academic Calendar page (GET /holidays/options).
+// holiday_type stays free text in the API, so older values still load.
+export const HOLIDAY_TYPES = [
+  { value: "public", label: "Public Holiday" },
+  { value: "school", label: "School Holiday" },
+  { value: "event", label: "Event" },
+  { value: "exam", label: "Exam" },
+  { value: "vacation", label: "Vacation" },
+] as const;

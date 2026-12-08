@@ -18,6 +18,7 @@ import {
   createHoliday,
   updateHoliday,
   deleteHoliday,
+  getHolidayOptions,
 } from "../services/holiday.service";
 
 // Common success response
@@ -216,6 +217,19 @@ export async function deleteHolidayController(
       200,
       "Holiday deleted successfully"
     );
+  } catch (error) {
+    return handleError(res, error);
+  }
+}
+// GET academic years + holiday types for the calendar form
+export async function getHolidayOptionsController(
+  req: Request,
+  res: Response
+) {
+  try {
+    const data = await getHolidayOptions(getSchoolId(req));
+
+    return sendSuccess(res, 200, "Holiday options retrieved successfully", data);
   } catch (error) {
     return handleError(res, error);
   }

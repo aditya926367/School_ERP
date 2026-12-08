@@ -2,10 +2,7 @@ import { requireFeature } from "../superAdminPortal/super-admin/middleware/featu
 
 import { Router } from "express";
 
-import {
-  getSchoolProfileController,
-  updateSchoolProfileController,
-} from "../controllers/admin/admin.controller";
+import adminSchoolProfileRoutes from "./admin-school-profile.routes";
 
 // Academic Management
 import academicYearRoutes from "./academic-year.routes";
@@ -18,6 +15,9 @@ import userRoutes from "./user.routes";
 import studentManagementRoutes from "./student-management.routes";
 import admissionRoutes from "./admission.routes";
 import teacherManagementRoutes from "./teacher-management.routes";
+import adminTeacherRoutes from "./admin-teacher.routes";
+import adminClassRoutes from "./admin-class.routes";
+import adminStudentRoutes from "./admin-student.routes";
 import parentManagementRoutes from "./parent-management.routes";
 
 // Attendance and Academics
@@ -91,8 +91,8 @@ const router = Router();
 // SCHOOL PROFILE
 // ==========================================
 
-router.get("/school-profile", getSchoolProfileController);
-router.patch("/school-profile", updateSchoolProfileController);
+// School Profile: information, board and branding files (schools + system_settings)
+router.use("/school-profile", adminSchoolProfileRoutes);
 
 // ==========================================
 // ACADEMIC MANAGEMENT
@@ -111,6 +111,9 @@ router.use("/", userRoutes);
 router.use("/students", studentManagementRoutes);
 router.use("/admissions", requireFeature("ADMISSION"), admissionRoutes);
 router.use("/", teacherManagementRoutes);
+router.use("/teachers", adminTeacherRoutes);
+router.use("/student-records", adminStudentRoutes);
+router.use("/class-management", adminClassRoutes);
 router.use("/parents", parentManagementRoutes);
 
 // ==========================================
