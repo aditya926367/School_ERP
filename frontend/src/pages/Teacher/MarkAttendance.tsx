@@ -73,6 +73,7 @@ export default function TeacherMarkAttendance() {
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
+  const [selectedClass, setSelectedClass] = useState("");
 
   const year = setup?.academic_year ?? null;
   const sections = useMemo(() => setup?.sections ?? [], [setup]);
@@ -279,6 +280,72 @@ export default function TeacherMarkAttendance() {
         {blocked ? (
           <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-800">
             {blocked}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <SummaryCard title="Total Students" value={counts.total} icon={<Users size={20} />} color="indigo" />
+          <SummaryCard title="Present" value={counts.present} icon={<CheckCircle2 size={20} />} color="green" />
+          <SummaryCard title="Absent" value={counts.absent} icon={<XCircle size={20} />} color="red" />
+          <SummaryCard title="Late" value={counts.late} icon={<Clock3 size={20} />} color="amber" />
+          <SummaryCard title="On Leave" value={counts.leave} icon={<CalendarDays size={20} />} color="blue" />
+        </div>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+          <h2 className="mb-4 text-lg font-bold text-slate-900">
+            Attendance Details
+          </h2>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label htmlFor="attendance-class" className="mb-2 block text-sm font-medium text-slate-700">
+                Select Class
+              </label>
+              <select
+                id="attendance-class"
+                value={selectedClass}
+                onChange={(event) => {
+                  setSelectedClass(event.target.value);
+                  setSearch("");
+                  setMessage("");
+                  setSavedKey("");
+                }}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              >
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="attendance-date" className="mb-2 block text-sm font-medium text-slate-700">
+                Attendance Date
+              </label>
+              <input
+                id="attendance-date"
+                type="date"
+                value={attendanceDate}
+                max={new Date().toISOString().slice(0, 10)}
+                onChange={(event) => {
+                  setAttendanceDate(event.target.value);
+                  setMessage("");
+                  setSavedKey("");
+                }}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="student-search" className="mb-2 block text-sm font-medium text-slate-700">
+                Search Student
+              </label>
+              <div className="relative">
+                <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  id="student-search"
+                  type="text"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Name, roll no. or admission no."
+                  className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                />
+              </div>
+            </div>
           </div>
         ) : !setup ? (
           <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white p-10 text-sm text-slate-500">

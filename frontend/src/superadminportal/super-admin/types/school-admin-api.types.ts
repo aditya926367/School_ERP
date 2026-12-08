@@ -37,6 +37,7 @@ export interface SchoolAdminSummary {
   total_admins: number;
   active_admins: number;
   inactive_admins: number;
+  assigned_schools: number;
 }
 export interface SchoolAdminPagination {
   page: number;

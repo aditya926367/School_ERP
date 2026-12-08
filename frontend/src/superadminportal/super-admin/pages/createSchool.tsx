@@ -125,6 +125,9 @@ export default function CreateSchool() {
   const [nextSchoolCode, setNextSchoolCode] =
     useState("");
   const [optionsError, setOptionsError] = useState("");
+  const [codeLoading, setCodeLoading] = useState(true);
+  const [codeError, setCodeError] = useState("");
+  const [codeRefreshKey, setCodeRefreshKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -141,14 +144,8 @@ export default function CreateSchool() {
     const controller = new AbortController();
     setLoading(true);
     setOptionsError("");
-    setNextSchoolCode("");
-    Promise.all([
-      getSchoolFormOptions(controller.signal),
-      getNextSchoolCode(controller.signal),
-    ])
-      .then(([data, code]) => {
-        if (controller.signal.aborted) return;
-        setNextSchoolCode(code.school_code);
+    getSchoolFormOptions(controller.signal)
+      .then(data => {
         if (controller.signal.aborted) return;
         setOptions(data);
         if (data.organizations.length === 0) {
@@ -180,6 +177,33 @@ export default function CreateSchool() {
       });
     return () => controller.abort();
   }, [refreshKey]);
+  useEffect(() => {
+    const controller = new AbortController();
+    setCodeLoading(true);
+    setCodeError("");
+    setNextSchoolCode("");
+    getNextSchoolCode(controller.signal)
+      .then(data => {
+        if (!controller.signal.aborted) {
+          setNextSchoolCode(data.school_code);
+        }
+      })
+      .catch(cause => {
+        if (!controller.signal.aborted) {
+          setCodeError(
+            cause instanceof Error
+              ? cause.message
+              : "School code preview unavailable."
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setCodeLoading(false);
+        }
+      });
+    return () => controller.abort();
+  }, [codeRefreshKey]);
   const activeOrganizations = options.organizations;function updateField<K extends keyof CreateSchoolForm>(
     key: K,
     value: CreateSchoolForm[K]
@@ -267,8 +291,17 @@ export default function CreateSchool() {
       setError("Select a valid education board.");
       return;
     }
-    if (!/^[6-9]\d{9}$/.test(form.phone.trim())) {
-      setError("Enter a valid Indian mobile number.");
+    const phone = form.phone.trim();
+    const phoneDigits = phone.replace(/\D/g, "").length;
+    if (
+      !/^\+?[0-9 ()-]+$/.test(phone) ||
+      phone.length > 30 ||
+      phoneDigits < 10 ||
+      phoneDigits > 15
+    ) {
+      setError(
+        "Enter a valid contact number (10-15 digits, landline or mobile)."
+      );
       return;
     }
     if (!/^[1-9]\d{5}$/.test(form.pinCode.trim())) {
@@ -319,7 +352,7 @@ export default function CreateSchool() {
       admin: {
         full_name: form.adminName.trim(),
         username:
-          form.adminUsername.trim().toLowerCase(),
+          form.adminUsername.trim(),
         email:
           form.adminEmail.trim().toLowerCase(),
         password: form.adminPassword,
@@ -339,6 +372,7 @@ export default function CreateSchool() {
           ? cause.message
           : "Unable to create school."
       );
+      setCodeRefreshKey(value => value + 1);
     } finally {
       setForm(previous => ({
         ...previous,
@@ -477,13 +511,28 @@ export default function CreateSchool() {
               <input
                 readOnly
                 value={nextSchoolCode || (
-                  loading ? "Generating..." : "Unavailable"
+                  codeLoading ? "Generating..." : "Unavailable"
                 )}
                 className={`${inputClass} bg-gray-50 text-gray-500`}
               />
               <span className="mt-1 block text-xs text-gray-500">
                 Next available code. Final code is assigned when saved.
               </span>
+              {codeError && (
+                <span className="mt-2 block text-xs text-amber-600">
+                  {codeError}
+                  <button
+                    type="button"
+                    className="ml-2 underline"
+                    disabled={codeLoading || saving}
+                    onClick={() =>
+                      setCodeRefreshKey(value => value + 1)
+                    }
+                  >
+                    Retry
+                  </button>
+                </span>
+              )}
             </Field>
             {renderInput(
               "legalName",
@@ -550,10 +599,10 @@ export default function CreateSchool() {
             {renderInput(
               "phone",
               "Contact Number",
-              "Enter 10-digit mobile number",
+              "Mobile or landline number",
               true,
               "tel",
-              10
+              30
             )}
             {renderInput(
               "website",

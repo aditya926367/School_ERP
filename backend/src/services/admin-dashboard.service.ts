@@ -3,6 +3,11 @@ import { Prisma } from "@prisma/client";
 
 import prisma from "../lib/prisma";
 import { StudentError } from "./student.service";
+import {
+  loadAllFeatureAccess,
+  disabledAuditModules,
+  whenEnabled,
+} from "../utils/feature-access";
 
 import type {
   CommunicationActor,
@@ -88,6 +93,26 @@ export async function getAdminDashboard(
 
     const yearId = year?.id ?? null;
 
+    // Module access for this school; disabled sections return empty data
+    const allFeatures = await loadAllFeatureAccess(schoolId);
+    const dashboardCodes = [
+      "ADMISSION",
+      "ATTENDANCE",
+      "STAFF_ATTENDANCE",
+      "FEES",
+      "EXAMINATION",
+      "HOLIDAY",
+      "ANNOUNCEMENT",
+      "MESSAGING",
+      "NOTIFICATION",
+    ] as const;
+    const features = Object.fromEntries(
+      dashboardCodes.map(code => [code, allFeatures[code] === true])
+    ) as Record<typeof dashboardCodes[number], boolean>;
+
+    // Audit entries of disabled modules are hidden on the dashboard
+    const hiddenAuditModules = disabledAuditModules(allFeatures);
+
     // School details
 
     const schoolsQuery = tx.$queryRaw<
@@ -170,13 +195,13 @@ export async function getAdminDashboard(
             AND c.status = 'active'
         ) AS total_sections,
 
-        (
+        ${features.ADMISSION ? Prisma.sql`(
           SELECT COUNT(*)::integer
           FROM school_erp.admissions
           WHERE school_id = ${schoolId}::uuid
             AND academic_year_id = ${yearId}::uuid
             AND status IN ('submitted', 'under_review')
-        ) AS pending_admissions,
+        )` : Prisma.sql`0`} AS pending_admissions,
 
         (
           SELECT COUNT(*)::integer
@@ -185,26 +210,26 @@ export async function getAdminDashboard(
             AND status = 'active'
         ) AS active_users,
 
-        (
+        ${features.MESSAGING ? Prisma.sql`(
           SELECT COUNT(*)::integer
           FROM school_erp.messages
           WHERE school_id = ${schoolId}::uuid
             AND receiver_user_id = ${actor.userId}::uuid
             AND is_read = false
-        ) AS unread_messages,
+        )` : Prisma.sql`0`} AS unread_messages,
 
-        (
+        ${features.NOTIFICATION ? Prisma.sql`(
           SELECT COUNT(*)::integer
           FROM school_erp.notifications
           WHERE school_id = ${schoolId}::uuid
             AND user_id = ${actor.userId}::uuid
             AND is_read = false
-        ) AS unread_notifications
+        )` : Prisma.sql`0`} AS unread_notifications
     `);
 
     // Today's student attendance
 
-    const attendanceQuery = tx.$queryRaw<
+    const attendanceQuery = whenEnabled(features.ATTENDANCE, () => tx.$queryRaw<
       Record<string, unknown>[]
     >(Prisma.sql`
       SELECT
@@ -244,11 +269,11 @@ export async function getAdminDashboard(
       WHERE school_id = ${schoolId}::uuid
         AND academic_year_id = ${yearId}::uuid
         AND attendance_date = ${today}
-    `);
+    `), [{ recorded_students: 0, present: 0, absent: 0, late: 0, leave: 0, attendance_percentage: null }]);
 
     // Today's teacher attendance (active teaching staff only, from Staff Attendance)
 
-    const staffAttendanceQuery = tx.$queryRaw<
+    const staffAttendanceQuery = whenEnabled(features.STAFF_ATTENDANCE, () => tx.$queryRaw<
       Record<string, unknown>[]
     >(Prisma.sql`
       SELECT
@@ -287,10 +312,13 @@ export async function getAdminDashboard(
         AND s.status = 'active'
         AND s.staff_type = 'teaching'
     `);
+      WHERE school_id = ${schoolId}::uuid
+        AND attendance_date = ${today}
+    `), [{ recorded_staff: 0, present: 0, absent: 0, late: 0, leave: 0 }]);
 
     // School-wide cash collection
 
-    const financeQuery = tx.$queryRaw<
+    const financeQuery = whenEnabled(features.FEES, () => tx.$queryRaw<
       Record<string, unknown>[]
     >(Prisma.sql`
       SELECT
@@ -318,7 +346,7 @@ export async function getAdminDashboard(
 
       WHERE school_id = ${schoolId}::uuid
         AND status = 'success'
-    `);
+    `), [{ today_collection: "0", month_collection: "0", today_payments: 0 }]);
 
     // Student distribution by class
 
@@ -353,7 +381,7 @@ export async function getAdminDashboard(
 
     // Last seven days attendance
 
-    const attendanceTrendQuery = tx.$queryRaw(
+    const attendanceTrendQuery = whenEnabled(features.ATTENDANCE, () => tx.$queryRaw(
       Prisma.sql`
         SELECT
           attendance_date::text AS date,
@@ -394,11 +422,11 @@ export async function getAdminDashboard(
 
         ORDER BY attendance_date
       `
-    );
+    ), []);
 
     // Last six calendar months fee collection
 
-    const feeTrendQuery = tx.$queryRaw(
+    const feeTrendQuery = whenEnabled(features.FEES, () => tx.$queryRaw(
       Prisma.sql`
         WITH months AS (
           SELECT GENERATE_SERIES(
@@ -446,11 +474,11 @@ export async function getAdminDashboard(
 
         ORDER BY m.month_start
       `
-    );
+    ), []);
 
     // Upcoming examinations
 
-    const upcomingExamsQuery = tx.$queryRaw(
+    const upcomingExamsQuery = whenEnabled(features.EXAMINATION, () => tx.$queryRaw(
       Prisma.sql`
         SELECT
           id,
@@ -471,11 +499,11 @@ export async function getAdminDashboard(
 
         LIMIT ${filters.recent_limit}
       `
-    );
+    ), []);
 
     // Upcoming and ongoing holidays
 
-    const upcomingHolidaysQuery = tx.$queryRaw(
+    const upcomingHolidaysQuery = whenEnabled(features.HOLIDAY, () => tx.$queryRaw(
       Prisma.sql`
         SELECT
           id,
@@ -502,11 +530,11 @@ export async function getAdminDashboard(
 
         LIMIT ${filters.recent_limit}
       `
-    );
+    ), []);
 
     // Recent admissions
 
-    const recentAdmissionsQuery = tx.$queryRaw(
+    const recentAdmissionsQuery = whenEnabled(features.ADMISSION, () => tx.$queryRaw(
       Prisma.sql`
         SELECT
           id,
@@ -525,7 +553,7 @@ export async function getAdminDashboard(
 
         LIMIT ${filters.recent_limit}
       `
-    );
+    ), []);
 
     // Recent audit activity
 
@@ -544,13 +572,22 @@ export async function getAdminDashboard(
 
         WHERE school_id = ${schoolId}::uuid
 
+          AND NOT (
+            TRIM(BOTH '_' FROM REGEXP_REPLACE(
+              LOWER(COALESCE(module, '')),
+              '[^a-z0-9]+',
+              '_',
+              'g'
+            )) = ANY(${hiddenAuditModules}::text[])
+          )
+
         ORDER BY created_at DESC, id
 
         LIMIT ${filters.recent_limit}
       `
     );
 
-    const announcementsQuery = tx.$queryRaw(
+    const announcementsQuery = whenEnabled(features.ANNOUNCEMENT, () => tx.$queryRaw(
       Prisma.sql`
         SELECT
           id,
@@ -577,16 +614,16 @@ export async function getAdminDashboard(
 
         LIMIT ${filters.recent_limit}
       `
-    );
+    ), []);
 
     // Fee collected in the selected academic year
-    const yearCollectionQuery = tx.$queryRaw<{ total: string }[]>(Prisma.sql`
+    const yearCollectionQuery = whenEnabled(features.FEES, () => tx.$queryRaw<{ total: string }[]>(Prisma.sql`
       SELECT COALESCE(SUM(amount), 0)::text AS total
       FROM school_erp.fee_payments
       WHERE school_id = ${schoolId}::uuid
         AND status = 'success'
         AND payment_date BETWEEN ${year?.start_date ?? null}::date AND ${year?.end_date ?? null}::date
-    `);
+    `), [{ total: "0" }]);
 
     // Students added most recently (Admin > Students), with their class
     const recentStudentsQuery = tx.$queryRaw(
@@ -663,6 +700,9 @@ export async function getAdminDashboard(
       recent_students: recentStudents,
       recent_activity: recentActivity,
       recent_announcements: announcements,
+
+      // Which modules are enabled; disabled sections above are empty
+      feature_access: features,
 
       generated_at: new Date().toISOString(),
     };

@@ -1,3 +1,4 @@
+import { env } from "../../../config/env";
 import type {
   Request,
   Response,
@@ -34,15 +35,17 @@ export async function authenticateSuperAdmin(
     return next();
   } catch (error) {
     if (
-      error instanceof StudentError
+      error instanceof StudentError &&
+      error.statusCode === 401
     ) {
-      // Do not clear cookies for an untrusted
-      // cross-origin request.
       const origin = req.get("Origin");
-      if (
-        !origin &&
-        ["GET", "HEAD"].includes(req.method)
-      ) {
+      const trustedOrigin = new URL(env.clientUrl).origin;
+      const safeRequest =
+        ["GET", "HEAD"].includes(req.method);
+      const trustedRequest =
+        origin === trustedOrigin ||
+        (!origin && safeRequest);
+      if (trustedRequest) {
         clearSuperAdminSessionCookie(res);
       }
     }

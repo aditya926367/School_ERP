@@ -136,18 +136,19 @@ export default function ParentAttendance() {
       <div className={`${cardClass} flex flex-col justify-between gap-4 sm:flex-row sm:items-center`}>
         <div className="flex items-center gap-4">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#27348b] font-bold text-white">
-            AS
+
+            —
           </div>
           <div>
-            <h2 className="font-semibold text-gray-800">Aarav Sharma</h2>
+            <h2 className="font-semibold text-gray-800">No child selected</h2>
             <p className="mt-1 text-sm text-gray-500">
-              Class 8-A · Roll No. 24
+              No student details available
             </p>
           </div>
         </div>
 
         <span className="w-fit rounded-full bg-green-100 px-3 py-1.5 text-xs font-semibold text-green-700">
-          Academic Year 2026-27
+          Academic Year —
         </span>
       </div>
 

@@ -43,6 +43,9 @@ function formatTime(value: string | null) {
   const hour = h % 12 === 0 ? 12 : h % 12;
   return `${String(hour).padStart(2, "0")}:${String(m).padStart(2, "0")} ${suffix}`;
 }
+const timetable: TimetableEntry[] = [];
+
+const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
 export default function MyTimetable() {
   const today = todayDayOfWeek();

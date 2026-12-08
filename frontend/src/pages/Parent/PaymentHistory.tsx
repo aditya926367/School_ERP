@@ -263,8 +263,6 @@ export default function ParentPaymentHistory() {
             className="rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
           >
             <option value="All">All Children</option>
-            <option value="Aarav Sharma">Aarav Sharma</option>
-            <option value="Anaya Sharma">Anaya Sharma</option>
           </select>
 
           <select
@@ -290,7 +288,7 @@ export default function ParentPaymentHistory() {
             </p>
           </div>
           <span className="text-xs text-gray-400">
-            Demo records · October–September 2026
+            No payment records available
           </span>
         </div>
 

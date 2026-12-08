@@ -27,53 +27,7 @@ type ExamResult = {
   subjects: SubjectResult[];
 };
 
-const results: ExamResult[] = [
-  {
-    id: 1,
-    exam: "Mid-Term Examination",
-    student: "Aarav Sharma",
-    className: "8-A",
-    date: "2026-09-25",
-    subjects: [
-      { subject: "English", marks: 82, total: 100, grade: "A", remarks: "Very Good" },
-      { subject: "Mathematics", marks: 91, total: 100, grade: "A+", remarks: "Excellent" },
-      { subject: "Science", marks: 86, total: 100, grade: "A", remarks: "Very Good" },
-      { subject: "Social Studies", marks: 78, total: 100, grade: "B+", remarks: "Good" },
-      { subject: "Computer", marks: 95, total: 100, grade: "A+", remarks: "Excellent" },
-      { subject: "Hindi", marks: 80, total: 100, grade: "A", remarks: "Very Good" },
-    ],
-  },
-  {
-    id: 2,
-    exam: "Unit Test 2",
-    student: "Aarav Sharma",
-    className: "8-A",
-    date: "2026-08-20",
-    subjects: [
-      { subject: "English", marks: 40, total: 50, grade: "A", remarks: "Very Good" },
-      { subject: "Mathematics", marks: 46, total: 50, grade: "A+", remarks: "Excellent" },
-      { subject: "Science", marks: 43, total: 50, grade: "A", remarks: "Very Good" },
-      { subject: "Social Studies", marks: 38, total: 50, grade: "B+", remarks: "Good" },
-      { subject: "Computer", marks: 47, total: 50, grade: "A+", remarks: "Excellent" },
-      { subject: "Hindi", marks: 41, total: 50, grade: "A", remarks: "Very Good" },
-    ],
-  },
-  {
-    id: 3,
-    exam: "Mid-Term Examination",
-    student: "Anaya Sharma",
-    className: "5-B",
-    date: "2026-09-25",
-    subjects: [
-      { subject: "English", marks: 88, total: 100, grade: "A", remarks: "Very Good" },
-      { subject: "Mathematics", marks: 94, total: 100, grade: "A+", remarks: "Excellent" },
-      { subject: "Science", marks: 90, total: 100, grade: "A+", remarks: "Excellent" },
-      { subject: "Social Studies", marks: 85, total: 100, grade: "A", remarks: "Very Good" },
-      { subject: "Computer", marks: 96, total: 100, grade: "A+", remarks: "Excellent" },
-      { subject: "Hindi", marks: 84, total: 100, grade: "A", remarks: "Very Good" },
-    ],
-  },
-];
+const results: ExamResult[] = [];
 
 const currencyPercent = (marks: number, total: number) =>
   total > 0 ? Math.round((marks / total) * 10000) / 100 : 0;
@@ -154,7 +108,7 @@ export default function ParentResults() {
   }, [studentFilter, search]);
 
   const latestResult = results[0];
-  const latestSummary = getSummary(latestResult);
+  const latestSummary = latestResult ? getSummary(latestResult) : null;
 
   return (
         <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
@@ -171,9 +125,9 @@ export default function ParentResults() {
             <div>
               <p className="text-sm text-gray-500">Latest Percentage</p>
               <p className="mt-2 text-3xl font-bold text-gray-900">
-                {latestSummary.percentage}%
+                {latestSummary ? `${latestSummary.percentage}%` : "—"}
               </p>
-              <p className="mt-1 text-xs text-gray-500">{latestResult.exam}</p>
+              <p className="mt-1 text-xs text-gray-500">{latestResult?.exam ?? "No results available"}</p>
             </div>
             <div className="rounded-xl bg-blue-100 p-3 text-blue-700">
               <TrendingUp size={24} />
@@ -186,7 +140,7 @@ export default function ParentResults() {
             <div>
               <p className="text-sm text-gray-500">Overall Grade</p>
               <p className="mt-2 text-3xl font-bold text-gray-900">
-                {latestSummary.grade}
+                {latestSummary?.grade ?? "—"}
               </p>
               <p className="mt-1 text-xs text-gray-500">Latest available result</p>
             </div>
@@ -230,8 +184,6 @@ export default function ParentResults() {
             className="rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
           >
             <option value="All">All Children</option>
-            <option value="Aarav Sharma">Aarav Sharma</option>
-            <option value="Anaya Sharma">Anaya Sharma</option>
           </select>
         </div>
       </section>

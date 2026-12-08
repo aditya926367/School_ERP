@@ -242,9 +242,6 @@ export default function AcademicReports() {
               className={inputClass}
             >
               <option value="All">All Classes</option>
-              <option value="Class 8">Class 8</option>
-              <option value="Class 9">Class 9</option>
-              <option value="Class 10">Class 10</option>
             </select>
           </div>
 
@@ -256,8 +253,6 @@ export default function AcademicReports() {
               className={inputClass}
             >
               <option value="All">All Sections</option>
-              <option value="A">Section A</option>
-              <option value="B">Section B</option>
             </select>
           </div>
 
@@ -269,9 +264,6 @@ export default function AcademicReports() {
               className={inputClass}
             >
               <option value="All">All Subjects</option>
-              <option value="Mathematics">Mathematics</option>
-              <option value="Science">Science</option>
-              <option value="English">English</option>
             </select>
           </div>
         </div>

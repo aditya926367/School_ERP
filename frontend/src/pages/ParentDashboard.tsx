@@ -1,4 +1,3 @@
-import type { ElementType } from "react";
 import {
   BookOpen,
   CalendarDays,
@@ -25,7 +24,7 @@ function ParentDashboard() {
         <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-4">
             <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#27348b] text-lg font-bold text-white">
-              AS
+              —
             </div>
 
             <div>
@@ -58,7 +57,7 @@ function ParentDashboard() {
                 0%
               </p>
               <p className="mt-1 text-xs text-gray-500">
-                Excellent
+                No attendance data
               </p>
             </div>
 
@@ -103,7 +102,7 @@ function ParentDashboard() {
             <div>
               <p className="text-sm text-gray-500">Homework</p>
               <p className="mt-2 text-2xl font-bold text-gray-800">
-                3
+                —
               </p>
               <p className="mt-1 text-xs text-gray-500">
                 Pending
@@ -135,11 +134,8 @@ function ParentDashboard() {
           </div>
 
           <div className="divide-y">
-            {[
-              
-              ["11:00 AM", "Science", "Room 301"],
-              ["01:00 PM", "English", "Room 105"],
-            ].map((item) => (
+            <p className="p-4 text-sm text-gray-500">No timetable available.</p>
+            {([] as string[][]).map((item) => (
               <div
                 key={item[0]}
                 className="flex items-center justify-between px-6 py-4"
@@ -169,11 +165,8 @@ function ParentDashboard() {
           </h2>
 
           <div className="mt-4 space-y-3">
-            {[
-              ["Mathematics", "91%"],
-              ["Science", "88%"],
-              ["English", "84%"],
-            ].map((result) => (
+            <p className="text-sm text-gray-500">No results available.</p>
+            {([] as string[][]).map((result) => (
               <div
                 key={result[0]}
                 className="flex items-center justify-between rounded-lg bg-gray-50 p-4"
@@ -219,7 +212,7 @@ function ParentDashboard() {
               </p>
 
               <p className="mt-1 text-xs text-gray-500">
-                Class 8-A
+                No class assigned
               </p>
             </div>
           </div>
@@ -231,11 +224,11 @@ function ParentDashboard() {
 
             <div>
               <p className="text-sm font-semibold text-gray-800">
-                Anaya Sharma
+                No child linked yet
               </p>
 
               <p className="mt-1 text-xs text-gray-500">
-                Class 5-B
+                No class assigned
               </p>
             </div>
           </div>
@@ -251,7 +244,7 @@ function ParentDashboard() {
         <div className="mt-4 space-y-3">
           <div className="rounded-lg bg-gray-50 p-4">
             <p className="text-sm font-semibold text-gray-800">
-              Parent-Teacher Meeting
+              No announcements available
             </p>
 
             <p className="mt-1 text-xs text-gray-500">
@@ -261,11 +254,11 @@ function ParentDashboard() {
 
           <div className="rounded-lg bg-gray-50 p-4">
             <p className="text-sm font-semibold text-gray-800">
-              Annual Sports Day
+              No upcoming events
             </p>
 
             <p className="mt-1 text-xs text-gray-500">
-              Annual sports day will be held later this month.
+              No event data available.
             </p>
           </div>
         </div>

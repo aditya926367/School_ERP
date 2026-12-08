@@ -48,67 +48,7 @@ function formatDate(dateString: string): string {
   });
 }
 
-function getInitialHomework(): Homework[] {
-  return [
-    {
-      id: 1,
-      title: "Algebra Practice Questions",
-      subject: "Mathematics",
-      teacher: "Mrs. Priya Sharma",
-      assignedDate: dateOffset(-3),
-      dueDate: dateOffset(2),
-      instructions:
-        "Solve questions 1–15 from Chapter 4. Show all calculation steps clearly in your answer.",
-      status: "Pending",
-    },
-    {
-      id: 2,
-      title: "Science: Human Digestive System",
-      subject: "Science",
-      teacher: "Mr. Rahul Verma",
-      assignedDate: dateOffset(-5),
-      dueDate: dateOffset(1),
-      instructions:
-        "Explain the human digestive system and describe the function of its major organs. Include a labelled diagram.",
-      status: "Pending",
-    },
-    {
-      id: 3,
-      title: "English Essay Writing",
-      subject: "English",
-      teacher: "Mrs. Neha Singh",
-      assignedDate: dateOffset(-7),
-      dueDate: dateOffset(-2),
-      instructions:
-        "Write an essay of 250–300 words on the importance of education. Submit your original work.",
-      status: "Overdue",
-    },
-    {
-      id: 4,
-      title: "Computer Fundamentals",
-      subject: "Computer Science",
-      teacher: "Mr. Vikash Gupta",
-      assignedDate: dateOffset(-6),
-      dueDate: dateOffset(4),
-      instructions:
-        "Answer the questions on computer hardware, software, input devices, and output devices.",
-      status: "Pending",
-    },
-    {
-      id: 5,
-      title: "History Chapter Summary",
-      subject: "Social Science",
-      teacher: "Mr. Amit Kumar",
-      assignedDate: dateOffset(-10),
-      dueDate: dateOffset(-1),
-      instructions:
-        "Prepare a short summary of the chapter covered in class, including five key points.",
-      status: "Submitted",
-      submittedAnswer: "I have completed and reviewed the chapter summary.",
-      submittedAt: dateOffset(-2),
-    },
-  ];
-}
+function getInitialHomework(): Homework[] { return []; }
 
 function getEffectiveStatus(homework: Homework): HomeworkStatus {
   if (homework.status === "Submitted") return "Submitted";

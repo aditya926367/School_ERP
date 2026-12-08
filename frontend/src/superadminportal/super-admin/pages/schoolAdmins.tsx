@@ -12,6 +12,8 @@ import {
   Plus,
   RotateCcw,
   Power,
+  KeyRound,
+  LogOut,
   X,
 } from "lucide-react";
 import PageHeader from "../../../components/common/PageHeader";
@@ -23,22 +25,30 @@ import type { DataTableColumn } from "../../../components/common/DataTable";
 import Pagination from "../../../components/common/Pagination";
 import StatusBadge from "../../../components/common/StatusBadge";
 import ActionButtons from "../../../components/common/ActionButtons";
-import { getSchools } from "../api/school.api";
-import { getSchoolAdmins, createSchoolAdmin, updateSchoolAdmin, updateSchoolAdminStatus } from "../api/school-admin.api";
-import type { SchoolAdminApiRecord, SchoolAdminSummary } from "../types/school-admin-api.types";
+import { getSchools, getSchoolById } from "../api/school.api";
+import { getSchoolAdmins, createSchoolAdmin, updateSchoolAdmin, updateSchoolAdminStatus, resetSchoolAdminPassword, revokeSchoolAdminSessions } from "../api/school-admin.api";
+import type { SchoolAdminApiRecord, SchoolAdminSummary, UpdateSchoolAdminPayload } from "../types/school-admin-api.types";
+import type { SchoolCampus } from "../types/school-api.types";
 type SchoolOption = { id: string; name: string; code: string; status: string };
-type SchoolAdminRecord = { id: string; schoolId: string; fullName: string; username: string; email: string; phone: string; status: string; createdAt: string; schoolName: string; schoolCode: string };
-type SchoolAdminForm = { schoolId: string; fullName: string; username: string; email: string; phone: string; password: string };
-const emptySchoolAdminForm: SchoolAdminForm = { schoolId: "", fullName: "", username: "", email: "", phone: "", password: "" };
+type SchoolAdminRecord = { id: string; schoolId: string; campusId: string; campusName: string; fullName: string; username: string; email: string; phone: string; status: string; createdAt: string; lastLoginAt: string; schoolName: string; schoolCode: string };
+type SchoolAdminForm = { schoolId: string; campusId: string; fullName: string; username: string; email: string; phone: string; password: string; confirmPassword: string };
+const emptySchoolAdminForm: SchoolAdminForm = { schoolId: "", campusId: "", fullName: "", username: "", email: "", phone: "", password: "", confirmPassword: "" };
 function mapAdmin(row: SchoolAdminApiRecord): SchoolAdminRecord {
-  return { id: row.id, schoolId: row.school_id, fullName: row.full_name, username: row.username, email: row.email ?? "", phone: row.phone ?? "", status: row.status === "active" ? "Active" : row.status === "inactive" ? "Inactive" : row.status, createdAt: row.created_at.slice(0, 10), schoolName: row.schools.name, schoolCode: row.schools.school_code };
+  return { id: row.id, schoolId: row.school_id, campusId: row.campus_id ?? "", campusName: row.campuses ? `${row.campuses.name} (${row.campuses.campus_code})` : "", fullName: row.full_name, username: row.username, email: row.email ?? "", phone: row.phone ?? "", status: row.status === "active" ? "Active" : row.status === "inactive" ? "Inactive" : row.status, createdAt: row.created_at.slice(0, 10), lastLoginAt: row.last_login_at ? new Date(row.last_login_at).toLocaleString() : "Never", schoolName: row.schools.name, schoolCode: row.schools.school_code };
 }
 function errorText(error: unknown) { return error instanceof Error ? error.message : "Request failed. Please try again."; }
+function passwordError(password: string, confirm: string) {
+  if (password.length < 12 || new TextEncoder().encode(password).length > 72) return "Password must be at least 12 characters and at most 72 UTF-8 bytes.";
+  if (password !== confirm) return "Passwords do not match.";
+  return "";
+}
 type DialogMode =
   | "add"
   | "edit"
   | "view"
   | "status"
+  | "reset"
+  | "revoke"
   | null;
 const BASE = "/super-admin";
 const primaryButton =
@@ -63,8 +73,7 @@ export default function SchoolAdmins() {
   const [summary, setSummary] = useState<SchoolAdminSummary | null>(null);
   const [totalItems, setTotalItems] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
-  const [assignedSchools, setAssignedSchools] = useState<number | null>(null);
-  const [statusFilter, setStatusFilter] = useState("All");
+const [statusFilter, setStatusFilter] = useState("All");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
   const [mode, setMode] = useState<DialogMode>(null);
@@ -75,6 +84,34 @@ export default function SchoolAdmins() {
   });
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [campuses, setCampuses] = useState<SchoolCampus[]>([]);
+  const [campusesLoading, setCampusesLoading] = useState(false);
+  const [campusError, setCampusError] = useState("");
+  // Load campuses of the selected school for Add/Edit
+  useEffect(() => {
+    if ((mode !== "add" && mode !== "edit") || !form.schoolId) {
+      setCampuses([]);
+      setCampusError("");
+      setCampusesLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    setCampusesLoading(true);
+    setCampuses([]);
+    setCampusError("");
+    getSchoolById(form.schoolId, controller.signal)
+      .then(result => {
+        if (controller.signal.aborted) return;
+        setCampuses(result.campuses);
+        if (mode === "add") {
+          const main = result.campuses.find(item => item.is_main) ?? result.campuses[0];
+          setForm(previous => previous.campusId ? previous : { ...previous, campusId: main?.id ?? "" });
+        }
+      })
+      .catch(error => { if (!controller.signal.aborted) { setCampuses([]); setCampusError(errorText(error)); } })
+      .finally(() => { if (!controller.signal.aborted) setCampusesLoading(false); });
+    return () => controller.abort();
+  }, [mode, form.schoolId]);
   useEffect(() => {
     const controller = new AbortController();
     setSchoolsLoading(true);
@@ -118,24 +155,7 @@ export default function SchoolAdmins() {
     }, 250);
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [search, schoolFilter, statusFilter, page, pageSize, refresh, schools]);
-  useEffect(() => {
-    const controller = new AbortController();
-    setAssignedSchools(null);
-    async function countAssigned() {
-      const ids = new Set<string>();
-      let next = 1;
-      let pages = 1;
-      do {
-        const result = await getSchoolAdmins({ page: next, limit: 100 }, controller.signal);
-        result.records.forEach(row => ids.add(row.school_id));
-        pages = result.pagination.totalPages;
-        next++;
-      } while (next <= pages);
-      if (!controller.signal.aborted) setAssignedSchools(ids.size);
-    }
-    void countAssigned().catch(() => { if (!controller.signal.aborted) setAssignedSchools(null); });
-    return () => controller.abort();
-  }, [refresh]);
+  
   function getSchoolName(id: string) { return schools.find(item => item.id === id)?.name ?? records.find(item => item.schoolId === id)?.schoolName ?? "School unavailable"; }
   function getSchoolCode(id: string) { return schools.find(item => item.id === id)?.code ?? records.find(item => item.schoolId === id)?.schoolCode ?? ""; }
   const currentPage = page;
@@ -144,7 +164,7 @@ export default function SchoolAdmins() {
     { label: "Total Admins", value: summary?.total_admins ?? "—", icon: Users },
     { label: "Active Admins", value: summary?.active_admins ?? "—", icon: UserCheck },
     { label: "Inactive Admins", value: summary?.inactive_admins ?? "—", icon: UserX },
-    { label: "Assigned Schools", value: assignedSchools ?? "—", icon: School },
+    { label: "Assigned Schools", value: summary?.assigned_schools ?? "—", icon: School },
   ];
   // ========================================
   // DIALOG OPERATIONS
@@ -191,16 +211,18 @@ export default function SchoolAdmins() {
   }
   function openRecord(
     record: SchoolAdminRecord,
-    action: "view" | "edit" | "status"
+    action: "view" | "edit" | "status" | "reset" | "revoke"
   ) {
     setSelected(record);
     setForm({
       schoolId: record.schoolId,
+      campusId: record.campusId,
       fullName: record.fullName,
       username: record.username,
       email: record.email,
       phone: record.phone,
       password: "",
+      confirmPassword: "",
     });
     setError("");
     setMode(action);
@@ -212,20 +234,37 @@ export default function SchoolAdmins() {
     event.preventDefault();
     if (saving) return;
     setError("");
-    const payload = { full_name: form.fullName.trim(), username: form.username.trim().toLowerCase(), email: form.email.trim().toLowerCase(), phone: form.phone.trim() || null };
+    const payload = { full_name: form.fullName.trim(), username: form.username.trim(), email: form.email.trim().toLowerCase(), phone: form.phone.trim() || null };
     if (payload.full_name.length < 3 || !/^[a-zA-Z0-9_.-]{3,100}$/.test(payload.username) || !payload.email) { setError("Enter a valid name, username and email."); return; }
     if (payload.phone && !/^[+0-9 ()-]{7,30}$/.test(payload.phone)) { setError("Enter a valid phone number."); return; }
-    if (mode === "add" && (!schools.some(item => item.id === form.schoolId && item.status === "Active") || form.password.length < 12 || new TextEncoder().encode(form.password).length > 72)) { setError("Select an active school and enter a password of at least 12 characters and at most 72 UTF-8 bytes."); return; }
+    if (mode === "add") {
+      if (!schools.some(item => item.id === form.schoolId && item.status === "Active")) { setError("Select an active school."); return; }
+      const problem = passwordError(form.password, form.confirmPassword);
+      if (problem) { setError(problem); return; }
+    }
+    if (campusesLoading) { setError("Wait for campus options to load."); return; }
+    if (mode === "add" && (campusError || !form.campusId)) { setError("Select a valid campus before creating an administrator."); return; }
+    const campusChanged = mode === "add" || form.campusId !== selected?.campusId;
+    if (campusChanged && (campusError || !campuses.some(item => item.id === form.campusId))) { setError("Select a valid campus for this school."); return; }
     setSaving(true);
     try {
       if (mode === "add") {
-        await createSchoolAdmin({ ...payload, school_id: form.schoolId, password: form.password });
+        await createSchoolAdmin({ ...payload, school_id: form.schoolId, password: form.password, campus_id: form.campusId || null });
         setMessage("Administrator created successfully.");
         setSearch(""); setSchoolFilter("All"); setStatusFilter("All"); setPage(1);
         navigate(location.pathname, { replace: true });
       } else if (mode === "edit" && selected) {
-        await updateSchoolAdmin(selected.id, payload);
-        setMessage("Administrator updated successfully.");
+        // Send only changed fields; campus is never cleared from here
+        const changes: UpdateSchoolAdminPayload = {};
+        if (payload.full_name !== selected.fullName) changes.full_name = payload.full_name;
+        if (payload.username !== selected.username) changes.username = payload.username;
+        if (payload.email !== selected.email.toLowerCase()) changes.email = payload.email;
+        if ((payload.phone ?? "") !== selected.phone) changes.phone = payload.phone;
+        if (form.campusId && form.campusId !== selected.campusId) changes.campus_id = form.campusId;
+        if (Object.keys(changes).length === 0) { setError("No changes to save."); return; }
+        await updateSchoolAdmin(selected.id, changes);
+        const signedOut = changes.username !== undefined || changes.email !== undefined || changes.campus_id !== undefined;
+        setMessage(signedOut ? "Administrator updated. Active sessions were signed out." : "Administrator updated successfully.");
       } else return;
       setMode(null); setSelected(null); setForm({ ...emptySchoolAdminForm }); setRefresh(value => value + 1);
     } catch (error) { setError(errorText(error)); }
@@ -242,6 +281,30 @@ export default function SchoolAdmins() {
     } catch (error) { setError(errorText(error)); }
     finally { setSaving(false); }
   }
+  async function resetPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected || saving) return;
+    const problem = passwordError(form.password, form.confirmPassword);
+    if (problem) { setError(problem); return; }
+    setSaving(true); setError("");
+    try {
+      const result = await resetSchoolAdminPassword(selected.id, form.password);
+      setMessage(`Password reset for ${selected.fullName}. ${result.revoked_sessions} active session(s) signed out.`);
+      setMode(null); setSelected(null); setForm({ ...emptySchoolAdminForm }); setRefresh(value => value + 1);
+    } catch (error) { setError(errorText(error)); }
+    finally { setSaving(false); }
+  }
+  async function revokeSessions() {
+    if (!selected || saving) return;
+    setSaving(true); setError("");
+    try {
+      const result = await revokeSchoolAdminSessions(selected.id);
+      setMessage(`${result.revoked_sessions} active session(s) signed out for ${selected.fullName}.`);
+      setMode(null); setSelected(null); setForm({ ...emptySchoolAdminForm }); setRefresh(value => value + 1);
+    } catch (error) { setError(errorText(error)); }
+    finally { setSaving(false); }
+  }
+  const iconButton = "flex h-8 w-8 items-center justify-center rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50";
   // ========================================
   // TABLE COLUMNS
   // ========================================
@@ -321,6 +384,24 @@ export default function SchoolAdmins() {
               hover:bg-gray-50"
           >
             <Power size={16} />
+          </button>
+          <button
+            type="button"
+            title="Reset password"
+            aria-label={`Reset password of ${row.fullName}`}
+            onClick={() => openRecord(row, "reset")}
+            className={iconButton}
+          >
+            <KeyRound size={16} />
+          </button>
+          <button
+            type="button"
+            title="Sign out all sessions"
+            aria-label={`Sign out all sessions of ${row.fullName}`}
+            onClick={() => openRecord(row, "revoke")}
+            className={iconButton}
+          >
+            <LogOut size={16} />
           </button>
         </div>
       ),
@@ -524,6 +605,10 @@ export default function SchoolAdmins() {
                   ? "Edit School Admin"
                   : mode === "status"
                   ? "Change Administrator Status"
+                  : mode === "reset"
+                  ? "Reset Password"
+                  : mode === "revoke"
+                  ? "Sign Out All Sessions"
                   : "Administrator Details"}
               </h2>
               <button
@@ -553,6 +638,7 @@ export default function SchoolAdmins() {
                         setForm(previous => ({
                           ...previous,
                           schoolId: event.target.value,
+                          campusId: "",
                         }));
                         setError("");
                       }}
@@ -569,6 +655,29 @@ export default function SchoolAdmins() {
                         </option>
                       ))}
                     </select>
+                  </label>
+                  <label className="block text-sm font-medium text-gray-700">
+                    Campus
+                    <select
+                      disabled={!form.schoolId || campusesLoading || saving}
+                      value={form.campusId}
+                      className={`${inputClass} disabled:bg-gray-50`}
+                      onChange={event => {
+                        setForm(previous => ({ ...previous, campusId: event.target.value }));
+                        setError("");
+                      }}
+                    >
+                      <option value="" disabled>
+                        {!form.schoolId ? "Select a school first" : campusesLoading ? "Loading campuses..." : campuses.length ? "Select Campus" : "No campuses found"}
+                      </option>
+                      {campuses.map(item => (
+                        <option key={item.id} value={item.id}>
+                          {item.name}{item.campus_code ? ` - ${item.campus_code}` : ""}{item.is_main ? " (Main)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                    {campusError && <span role="alert" className="text-xs text-red-700">Campuses: {campusError}</span>}
+                    {mode === "edit" && <span className="text-xs text-gray-500">Changing username, email or campus signs the administrator out of active sessions.</span>}
                   </label>
                   <div className="grid grid-cols-1
                     gap-4 sm:grid-cols-2">
@@ -611,11 +720,17 @@ export default function SchoolAdmins() {
                       className={`${inputClass} bg-gray-50`}
                     />
                   </label>
-                  {mode === "add" && <label className="block text-sm font-medium text-gray-700">
-                    Password <span className="text-red-600">*</span>
-                    <input type="password" autoComplete="new-password" required minLength={12} disabled={saving} value={form.password} className={inputClass} onChange={event => setForm(previous => ({ ...previous, password: event.target.value }))} />
-                    <span className="text-xs text-gray-500">At least 12 characters; maximum 72 UTF-8 bytes.</span>
-                  </label>}
+                  {mode === "add" && <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <label className="block text-sm font-medium text-gray-700">
+                      Password <span className="text-red-600">*</span>
+                      <input type="password" autoComplete="new-password" required minLength={12} disabled={saving} value={form.password} className={inputClass} onChange={event => { setForm(previous => ({ ...previous, password: event.target.value })); setError(""); }} />
+                      <span className="text-xs text-gray-500">At least 12 characters; maximum 72 UTF-8 bytes.</span>
+                    </label>
+                    <label className="block text-sm font-medium text-gray-700">
+                      Confirm Password <span className="text-red-600">*</span>
+                      <input type="password" autoComplete="new-password" required disabled={saving} value={form.confirmPassword} className={inputClass} onChange={event => { setForm(previous => ({ ...previous, confirmPassword: event.target.value })); setError(""); }} />
+                    </label>
+                  </div>}
                   {error && (
                     <p
                       role="alert"
@@ -637,7 +752,7 @@ export default function SchoolAdmins() {
                   </button>
                   <button
                     type="submit"
-                    disabled={saving}
+                    disabled={saving || campusesLoading || (mode === "add" && (!!campusError || !form.campusId))}
                     className={primaryButton}
                   >
                     {saving ? "Saving..." : mode === "add"
@@ -675,10 +790,12 @@ export default function SchoolAdmins() {
                     {[
                       ["Assigned School", getSchoolName(selected.schoolId)],
                       ["School Code", getSchoolCode(selected.schoolId)],
+                      ["Campus", selected.campusName || "—"],
                       ["Email Address", selected.email],
-                      ["Mobile Number", selected.phone],
+                      ["Mobile Number", selected.phone || "—"],
                       ["Role", "School Admin"],
                       ["Created Date", selected.createdAt],
+                      ["Last Login", selected.lastLoginAt],
                     ].map(([label, value]) => (
                       <div key={label}>
                         <p className="text-xs text-gray-500">
@@ -771,6 +888,55 @@ export default function SchoolAdmins() {
                     {selected.status === "Active"
                       ? "Deactivate"
                       : "Activate"}
+                  </button>
+                </div>
+              </>
+            )}
+            {/* Reset password */}
+            {mode === "reset" && selected && (
+              <form onSubmit={resetPassword}>
+                <div className="space-y-4 p-6">
+                  <p className="text-sm text-gray-700">
+                    Set a new password for <strong>{selected.fullName}</strong> ({selected.username}).
+                  </p>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <label className="block text-sm font-medium text-gray-700">
+                      New Password <span className="text-red-600">*</span>
+                      <input type="password" autoComplete="new-password" required minLength={12} disabled={saving} value={form.password} className={inputClass} onChange={event => { setForm(previous => ({ ...previous, password: event.target.value })); setError(""); }} />
+                      <span className="text-xs text-gray-500">At least 12 characters; maximum 72 UTF-8 bytes.</span>
+                    </label>
+                    <label className="block text-sm font-medium text-gray-700">
+                      Confirm Password <span className="text-red-600">*</span>
+                      <input type="password" autoComplete="new-password" required disabled={saving} value={form.confirmPassword} className={inputClass} onChange={event => { setForm(previous => ({ ...previous, confirmPassword: event.target.value })); setError(""); }} />
+                    </label>
+                  </div>
+                  <p className="rounded-md border border-gray-200 bg-gray-50 p-3 text-xs text-gray-600">
+                    All active sessions of this administrator will be signed out.
+                  </p>
+                  {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+                </div>
+                <div className="flex justify-end gap-3 border-t border-gray-200 px-6 py-4">
+                  <button type="button" className={secondaryButton} onClick={closeDialog} disabled={saving}>Cancel</button>
+                  <button type="submit" disabled={saving} className={primaryButton}>{saving ? "Saving..." : "Reset Password"}</button>
+                </div>
+              </form>
+            )}
+            {/* Revoke sessions */}
+            {mode === "revoke" && selected && (
+              <>
+                <div className="space-y-4 p-6">
+                  <p className="text-sm text-gray-700">
+                    Sign out <strong>{selected.fullName}</strong> from all devices?
+                  </p>
+                  <p className="text-sm text-gray-500">
+                    The account stays active; they can log in again with their password.
+                  </p>
+                  {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+                </div>
+                <div className="flex justify-end gap-3 border-t border-gray-200 px-6 py-4">
+                  <button type="button" className={secondaryButton} onClick={closeDialog} disabled={saving}>Cancel</button>
+                  <button type="button" onClick={revokeSessions} disabled={saving} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700">
+                    {saving ? "Signing out..." : "Sign Out All Sessions"}
                   </button>
                 </div>
               </>

@@ -10,6 +10,23 @@ const usernameSchema = z.string()
   .regex(/^[A-Za-z0-9_.-]+$/)
   .transform(value => value.toLowerCase());
 
+
+// School usernames preserve their original case.
+const schoolUsernameSchema = z.string()
+  .trim()
+  .min(3)
+  .max(100)
+  .regex(/^[A-Za-z0-9_.-]+$/);
+
+const phoneSchema = z.string()
+  .trim()
+  .min(10)
+  .max(30)
+  .regex(/^\+?[0-9 ()-]+$/, "Invalid phone number format")
+  .refine(value => {
+    const digits = value.replace(/\D/g, "").length;
+    return digits >= 10 && digits <= 15;
+  }, "Phone number must contain 10 to 15 digits");
 const passwordSchema = z.string()
   .min(12)
   .refine(
@@ -52,8 +69,7 @@ const organizationFields = {
   contact_person: z.string().trim().min(2).max(180),
   email: z.email().max(254)
     .transform(value => value.toLowerCase()),
-  phone: z.string().trim().min(7).max(30)
-    .regex(/^[+0-9 ()-]+$/),
+  phone: phoneSchema,
   address: z.string().trim().min(3).max(2000),
   city: z.string().trim().min(2).max(100),
   state: z.string().trim().min(2).max(100),
@@ -102,9 +118,7 @@ const schoolProfileFields = {
     .trim().min(2).max(180),
   email: z.email().max(254)
     .transform(value => value.toLowerCase()),
-  phone: z.string().trim()
-    .min(7).max(30)
-    .regex(/^[+0-9 ()-]+$/),
+  phone: phoneSchema,
   website: z.url()
     .refine(
       value => /^https?:\/\//i.test(value),
@@ -126,7 +140,7 @@ export const createSchoolSchema = z.object({
   admin: z.object({
     full_name: z.string()
       .trim().min(3).max(180),
-    username: usernameSchema,
+    username: schoolUsernameSchema,
     email: z.email()
       .max(254)
       .transform(value => value.toLowerCase()),
@@ -182,3 +196,21 @@ export type SchoolQueryInput =
 
 export type PlatformListQueryInput =
   z.infer<typeof platformListQuerySchema>;
+
+// Audit log list filters
+const dateOnlySchema = z.iso.date();
+
+export const auditLogQuerySchema = z.object({
+  ...pagination,
+  search: z.string().trim().max(100).optional(),
+  module: z.string().trim().max(100).optional(),
+  action: z.string().trim().max(100).optional(),
+  from_date: dateOnlySchema.optional(),
+  to_date: dateOnlySchema.optional(),
+}).strict().refine(
+  value => !value.from_date || !value.to_date || value.from_date <= value.to_date,
+  { message: "from_date cannot be after to_date", path: ["to_date"] }
+);
+
+export type AuditLogQueryInput =
+  z.infer<typeof auditLogQuerySchema>;

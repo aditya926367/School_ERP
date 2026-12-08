@@ -48,6 +48,18 @@ const emptyForm: FormState = {
   subject_id: "",
   room_no: "",
   title: "",
+const initialEntries: TimetableEntry[] = [];
+
+const emptyForm = {
+  className: "",
+  section: "",
+  day: "Monday",
+  period: "Period 1",
+  startTime: "09:00",
+  endTime: "09:45",
+  subject: "",
+  teacher: "",
+  room: "",
 };
 
 const PERIOD_TYPES: { value: PeriodType; label: string }[] = [
@@ -363,6 +375,7 @@ export default function AdminTimetable() {
                     {s.class_name}-{s.section_name}
                   </option>
                 ))}
+                <option>All Classes</option>
               </select>
             </div>
 
