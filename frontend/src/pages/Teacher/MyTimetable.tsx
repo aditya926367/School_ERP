@@ -1,67 +1,99 @@
-
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import {
   CalendarDays,
   Clock,
   BookOpen,
   MapPin,
-  ChevronLeft,
   ChevronRight,
   GraduationCap,
   CheckCircle2,
   CalendarClock,
+  Loader2,
 } from "lucide-react";
+import { DAY_NAMES, getMyTeacherTimetable } from "../../../api/timetableApi";
+import type { TimetableEntry } from "../../../api/timetableApi";
 
-type ClassStatus = "Completed" | "Upcoming";
+type ClassStatus = "Completed" | "In Progress" | "Upcoming";
 
-type TimetableEntry = {
-  id: number;
-  day: string;
-  startTime: string;
-  endTime: string;
-  subject: string;
-  className: string;
-  room: string;
-  status: ClassStatus;
-};
+// 1 = Monday ... 7 = Sunday (same as the backend)
+function todayDayOfWeek() {
+  const jsDay = new Date().getDay(); // 0 = Sunday
+  return jsDay === 0 ? 7 : jsDay;
+}
 
-const timetable: TimetableEntry[] = [
-  { id: 1, day: "Monday", startTime: "09:00 AM", endTime: "09:45 AM", subject: "Mathematics", className: "Class 8-A", room: "Room 204", status: "Completed" },
-  { id: 2, day: "Monday", startTime: "11:00 AM", endTime: "11:45 AM", subject: "Mathematics", className: "Class 9-B", room: "Room 206", status: "Upcoming" },
-  { id: 3, day: "Monday", startTime: "01:00 PM", endTime: "01:45 PM", subject: "Mathematics", className: "Class 10-A", room: "Room 208", status: "Upcoming" },
-  { id: 4, day: "Tuesday", startTime: "09:00 AM", endTime: "09:45 AM", subject: "Science", className: "Class 8-B", room: "Science Lab", status: "Completed" },
-  { id: 5, day: "Tuesday", startTime: "10:00 AM", endTime: "10:45 AM", subject: "Mathematics", className: "Class 7-B", room: "Room 202", status: "Upcoming" },
-  { id: 6, day: "Tuesday", startTime: "01:00 PM", endTime: "01:45 PM", subject: "Mathematics", className: "Class 10-A", room: "Room 208", status: "Upcoming" },
-  { id: 7, day: "Wednesday", startTime: "09:00 AM", endTime: "09:45 AM", subject: "Mathematics", className: "Class 8-A", room: "Room 204", status: "Completed" },
-  { id: 8, day: "Wednesday", startTime: "10:00 AM", endTime: "10:45 AM", subject: "Science", className: "Class 8-B", room: "Science Lab", status: "Upcoming" },
-  { id: 9, day: "Wednesday", startTime: "12:00 PM", endTime: "12:45 PM", subject: "Mathematics", className: "Class 9-B", room: "Room 206", status: "Upcoming" },
-  { id: 10, day: "Thursday", startTime: "09:00 AM", endTime: "09:45 AM", subject: "Mathematics", className: "Class 7-B", room: "Room 202", status: "Completed" },
-  { id: 11, day: "Thursday", startTime: "11:00 AM", endTime: "11:45 AM", subject: "Science", className: "Class 9-A", room: "Science Lab", status: "Upcoming" },
-  { id: 12, day: "Friday", startTime: "09:00 AM", endTime: "09:45 AM", subject: "Mathematics", className: "Class 8-A", room: "Room 204", status: "Upcoming" },
-  { id: 13, day: "Friday", startTime: "11:00 AM", endTime: "11:45 AM", subject: "Mathematics", className: "Class 10-A", room: "Room 208", status: "Upcoming" },
-];
+function nowHHmm() {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+}
 
-const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+// Status within the current week: earlier days are done, later days are upcoming
+function getStatus(entry: TimetableEntry, today: number, now: string): ClassStatus {
+  if (entry.day_of_week < today) return "Completed";
+  if (entry.day_of_week > today) return "Upcoming";
+  if (entry.end_time && entry.end_time <= now) return "Completed";
+  if (entry.start_time && entry.start_time <= now) return "In Progress";
+  return "Upcoming";
+}
+
+function formatTime(value: string | null) {
+  if (!value) return "--";
+  const [h, m] = value.split(":").map(Number);
+  const suffix = h >= 12 ? "PM" : "AM";
+  const hour = h % 12 === 0 ? 12 : h % 12;
+  return `${String(hour).padStart(2, "0")}:${String(m).padStart(2, "0")} ${suffix}`;
+}
 
 export default function MyTimetable() {
-  const [selectedDay, setSelectedDay] = useState("Monday");
+  const today = todayDayOfWeek();
+  const [timetable, setTimetable] = useState<TimetableEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [selectedDay, setSelectedDay] = useState(today);
   const [view, setView] = useState<"Day" | "Week">("Week");
+  const [now, setNow] = useState(nowHHmm);
 
-  const dayEntries = useMemo(
-    () => timetable.filter((item) => item.day === selectedDay),
-    [selectedDay]
-  );
+  useEffect(() => {
+    let cancelled = false;
 
+    getMyTeacherTimetable()
+      .then((data) => {
+        if (!cancelled) setTimetable(data);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled)
+          setError(err instanceof Error ? err.message : "Failed to load your timetable.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    // Keep Completed / Upcoming current
+    const timer = window.setInterval(() => setNow(nowHHmm()), 60_000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  // Monday–Saturday always; Sunday only when something is scheduled on it
+  const weekdays = useMemo(() => {
+    const days = [1, 2, 3, 4, 5, 6];
+    if (timetable.some((e) => e.day_of_week === 7) || today === 7) days.push(7);
+    return days;
+  }, [timetable, today]);
+
+  const entriesFor = (day: number) => timetable.filter((item) => item.day_of_week === day);
+
+  const dayEntries = entriesFor(selectedDay);
   const completedCount = dayEntries.filter(
-    (item) => item.status === "Completed"
+    (item) => getStatus(item, today, now) === "Completed"
   ).length;
-
-  const upcomingCount = dayEntries.filter(
-    (item) => item.status === "Upcoming"
-  ).length;
+  const upcomingCount = dayEntries.length - completedCount;
 
   return (
-        <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
+    <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
       {/* Heading */}
       <div>
         <div className="mb-2 flex items-center gap-2 text-sm text-gray-500">
@@ -71,18 +103,22 @@ export default function MyTimetable() {
           <span>Timetable</span>
         </div>
 
-        <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">
-          My Timetable
-        </h1>
+        <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">My Timetable</h1>
         <p className="mt-1 text-sm text-gray-500">
           View your weekly teaching schedule and classroom assignments.
         </p>
       </div>
 
+      {error && (
+        <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
       {/* Summary cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <SummaryCard
-          title="Classes This Day"
+          title={`Classes on ${DAY_NAMES[selectedDay]}`}
           value={dayEntries.length}
           icon={<BookOpen size={21} />}
           color="bg-indigo-100 text-indigo-600"
@@ -106,9 +142,7 @@ export default function MyTimetable() {
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h2 className="font-semibold text-gray-900">Teaching Schedule</h2>
-            <p className="mt-1 text-sm text-gray-500">
-              Select a weekday to see your classes.
-            </p>
+            <p className="mt-1 text-sm text-gray-500">Select a weekday to see your classes.</p>
           </div>
 
           <div className="inline-flex w-fit rounded-xl bg-gray-100 p-1">
@@ -128,9 +162,9 @@ export default function MyTimetable() {
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5">
+        <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           {weekdays.map((day) => {
-            const count = timetable.filter((item) => item.day === day).length;
+            const count = entriesFor(day).length;
 
             return (
               <button
@@ -147,7 +181,10 @@ export default function MyTimetable() {
                     selectedDay === day ? "text-indigo-700" : "text-gray-800"
                   }`}
                 >
-                  {day}
+                  {DAY_NAMES[day]}
+                  {day === today && (
+                    <span className="ml-1 text-xs font-medium text-indigo-500">(Today)</span>
+                  )}
                 </p>
                 <p className="mt-1 text-xs text-gray-500">
                   {count} {count === 1 ? "class" : "classes"}
@@ -158,109 +195,133 @@ export default function MyTimetable() {
         </div>
       </div>
 
-      {/* Day view */}
-      {view === "Day" && (
-        <div className="rounded-2xl border border-gray-200 bg-white shadow-sm">
-          <div className="flex items-center gap-3 border-b border-gray-100 p-5">
-            <div className="rounded-xl bg-indigo-100 p-3 text-indigo-600">
-              <CalendarDays size={22} />
-            </div>
-            <div>
-              <h2 className="font-bold text-gray-900">{selectedDay}</h2>
-              <p className="mt-1 text-sm text-gray-500">
-                {dayEntries.length} scheduled classes
-              </p>
-            </div>
-          </div>
-
-          <div className="divide-y divide-gray-100">
-            {dayEntries.length > 0 ? (
-              dayEntries.map((item) => <ClassRow key={item.id} item={item} />)
-            ) : (
-              <EmptyDay />
-            )}
-          </div>
+      {loading ? (
+        <div className="rounded-2xl border border-gray-200 bg-white p-10 text-center text-sm text-gray-500 shadow-sm">
+          <Loader2 className="mx-auto mb-2 animate-spin" size={22} />
+          Loading your timetable...
         </div>
-      )}
-
-      {/* Week view */}
-      {view === "Week" && (
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-          {weekdays.map((day) => {
-            const entries = timetable.filter((item) => item.day === day);
-
-            return (
-              <div
-                key={day}
-                className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm"
-              >
-                <button
-                  onClick={() => {
-                    setSelectedDay(day);
-                    setView("Day");
-                  }}
-                  className="flex w-full items-center justify-between border-b border-gray-100 p-5 text-left transition hover:bg-gray-50"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="rounded-xl bg-indigo-100 p-3 text-indigo-600">
-                      <CalendarDays size={20} />
-                    </div>
-                    <div>
-                      <h2 className="font-bold text-gray-900">{day}</h2>
-                      <p className="mt-1 text-xs text-gray-500">
-                        {entries.length} scheduled classes
-                      </p>
-                    </div>
-                  </div>
-                  <ChevronRight size={19} className="text-gray-400" />
-                </button>
-
-                <div className="divide-y divide-gray-100">
-                  {entries.length > 0 ? (
-                    entries.map((item) => (
-                      <ClassRow key={item.id} item={item} />
-                    ))
-                  ) : (
-                    <EmptyDay />
-                  )}
+      ) : (
+        <>
+          {/* Day view */}
+          {view === "Day" && (
+            <div className="rounded-2xl border border-gray-200 bg-white shadow-sm">
+              <div className="flex items-center gap-3 border-b border-gray-100 p-5">
+                <div className="rounded-xl bg-indigo-100 p-3 text-indigo-600">
+                  <CalendarDays size={22} />
+                </div>
+                <div>
+                  <h2 className="font-bold text-gray-900">{DAY_NAMES[selectedDay]}</h2>
+                  <p className="mt-1 text-sm text-gray-500">
+                    {dayEntries.length} scheduled classes
+                  </p>
                 </div>
               </div>
-            );
-          })}
-        </div>
+
+              <div className="divide-y divide-gray-100">
+                {dayEntries.length > 0 ? (
+                  dayEntries.map((item) => (
+                    <ClassRow key={item.id} item={item} status={getStatus(item, today, now)} />
+                  ))
+                ) : (
+                  <EmptyDay />
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Week view */}
+          {view === "Week" && (
+            <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+              {weekdays.map((day) => {
+                const entries = entriesFor(day);
+
+                return (
+                  <div
+                    key={day}
+                    className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm"
+                  >
+                    <button
+                      onClick={() => {
+                        setSelectedDay(day);
+                        setView("Day");
+                      }}
+                      className="flex w-full items-center justify-between border-b border-gray-100 p-5 text-left transition hover:bg-gray-50"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="rounded-xl bg-indigo-100 p-3 text-indigo-600">
+                          <CalendarDays size={20} />
+                        </div>
+                        <div>
+                          <h2 className="font-bold text-gray-900">{DAY_NAMES[day]}</h2>
+                          <p className="mt-1 text-xs text-gray-500">
+                            {entries.length} scheduled classes
+                          </p>
+                        </div>
+                      </div>
+                      <ChevronRight size={19} className="text-gray-400" />
+                    </button>
+
+                    <div className="divide-y divide-gray-100">
+                      {entries.length > 0 ? (
+                        entries.map((item) => (
+                          <ClassRow
+                            key={item.id}
+                            item={item}
+                            status={getStatus(item, today, now)}
+                          />
+                        ))
+                      ) : (
+                        <EmptyDay />
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
     </div>
   );
 }
 
-function ClassRow({ item }: { item: TimetableEntry }) {
+const statusStyles: Record<ClassStatus, string> = {
+  Completed: "bg-emerald-100 text-emerald-700",
+  "In Progress": "bg-amber-100 text-amber-700",
+  Upcoming: "bg-blue-100 text-blue-700",
+};
+
+function ClassRow({ item, status }: { item: TimetableEntry; status: ClassStatus }) {
+  const subject = item.subjects?.name ?? item.title ?? "Period";
+
   return (
     <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-start gap-3">
         <div className="min-w-[88px] rounded-lg bg-gray-50 px-3 py-2 text-center">
-          <p className="text-xs font-bold text-gray-800">{item.startTime}</p>
-          <p className="mt-1 text-[11px] text-gray-500">{item.endTime}</p>
+          <p className="text-xs font-bold text-gray-800">{formatTime(item.start_time)}</p>
+          <p className="mt-1 text-[11px] text-gray-500">{formatTime(item.end_time)}</p>
         </div>
 
         <div>
-          <h3 className="font-semibold text-gray-900">{item.subject}</h3>
-          <p className="mt-1 text-sm text-gray-500">{item.className}</p>
-          <p className="mt-2 flex items-center gap-1.5 text-xs text-gray-500">
-            <MapPin size={13} />
-            {item.room}
+          <h3 className="font-semibold text-gray-900">{subject}</h3>
+          <p className="mt-1 text-sm text-gray-500">
+            {item.sections.classes.name}-{item.sections.name} · Period {item.period_no}
+            <span className="capitalize"> · {item.period_type}</span>
           </p>
+          {item.room_no && (
+            <p className="mt-2 flex items-center gap-1.5 text-xs text-gray-500">
+              <MapPin size={13} />
+              {item.room_no}
+            </p>
+          )}
         </div>
       </div>
 
       <span
-        className={`inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
-          item.status === "Completed"
-            ? "bg-emerald-100 text-emerald-700"
-            : "bg-blue-100 text-blue-700"
-        }`}
+        className={`inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${statusStyles[status]}`}
       >
-        {item.status === "Completed" && <CheckCircle2 size={14} />}
-        {item.status}
+        {status === "Completed" && <CheckCircle2 size={14} />}
+        {status}
       </span>
     </div>
   );
@@ -274,7 +335,7 @@ function SummaryCard({
 }: {
   title: string;
   value: number;
-  icon: React.ReactNode;
+  icon: ReactNode;
   color: string;
 }) {
   return (
@@ -295,9 +356,7 @@ function EmptyDay() {
     <div className="px-5 py-8 text-center">
       <Clock className="mx-auto mb-2 text-gray-300" size={25} />
       <p className="text-sm font-medium text-gray-700">No classes scheduled</p>
-      <p className="mt-1 text-xs text-gray-500">
-        There are no classes assigned for this day.
-      </p>
+      <p className="mt-1 text-xs text-gray-500">There are no classes assigned for this day.</p>
     </div>
   );
 }

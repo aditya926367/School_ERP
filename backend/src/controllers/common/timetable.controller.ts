@@ -31,6 +31,22 @@ function getUserId(req: Request): string {
 }
 
 // ==========================================
+// ADMIN: FORM OPTIONS (sections, class subjects + teachers, current year)
+// ==========================================
+
+export async function getTimetableOptionsController(
+  req: Request,
+  res: Response
+) {
+  try {
+    const data = await service.getTimetableOptions(getSchoolId(req));
+    return sendSuccess(res, 200, "Timetable options retrieved", data);
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
+
+// ==========================================
 // 1. ADMIN: GET SECTION TIMETABLE
 // ==========================================
 

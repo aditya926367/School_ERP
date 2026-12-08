@@ -60,17 +60,19 @@ export const updateTimetableSchema = timetableFields
     "At least one field is required"
   );
 
+// Year defaults to the current one; no section = every section
 export const timetableQuerySchema = z.object({
-  academic_year_id: z.uuid(),
+  academic_year_id: z.uuid().optional(),
 
-  section_id: z.uuid(),
+  section_id: z.uuid().optional(),
 
   day_of_week: z.coerce.number().int()
     .min(1).max(7).optional(),
 }).strict();
 
+// Year defaults to the current one
 export const personalTimetableQuerySchema = z.object({
-  academic_year_id: z.uuid(),
+  academic_year_id: z.uuid().optional(),
 
   day_of_week: z.coerce.number().int()
     .min(1).max(7).optional(),
