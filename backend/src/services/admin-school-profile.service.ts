@@ -303,6 +303,28 @@ export async function removeBrandingFile(actor: CommunicationActor, kind: Brandi
   return getSchoolProfile(schoolId);
 }
 
+// GET /api/school/header
+// Name, address and whether a logo exists: shown in the main header for every role.
+export async function getSchoolHeader(schoolId: string) {
+  const school = await prisma.schools.findUnique({
+    where: { id: schoolId },
+    select: {
+      name: true,
+      school_code: true,
+      address: true,
+      city: true,
+      state: true,
+      postal_code: true,
+      logo_file_id: true,
+      updated_at: true,
+    },
+  });
+  if (!school) throw new StudentError(404, "School not found");
+
+  const { logo_file_id, ...rest } = school;
+  return { ...rest, has_logo: Boolean(logo_file_id) };
+}
+
 // GET /api/admin/school-profile/branding/:kind/file
 export async function getBrandingFile(schoolId: string, kind: BrandingKind) {
   const fileId = await currentFileId(prisma, schoolId, kind);

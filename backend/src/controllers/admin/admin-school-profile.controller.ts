@@ -73,20 +73,42 @@ export async function removeBrandingController(req: Request, res: Response) {
   }
 }
 
+// GET /api/school/header  (any logged-in school user)
+export async function getSchoolHeaderController(req: Request, res: Response) {
+  try {
+    const data = await service.getSchoolHeader(getSchoolId(req));
+    return sendSuccess(res, 200, "School header retrieved successfully", data);
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
+
+// GET /api/school/header/logo  (any logged-in school user, logo only)
+export async function getSchoolLogoController(req: Request, res: Response) {
+  try {
+    return sendFile(res, await service.getBrandingFile(getSchoolId(req), "logo"));
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
+
 // GET /api/admin/school-profile/branding/:kind/file
 export async function getBrandingFileController(req: Request, res: Response) {
   try {
     const file = await service.getBrandingFile(getSchoolId(req), brandingKindSchema.parse(req.params.kind));
-
-    res.setHeader("Content-Type", file.mimeType);
-    res.setHeader("Cache-Control", "private, no-cache");
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader(
-      "Content-Disposition",
-      `inline; filename="${encodeURIComponent(file.fileName)}"`
-    );
-    return res.status(200).send(file.data);
+    return sendFile(res, file);
   } catch (error) {
     return handleAcademicError(res, error);
   }
+}
+
+function sendFile(res: Response, file: { fileName: string; mimeType: string; data: Buffer }) {
+  res.setHeader("Content-Type", file.mimeType);
+  res.setHeader("Cache-Control", "private, no-cache");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader(
+    "Content-Disposition",
+    `inline; filename="${encodeURIComponent(file.fileName)}"`
+  );
+  return res.status(200).send(file.data);
 }
