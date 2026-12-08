@@ -182,12 +182,47 @@ async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
 async function nextAdmissionNo(tx: Prisma.TransactionClient, schoolId: string, year: number) {
   const prefix = `ADM${year}`;
   const rows = await tx.$queryRaw<{ next_no: number }[]>(Prisma.sql`
-    SELECT (COALESCE(MAX(SUBSTRING(admission_no FROM ${prefix.length + 1})::integer), 0) + 1)::integer AS next_no
+    SELECT (COALESCE(MAX(SUBSTRING(admission_no FROM ${prefix.length + 1}::integer)::integer), 0) + 1)::integer AS next_no
     FROM school_erp.students
     WHERE school_id = ${schoolId}::uuid
       AND admission_no ~ ${`^${prefix}[0-9]{1,9}$`}
   `);
   return `${prefix}${String(rows[0]?.next_no ?? 1).padStart(3, "0")}`;
+}
+
+// Numeric roll numbers only ("1", "2", ...); custom ones like "A-1" are skipped
+const NUMERIC_ROLL = Prisma.sql`CASE WHEN roll_no ~ '^[0-9]{1,9}$' THEN roll_no::integer END`;
+
+// Next roll no. in a section for the academic year: 1, 2, 3...
+// Counts every enrollment (also inactive students), so a number is never reused.
+async function nextRollNo(
+  tx: Prisma.TransactionClient,
+  schoolId: string,
+  yearId: string,
+  sectionId: string
+) {
+  const rows = await tx.$queryRaw<{ next_no: number }[]>(Prisma.sql`
+    SELECT (COALESCE(MAX(${NUMERIC_ROLL}), 0) + 1)::integer AS next_no
+    FROM school_erp.student_enrollments
+    WHERE school_id = ${schoolId}::uuid
+      AND academic_year_id = ${yearId}::uuid
+      AND section_id = ${sectionId}::uuid
+  `);
+  return String(rows[0]?.next_no ?? 1);
+}
+
+// Next roll no. for every section at once (form options)
+async function nextRollNoBySection(schoolId: string, yearId: string) {
+  const rows = await prisma.$queryRaw<{ section_id: string; next_no: number }[]>(Prisma.sql`
+    SELECT section_id::text AS section_id,
+           (COALESCE(MAX(${NUMERIC_ROLL}), 0) + 1)::integer AS next_no
+    FROM school_erp.student_enrollments
+    WHERE school_id = ${schoolId}::uuid
+      AND academic_year_id = ${yearId}::uuid
+      AND section_id IS NOT NULL
+    GROUP BY section_id
+  `);
+  return new Map(rows.map((r) => [r.section_id, String(r.next_no)]));
 }
 
 async function ensureAdmissionNoFree(
@@ -245,7 +280,8 @@ async function saveParent(
   const names = splitName(input.name);
   const data = {
     ...names,
-    phone: input.phone,
+    // The column is NOT NULL: a parent without a phone is saved with an empty one
+    phone: input.phone ?? "",
     occupation: input.occupation ?? null,
   };
 
@@ -258,10 +294,13 @@ async function saveParent(
   }
 
   // Same parent already in the school (e.g. a sibling)? Reuse that record.
-  const existing = await tx.parents_guardians.findFirst({
-    where: { school_id: schoolId, phone: input.phone, relationship },
-    select: { id: true },
-  });
+  // Only matched by phone, so a parent without one is always a new record.
+  const existing = input.phone
+    ? await tx.parents_guardians.findFirst({
+        where: { school_id: schoolId, phone: input.phone, relationship },
+        select: { id: true },
+      })
+    : null;
 
   const guardianId = existing
     ? (
@@ -394,7 +433,7 @@ async function saveEnrollment(
 export async function getStudentFormOptions(schoolId: string) {
   const year = await getCurrentYear(prisma, schoolId);
 
-  const [classes, counts] = await Promise.all([
+  const [classes, counts, nextRolls] = await Promise.all([
     prisma.classes.findMany({
       where: { school_id: schoolId, status: "active" },
       select: {
@@ -420,6 +459,7 @@ export async function getStudentFormOptions(schoolId: string) {
           _count: { _all: true },
         })
       : Promise.resolve([]),
+    year ? nextRollNoBySection(schoolId, year.id) : Promise.resolve(new Map<string, string>()),
   ]);
 
   const countBySection = new Map(counts.map((c) => [c.section_id, c._count._all]));
@@ -441,6 +481,7 @@ export async function getStudentFormOptions(schoolId: string) {
         name: s.name,
         capacity: s.capacity,
         student_count: countBySection.get(s.id) ?? 0,
+        next_roll_no: nextRolls.get(s.id) ?? "1",
       })),
     })),
     next_admission_no: await nextAdmissionNo(prisma, schoolId, new Date().getFullYear()),
@@ -780,10 +821,13 @@ export async function createStudentRecord(actor: CommunicationActor, data: Creat
           select: { id: true, campus_id: true },
         });
 
+        // No roll no. given: next one in the section (1, 2, 3...)
+        const rollNo = data.roll_no ?? (await nextRollNo(tx, schoolId, year.id, data.section_id));
+
         await saveEnrollment(tx, schoolId, student.id, student.campus_id, {
           class_id: data.class_id,
           section_id: data.section_id,
-          roll_no: data.roll_no ?? null,
+          roll_no: rollNo,
         });
 
         await saveParent(tx, schoolId, student.id, "father", data.father ?? null);
@@ -806,7 +850,13 @@ export async function createStudentRecord(actor: CommunicationActor, data: Creat
           description: `Added student ${name} (${admissionNo}) for ${year.name}`,
           entity_type: "students",
           entity_id: student.id,
-          new_values: { admission_no: admissionNo, name, class_id: data.class_id, section_id: data.section_id },
+          new_values: {
+            admission_no: admissionNo,
+            name,
+            class_id: data.class_id,
+            section_id: data.section_id,
+            roll_no: rollNo,
+          },
         });
 
         return toStudentDto(await requireStudentRow(tx, schoolId, student.id));

@@ -1,6 +1,7 @@
 import { Router } from "express";
 
 import {
+  getTimetableOptionsController,
   getTimetableController,
   getTimetableByIdController,
   createTimetableController,
@@ -15,6 +16,9 @@ import {
 // ==========================================
 
 const router = Router();
+
+// Dropdown data for the timetable form (must stay above "/:id")
+router.get("/form-options", getTimetableOptionsController);
 
 router.get("/", getTimetableController);
 

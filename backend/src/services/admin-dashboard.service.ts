@@ -271,32 +271,47 @@ export async function getAdminDashboard(
         AND attendance_date = ${today}
     `), [{ recorded_students: 0, present: 0, absent: 0, late: 0, leave: 0, attendance_percentage: null }]);
 
-    // Today's staff attendance
+    // Today's teacher attendance (active teaching staff only, from Staff Attendance)
 
     const staffAttendanceQuery = whenEnabled(features.STAFF_ATTENDANCE, () => tx.$queryRaw<
       Record<string, unknown>[]
     >(Prisma.sql`
       SELECT
-        COUNT(*)::integer AS recorded_staff,
+        COUNT(*)::integer AS total_teachers,
+
+        COUNT(a.id)::integer AS recorded_teachers,
 
         COUNT(*) FILTER (
-          WHERE status = 'present'
+          WHERE a.status = 'present'
         )::integer AS present,
 
         COUNT(*) FILTER (
-          WHERE status = 'absent'
+          WHERE a.status = 'absent'
         )::integer AS absent,
 
         COUNT(*) FILTER (
-          WHERE status = 'late'
+          WHERE a.status = 'late'
         )::integer AS late,
 
         COUNT(*) FILTER (
-          WHERE status = 'leave'
-        )::integer AS leave
+          WHERE a.status = 'leave'
+        )::integer AS leave,
 
-      FROM school_erp.staff_attendance
+        COUNT(*) FILTER (
+          WHERE a.id IS NULL
+        )::integer AS not_marked
 
+      FROM school_erp.staff s
+
+      LEFT JOIN school_erp.staff_attendance a
+        ON a.school_id = s.school_id
+        AND a.staff_id = s.id
+        AND a.attendance_date = ${today}
+
+      WHERE s.school_id = ${schoolId}::uuid
+        AND s.status = 'active'
+        AND s.staff_type = 'teaching'
+    `);
       WHERE school_id = ${schoolId}::uuid
         AND attendance_date = ${today}
     `), [{ recorded_staff: 0, present: 0, absent: 0, late: 0, leave: 0 }]);
@@ -669,7 +684,7 @@ export async function getAdminDashboard(
       summary: summaries[0],
 
       student_attendance: attendance[0],
-      staff_attendance: staffAttendance[0],
+      teacher_attendance: staffAttendance[0],
 
       finance: { ...finance[0], year_collection: yearCollection[0]?.total ?? "0" },
 

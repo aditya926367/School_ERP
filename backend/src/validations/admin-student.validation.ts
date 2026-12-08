@@ -44,7 +44,11 @@ const optionalEmail = z.preprocess(
 // Father / mother (stored in parents_guardians). null = remove the link.
 const parentSchema = z.object({
   name: z.string().trim().min(1, "Parent name is required").max(200),
-  phone: z.string().trim().regex(/^\d{10}$/, "Parent phone must be 10 digits"),
+  // Optional per parent; a new student needs it for at least one of father / mother
+  phone: z.preprocess(
+    blankToNull,
+    z.string().trim().regex(/^\d{10}$/, "Parent phone must be 10 digits").nullable().optional()
+  ),
   occupation: optionalText(120),
 }).strict();
 
@@ -96,9 +100,36 @@ const studentFields = z.object({
   guardian_email: optionalEmail,
 });
 
+// A new student: everything is required except last name, guardian email,
+// previous academics and roll no. (the next one in the section is given when empty).
+// At least one parent (father or mother), and at least one of them with a phone.
+// The other parent may have only a name; occupation is always optional.
 export const createStudentRecordSchema = studentFields
-  .extend({ status: z.enum(["active", "inactive"]).default("active") })
-  .strict();
+  .extend({
+    status: z.enum(["active", "inactive"]).default("active"),
+    date_of_birth: z.iso
+      .date("Date of birth is required")
+      .refine((v) => v <= today(), "Date of birth cannot be in the future"),
+    blood_group: z.enum(STUDENT_BLOOD_GROUPS, "Select a blood group"),
+    admission_date: z.iso
+      .date("Admission date is required")
+      .refine((v) => v <= today(), "Admission date cannot be in the future"),
+    phone: z.string("Student phone is required").trim().regex(/^\d{10}$/, "Phone number must be 10 digits"),
+    email: z
+      .email("Enter a valid student email address")
+      .max(254)
+      .transform((v) => v.trim().toLowerCase()),
+    address: z.string("Address is required").trim().min(1, "Address is required").max(2000),
+  })
+  .strict()
+  .refine((data) => Boolean(data.father || data.mother), {
+    message: "Add father's or mother's details (at least one)",
+    path: ["father"],
+  })
+  .refine((data) => Boolean(data.father?.phone || data.mother?.phone), {
+    message: "Add father's or mother's phone number (at least one)",
+    path: ["father"],
+  });
 
 export const updateStudentRecordSchema = studentFields
   .partial()

@@ -31,21 +31,38 @@ export async function login(input: LoginInput) {
     return null;
   }
 
-  // 2. Find active user within the school
-  const user = await prisma.users.findFirst({
+  // 2. Find active user within the school.
+  // Exact username first; otherwise ignore capitals ("t002" = "T002"),
+  // but only when that matches exactly one account.
+  const userInclude = {
+    user_roles: {
+      include: {
+        roles: true,
+      },
+    },
+  } as const;
+
+  let user = await prisma.users.findFirst({
     where: {
       school_id: school.id,
       username: username,
       status: "active",
     },
-    include: {
-      user_roles: {
-        include: {
-          roles: true,
-        },
-      },
-    },
+    include: userInclude,
   });
+
+  if (!user) {
+    const matches = await prisma.users.findMany({
+      where: {
+        school_id: school.id,
+        username: { equals: username, mode: "insensitive" },
+        status: "active",
+      },
+      include: userInclude,
+      take: 2,
+    });
+    user = matches.length === 1 ? matches[0]! : null;
+  }
 
   if (!user) {
     return null;

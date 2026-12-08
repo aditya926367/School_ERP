@@ -1,6 +1,7 @@
 import { Router } from "express";
 
 import {
+  getAttendanceSectionsController,
   getSectionAttendanceController,
   markAttendanceController,
   getStudentAttendanceHistoryController,
@@ -10,6 +11,12 @@ import {
 // Admin and teacher attendance routes
 
 const router = Router();
+
+// Teacher: sections they are class teacher of; admin: all active sections
+router.get(
+  "/my-sections",
+  getAttendanceSectionsController
+);
 
 router.get(
   "/section",

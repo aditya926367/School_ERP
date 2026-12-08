@@ -9,6 +9,7 @@ import teacherRoutes from "./teacher.routes";
 import libraryRoutes from "./library.routes";
 import accountantRoutes from "./accountant.routes";
 import authRoutes from "./auth.routes";
+import schoolHeaderRoutes from "./school-header.routes";
 import { authenticate } from "../middleware/auth";
 import { authorize } from "../middleware/authorize";
 import superAdminRoutes from "../superAdminPortal/super-admin/routes/super-admin.routes";
@@ -22,6 +23,10 @@ router.use("/health", healthRoutes);
 router.use("/auth", authRoutes);
 
 // Protected routes
+
+// School name, address and logo for the main header (every role)
+router.use("/school/header", authenticate, schoolHeaderRoutes);
+
 router.use(
   "/admin",
   authenticate,

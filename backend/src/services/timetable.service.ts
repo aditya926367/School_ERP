@@ -145,6 +145,24 @@ async function requireAcademicYear(
   return year;
 }
 
+// The given year, or the school's current one (null when none is set)
+async function resolveYear(
+  tx: Prisma.TransactionClient,
+  schoolId: string,
+  yearId?: string
+) {
+  if (yearId) return requireAcademicYear(tx, schoolId, yearId);
+  return tx.academic_years.findFirst({
+    where: { school_id: schoolId, is_current: true },
+  });
+}
+
+// The shared database is remote: Prisma's 2s default to start a transaction often times out
+const READ_TX = { isolationLevel: "RepeatableRead", maxWait: 10000, timeout: 30000 } as const;
+const WRITE_TX = { isolationLevel: "Serializable", maxWait: 10000, timeout: 30000 } as const;
+
+const DAY_NAMES = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
 // ==========================================
 // HELPER: VALIDATE SECTION
 // ==========================================
@@ -359,7 +377,7 @@ async function validatePeriod(
   if (duplicate) {
     throw new StudentError(
       409,
-      "Period already exists for this section and day"
+      `Period ${data.period_no} on ${DAY_NAMES[data.day_of_week]} already exists for this class`
     );
   }
 
@@ -378,6 +396,22 @@ async function validatePeriod(
       },
     };
 
+  // "Class 10-A, Period 2 (09:00-09:45) on Monday"
+  const conflictSelect = {
+    period_no: true,
+    start_time: true,
+    end_time: true,
+    sections: { select: { name: true, classes: { select: { name: true } } } },
+  } as const;
+  const describe = (e: {
+    period_no: number;
+    start_time: Date | null;
+    end_time: Date | null;
+    sections: { name: string; classes: { name: string } };
+  }) =>
+    `Class ${e.sections.classes.name}-${e.sections.name}, Period ${e.period_no} ` +
+    `(${formatTime(e.start_time)}-${formatTime(e.end_time)}) on ${DAY_NAMES[data.day_of_week]}`;
+
   const sectionConflict =
     await tx.timetable_entries.findFirst({
       where: {
@@ -385,15 +419,17 @@ async function validatePeriod(
 
         section_id: data.section_id,
       },
+      select: conflictSelect,
     });
 
   if (sectionConflict) {
     throw new StudentError(
       409,
-      "Section already has a period during this time"
+      `This class already has a period at this time: ${describe(sectionConflict)}`
     );
   }
 
+  // One teacher may teach many classes, but never two at overlapping times
   if (data.teacher_staff_id) {
     const teacherConflict =
       await tx.timetable_entries.findFirst({
@@ -403,12 +439,13 @@ async function validatePeriod(
           teacher_staff_id:
             data.teacher_staff_id,
         },
+        select: conflictSelect,
       });
 
     if (teacherConflict) {
       throw new StudentError(
         409,
-        "Teacher is already scheduled during this time"
+        `This teacher is already teaching at this time: ${describe(teacherConflict)}`
       );
     }
   }
@@ -432,12 +469,13 @@ async function validatePeriod(
             },
           },
         },
+        select: conflictSelect,
       });
 
     if (roomConflict) {
       throw new StudentError(
         409,
-        "Room is already occupied during this time"
+        `Room ${data.room_no} is already in use at this time: ${describe(roomConflict)}`
       );
     }
   }
@@ -484,25 +522,19 @@ export async function getTimetable(
 ) {
   return prisma.$transaction(
     async (tx) => {
-      await requireAcademicYear(
-        tx,
-        schoolId,
-        filters.academic_year_id
-      );
+      const year = await resolveYear(tx, schoolId, filters.academic_year_id);
+      if (!year) return [];
 
-      await requireSection(
-        tx,
-        schoolId,
-        filters.section_id
-      );
+      if (filters.section_id) {
+        await requireSection(tx, schoolId, filters.section_id);
+      }
 
       const entries =
         await tx.timetable_entries.findMany({
           where: {
             school_id: schoolId,
 
-            academic_year_id:
-              filters.academic_year_id,
+            academic_year_id: year.id,
 
             section_id: filters.section_id,
 
@@ -513,6 +545,7 @@ export async function getTimetable(
 
           orderBy: [
             { day_of_week: "asc" },
+            { start_time: "asc" },
             { period_no: "asc" },
           ],
         });
@@ -523,10 +556,83 @@ export async function getTimetable(
         entries
       );
     },
-    {
-      isolationLevel: "RepeatableRead",
-    }
+    READ_TX
   );
+}
+
+// ==========================================
+// 1b. FORM OPTIONS (admin timetable page)
+// ==========================================
+// Current year, active sections, and for each class the subjects with the
+// teacher assigned on the Class-Subject-Teacher page (the timetable must match it).
+
+export async function getTimetableOptions(schoolId: string) {
+  const year = await prisma.academic_years.findFirst({
+    where: { school_id: schoolId, is_current: true },
+    select: { id: true, name: true, status: true },
+  });
+
+  const [sections, classSubjects] = await Promise.all([
+    prisma.sections.findMany({
+      where: { school_id: schoolId, status: "active", classes: { status: "active" } },
+      select: {
+        id: true,
+        name: true,
+        class_id: true,
+        classes: { select: { name: true, sort_order: true } },
+      },
+    }),
+    year
+      ? prisma.class_subjects.findMany({
+          where: {
+            school_id: schoolId,
+            academic_year_id: year.id,
+            subjects: { status: "active" },
+          },
+          select: {
+            class_id: true,
+            subject_id: true,
+            teacher_staff_id: true,
+            subjects: { select: { name: true, code: true } },
+            staff: { select: { first_name: true, last_name: true, staff_code: true, status: true } },
+          },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  return {
+    academic_year: year,
+    sections: sections
+      .map((s) => ({
+        section_id: s.id,
+        class_id: s.class_id,
+        class_name: s.classes.name,
+        section_name: s.name,
+        sort_order: s.classes.sort_order,
+      }))
+      .sort(
+        (a, b) =>
+          (a.sort_order ?? 9999) - (b.sort_order ?? 9999) ||
+          a.class_name.localeCompare(b.class_name, undefined, { numeric: true }) ||
+          a.section_name.localeCompare(b.section_name)
+      )
+      .map(({ sort_order: _sort, ...rest }) => rest),
+    class_subjects: classSubjects
+      .map((cs) => ({
+        class_id: cs.class_id,
+        subject_id: cs.subject_id,
+        subject_name: cs.subjects.name,
+        subject_code: cs.subjects.code,
+        teacher_staff_id: cs.teacher_staff_id,
+        teacher_name:
+          cs.staff && cs.staff.status === "active"
+            ? `${cs.staff.first_name} ${cs.staff.last_name ?? ""}`.trim()
+            : null,
+        teacher_code: cs.staff?.staff_code ?? null,
+      }))
+      .sort((a, b) => a.subject_name.localeCompare(b.subject_name)),
+    days: DAY_NAMES.slice(1).map((name, i) => ({ value: i + 1, label: name })),
+  };
 }
 
 // ==========================================
@@ -552,7 +658,8 @@ export async function getTimetableById(
       );
 
       return records[0];
-    }
+    },
+    READ_TX
   );
 }
 
@@ -613,9 +720,7 @@ export async function createTimetable(
 
       return records[0];
     },
-    {
-      isolationLevel: "Serializable",
-    }
+    WRITE_TX
   );
 }
 
@@ -744,9 +849,7 @@ export async function updateTimetable(
 
       return records[0];
     },
-    {
-      isolationLevel: "Serializable",
-    }
+    WRITE_TX
   );
 }
 
@@ -782,9 +885,7 @@ export async function deleteTimetable(
         },
       });
     },
-    {
-      isolationLevel: "Serializable",
-    }
+    WRITE_TX
   );
 }
 
@@ -799,11 +900,8 @@ export async function getMyTeacherTimetable(
 ) {
   return prisma.$transaction(
     async (tx) => {
-      await requireAcademicYear(
-        tx,
-        schoolId,
-        filters.academic_year_id
-      );
+      const year = await resolveYear(tx, schoolId, filters.academic_year_id);
+      if (!year) return [];
 
       const teacher = await tx.staff.findFirst({
         where: {
@@ -839,8 +937,7 @@ export async function getMyTeacherTimetable(
 
             teacher_staff_id: teacher.id,
 
-            academic_year_id:
-              filters.academic_year_id,
+            academic_year_id: year.id,
 
             day_of_week: filters.day_of_week,
           },
@@ -860,9 +957,7 @@ export async function getMyTeacherTimetable(
         entries
       );
     },
-    {
-      isolationLevel: "RepeatableRead",
-    }
+    READ_TX
   );
 }
 
@@ -878,11 +973,8 @@ export async function getChildTimetable(
 ) {
   return prisma.$transaction(
     async (tx) => {
-      await requireAcademicYear(
-        tx,
-        schoolId,
-        filters.academic_year_id
-      );
+      const year = await resolveYear(tx, schoolId, filters.academic_year_id);
+      if (!year) return [];
 
       const relationship =
         await tx.student_guardians.findFirst({
@@ -927,8 +1019,7 @@ export async function getChildTimetable(
 
             student_id: studentId,
 
-            academic_year_id:
-              filters.academic_year_id,
+            academic_year_id: year.id,
 
             status: "active",
           },
@@ -950,8 +1041,7 @@ export async function getChildTimetable(
           where: {
             school_id: schoolId,
 
-            academic_year_id:
-              filters.academic_year_id,
+            academic_year_id: year.id,
 
             section_id: enrollment.section_id,
 
@@ -972,8 +1062,6 @@ export async function getChildTimetable(
         entries
       );
     },
-    {
-      isolationLevel: "RepeatableRead",
-    }
+    READ_TX
   );
 }

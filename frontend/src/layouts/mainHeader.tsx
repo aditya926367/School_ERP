@@ -1,7 +1,71 @@
 // src/layouts/mainHeader.tsx
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { schoolLogout } from "../utils/schoolAuth";
+import {
+  fetchSchoolLogo,
+  getSchoolHeader,
+  SCHOOL_PROFILE_UPDATED,
+  type SchoolHeaderData,
+} from "../../api/schoolProfileApi";
+
+// School name used until the backend answers (saved at login)
+function getLoginSchoolName(): string {
+  try {
+    return JSON.parse(localStorage.getItem("logged_in_user") || "{}").schoolName || "";
+  } catch {
+    return "";
+  }
+}
+
+function formatAddress(school: SchoolHeaderData | null): string {
+  if (!school) return "";
+  return [school.address, school.city, school.state, school.postal_code]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(", ");
+}
+
+// Loads name, address and logo from the School Profile saved by the admin.
+// Reloads when the admin saves the profile or changes the logo.
+function useSchoolHeader() {
+  const [school, setSchool] = useState<SchoolHeaderData | null>(null);
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    let currentUrl: string | null = null;
+
+    async function load() {
+      try {
+        const data = await getSchoolHeader();
+        if (cancelled) return;
+        setSchool(data);
+
+        const blob = data.has_logo ? await fetchSchoolLogo() : null;
+        if (cancelled) return;
+
+        const nextUrl = blob ? URL.createObjectURL(blob) : null;
+        if (currentUrl) URL.revokeObjectURL(currentUrl);
+        currentUrl = nextUrl;
+        setLogoUrl(nextUrl);
+      } catch (error) {
+        // Keep whatever is shown; the header must never break the page.
+        console.error("Could not load school name/logo for the header:", error);
+      }
+    }
+
+    load();
+    window.addEventListener(SCHOOL_PROFILE_UPDATED, load);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(SCHOOL_PROFILE_UPDATED, load);
+      if (currentUrl) URL.revokeObjectURL(currentUrl);
+    };
+  }, []);
+
+  return { school, logoUrl };
+}
 
 type Props = {
   // Opens the sidebar on small screens. Optional, so the header also works on its own.
@@ -154,6 +218,10 @@ export default function MainHeader({ onMenuClick }: Props) {
   // Label next to the user icon: "Admin", "Teacher", "Library" ...
   const roleLabel = userRole.charAt(0).toUpperCase() + userRole.slice(1);
 
+  const { school, logoUrl } = useSchoolHeader();
+  const schoolName = school?.name || getLoginSchoolName() || "School";
+  const schoolAddress = formatAddress(school);
+
   const [campus, setCampus] = useState("");
   const [openMenu, setOpenMenu] = useState("");
 
@@ -204,19 +272,35 @@ export default function MainHeader({ onMenuClick }: Props) {
               <MenuIcon />
             </button>
 
-            {/* Logo (later: replace with <img src="/logo.png" />) */}
-            <div className="flex h-[40px] w-[32px] shrink-0 items-center justify-center rounded border border-gray-300 sm:h-[44px] sm:w-[34px]">
-              <span className="text-[8px] text-gray-500">LOGO</span>
-            </div>
+            {/* Logo from School Profile; placeholder until one is uploaded */}
+            {logoUrl ? (
+              <img
+                src={logoUrl}
+                alt={`${schoolName} logo`}
+                className="h-[40px] w-auto max-w-[64px] shrink-0 object-contain sm:h-[44px]"
+              />
+            ) : (
+              <div className="flex h-[40px] w-[32px] shrink-0 items-center justify-center rounded border border-gray-300 sm:h-[44px] sm:w-[34px]">
+                <span className="text-[8px] text-gray-500">LOGO</span>
+              </div>
+            )}
 
             {/* School name: one line on mobile, address hidden on mobile */}
             <div className="min-w-0 leading-[1.1] text-[#3d5a3d]">
-              <div className="truncate text-[14px] tracking-wide sm:text-[18px]">
-                YOUR SCHOOL NAME
+              <div
+                className="truncate text-[14px] uppercase tracking-wide sm:text-[18px]"
+                title={schoolName}
+              >
+                {schoolName}
               </div>
-              <div className="hidden truncate text-center text-[11px] tracking-[0.1em] sm:block">
-                YOUR SCHOOL ADDRESS
-              </div>
+              {schoolAddress && (
+                <div
+                  className="hidden truncate text-center text-[11px] uppercase tracking-[0.1em] sm:block"
+                  title={schoolAddress}
+                >
+                  {schoolAddress}
+                </div>
+              )}
             </div>
           </div>
 
