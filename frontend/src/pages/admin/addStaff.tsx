@@ -89,7 +89,7 @@ type FormState = {
   city: string;
   state: string;
   pincode: string;
-  emergencyName: string;
+  emergencyPhone: string;
   department: string;
   qualification: string;
   joiningDate: string;
@@ -110,7 +110,7 @@ function emptyForm(options: StaffFormOptions, role: StaffRole | ""): FormState {
     city: "",
     state: "",
     pincode: "",
-    emergencyName: "",
+    emergencyPhone: "",
     department: "",
     qualification: "",
     joiningDate: "",
@@ -132,7 +132,7 @@ function formFromStaff(s: ApiStaff): FormState {
     city: s.city ?? "",
     state: s.state ?? "",
     pincode: s.postal_code ?? "",
-    emergencyName: s.emergency_contact_name ?? "",
+    emergencyPhone: s.emergency_contact_phone ?? "",
     department: s.department ?? "",
     qualification: s.qualification ?? "",
     joiningDate: s.joining_date ?? "",
@@ -154,7 +154,7 @@ function toInput(form: FormState): StaffInput {
     city: orNull(form.city),
     state: orNull(form.state),
     postal_code: orNull(form.pincode),
-    emergency_contact_name: orNull(form.emergencyName),
+    emergency_contact_phone: orNull(form.emergencyPhone),
     department: orNull(form.department),
     qualification: orNull(form.qualification),
     joining_date: form.joiningDate,
@@ -426,7 +426,11 @@ function AddRoleInline({
         <input
           autoFocus
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            setName(e.target.value);
+            // Typing clears the old error (e.g. "Enter a role name")
+            if (error) setError("");
+          }}
           onKeyDown={(e) => {
             // Enter adds the role instead of submitting the whole form
             if (e.key === "Enter") {
@@ -508,6 +512,8 @@ function StaffForm({ initial, presetRole, options, onRoleAdded, onSaved, onCance
     else if (!email && getsLogin) e.email = "Email is required for staff who get a login";
 
     if (form.pincode && !/^\d{6}$/.test(form.pincode)) e.pincode = "PIN code must be 6 digits";
+    if (form.emergencyPhone && !/^\d{10}$/.test(form.emergencyPhone))
+      e.emergencyPhone = "Emergency contact number must be 10 digits";
 
     if (!form.gender) e.gender = "Select a gender";
     if (!form.status) e.status = "Select a status";
@@ -789,17 +795,22 @@ function StaffForm({ initial, presetRole, options, onRoleAdded, onSaved, onCance
               <input value={form.address} onChange={(e) => set("address", e.target.value)} placeholder="House no., street, area" className={inputStyle} />
             </Field>
           </div>
+          <Field label="State" error={errors.state}>
+            <select value={form.state} onChange={(e) => set("state", e.target.value)} className={inputStyle}>
+              <option value="">Select state</option>
+              {options.states.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+          </Field>
           <Field label="City">
             <input value={form.city} onChange={(e) => set("city", e.target.value)} className={inputStyle} />
-          </Field>
-          <Field label="State">
-            <input value={form.state} onChange={(e) => set("state", e.target.value)} className={inputStyle} />
           </Field>
           <Field label="PIN code" error={errors.pincode}>
             <input value={form.pincode} maxLength={6} inputMode="numeric" onChange={(e) => set("pincode", e.target.value.replace(/\D/g, ""))} className={inputStyle} />
           </Field>
-          <Field label="Emergency contact name">
-            <input value={form.emergencyName} onChange={(e) => set("emergencyName", e.target.value)} className={inputStyle} />
+          <Field label="Emergency contact number" error={errors.emergencyPhone}>
+            <input value={form.emergencyPhone} maxLength={10} inputMode="numeric" onChange={(e) => set("emergencyPhone", e.target.value.replace(/\D/g, ""))} placeholder="10 digit mobile number" className={inputStyle} />
           </Field>
         </div>
       </section>
@@ -1066,6 +1077,16 @@ export default function AddStaff() {
   }
 
   // ---------- List view ----------
+  // One loader for the whole page until the first data arrives
+  // (so the cards never show 0 while the API is still loading)
+  if (!result && !loadError) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center bg-gray-50 p-6">
+        <DotsLoader block size="lg" label="Loading staff" />
+      </div>
+    );
+  }
+
   const staffList = result?.staff ?? [];
   const totalItems = result?.pagination.total ?? 0;
   const totalPages = result?.pagination.totalPages ?? 1;
@@ -1374,8 +1395,8 @@ export default function AddStaff() {
                     [viewing.address, viewing.city, viewing.state, viewing.postal_code].filter(Boolean).join(", ") || "-",
                   ],
                   [
-                    "Emergency contact",
-                    viewing.emergency_contact_name || "-",
+                    "Emergency contact number",
+                    viewing.emergency_contact_phone || "-",
                   ],
                 ].map(([itemLabel, value]) => (
                   <div key={itemLabel}>

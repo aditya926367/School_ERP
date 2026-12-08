@@ -11,6 +11,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { EditButton, DeleteButton } from "../../components/common/ActionButtons";
+import DotsLoader from "../../components/common/DotsLoader";
 import Pagination from "../../components/common/Pagination";
 import {
   DAY_NAMES,
@@ -430,9 +431,8 @@ export default function AdminTimetable() {
               <tbody className="divide-y divide-slate-100">
                 {loading && (
                   <tr>
-                    <td colSpan={7} className="px-5 py-12 text-center text-slate-500">
-                      <Loader2 className="mx-auto mb-2 animate-spin" size={22} />
-                      Loading timetable...
+                    <td colSpan={7} className="px-5 py-4">
+                      <DotsLoader block label="Loading timetable" />
                     </td>
                   </tr>
                 )}

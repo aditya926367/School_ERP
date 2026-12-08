@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 
 import DataTable from "../../components/common/DataTable";
+import DotsLoader from "../../components/common/DotsLoader";
 import FilterSelect from "../../components/common/FilterSelect";
 import PageHeader from "../../components/common/PageHeader";
 import SearchBar from "../../components/common/SearchBar";
@@ -345,6 +346,16 @@ export default function StaffAttendance() {
     },
   ];
 
+  // One loader for the whole page until the first data arrives
+  // (changing the date later keeps the page and its cards)
+  if (loading && !day && !loadError) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center bg-slate-50 p-6">
+        <DotsLoader block size="lg" label="Loading staff attendance" />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -478,9 +489,7 @@ export default function StaffAttendance() {
             </button>
           </div>
         ) : loading && !day ? (
-          <div className="flex items-center justify-center gap-2 p-10 text-sm text-gray-500">
-            <Loader2 size={18} className="animate-spin" /> Loading staff...
-          </div>
+          <DotsLoader block label="Loading staff" />
         ) : (
           <>
             <DataTable<StaffAttendanceRow>

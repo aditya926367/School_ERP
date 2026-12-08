@@ -76,7 +76,7 @@ export type StaffInput = {
   city: string | null;
   state: string | null;
   postal_code: string | null;
-  emergency_contact_name: string | null;
+  emergency_contact_phone: string | null;
   department: string | null;
   qualification: string | null;
   joining_date: string;
@@ -115,6 +115,8 @@ export type StaffFormOptions = {
   genders: Option<StaffGender>[];
   statuses: Option<StaffStatus>[];
   blood_groups: string[];
+  // India's 28 states + 8 union territories (State dropdown)
+  states: string[];
 };
 
 function toQuery(filters: StaffFilters): string {
