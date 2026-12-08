@@ -71,7 +71,7 @@ export type StudentRecordDetail = StudentRecord & {
   documents: { id: string; title: string | null; doc_type: string | null; created_at: string }[];
 };
 
-export type ParentInput = { name: string; phone: string; occupation: string | null };
+export type ParentInput = { name: string; phone: string | null; occupation: string | null };
 
 export type StudentRecordInput = {
   first_name: string;
@@ -102,7 +102,7 @@ export type StudentFormOptions = {
   classes: {
     id: string;
     name: string;
-    sections: { id: string; name: string; capacity: number | null; student_count: number }[];
+    sections: { id: string; name: string; capacity: number | null; student_count: number; next_roll_no: string }[];
   }[];
   next_admission_no: string;
   genders: Option<StudentGender>[];

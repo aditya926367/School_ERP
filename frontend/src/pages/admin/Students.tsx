@@ -208,6 +208,15 @@ function InlineAdd({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+  // Enter adds (never submits the whole student form), Escape closes
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      void save();
+    }
+    if (e.key === "Escape") onCancel();
+  }
+
   async function save() {
     if (!name.trim()) {
       setError("Enter a name");
@@ -230,14 +239,11 @@ function InlineAdd({
         <input
           autoFocus
           value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              void save();
-            }
-            if (e.key === "Escape") onCancel();
+          onChange={(e) => {
+            setName(e.target.value);
+            setError("");
           }}
+          onKeyDown={onKeyDown}
           placeholder={placeholder}
           className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
         />
@@ -247,6 +253,7 @@ function InlineAdd({
             min={1}
             value={capacity}
             onChange={(e) => setCapacity(e.target.value)}
+            onKeyDown={onKeyDown}
             placeholder="Seats"
             className="w-20 rounded-lg border border-gray-300 px-2 py-2 text-sm outline-none focus:border-blue-500"
           />
@@ -316,11 +323,17 @@ function formFromStudent(s: StudentRecord | null): FormState {
   };
 }
 
-const orNull = (v: string) => (v.trim() === "" ? null : v.trim());
+const orNull = (v: string | null | undefined) => {
+  const text = (v ?? "").trim();
+  return text === "" ? null : text;
+};
+
+const parentStarted = (p: ParentForm) =>
+  Boolean(p.name.trim() || p.phone.trim() || p.occupation.trim());
 
 function parentInput(p: ParentForm): ParentInput | null {
   if (!p.name.trim() && !p.phone.trim()) return null;
-  return { name: p.name.trim(), phone: p.phone.trim(), occupation: orNull(p.occupation) };
+  return { name: p.name.trim(), phone: orNull(p.phone), occupation: orNull(p.occupation) };
 }
 
 function toInput(f: FormState): StudentRecordInput {
@@ -369,6 +382,40 @@ function StudentForm({
 
   const sections = options.classes.find((c) => c.id === form.classId)?.sections ?? [];
 
+  // Roll no. is suggested from the section (1, 2, 3...) until the admin types one.
+  // A new student with an untouched suggestion is sent without a roll no., so the
+  // server picks the next free one at save time (two admins adding at once never clash).
+  const [rollAuto, setRollAuto] = useState(!isEdit);
+
+  function suggestedRoll(sectionId: string, list = options): string {
+    for (const c of list.classes) {
+      const s = c.sections.find((sec) => sec.id === sectionId);
+      if (s) return s.next_roll_no ?? "";
+    }
+    return "";
+  }
+
+  function chooseSection(sectionId: string, list = options) {
+    set("sectionId", sectionId);
+    // Editing and back in the student's own section: keep their roll no.
+    if (isEdit && sectionId === initial?.enrollment?.section_id) {
+      set("rollNo", initial?.enrollment?.roll_no ?? "");
+      setRollAuto(false);
+      return;
+    }
+    set("rollNo", sectionId ? suggestedRoll(sectionId, list) : "");
+    setRollAuto(true);
+  }
+
+  // Required-field marker: only when adding a new student
+  const star = isEdit ? "" : " *";
+
+  // Admission no. is made on the server from the admission date's year (ADM2026001...)
+  const admissionYear = (form.admissionDate || todayIso()).slice(0, 4);
+  const admissionPreview = options.next_admission_no.startsWith(`ADM${admissionYear}`)
+    ? options.next_admission_no
+    : `ADM${admissionYear}…`;
+
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
     setErrors((prev) => {
@@ -384,8 +431,11 @@ function StudentForm({
     setForm((prev) => ({ ...prev, [which]: { ...prev[which], [key]: value } }));
     setErrors((prev) => {
       const rest = { ...prev };
-      delete rest[which];
+      delete rest[key === "phone" ? `${which}Phone` : which];
       delete rest.form;
+      // "at least one" messages are shown under father: typing either parent clears them
+      if (rest.father?.includes("at least one")) delete rest.father;
+      if (rest.fatherPhone?.includes("at least one")) delete rest.fatherPhone;
       return rest;
     });
   }
@@ -403,11 +453,30 @@ function StudentForm({
     if (form.previousPercentage !== "" && (Number(form.previousPercentage) < 0 || Number(form.previousPercentage) > 100))
       e.previousPercentage = "Enter 0 to 100";
 
+    // New student: everything is required except last name, guardian email and previous academics
+    if (!isEdit) {
+      if (form.sectionId && !form.rollNo.trim()) e.rollNo = "Roll number is required";
+      if (!form.dateOfBirth) e.dateOfBirth = "Date of birth is required";
+      if (!form.bloodGroup) e.bloodGroup = "Select a blood group";
+      if (!form.admissionDate) e.admissionDate = "Admission date is required";
+      if (!form.phone) e.phone = "Student phone is required";
+      if (!form.email.trim()) e.email = "Student email is required";
+      if (!form.address.trim()) e.address = "Address is required";
+    }
+
+    // Father / mother: a parent that is started needs a name; a phone, when typed, must be 10 digits.
+    // New student: at least one parent, and at least one of their phones.
     for (const which of ["father", "mother"] as const) {
       const p = form[which];
-      if (p.name.trim() || p.phone.trim()) {
-        if (!p.name.trim()) e[which] = "Name is required";
-        else if (!/^\d{10}$/.test(p.phone)) e[which] = "Phone must be 10 digits";
+      if (!parentStarted(p)) continue;
+      if (!p.name.trim()) e[which] = "Name is required";
+      if (p.phone && !/^\d{10}$/.test(p.phone)) e[`${which}Phone`] = "Phone must be 10 digits";
+    }
+    if (!isEdit) {
+      if (!parentStarted(form.father) && !parentStarted(form.mother)) {
+        e.father = "Add father's or mother's details (at least one)";
+      } else if (!form.father.phone && !form.mother.phone) {
+        e.fatherPhone = "Add father's or mother's phone (at least one)";
       }
     }
     if (form.guardianEmail && !parentInput(form.father) && !parentInput(form.mother))
@@ -425,6 +494,7 @@ function StudentForm({
     setSaving(true);
     try {
       const input = toInput(form);
+      if (!initial && rollAuto) input.roll_no = null; // server assigns the next roll no.
       const saved = initial ? await updateStudentRecord(initial.id, input) : await createStudentRecord(input);
       onSaved(saved, !initial);
     } catch (error) {
@@ -472,12 +542,25 @@ function StudentForm({
                 <input value={form.lastName} onChange={(e) => set("lastName", e.target.value)} className={inputClass} />
               </label>
               <label className="text-sm font-medium text-gray-700">Admission Number
-                <input
-                  value={form.admissionNo}
-                  onChange={(e) => set("admissionNo", e.target.value)}
-                  placeholder={isEdit ? "" : `Auto: ${options.next_admission_no}`}
-                  className={inputClass}
-                />
+                {isEdit ? (
+                  <input
+                    value={form.admissionNo}
+                    onChange={(e) => set("admissionNo", e.target.value)}
+                    className={inputClass}
+                  />
+                ) : (
+                  <>
+                    <input
+                      value={admissionPreview}
+                      readOnly
+                      tabIndex={-1}
+                      className={`${inputClass} cursor-not-allowed bg-gray-100 text-gray-600`}
+                    />
+                    <span className="mt-1 block text-xs font-normal text-gray-500">
+                      Generated automatically, never repeated in the school
+                    </span>
+                  </>
+                )}
               </label>
 
               {/* Class (classes table) */}
@@ -491,8 +574,10 @@ function StudentForm({
                       setAddingClass(true);
                       return;
                     }
+                    setAddingClass(false);
+                    setAddingSection(false);
                     set("classId", e.target.value);
-                    set("sectionId", "");
+                    chooseSection("");
                   }}
                   className={inputClass}
                 >
@@ -512,7 +597,7 @@ function StudentForm({
                       await onOptionsChanged();
                       setAddingClass(false);
                       set("classId", created.id);
-                      set("sectionId", "");
+                      chooseSection("");
                     }}
                   />
                 )}
@@ -530,7 +615,8 @@ function StudentForm({
                       setAddingSection(true);
                       return;
                     }
-                    set("sectionId", e.target.value);
+                    setAddingSection(false);
+                    chooseSection(e.target.value);
                   }}
                   className={`${inputClass} disabled:bg-gray-100`}
                 >
@@ -550,18 +636,32 @@ function StudentForm({
                     onCancel={() => setAddingSection(false)}
                     onSave={async (name, capacity) => {
                       const created = await addSection(form.classId, name, capacity);
-                      await onOptionsChanged();
+                      const fresh = await onOptionsChanged();
                       setAddingSection(false);
-                      set("sectionId", created.id);
+                      chooseSection(created.id, fresh ?? options);
                     }}
                   />
                 )}
               </div>
 
-              <label className="text-sm font-medium text-gray-700">Roll Number
-                <input value={form.rollNo} onChange={(e) => set("rollNo", e.target.value)} className={inputClass} />
+              <label className="text-sm font-medium text-gray-700">Roll Number{star}
+                <input
+                  value={form.rollNo}
+                  onChange={(e) => {
+                    set("rollNo", e.target.value);
+                    setRollAuto(false);
+                  }}
+                  placeholder={form.sectionId ? "" : "Select class & section first"}
+                  className={inputClass}
+                />
+                {err("rollNo")}
+                {rollAuto && form.rollNo && (
+                  <span className="mt-1 block text-xs font-normal text-gray-500">
+                    Next roll no. in this section (you can change it)
+                  </span>
+                )}
               </label>
-              <label className="text-sm font-medium text-gray-700">Date of Birth
+              <label className="text-sm font-medium text-gray-700">Date of Birth{star}
                 <input type="date" max={todayIso()} value={form.dateOfBirth} onChange={(e) => set("dateOfBirth", e.target.value)} className={inputClass} />
                 {err("dateOfBirth")}
               </label>
@@ -570,16 +670,18 @@ function StudentForm({
                   {options.genders.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
                 </select>
               </label>
-              <label className="text-sm font-medium text-gray-700">Blood Group
+              <label className="text-sm font-medium text-gray-700">Blood Group{star}
                 <select value={form.bloodGroup} onChange={(e) => set("bloodGroup", e.target.value)} className={inputClass}>
-                  <option value="">Unknown</option>
+                  <option value="">{isEdit ? "Unknown" : "Select blood group"}</option>
                   {options.blood_groups.map((b) => <option key={b} value={b}>{b}</option>)}
                 </select>
+                {err("bloodGroup")}
               </label>
-              <label className="text-sm font-medium text-gray-700">Admission Date
+              <label className="text-sm font-medium text-gray-700">Admission Date{star}
                 <input type="date" max={todayIso()} value={form.admissionDate} onChange={(e) => set("admissionDate", e.target.value)} className={inputClass} />
+                {err("admissionDate")}
               </label>
-              <label className="text-sm font-medium text-gray-700">Status
+              <label className="text-sm font-medium text-gray-700">Status{star}
                 <select value={form.status} onChange={(e) => set("status", e.target.value as "active" | "inactive")} className={inputClass}>
                   {options.statuses.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                 </select>
@@ -590,39 +692,54 @@ function StudentForm({
           <div>
             <h3 className="mb-3 font-semibold text-gray-900">Contact & Guardian Details</h3>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <label className="text-sm font-medium text-gray-700">Student Phone
+              <label className="text-sm font-medium text-gray-700">Student Phone{star}
                 <input type="tel" maxLength={10} inputMode="numeric" value={form.phone} onChange={(e) => set("phone", e.target.value.replace(/\D/g, ""))} className={inputClass} />
                 {err("phone")}
               </label>
-              <label className="text-sm font-medium text-gray-700">Student Email
+              <label className="text-sm font-medium text-gray-700">Student Email{star}
                 <input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} className={inputClass} />
                 {err("email")}
               </label>
-              <label className="text-sm font-medium text-gray-700">Guardian Email
+              <label className="text-sm font-medium text-gray-700">Guardian Email <span className="font-normal text-gray-400">(optional)</span>
                 <input type="email" value={form.guardianEmail} onChange={(e) => set("guardianEmail", e.target.value)} className={inputClass} />
                 {err("guardianEmail")}
               </label>
 
+              {!isEdit && (
+                <p className="text-xs text-gray-500 sm:col-span-2 lg:col-span-3">
+                  At least one parent is required. Only one phone number is needed: father's or mother's
+                  (both is fine).
+                </p>
+              )}
+
               {(["father", "mother"] as const).map((which) => {
                 const title = which === "father" ? "Father" : "Mother";
+                const other = form[which === "father" ? "mother" : "father"];
+                const noParentYet = !parentStarted(form.father) && !parentStarted(form.mother);
+                // Name: needed for a parent you start (or both, until one is started)
+                const nameStar = !isEdit && (parentStarted(form[which]) || noParentYet) ? " *" : "";
+                // Phone: needed only while the other parent has no phone
+                const phoneStar = !isEdit && !/^\d{10}$/.test(other.phone) ? " *" : "";
                 return (
                   <div key={which} className="contents">
-                    <label className="text-sm font-medium text-gray-700">{title}'s Name
+                    <label className="text-sm font-medium text-gray-700">{title}'s Name{nameStar}
                       <input value={form[which].name} onChange={(e) => setParent(which, "name", e.target.value)} className={inputClass} />
                       {err(which)}
                     </label>
-                    <label className="text-sm font-medium text-gray-700">{title}'s Phone
+                    <label className="text-sm font-medium text-gray-700">{title}'s Phone{phoneStar}
                       <input type="tel" maxLength={10} inputMode="numeric" value={form[which].phone} onChange={(e) => setParent(which, "phone", e.target.value.replace(/\D/g, ""))} className={inputClass} />
+                      {err(`${which}Phone`)}
                     </label>
-                    <label className="text-sm font-medium text-gray-700">{title}'s Occupation
+                    <label className="text-sm font-medium text-gray-700">{title}'s Occupation <span className="font-normal text-gray-400">(optional)</span>
                       <input value={form[which].occupation} onChange={(e) => setParent(which, "occupation", e.target.value)} className={inputClass} />
                     </label>
                   </div>
                 );
               })}
 
-              <label className="text-sm font-medium text-gray-700 sm:col-span-2 lg:col-span-3">Address
+              <label className="text-sm font-medium text-gray-700 sm:col-span-2 lg:col-span-3">Address{star}
                 <textarea rows={2} value={form.address} onChange={(e) => set("address", e.target.value)} className={inputClass} />
+                {err("address")}
               </label>
             </div>
           </div>
@@ -994,7 +1111,7 @@ export default function Students() {
                 key: "phone",
                 header: "Phone",
                 render: (s: StudentRecord) => (
-                  <span className="text-sm text-gray-600">{s.phone ?? s.father?.phone ?? s.mother?.phone ?? "—"}</span>
+                  <span className="text-sm text-gray-600">{s.phone || s.father?.phone || s.mother?.phone || "—"}</span>
                 ),
               },
               { key: "status", header: "Status", render: (s: StudentRecord) => <StatusBadge status={label(options?.statuses as Option[] | undefined, s.status) || s.status} /> },
