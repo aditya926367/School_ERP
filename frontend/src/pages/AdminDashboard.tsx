@@ -30,6 +30,75 @@ function formatDate(value: string | null | undefined) {
   return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 }
 
+type AttendanceGroup = {
+  title: "Students" | "Teachers";
+  total: number; // active students enrolled this year / active teachers
+  marked: number; // attendance saved today
+  present: number; // includes late
+  late: number;
+  absent: number;
+  leave: number;
+  to: string;
+};
+
+// One row of the attendance card: "Students" or "Teachers" with Present / Absent / On Leave
+function AttendanceBlock({ group, onOpen }: { group: AttendanceGroup; onOpen: () => void }) {
+  const singular = group.title === "Students" ? "student" : "teacher";
+  const notMarked = Math.max(0, group.total - group.marked);
+  const counted = group.present + group.absent; // leave is not counted against attendance
+  const percent = counted > 0 ? Math.round((group.present / counted) * 1000) / 10 : null;
+
+  const tiles = [
+    {
+      label: `${group.title} Present`,
+      value: group.present,
+      note: group.late ? `incl. ${group.late} late` : "",
+      tone: "bg-green-50 text-green-700",
+    },
+    { label: `${group.title} Absent`, value: group.absent, note: "", tone: "bg-red-50 text-red-700" },
+    { label: `${group.title} on Leave`, value: group.leave, note: "", tone: "bg-amber-50 text-amber-700" },
+  ];
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-sm font-semibold text-gray-900">
+          {group.title}
+          <span className="ml-2 font-normal text-gray-500">
+            {group.total === 0
+              ? `No active ${singular}s`
+              : group.marked === 0
+                ? `Not marked yet · ${group.total} ${singular}s`
+                : `${group.marked} of ${group.total} marked${notMarked ? ` · ${notMarked} not marked` : ""}`}
+          </span>
+        </h3>
+        <button type="button" onClick={onOpen} className="text-xs font-medium text-blue-600 hover:underline">
+          {group.marked === 0 && group.total > 0 ? "Mark attendance" : "View"}
+        </button>
+      </div>
+
+      <div className="mt-2 flex items-center gap-3">
+        <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-gray-100">
+          <div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${percent ?? 0}%` }} />
+        </div>
+        <span className="w-14 text-right text-sm font-semibold text-gray-900">
+          {percent === null ? "—" : `${percent}%`}
+        </span>
+      </div>
+
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {tiles.map((t) => (
+          <div key={t.label} className={`rounded-lg p-3 ${t.tone}`}>
+            <p className="text-xs font-medium">{t.label}</p>
+            <p className="mt-1 text-lg font-semibold">{t.value}</p>
+            {t.note && <p className="text-[11px] opacity-80">{t.note}</p>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function AdminDashboard() {
   const navigate = useNavigate();
 
@@ -90,10 +159,10 @@ export default function AdminDashboard() {
       to: "/addTeachers",
     },
     {
-      title: "Today's Attendance",
+      title: "Student Attendance Today",
       value: recorded === 0 || percent === null ? "—" : `${percent}%`,
       icon: ClipboardCheck,
-      description: data && recorded === 0 ? "Not marked yet today" : "Student attendance",
+      description: data && recorded === 0 ? "Not marked yet today" : `${recorded} students marked`,
       to: "/admin/student-attendance",
     },
     {
@@ -105,7 +174,36 @@ export default function AdminDashboard() {
     },
   ];
 
-  const presentCount = (attendance?.present ?? 0) + (attendance?.late ?? 0);
+  // Students: present includes late; "not marked" = enrolled this year minus marked today
+  const studentGroup: AttendanceGroup = {
+    title: "Students",
+    total: data?.summary.active_enrollments ?? 0,
+    marked: recorded,
+    present: (attendance?.present ?? 0) + (attendance?.late ?? 0),
+    late: attendance?.late ?? 0,
+    absent: attendance?.absent ?? 0,
+    leave: attendance?.leave ?? 0,
+    to: "/admin/student-attendance",
+  };
+
+  const teachers = data?.teacher_attendance;
+  const teacherGroup: AttendanceGroup = {
+    title: "Teachers",
+    total: teachers?.total_teachers ?? 0,
+    marked: teachers?.recorded_teachers ?? 0,
+    present: (teachers?.present ?? 0) + (teachers?.late ?? 0),
+    late: teachers?.late ?? 0,
+    absent: teachers?.absent ?? 0,
+    leave: teachers?.leave ?? 0,
+    to: "/admin/staff-attendance",
+  };
+
+  const todayLabel = new Date().toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
 
   // One loader for the whole page until the first data arrives
   if (!data && !loaded.error) {
@@ -186,45 +284,17 @@ export default function AdminDashboard() {
         <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm xl:col-span-2">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-semibold text-gray-900">Attendance Overview</h2>
-              <p className="mt-1 text-sm text-gray-500">
-                {data && recorded === 0
-                  ? "Today's attendance has not been marked yet"
-                  : `Today's student attendance · ${recorded} marked`}
-              </p>
+              <h2 className="text-lg font-semibold text-gray-900">Today's Attendance</h2>
+              <p className="mt-1 text-sm text-gray-500">{todayLabel}</p>
             </div>
 
             <ClipboardCheck className="h-6 w-6 text-blue-600" />
           </div>
 
           <div className="mt-6">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-gray-600">Present</span>
-              <span className="font-semibold text-gray-900">{percent === null ? "—" : `${percent}%`}</span>
-            </div>
-
-            <div className="mt-2 h-3 overflow-hidden rounded-full bg-gray-100">
-              <div
-                className="h-full rounded-full bg-blue-600 transition-all"
-                style={{ width: `${Math.min(100, percent ?? 0)}%` }}
-              />
-            </div>
-
-            <div className="mt-4 grid grid-cols-3 gap-4">
-              <div className="rounded-lg bg-gray-50 p-4">
-                <p className="text-xs text-gray-500">Present{attendance?.late ? ` (incl. ${attendance.late} late)` : ""}</p>
-                <p className="mt-1 text-lg font-semibold text-gray-900">{presentCount}</p>
-              </div>
-
-              <div className="rounded-lg bg-gray-50 p-4">
-                <p className="text-xs text-gray-500">Absent</p>
-                <p className="mt-1 text-lg font-semibold text-gray-900">{attendance?.absent ?? 0}</p>
-              </div>
-
-              <div className="rounded-lg bg-gray-50 p-4">
-                <p className="text-xs text-gray-500">Leave</p>
-                <p className="mt-1 text-lg font-semibold text-gray-900">{attendance?.leave ?? 0}</p>
-              </div>
+            <div className="space-y-6">
+              <AttendanceBlock group={studentGroup} onOpen={() => navigate(studentGroup.to)} />
+              <AttendanceBlock group={teacherGroup} onOpen={() => navigate(teacherGroup.to)} />
             </div>
 
             <div className="mt-6 border-t border-gray-100 pt-4">

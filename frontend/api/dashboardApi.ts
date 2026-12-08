@@ -30,6 +30,16 @@ export type AdminDashboardData = {
     leave: number;
     attendance_percentage: number | null;
   };
+  // Today, active teaching staff only (Staff Attendance)
+  teacher_attendance: {
+    total_teachers: number;
+    recorded_teachers: number;
+    present: number;
+    absent: number;
+    late: number;
+    leave: number;
+    not_marked: number;
+  };
   finance: {
     today_collection: string;
     month_collection: string;
