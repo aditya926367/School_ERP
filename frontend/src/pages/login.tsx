@@ -7,8 +7,10 @@ import {
   getLastSchoolCode,
   getSchoolProfile,
   pickPrimaryRole,
+  schoolLogout,
   DASHBOARD_ROUTES,
 } from "../utils/schoolAuth";
+import type { UserRole } from "../utils/currentUser";
 
 
 const NAVY = "#27348b";
@@ -111,7 +113,10 @@ export default function AdminLogin() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  // Already have a valid session? Go straight to the dashboard.
+  // Already logged in (e.g. admin) in this browser? Show who, with "Go to dashboard"
+  // and "Log out", but keep the form so another user (e.g. a teacher) can sign in.
+  const [current, setCurrent] = useState<{ name: string; role: UserRole } | null>(null);
+
   useEffect(() => {
     if (!localStorage.getItem("token")) return;
 
@@ -119,14 +124,19 @@ export default function AdminLogin() {
     getSchoolProfile(controller.signal)
       .then((user) => {
         const role = pickPrimaryRole(user.roles);
-        if (role) navigate(DASHBOARD_ROUTES[role], { replace: true });
+        if (role) setCurrent({ name: user.fullName || user.username, role });
       })
       .catch(() => {
         // Not logged in (or server down): just show the login form.
       });
 
     return () => controller.abort();
-  }, [navigate]);
+  }, []);
+
+  async function logoutCurrent() {
+    await schoolLogout();
+    setCurrent(null);
+  }
 
   // Login with the credentials created by the super admin (users table).
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -140,6 +150,8 @@ export default function AdminLogin() {
 
     setLoading(true);
     try {
+      // Signing in as someone else: end the current session first
+      if (current) await schoolLogout();
       const { role } = await schoolLogin(schoolCode, username, password);
       navigate(DASHBOARD_ROUTES[role], { replace: true });
     } catch (err) {
@@ -196,6 +208,27 @@ export default function AdminLogin() {
           <h1 className="mt-5 text-center text-[19px] font-bold text-[#27348b]">
             Welcome school erp
           </h1>
+
+          {current && (
+            <div className="mt-4 rounded-[3px] border border-[#c9d3f2] bg-[#f1f4fd] px-3 py-2 text-[12px] text-[#27348b]">
+              <p>
+                You are logged in as <span className="font-semibold capitalize">{current.name}</span> ({current.role}).
+                Sign in below to switch user.
+              </p>
+              <div className="mt-2 flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => navigate(DASHBOARD_ROUTES[current.role], { replace: true })}
+                  className="font-semibold underline"
+                >
+                  Go to dashboard
+                </button>
+                <button type="button" onClick={() => void logoutCurrent()} className="font-semibold underline">
+                  Log out
+                </button>
+              </div>
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="mt-6">
             <label htmlFor="schoolCode" className="block mb-1 text-[11px] font-bold text-[#27348b]">

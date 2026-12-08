@@ -228,6 +228,113 @@ export function summarizeAttendance(
   };
 }
 
+// Roll numbers are text: "2" before "10", numbers before custom ones like "A-1"
+function compareRollNo(a: string | null, b: string | null) {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  const na = /^\d+$/.test(a) ? Number(a) : NaN;
+  const nb = /^\d+$/.test(b) ? Number(b) : NaN;
+  if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
+  if (!Number.isNaN(na)) return -1;
+  if (!Number.isNaN(nb)) return 1;
+  return a.localeCompare(b, undefined, { numeric: true });
+}
+
+// ==========================================
+// 0. SECTIONS THE USER CAN MARK
+// ==========================================
+// Teacher: the sections they are class teacher of. Admin: every active section.
+// With the current academic year, which marking needs.
+
+export async function getAttendanceSections(actor: AttendanceActor) {
+  const isAdmin = actor.roles.includes("admin");
+
+  if (!isAdmin && !actor.roles.includes("teacher")) {
+    throw new StudentError(403, "Attendance access denied");
+  }
+
+  const [year, teacher] = await Promise.all([
+    prisma.academic_years.findFirst({
+      where: { school_id: actor.schoolId, is_current: true },
+      select: { id: true, name: true, start_date: true, end_date: true, status: true },
+    }),
+    isAdmin
+      ? Promise.resolve(null)
+      : prisma.staff.findFirst({
+          where: {
+            school_id: actor.schoolId,
+            user_id: actor.userId,
+            staff_type: "teaching",
+            status: "active",
+          },
+          select: { id: true },
+        }),
+  ]);
+
+  if (!isAdmin && !teacher) {
+    return { academic_year: year, sections: [] };
+  }
+
+  const sections = await prisma.sections.findMany({
+    where: {
+      school_id: actor.schoolId,
+      status: "active",
+      classes: { status: "active" },
+      ...(isAdmin ? {} : { class_teacher_staff_id: teacher!.id }),
+    },
+    select: {
+      id: true,
+      name: true,
+      class_id: true,
+      classes: { select: { name: true, sort_order: true } },
+    },
+  });
+
+  const counts = year
+    ? await prisma.student_enrollments.groupBy({
+        by: ["section_id"],
+        where: {
+          school_id: actor.schoolId,
+          academic_year_id: year.id,
+          status: "active",
+          section_id: { in: sections.map((s) => s.id) },
+          students: { status: "active" },
+        },
+        _count: { _all: true },
+      })
+    : [];
+  const countBySection = new Map(counts.map((c) => [c.section_id, c._count._all]));
+
+  return {
+    academic_year: year
+      ? {
+          id: year.id,
+          name: year.name,
+          start_date: year.start_date.toISOString().slice(0, 10),
+          end_date: year.end_date.toISOString().slice(0, 10),
+          status: year.status,
+        }
+      : null,
+    sections: sections
+      .map((s) => ({
+        section_id: s.id,
+        class_id: s.class_id,
+        class_name: s.classes.name,
+        section_name: s.name,
+        student_count: countBySection.get(s.id) ?? 0,
+        sort_order: s.classes.sort_order,
+      }))
+      .sort(
+        (a, b) =>
+          (a.sort_order ?? 9999) - (b.sort_order ?? 9999) ||
+          a.class_name.localeCompare(b.class_name, undefined, { numeric: true }) ||
+          a.section_name.localeCompare(b.section_name)
+      )
+      .map(({ sort_order: _sort, ...rest }) => rest),
+  };
+}
+
 // ==========================================
 // 1. GET DAILY SECTION ATTENDANCE
 // ==========================================
@@ -318,6 +425,8 @@ export async function getSectionAttendance(
         ])
       );
 
+      enrollments.sort((a, b) => compareRollNo(a.roll_no, b.roll_no));
+
       const roster = enrollments.map(
         (enrollment) => {
           const attendance = attendanceMap.get(
@@ -368,6 +477,9 @@ export async function getSectionAttendance(
     },
     {
       isolationLevel: "RepeatableRead",
+      // The shared database is remote: Prisma's 2s default to start often times out
+      maxWait: 10000,
+      timeout: 30000,
     }
   );
 }
@@ -524,6 +636,7 @@ export async function markAttendance(
     {
       isolationLevel: "Serializable",
       timeout: 60000,
+      maxWait: 10000,
     }
   );
 }
@@ -665,6 +778,9 @@ export async function getStudentAttendanceHistory(
 
     {
       isolationLevel: "RepeatableRead",
+      // The shared database is remote: Prisma's 2s default to start often times out
+      maxWait: 10000,
+      timeout: 30000,
     }
   );
 }
@@ -766,6 +882,9 @@ export async function getChildAttendance(
 
     {
       isolationLevel: "RepeatableRead",
+      // The shared database is remote: Prisma's 2s default to start often times out
+      maxWait: 10000,
+      timeout: 30000,
     }
   );
 }

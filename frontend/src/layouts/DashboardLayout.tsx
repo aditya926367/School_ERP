@@ -1,6 +1,6 @@
 
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ElementType } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import MainHeader from "./mainHeader";
@@ -575,7 +575,23 @@ const currentMenuGroups = roleMenus[currentRole] ?? roleMenus.admin;
   });
 }, [currentRole]);
 
-  const user = roleInfo[currentRole];
+  // Real name of the logged-in user (saved at login); the role's title stays
+  const user = useMemo(() => {
+    const base = roleInfo[currentRole];
+    let name = "";
+    try {
+      name = String(JSON.parse(localStorage.getItem("logged_in_user") || "{}").name ?? "").trim();
+    } catch {
+      name = "";
+    }
+    if (!name) return base;
+    const initials = name
+      .split(/\s+/)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .slice(0, 2)
+      .join("");
+    return { ...base, name, initials: initials || base.initials };
+  }, [currentRole]);
 
   const toggleGroup = (title: string) => {
     setOpenGroups((prev) => ({

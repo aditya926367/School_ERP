@@ -62,6 +62,22 @@ export async function getSectionAttendanceController(
 }
 
 // ==========================================
+// SECTIONS THE USER CAN MARK (teacher: class-teacher sections, admin: all)
+// ==========================================
+
+export async function getAttendanceSectionsController(
+  req: Request,
+  res: Response
+) {
+  try {
+    const data = await service.getAttendanceSections(getActor(req));
+    return sendSuccess(res, 200, "Attendance sections retrieved successfully", data);
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
+
+// ==========================================
 // 2. MARK ATTENDANCE
 // ==========================================
 

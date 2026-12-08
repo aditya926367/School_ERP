@@ -719,5 +719,7 @@ export async function getTeacherDashboard(
   }, {
     isolationLevel: "RepeatableRead",
     timeout: 30000,
+    // The shared database is remote: Prisma's 2s default to start often times out
+    maxWait: 10000,
   });
 }

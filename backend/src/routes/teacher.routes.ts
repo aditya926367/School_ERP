@@ -19,9 +19,12 @@ import {
 import messageRoutes from "./message.routes";
 import notificationRoutes from "./notification.routes";
 
+import teacherDashboardRoutes from "./teacher-dashboard.routes";
+
 const router = Router();
 
-// teacher routes will be added here later
+// Teacher Dashboard: GET /api/teacher/dashboard
+router.use("/dashboard", teacherDashboardRoutes);
 
 router.use("/attendance", attendanceRoutes);
 
