@@ -365,6 +365,14 @@ export default function AdminDashboard() {
               <CalendarDays className="h-5 w-5 text-blue-600" />
               <span className="text-sm font-medium text-gray-700">Academic Calendar</span>
             </button>
+
+            <button
+              onClick={() => navigate("/admin/staff-attendance")}
+              className="flex w-full items-center gap-3 rounded-lg border border-gray-200 p-3 text-left hover:bg-gray-50"
+            >
+              <ClipboardCheck className="h-5 w-5 text-blue-600" />
+              <span className="text-sm font-medium text-gray-700">Staff Attendance</span>
+            </button>
           </div>
         </div>
       </div>

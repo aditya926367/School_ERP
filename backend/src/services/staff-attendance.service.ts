@@ -28,102 +28,57 @@ export async function getStaffAttendance(
 ) {
   const date = toDate(filters.attendance_date);
 
-  return prisma.$transaction(
-    async (tx) => {
-      const staffWhere: Prisma.staffWhereInput = {
-        school_id: schoolId,
+  // Active staff, plus anyone (e.g. now inactive) who already has a mark on this date.
+  // One read, so no transaction: starting one often times out on the remote database.
+  const staffWhere: Prisma.staffWhereInput = {
+    school_id: schoolId,
+    staff_type: filters.staff_type,
+    campus_id: filters.campus_id,
+    OR: [
+      { status: "active" },
+      { staff_attendance: { some: { attendance_date: date } } },
+    ],
+  };
 
-        staff_type: filters.staff_type,
-
-        campus_id: filters.campus_id,
-
-        OR: [
-          { status: "active" },
-
-          {
-            staff_attendance: {
-              some: {
-                attendance_date: date,
-              },
-            },
-          },
-        ],
-      };
-
-      const staff = await tx.staff.findMany({
-        where: staffWhere,
-
-        select: {
-          id: true,
-          staff_code: true,
-          first_name: true,
-          last_name: true,
-          designation: true,
-          department: true,
-          staff_type: true,
-          status: true,
-
-          staff_attendance: {
-            where: {
-              attendance_date: date,
-            },
-
-            select: {
-              id: true,
-              status: true,
-              remarks: true,
-            },
-          },
-        },
-
-        orderBy: [
-          { first_name: "asc" },
-          { id: "asc" },
-        ],
-      });
-
-      const records = staff.map((member) => {
-        const attendance =
-          member.staff_attendance[0];
-
-        const {
-          staff_attendance,
-          ...profile
-        } = member;
-
-        return {
-          ...profile,
-
-          attendance_id: attendance?.id ?? null,
-
-          attendance_status:
-            staff_attendance[0]?.status ?? null,
-
-          remarks: attendance?.remarks ?? null,
-        };
-      });
-
-      return {
-        attendance_date: filters.attendance_date,
-
-        total_staff: records.length,
-
-        marked: records.filter(
-          (item) => item.attendance_status !== null
-        ).length,
-
-        unmarked: records.filter(
-          (item) => item.attendance_status === null
-        ).length,
-
-        records,
-      };
+  const staff = await prisma.staff.findMany({
+    where: staffWhere,
+    select: {
+      id: true,
+      staff_code: true,
+      first_name: true,
+      last_name: true,
+      designation: true,
+      department: true,
+      staff_type: true,
+      status: true,
+      joining_date: true,
+      staff_attendance: {
+        where: { attendance_date: date },
+        select: { id: true, status: true, remarks: true },
+      },
     },
+    orderBy: [{ first_name: "asc" }, { id: "asc" }],
+  });
 
-    {
-      isolationLevel: "RepeatableRead",
-    }
-  );
+  const records = staff.map(({ staff_attendance, ...profile }) => {
+    const attendance = staff_attendance[0];
+    return {
+      ...profile,
+      attendance_id: attendance?.id ?? null,
+      attendance_status: attendance?.status ?? null,
+      remarks: attendance?.remarks ?? null,
+    };
+  });
+
+  const marked = records.filter((item) => item.attendance_status !== null).length;
+
+  return {
+    attendance_date: filters.attendance_date,
+    total_staff: records.length,
+    marked,
+    unmarked: records.length - marked,
+    records,
+  };
 }
 
 // ==========================================
@@ -228,6 +183,8 @@ export async function markStaffAttendance(
     {
       isolationLevel: "Serializable",
       timeout: 60000,
+      // The shared database is remote: allow time to start the transaction
+      maxWait: 10000,
     }
   );
 }
