@@ -104,7 +104,7 @@ export default function StudentDashboard() {
 
         <span className="inline-flex w-fit items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
           <CheckCircle2 size={15} />
-          Enrolled
+          No enrollment data
         </span>
       </section>
 
@@ -116,21 +116,21 @@ export default function StudentDashboard() {
           subtitle={`${attendance.present} classes attended`}
           icon={<ClipboardCheck size={22} />}
           color="bg-emerald-50 text-emerald-600"
-          trend="Good attendance"
+          trend="No attendance data"
         />
 
         <SummaryCard
           title="Average Marks"
           value="0%"
-          subtitle="Across 4 subjects"
+          subtitle="No results available"
           icon={<TrendingUp size={22} />}
           color="bg-blue-50 text-blue-600"
-          trend="Good progress"
+          trend="No results"
         />
 
         <SummaryCard
           title="Subjects"
-          value="6"
+          value={String(subjects.length)}
           subtitle="Subjects this academic year"
           icon={<BookOpen size={22} />}
           color="bg-violet-50 text-violet-600"
@@ -139,8 +139,8 @@ export default function StudentDashboard() {
 
         <SummaryCard
           title="Pending Fees"
-          value="₹2,500"
-          subtitle="Illustrative balance"
+          value="—"
+          subtitle="Fee data unavailable"
           icon={<Wallet size={22} />}
           color="bg-amber-50 text-amber-600"
           trend="Check fee details"

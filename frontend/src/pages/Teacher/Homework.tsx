@@ -41,11 +41,11 @@ const statusStyles: Record<HomeworkStatus, string> = {
 const emptyForm = {
   title: "",
   description: "",
-  className: "Class 8-A",
-  subject: "Mathematics",
+  className: "",
+  subject: "",
   assignedDate: new Date().toISOString().slice(0, 10),
   dueDate: "",
-  totalStudents: "35",
+  totalStudents: "",
 };
 
 function usePersistentState<T>(key: string, initialValue: T) {
@@ -280,9 +280,6 @@ const [homework, setHomework] = usePersistentState<HomeworkItem[]>(
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
               >
                 <option>All Classes</option>
-                <option>Class 8-A</option>
-                <option>Class 9-B</option>
-                <option>Class 10-A</option>
               </select>
             </div>
 
@@ -297,10 +294,6 @@ const [homework, setHomework] = usePersistentState<HomeworkItem[]>(
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
               >
                 <option>All Subjects</option>
-                <option>Mathematics</option>
-                <option>English</option>
-                <option>Science</option>
-                <option>Social Studies</option>
               </select>
             </div>
 
@@ -505,15 +498,11 @@ const [homework, setHomework] = usePersistentState<HomeworkItem[]>(
                       onChange={(event) => {
                         const className = event.target.value;
                         const totalStudents =
-                          className === "Class 8-A" ? "35" :
-                          className === "Class 9-B" ? "32" : "30";
+                          "";
                         setForm({ ...form, className, totalStudents });
                       }}
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
                     >
-                      <option>Class 8-A</option>
-                      <option>Class 9-B</option>
-                      <option>Class 10-A</option>
                     </select>
                   </div>
 
@@ -527,10 +516,6 @@ const [homework, setHomework] = usePersistentState<HomeworkItem[]>(
                       onChange={(event) => setForm({ ...form, subject: event.target.value })}
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
                     >
-                      <option>Mathematics</option>
-                      <option>English</option>
-                      <option>Science</option>
-                      <option>Social Studies</option>
                     </select>
                   </div>
 

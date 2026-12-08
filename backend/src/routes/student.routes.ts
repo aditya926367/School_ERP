@@ -1,3 +1,4 @@
+import { requireFeature } from "../superAdminPortal/super-admin/middleware/feature-access.middleware";
 import { studentReceiptRoutes } from "./receipt.routes";
 import { studentFeeBillRoutes } from "./student-fee-bill.routes";
 import { studentResultRoutes } from "./result.routes";
@@ -5,7 +6,7 @@ import { personalExamRoutes } from "./exam.routes";
 import { studentHomeworkRoutes } from "./homework.routes";
 
 import express from "express";
-import prisma from "../db";
+
 import {
   studentAnnouncementRoutes,
 } from "./announcement.routes";
@@ -22,42 +23,24 @@ import studentDashboardRoutes from "./student-dashboard.routes";
 
 const router = express.Router();
 
-router.get("/students", async (_req, res) => {
-  try {
-    const students = await prisma.students.findMany();
 
-    res.json(students);
-  } catch (error) {
-    console.error("STUDENT FETCH ERROR:", error);
 
-    res.status(500).json({
-      error: "Failed to fetch students",
-    });
-  }
-});
+router.use("/homework", requireFeature("HOMEWORK"), studentHomeworkRoutes);
 
-router.use("/homework", studentHomeworkRoutes);
+router.use("/exams", requireFeature("EXAMINATION"), personalExamRoutes);
 
-router.use("/exams", personalExamRoutes);
+router.use("/results", requireFeature("EXAMINATION"), studentResultRoutes);
 
-router.use("/results", studentResultRoutes);
+router.use("/fee-bills", requireFeature("FEES"), studentFeeBillRoutes);
 
-router.use("/fee-bills", studentFeeBillRoutes);
+router.use("/payment-history", requireFeature("FEES"), studentReceiptRoutes);
 
-router.use("/payment-history", studentReceiptRoutes);
+router.use("/announcements", requireFeature("ANNOUNCEMENT"), studentAnnouncementRoutes);
 
-router.use(
-  "/announcements",
-  studentAnnouncementRoutes
-);
-
-router.use(
-  "/notices",
-  studentNoticeRoutes
-);
-router.use("/messages", messageRoutes);
-router.use("/notifications", notificationRoutes);
-router.use("/certificates", studentCertificateRoutes);
-router.use("/awards", studentAwardRoutes);
+router.use("/notices", requireFeature("NOTICE"), studentNoticeRoutes);
+router.use("/messages", requireFeature("MESSAGING"), messageRoutes);
+router.use("/notifications", requireFeature("NOTIFICATION"), notificationRoutes);
+router.use("/certificates", requireFeature("CERTIFICATE"), studentCertificateRoutes);
+router.use("/awards", requireFeature("AWARD"), studentAwardRoutes);
 router.use("/dashboard", studentDashboardRoutes);
 export default router;

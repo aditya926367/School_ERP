@@ -235,9 +235,6 @@ export default function TeacherResults() {
                 className="filter-control"
               >
                 <option>All Classes</option>
-                <option>Class 8-A</option>
-                <option>Class 9-B</option>
-                <option>Class 10-A</option>
               </select>
             </FilterField>
 
@@ -248,10 +245,6 @@ export default function TeacherResults() {
                 className="filter-control"
               >
                 <option>All Subjects</option>
-                <option>Mathematics</option>
-                <option>English</option>
-                <option>Science</option>
-                <option>Social Studies</option>
               </select>
             </FilterField>
 

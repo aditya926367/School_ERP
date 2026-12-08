@@ -14,12 +14,13 @@ import {
 } from "../validations/super-admin.validation";
 import {
   loginSuperAdmin,
-  logoutSuperAdmin,
+  logoutSuperAdminByToken,
 } from "../services/auth.service";
 import {
   setSuperAdminSessionCookie,
   clearSuperAdminSessionCookie,
   validateSuperAdminOrigin,
+  SUPER_ADMIN_COOKIE,
 } from "../utils/session-cookie";
 export async function loginSuperAdminController(
   req: Request,
@@ -61,9 +62,11 @@ export async function logoutSuperAdminController(
   res.setHeader("Cache-Control", "no-store");
   try {
     validateSuperAdminOrigin(req);
-    const data = await logoutSuperAdmin(
-      getSuperAdminActor(res)
-    );
+    const token: unknown =
+      req.cookies?.[SUPER_ADMIN_COOKIE];
+    const data = typeof token === "string"
+      ? await logoutSuperAdminByToken(token)
+      : { logged_out: true };
     clearSuperAdminSessionCookie(res);
     return sendSuccess(
       res,

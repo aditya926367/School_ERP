@@ -5,7 +5,7 @@ import { env } from "../config/env";
 import { login, refreshSession,logoutSession } from "../services/auth.service";
 
 const loginSchema = z.object({
-  schoolCode: z.string().trim().min(1).max(40),
+  schoolCode: z.string().trim().min(1).max(40).toUpperCase(),
   username: z.string().trim().min(1).max(100),
   password: z.string().min(1).max(72),
 });

@@ -81,7 +81,7 @@ const emptyForm = {
   studentName: "",
   dateOfBirth: "",
   gender: "",
-  classApplied: "Class 1",
+  classApplied: "",
   parentName: "",
   phone: "",
   email: "",
@@ -550,10 +550,7 @@ function updateStatus(id: number, status: AdmissionStatus) {
                       }
                       className={inputClass}
                     >
-                      {Array.from(
-                        { length: 12 },
-                        (_, i) => `Class ${i + 1}`
-                      ).map((c) => (
+                      {([] as string[]).map((c) => (
                         <option key={c} value={c}>
                           {c}
                         </option>

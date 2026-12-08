@@ -1,3 +1,4 @@
+import { requireFeature } from "../superAdminPortal/super-admin/middleware/feature-access.middleware";
 import { parentReceiptRoutes } from "./receipt.routes";
 import { parentFeeBillRoutes } from "./student-fee-bill.routes";
 import { parentResultRoutes } from "./result.routes";
@@ -44,34 +45,28 @@ router.get(
   getMyChildByIdController
 );
 
-router.use("/attendance", parentAttendanceRoutes);
+router.use("/attendance", requireFeature("ATTENDANCE"), parentAttendanceRoutes);
 
-router.use("/timetable", parentTimetableRoutes);
+router.use("/timetable", requireFeature("TIMETABLE"), parentTimetableRoutes);
 
-router.use("/homework", parentHomeworkRoutes);
+router.use("/homework", requireFeature("HOMEWORK"), parentHomeworkRoutes);
 
-router.use("/exams", parentExamRoutes);
+router.use("/exams", requireFeature("EXAMINATION"), parentExamRoutes);
 
-router.use("/results", parentResultRoutes);
+router.use("/results", requireFeature("EXAMINATION"), parentResultRoutes);
 
-router.use("/fee-bills", parentFeeBillRoutes);
+router.use("/fee-bills", requireFeature("FEES"), parentFeeBillRoutes);
 
-router.use("/payment-history", parentReceiptRoutes);
+router.use("/payment-history", requireFeature("FEES"), parentReceiptRoutes);
 
-router.use(
-  "/announcements",
-  parentAnnouncementRoutes
-);
+router.use("/announcements", requireFeature("ANNOUNCEMENT"), parentAnnouncementRoutes);
 
-router.use(
-  "/notices",
-  parentNoticeRoutes
-);
+router.use("/notices", requireFeature("NOTICE"), parentNoticeRoutes);
 
-router.use("/messages", messageRoutes);
-router.use("/notifications", notificationRoutes);
-router.use("/certificates", parentCertificateRoutes);
+router.use("/messages", requireFeature("MESSAGING"), messageRoutes);
+router.use("/notifications", requireFeature("NOTIFICATION"), notificationRoutes);
+router.use("/certificates", requireFeature("CERTIFICATE"), parentCertificateRoutes);
 
-router.use("/awards", parentAwardRoutes);
+router.use("/awards", requireFeature("AWARD"), parentAwardRoutes);
 router.use("/dashboard", parentDashboardRoutes);
 export default router;

@@ -219,7 +219,7 @@ const [payments, setPayments] =
               value={classFilter}
               onChange={(value) => { setClassFilter(value); setCurrentPage(1); }}
               placeholder="All Classes"
-              options={Array.from({ length: 12 }, (_, index) => `Class ${index + 1}`)}
+              options={([] as string[])}
             />
           </div>
         </div>

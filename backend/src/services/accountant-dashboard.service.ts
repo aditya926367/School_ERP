@@ -10,6 +10,11 @@ import type {
   FinanceActor,
 } from "./fee-assignment.service";
 
+import {
+  loadFeatureAccess,
+  whenEnabled,
+} from "../utils/feature-access";
+
 import type {
   AccountantDashboardQuery,
 } from "../validations/accountant-dashboard.validation";
@@ -52,6 +57,14 @@ export async function getAccountantDashboard(
 ) {
 
   requireFinanceAccess(actor);
+
+  // Module access; disabled sections return zero / empty data
+  const features = await loadFeatureAccess(
+    actor.schoolId,
+    ["FEES", "EXPENSE", "PAYROLL"] as const
+  );
+  const enabledSql = (enabled: boolean) =>
+    enabled ? Prisma.sql`TRUE` : Prisma.sql`FALSE`;
 
   return prisma.$transaction(
 
@@ -183,7 +196,7 @@ export async function getAccountantDashboard(
       // ======================================
 
       const feeOverview =
-        await tx.$queryRaw<
+        await whenEnabled(features.FEES, () => tx.$queryRaw<
           {
             total_billed: string;
             total_collected: string;
@@ -322,14 +335,14 @@ export async function getAccountantDashboard(
             FROM balances
 
           `
-        );
+        ), [{ total_billed: "0", total_collected: "0", total_outstanding: "0", total_overdue: "0", invoice_count: 0, students_with_dues: 0, overdue_student_count: 0, inconsistent_count: 0 }]);
 
       // ======================================
       // 5. TODAY AND MONTHLY COLLECTION
       // ======================================
 
       const collections =
-        await tx.$queryRaw<
+        await whenEnabled(features.FEES, () => tx.$queryRaw<
           {
             today_collection: string;
             today_payment_count: number;
@@ -395,14 +408,14 @@ export async function getAccountantDashboard(
             )
 
           `
-        );
+        ), [{ today_collection: "0", today_payment_count: 0, monthly_collection: "0", monthly_payment_count: 0 }]);
 
       // ======================================
       // 6. MONTHLY EXPENSE OVERVIEW
       // ======================================
 
       const expenses =
-        await tx.$queryRaw<
+        await whenEnabled(features.EXPENSE, () => tx.$queryRaw<
           {
             monthly_paid_expenses: string;
             approved_unpaid_amount: string;
@@ -454,14 +467,14 @@ export async function getAccountantDashboard(
             WHERE school_id = ${schoolId}::uuid
 
           `
-        );
+        ), [{ monthly_paid_expenses: "0", approved_unpaid_amount: "0", submitted_amount: "0", pending_approval_count: 0 }]);
 
       // ======================================
       // 7. PAYROLL AND SALARY OVERVIEW
       // ======================================
 
       const salary =
-        await tx.$queryRaw<
+        await whenEnabled(features.PAYROLL, () => tx.$queryRaw<
           {
             monthly_payable: string;
             monthly_payroll_paid: string;
@@ -576,14 +589,14 @@ export async function getAccountantDashboard(
             FROM balances
 
           `
-        );
+        ), [{ monthly_payable: "0", monthly_payroll_paid: "0", monthly_payroll_outstanding: "0", total_salary_outstanding: "0", approved_staff_count: 0, inconsistent_count: 0 }]);
 
       // ======================================
       // 8. MONTHLY SALARY CASH OUTFLOW
       // ======================================
 
       const salaryPayments =
-        await tx.$queryRaw<
+        await whenEnabled(features.PAYROLL, () => tx.$queryRaw<
           {
             monthly_salary_payments: string;
           }[]
@@ -608,14 +621,14 @@ export async function getAccountantDashboard(
               + INTERVAL '1 month'
 
           `
-        );
+        ), [{ monthly_salary_payments: "0" }]);
 
       // ======================================
       // 9. SIX-MONTH COLLECTION TREND
       // ======================================
 
       const collectionTrend =
-        await tx.$queryRaw<
+        await whenEnabled(features.FEES, () => tx.$queryRaw<
           {
             month: string;
             collection: string;
@@ -685,14 +698,14 @@ export async function getAccountantDashboard(
             ORDER BY m.month_start
 
           `
-        );
+        ), []);
 
       // ======================================
       // 10. PAYMENT MODE BREAKDOWN
       // ======================================
 
       const paymentModes =
-        await tx.$queryRaw<
+        await whenEnabled(features.FEES, () => tx.$queryRaw<
           {
             payment_mode: string;
             amount: string;
@@ -729,7 +742,7 @@ export async function getAccountantDashboard(
             ORDER BY SUM(amount) DESC
 
           `
-        );
+        ), []);
 
       // ======================================
       // 11. RECENT FINANCIAL TRANSACTIONS
@@ -791,6 +804,8 @@ export async function getAccountantDashboard(
 
               AND p.status = 'success'
 
+              AND ${enabledSql(features.FEES)}
+
               UNION ALL
 
               -- Paid expenses
@@ -817,9 +832,11 @@ export async function getAccountantDashboard(
                   e.expense_date
                 ),
 
+                -- Older expenses have neither timestamp; fall back to the expense date
                 COALESCE(
                   e.paid_at,
-                  e.created_at
+                  e.created_at,
+                  e.expense_date::timestamptz
                 )
 
               FROM school_erp.expenses e
@@ -827,6 +844,8 @@ export async function getAccountantDashboard(
               WHERE e.school_id = ${schoolId}::uuid
 
               AND e.status = 'paid'
+
+              AND ${enabledSql(features.EXPENSE)}
 
               UNION ALL
 
@@ -869,6 +888,8 @@ export async function getAccountantDashboard(
                 AND s.id = i.staff_id
 
               WHERE p.school_id = ${schoolId}::uuid
+
+              AND ${enabledSql(features.PAYROLL)}
             )
 
             SELECT
@@ -893,7 +914,7 @@ export async function getAccountantDashboard(
 
               transaction_date DESC,
 
-              recorded_at DESC,
+              recorded_at DESC NULLS LAST,
 
               transaction_type,
 
@@ -903,6 +924,309 @@ export async function getAccountantDashboard(
 
           `
         );
+
+      // ======================================
+      // 11A. DASHBOARD PANELS (FEES)
+      // ======================================
+
+      // Invoice balances, same rules as the fee overview above
+      const invoiceBalances = Prisma.sql`
+
+        WITH paid_amounts AS (
+
+          SELECT
+            a.school_id,
+            a.student_id,
+            a.invoice_id,
+            SUM(a.amount) AS paid_amount
+
+          FROM school_erp.payment_allocations a
+
+          INNER JOIN school_erp.fee_payments p
+            ON p.school_id = a.school_id
+            AND p.student_id = a.student_id
+            AND p.id = a.payment_id
+
+          WHERE a.school_id = ${schoolId}::uuid
+            AND p.status = 'success'
+
+          GROUP BY
+            a.school_id,
+            a.student_id,
+            a.invoice_id
+        ),
+
+        balances AS (
+
+          SELECT
+            i.id,
+            i.student_id,
+            i.academic_year_id,
+            i.total_amount,
+            i.due_date,
+
+            COALESCE(p.paid_amount, 0)
+              AS paid_amount,
+
+            i.total_amount -
+              COALESCE(p.paid_amount, 0)
+              AS outstanding_amount
+
+          FROM school_erp.student_invoices i
+
+          LEFT JOIN paid_amounts p
+            ON p.school_id = i.school_id
+            AND p.student_id = i.student_id
+            AND p.invoice_id = i.id
+
+          WHERE i.school_id = ${schoolId}::uuid
+            AND i.status IN (
+              'unpaid',
+              'partially_paid',
+              'paid'
+            )
+            ${academicYearFilter}
+        )
+      `;
+
+      // Collection for each of the last seven days (school date)
+      const dailyCollection =
+        await whenEnabled(features.FEES, () => tx.$queryRaw<
+          {
+            date: string;
+            collection: string;
+            payment_count: number;
+          }[]
+        >(
+          Prisma.sql`
+
+            WITH days AS (
+              SELECT GENERATE_SERIES(
+                ${schoolToday} - 6,
+                ${schoolToday},
+                INTERVAL '1 day'
+              )::date AS day
+            )
+
+            SELECT
+              d.day::text AS date,
+              COALESCE(SUM(p.amount), 0)::text
+                AS collection,
+              COUNT(p.id)::integer
+                AS payment_count
+
+            FROM days d
+
+            LEFT JOIN school_erp.fee_payments p
+              ON p.school_id = ${schoolId}::uuid
+              AND p.status = 'success'
+              AND p.payment_date = d.day
+
+            GROUP BY d.day
+
+            ORDER BY d.day
+
+          `
+        ), []);
+
+      // Students with the highest outstanding fees
+      const topPendingStudents =
+        await whenEnabled(features.FEES, () => tx.$queryRaw<
+          {
+            student_id: string;
+            student_name: string;
+            admission_no: string | null;
+            class_name: string | null;
+            outstanding_amount: string;
+            earliest_due_date: string | null;
+            is_overdue: boolean;
+          }[]
+        >(
+          Prisma.sql`
+
+            ${invoiceBalances}
+
+            SELECT
+              b.student_id,
+
+              CONCAT_WS(
+                ' ',
+                s.first_name,
+                s.last_name
+              ) AS student_name,
+
+              s.admission_no,
+
+              (ARRAY_AGG(
+                c.name
+                ORDER BY b.due_date DESC NULLS LAST
+              ))[1] AS class_name,
+
+              SUM(
+                GREATEST(b.outstanding_amount, 0)
+              )::text AS outstanding_amount,
+
+              (MIN(b.due_date) FILTER (
+                WHERE b.outstanding_amount > 0
+              ))::text AS earliest_due_date,
+
+              COALESCE(
+                BOOL_OR(
+                  b.outstanding_amount > 0
+                  AND b.due_date < ${schoolToday}
+                ),
+                false
+              ) AS is_overdue
+
+            FROM balances b
+
+            INNER JOIN school_erp.students s
+              ON s.school_id = ${schoolId}::uuid
+              AND s.id = b.student_id
+
+            -- At most one enrollment per invoice (active first, then lowest id)
+            -- so invoice amounts are never counted twice
+            LEFT JOIN LATERAL (
+              SELECT en.class_id
+              FROM school_erp.student_enrollments en
+              WHERE en.school_id = ${schoolId}::uuid
+                AND en.student_id = b.student_id
+                AND en.academic_year_id = b.academic_year_id
+              ORDER BY
+                (en.status = 'active') DESC NULLS LAST,
+                en.id
+              LIMIT 1
+            ) e ON true
+
+            LEFT JOIN school_erp.classes c
+              ON c.school_id = ${schoolId}::uuid
+              AND c.id = e.class_id
+
+            GROUP BY
+              b.student_id,
+              s.first_name,
+              s.last_name,
+              s.admission_no
+
+            HAVING SUM(
+              GREATEST(b.outstanding_amount, 0)
+            ) > 0
+
+            ORDER BY
+              SUM(GREATEST(b.outstanding_amount, 0)) DESC,
+              b.student_id
+
+            LIMIT ${filters.recent_limit}
+
+          `
+        ), []);
+
+      // Billed vs collected per class
+      const classCollection =
+        await whenEnabled(features.FEES, () => tx.$queryRaw<
+          {
+            class_id: string | null;
+            class_name: string | null;
+            total_billed: string;
+            total_collected: string;
+            student_count: number;
+          }[]
+        >(
+          Prisma.sql`
+
+            ${invoiceBalances}
+
+            SELECT
+              c.id AS class_id,
+              c.name AS class_name,
+
+              SUM(b.total_amount)::text
+                AS total_billed,
+
+              SUM(b.paid_amount)::text
+                AS total_collected,
+
+              COUNT(DISTINCT b.student_id)::integer
+                AS student_count
+
+            FROM balances b
+
+            -- At most one enrollment per invoice (active first, then lowest id)
+            -- so invoice amounts are never counted twice
+            LEFT JOIN LATERAL (
+              SELECT en.class_id
+              FROM school_erp.student_enrollments en
+              WHERE en.school_id = ${schoolId}::uuid
+                AND en.student_id = b.student_id
+                AND en.academic_year_id = b.academic_year_id
+              ORDER BY
+                (en.status = 'active') DESC NULLS LAST,
+                en.id
+              LIMIT 1
+            ) e ON true
+
+            LEFT JOIN school_erp.classes c
+              ON c.school_id = ${schoolId}::uuid
+              AND c.id = e.class_id
+
+            GROUP BY
+              c.id,
+              c.name,
+              c.sort_order
+
+            ORDER BY
+              c.sort_order NULLS LAST,
+              c.name NULLS LAST
+
+          `
+        ), []);
+
+      // Latest fee payments with payment mode
+      const recentFeePayments =
+        await whenEnabled(features.FEES, () => tx.$queryRaw<
+          {
+            id: string;
+            receipt_no: string | null;
+            student_name: string;
+            amount: string;
+            payment_date: string;
+            payment_mode: string | null;
+          }[]
+        >(
+          Prisma.sql`
+
+            SELECT
+              p.id,
+              p.receipt_no,
+
+              CONCAT_WS(
+                ' ',
+                s.first_name,
+                s.last_name
+              ) AS student_name,
+
+              p.amount::text AS amount,
+              p.payment_date::text AS payment_date,
+              p.payment_mode
+
+            FROM school_erp.fee_payments p
+
+            INNER JOIN school_erp.students s
+              ON s.school_id = p.school_id
+              AND s.id = p.student_id
+
+            WHERE p.school_id = ${schoolId}::uuid
+              AND p.status = 'success'
+
+            ORDER BY
+              p.payment_date DESC,
+              p.created_at DESC,
+              p.id
+
+            LIMIT ${filters.recent_limit}
+
+          `
+        ), []);
 
       // ======================================
       // 12. ACTION REQUIRED ALERTS
@@ -920,7 +1244,7 @@ export async function getAccountantDashboard(
 
           SELECT
 
-            (
+            ${features.PAYROLL ? Prisma.sql`(
               SELECT COUNT(*)::integer
 
               FROM school_erp.payroll_runs
@@ -929,9 +1253,9 @@ export async function getAccountantDashboard(
 
               AND status = 'submitted'
 
-            ) AS pending_payroll_approvals,
+            )` : Prisma.sql`0`} AS pending_payroll_approvals,
 
-            (
+            ${features.PAYROLL ? Prisma.sql`(
               SELECT COUNT(*)::integer
 
               FROM school_erp.payroll_runs
@@ -940,9 +1264,9 @@ export async function getAccountantDashboard(
 
               AND status = 'draft'
 
-            ) AS draft_payroll_count,
+            )` : Prisma.sql`0`} AS draft_payroll_count,
 
-            (
+            ${features.FEES ? Prisma.sql`(
               SELECT COUNT(*)::integer
 
               FROM school_erp.fee_reminders
@@ -951,9 +1275,9 @@ export async function getAccountantDashboard(
 
               AND status = 'queued'
 
-            ) AS queued_fee_reminders,
+            )` : Prisma.sql`0`} AS queued_fee_reminders,
 
-            (
+            ${features.PAYROLL ? Prisma.sql`(
               SELECT COUNT(*)::integer
 
               FROM school_erp.staff s
@@ -975,7 +1299,7 @@ export async function getAccountantDashboard(
                 AND ss.effective_from <= ${schoolToday}
               )
 
-            ) AS missing_salary_structure_count
+            )` : Prisma.sql`0`} AS missing_salary_structure_count
 
         `
       );
@@ -985,7 +1309,7 @@ export async function getAccountantDashboard(
       // ======================================
 
       const payrollRuns =
-        await tx.$queryRaw<
+        await whenEnabled(features.PAYROLL, () => tx.$queryRaw<
           {
             id: string;
             status: string;
@@ -1015,7 +1339,7 @@ export async function getAccountantDashboard(
             LIMIT 1
 
           `
-        );
+        ), []);
 
       // ======================================
       // 14. CALCULATE FINANCIAL SUMMARY
@@ -1139,6 +1463,19 @@ export async function getAccountantDashboard(
         recent_transactions:
           recentTransactions,
 
+        // Dashboard panels (empty when FEES is disabled)
+        daily_collection:
+          dailyCollection,
+
+        top_pending_students:
+          topPendingStudents,
+
+        class_collection:
+          classCollection,
+
+        recent_fee_payments:
+          recentFeePayments,
+
         alerts: {
 
           ...alerts[0],
@@ -1158,6 +1495,9 @@ export async function getAccountantDashboard(
             salaryOverview.inconsistent_count > 0,
         },
 
+        // Which modules are enabled; disabled sections above are zero / empty
+        feature_access: features,
+
         generated_at:
           new Date().toISOString(),
       };
@@ -1168,4 +1508,4 @@ export async function getAccountantDashboard(
       timeout: 60000,
     }
   );
-}
+}

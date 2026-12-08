@@ -20,68 +20,7 @@ type Subject = {
   color: string;
 };
 
-const subjects: Subject[] = [
-  {
-    id: 1,
-    name: "Mathematics",
-    code: "MAT101",
-    teacher: "Mrs. Priya Sharma",
-    room: "Room 101",
-    periodsPerWeek: 5,
-    description: "Algebra, geometry, statistics, and problem-solving.",
-    color: "bg-blue-100 text-blue-700",
-  },
-  {
-    id: 2,
-    name: "Science",
-    code: "SCI101",
-    teacher: "Mr. Rahul Verma",
-    room: "Science Lab",
-    periodsPerWeek: 4,
-    description: "Physics, chemistry, biology, and practical learning.",
-    color: "bg-emerald-100 text-emerald-700",
-  },
-  {
-    id: 3,
-    name: "English",
-    code: "ENG101",
-    teacher: "Mrs. Neha Singh",
-    room: "Room 103",
-    periodsPerWeek: 4,
-    description: "Grammar, reading, writing, and communication skills.",
-    color: "bg-purple-100 text-purple-700",
-  },
-  {
-    id: 4,
-    name: "Social Science",
-    code: "SOC101",
-    teacher: "Mr. Amit Kumar",
-    room: "Room 104",
-    periodsPerWeek: 3,
-    description: "History, geography, civics, and social studies.",
-    color: "bg-amber-100 text-amber-700",
-  },
-  {
-    id: 5,
-    name: "Computer Science",
-    code: "COM101",
-    teacher: "Mr. Vikash Gupta",
-    room: "Computer Lab",
-    periodsPerWeek: 3,
-    description: "Computer fundamentals, programming, and digital skills.",
-    color: "bg-cyan-100 text-cyan-700",
-  },
-  {
-    id: 6,
-    name: "Hindi",
-    code: "HIN101",
-    teacher: "Mrs. Sunita Devi",
-    room: "Room 102",
-    periodsPerWeek: 3,
-    description: "Hindi grammar, literature, reading, and writing.",
-    color: "bg-rose-100 text-rose-700",
-  },
-];
+const subjects: Subject[] = [];
 
 export default function MyClasses() {
   const [search, setSearch] = useState("");

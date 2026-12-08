@@ -7,7 +7,7 @@ import {
   getSuperAdminActor,
 } from "../middleware/auth.middleware";
 import {
-  platformListQuerySchema,
+  auditLogQuerySchema,
 } from "../validations/super-admin.validation";
 import * as service from "../services/audit.service";
 export async function getPlatformAuditLogsController(
@@ -17,7 +17,7 @@ export async function getPlatformAuditLogsController(
   try {
     const data = await service.getPlatformAuditLogs(
       getSuperAdminActor(res),
-      platformListQuerySchema.parse(req.query)
+      auditLogQuerySchema.parse(req.query)
     );
 
     return sendSuccess(

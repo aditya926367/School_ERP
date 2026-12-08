@@ -3,6 +3,13 @@ import { Prisma } from "@prisma/client";
 
 import prisma from "../lib/prisma";
 import { StudentError } from "./student.service";
+import {
+  loadFeatureAccess,
+  whenEnabled,
+} from "../utils/feature-access";
+import type {
+  FeatureAccess,
+} from "../utils/feature-access";
 
 import {
   resolveDashboardYear,
@@ -39,6 +46,26 @@ export interface DashboardEnrollment {
   status: string;
   class_teacher_name: string | null;
 }
+
+// Modules shown on the student / parent dashboard
+export const STUDENT_DASHBOARD_FEATURES = [
+  "ATTENDANCE",
+  "TIMETABLE",
+  "HOMEWORK",
+  "EXAMINATION",
+  "FEES",
+  "AWARD",
+  "CERTIFICATE",
+  "HOLIDAY",
+  "ANNOUNCEMENT",
+  "NOTICE",
+  "MESSAGING",
+  "NOTIFICATION",
+] as const;
+
+export type StudentDashboardFeatures = FeatureAccess<
+  typeof STUDENT_DASHBOARD_FEATURES[number]
+>;
 
 const today = Prisma.sql`
   (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
@@ -209,7 +236,8 @@ export async function getDashboardCommunication(
   student: DashboardStudent | null,
   enrollment: DashboardEnrollment | null,
   yearId: string | null,
-  limit: number
+  limit: number,
+  features: StudentDashboardFeatures
 ) {
 
   if (!actor.roles.includes(portal)) {
@@ -227,7 +255,7 @@ export async function getDashboardCommunication(
     }[]
   >(Prisma.sql`
     SELECT
-      (
+      ${features.MESSAGING ? Prisma.sql`(
         SELECT COUNT(*)::integer
 
         FROM school_erp.messages
@@ -235,9 +263,9 @@ export async function getDashboardCommunication(
         WHERE school_id = ${schoolId}::uuid
           AND receiver_user_id = ${actor.userId}::uuid
           AND is_read = false
-      ) AS unread_messages,
+      )` : Prisma.sql`0`} AS unread_messages,
 
-      (
+      ${features.NOTIFICATION ? Prisma.sql`(
         SELECT COUNT(*)::integer
 
         FROM school_erp.notifications
@@ -245,10 +273,10 @@ export async function getDashboardCommunication(
         WHERE school_id = ${schoolId}::uuid
           AND user_id = ${actor.userId}::uuid
           AND is_read = false
-      ) AS unread_notifications
+      )` : Prisma.sql`0`} AS unread_notifications
   `);
 
-  const announcements = await tx.$queryRaw(
+  const announcements = await whenEnabled(features.ANNOUNCEMENT, () => tx.$queryRaw(
     Prisma.sql`
       SELECT
         id,
@@ -303,9 +331,9 @@ export async function getDashboardCommunication(
 
       LIMIT ${limit}
     `
-  );
+  ), []);
 
-  const notices = await tx.$queryRaw(
+  const notices = await whenEnabled(features.NOTICE, () => tx.$queryRaw(
     Prisma.sql`
       SELECT
         id,
@@ -337,9 +365,9 @@ export async function getDashboardCommunication(
 
       LIMIT ${limit}
     `
-  );
+  ), []);
 
-  const notifications = await tx.$queryRaw(
+  const notifications = await whenEnabled(features.NOTIFICATION, () => tx.$queryRaw(
     Prisma.sql`
       SELECT
         id,
@@ -359,7 +387,7 @@ export async function getDashboardCommunication(
 
       LIMIT ${limit}
     `
-  );
+  ), []);
 
   return {
     summary: counts[0] ?? {
@@ -381,6 +409,7 @@ export async function getStudentDashboardData(
   portal: "student" | "parent",
   year: DashboardYear | null,
   limit: number,
+  features: StudentDashboardFeatures,
   studentId?: string
 ) {
 
@@ -405,7 +434,7 @@ export async function getStudentDashboardData(
 
   // Attendance summary
 
-  const attendance = await tx.$queryRaw<
+  const attendance = await whenEnabled(features.ATTENDANCE, () => tx.$queryRaw<
     Record<string, unknown>[]
   >(Prisma.sql`
     SELECT
@@ -450,9 +479,9 @@ export async function getStudentDashboardData(
       AND student_id = ${student.id}::uuid
       AND academic_year_id = ${yearId}::uuid
       AND attendance_date <= ${today}
-  `);
+  `), [{ recorded_days: 0, present_days: 0, absent_days: 0, late_days: 0, leave_days: 0, attendance_percentage: null }]);
 
-  const recentAttendance = await tx.$queryRaw(
+  const recentAttendance = await whenEnabled(features.ATTENDANCE, () => tx.$queryRaw(
     Prisma.sql`
       SELECT
         attendance_date::text AS attendance_date,
@@ -469,11 +498,11 @@ export async function getStudentDashboardData(
 
       LIMIT ${limit}
     `
-  );
+  ), []);
 
   // Today's timetable
 
-  const timetable = await tx.$queryRaw(
+  const timetable = await whenEnabled(features.TIMETABLE, () => tx.$queryRaw(
     Prisma.sql`
       SELECT
         t.id,
@@ -520,11 +549,11 @@ export async function getStudentDashboardData(
         t.start_time NULLS LAST,
         t.period_no
     `
-  );
+  ), []);
 
   // Homework summary
 
-  const homeworkSummary = await tx.$queryRaw<
+  const homeworkSummary = await whenEnabled(features.HOMEWORK, () => tx.$queryRaw<
     Record<string, unknown>[]
   >(Prisma.sql`
     SELECT
@@ -578,9 +607,9 @@ export async function getStudentDashboardData(
       )
 
       AND h.assigned_date <= ${today}
-  `);
+  `), [{ total_homework: 0, pending_homework: 0, submitted_homework: 0, evaluated_homework: 0, overdue_homework: 0 }]);
 
-  const recentHomework = await tx.$queryRaw(
+  const recentHomework = await whenEnabled(features.HOMEWORK, () => tx.$queryRaw(
     Prisma.sql`
       SELECT
         h.id,
@@ -632,11 +661,11 @@ export async function getStudentDashboardData(
 
       LIMIT ${limit}
     `
-  );
+  ), []);
 
   // Upcoming examinations
 
-  const upcomingExams = await tx.$queryRaw(
+  const upcomingExams = await whenEnabled(features.EXAMINATION, () => tx.$queryRaw(
     Prisma.sql`
       SELECT
         ex.id AS exam_id,
@@ -686,11 +715,11 @@ export async function getStudentDashboardData(
 
       LIMIT ${limit}
     `
-  );
+  ), []);
 
   // Published examination performance
 
-  const recentResults = await tx.$queryRaw(
+  const recentResults = await whenEnabled(features.EXAMINATION, () => tx.$queryRaw(
     Prisma.sql`
       WITH expected_subjects AS (
         SELECT
@@ -819,7 +848,7 @@ export async function getStudentDashboardData(
 
       LIMIT ${limit}
     `
-  );
+  ), []);
 
   // Fee outstanding calculation
 
@@ -878,7 +907,7 @@ export async function getStudentDashboardData(
     )
   `;
 
-  const finance = await tx.$queryRaw<
+  const finance = await whenEnabled(features.FEES, () => tx.$queryRaw<
     Record<string, unknown>[]
   >(Prisma.sql`
     ${invoiceBalances}
@@ -913,9 +942,9 @@ export async function getStudentDashboardData(
       )::integer AS pending_invoices
 
     FROM balances
-  `);
+  `), [{ total_invoices: 0, total_billed: "0", total_paid: "0", total_outstanding: "0", overdue_amount: "0", pending_invoices: 0 }]);
 
-  const pendingFees = await tx.$queryRaw(
+  const pendingFees = await whenEnabled(features.FEES, () => tx.$queryRaw(
     Prisma.sql`
       ${invoiceBalances}
 
@@ -937,11 +966,11 @@ export async function getStudentDashboardData(
 
       LIMIT ${limit}
     `
-  );
+  ), []);
 
   // Awards and achievements
 
-  const awards = await tx.$queryRaw(
+  const awards = await whenEnabled(features.AWARD, () => tx.$queryRaw(
     Prisma.sql`
       SELECT
         id,
@@ -962,11 +991,11 @@ export async function getStudentDashboardData(
 
       LIMIT ${limit}
     `
-  );
+  ), []);
 
   // Finalized certificates
 
-  const certificates = await tx.$queryRaw(
+  const certificates = await whenEnabled(features.CERTIFICATE, () => tx.$queryRaw(
     Prisma.sql`
       SELECT
         id,
@@ -988,11 +1017,11 @@ export async function getStudentDashboardData(
 
       LIMIT ${limit}
     `
-  );
+  ), []);
 
   // Upcoming holidays
 
-  const holidays = await tx.$queryRaw(
+  const holidays = await whenEnabled(features.HOLIDAY, () => tx.$queryRaw(
     Prisma.sql`
       SELECT
         id,
@@ -1019,7 +1048,7 @@ export async function getStudentDashboardData(
 
       LIMIT ${limit}
     `
-  );
+  ), []);
 
   const settings = await tx.$queryRaw<
     { threshold: number }[]
@@ -1084,6 +1113,12 @@ export async function getStudentDashboard(
     );
   }
 
+  // Module access; disabled sections return empty data
+  const features = await loadFeatureAccess(
+    actor.schoolId,
+    STUDENT_DASHBOARD_FEATURES
+  );
+
   return prisma.$transaction(async tx => {
     const year = await resolveDashboardYear(
       tx,
@@ -1120,7 +1155,8 @@ export async function getStudentDashboard(
       actor,
       "student",
       year,
-      filters.recent_limit
+      filters.recent_limit,
+      features
     );
 
     const communication =
@@ -1131,7 +1167,8 @@ export async function getStudentDashboard(
         data.student,
         data.enrollment,
         year?.id ?? null,
-        filters.recent_limit
+        filters.recent_limit,
+        features
       );
 
     return {
@@ -1140,6 +1177,9 @@ export async function getStudentDashboard(
       ...data,
 
       communication,
+
+      // Which modules are enabled; disabled sections above are empty
+      feature_access: features,
 
       generated_at: new Date().toISOString(),
     };

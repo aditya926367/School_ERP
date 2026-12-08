@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ClipboardList, Activity, Clock,
-  ShieldCheck, Download, RefreshCw,
+  CalendarDays, Download, RefreshCw,
 } from "lucide-react";
 import PageHeader from "../../../components/common/PageHeader";
 import SummaryCard from "../../../components/common/SummaryCard";
@@ -10,30 +10,37 @@ import FilterSelect from "../../../components/common/FilterSelect";
 import DataTable from "../../../components/common/DataTable";
 import type { DataTableColumn } from "../../../components/common/DataTable";
 import Pagination from "../../../components/common/Pagination";
-import { getPreviewAuditLogs } from "../utils/auditLogPreviewStore";
-import type { AuditLog } from "../types/auditLog.types";
+import { getAuditLogs } from "../api/audit.api";
+import type {
+  AuditLogApiRecord,
+  AuditLogFilters,
+  AuditLogListResponse,
+} from "../api/audit.api";
+
 const panel = "rounded-xl border border-gray-200 bg-white shadow-sm";
 const primary =
   "rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50";
 const secondary =
-  "rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700";
-function loadLogs() {
-  try {
-    return { logs: getPreviewAuditLogs(), error: "" };
-  } catch {
-    return {
-      logs: [] as AuditLog[],
-      error: "Unable to read audit preview records.",
-    };
-  }
-}
+  "rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 disabled:opacity-50";
+const EXPORT_PAGE_SIZE = 100;
+const EXPORT_MAX_ROWS = 5000;
+
 function csv(value: string) {
   const safe = /^\s*[=+\-@]/.test(value) ? "'" + value : value;
   return '"' + safe.replace(/"/g, '""') + '"';
 }
+function errorText(error: unknown) {
+  return error instanceof Error ? error.message : "Unable to load audit logs.";
+}
+
 export default function AuditLogs() {
-  const [snapshot, setSnapshot] = useState(loadLogs);
-  const records = snapshot.logs;
+  const [data, setData] = useState<AuditLogListResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [module, setModule] = useState("");
   const [action, setAction] = useState("");
@@ -42,90 +49,170 @@ export default function AuditLogs() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const dateError = !!fromDate && !!toDate && fromDate > toDate;
-  function localDate(value: string) {
-    const date = new Date(value);
-    return [
-      date.getFullYear(),
-      String(date.getMonth() + 1).padStart(2, "0"),
-      String(date.getDate()).padStart(2, "0"),
-    ].join("-");
+
+  // Debounce search typing
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
+  function currentFilters(): AuditLogFilters {
+    return {
+      search: search || undefined,
+      module: module && module !== "All" ? module : undefined,
+      action: action && action !== "All" ? action : undefined,
+      from_date: fromDate || undefined,
+      to_date: toDate || undefined,
+    };
   }
-  const filtered = dateError ? [] : records.filter(item =>
-    [item.module, item.action, item.actor, item.description]
-      .join(" ").toLowerCase()
-      .includes(search.trim().toLowerCase()) &&
-    (!module || module === "All" || item.module === module) &&
-    (!action || action === "All" || item.action === action) &&
-    (!fromDate || localDate(item.createdAt) >= fromDate) &&
-    (!toDate || localDate(item.createdAt) <= toDate)
-  );
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const currentPage = Math.min(page, totalPages);
+
+  useEffect(() => {
+    if (dateError) { setLoading(false); return; }
+    const controller = new AbortController();
+    setLoading(true);
+    setError("");
+    getAuditLogs(
+      { ...currentFilters(), page, limit: pageSize },
+      controller.signal
+    )
+      .then(result => {
+        if (controller.signal.aborted) return;
+        setData(result);
+        // Go back if the current page no longer exists
+        const pages = Math.max(1, result.pagination.totalPages);
+        if (page > pages) setPage(pages);
+      })
+      .catch(cause => {
+        if (!controller.signal.aborted) { setData(null); setError(errorText(cause)); }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, module, action, fromDate, toDate, page, pageSize, refreshKey, dateError]);
+
   function reset() {
-    setSearch(""); setModule(""); setAction("");
-    setFromDate(""); setToDate(""); setPage(1);
+    setSearchInput(""); setSearch("");
+    setModule(""); setAction("");
+    setFromDate(""); setToDate("");
+    setPage(1);
   }
-  function exportLogs() {
-    const rows = [
-      ["Date and Time", "Module", "Action", "Actor", "Description"],
-      ...filtered.map(item => [
-        item.createdAt, item.module, item.action,
-        item.actor, item.description,
-      ]),
-    ];
-    const blob = new Blob(
-      ["\uFEFF", rows.map(row => row.map(csv).join(",")).join("\r\n")],
-      { type: "text/csv;charset=utf-8;" }
-    );
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "erp-preview-audit-logs.csv";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+  // Export all filtered rows (page by page, capped)
+  async function exportLogs() {
+    if (exporting) return;
+    setExporting(true);
+    setError("");
+    try {
+      const filters = currentFilters();
+      const rows: AuditLogApiRecord[] = [];
+      let next = 1;
+      let pages = 1;
+      do {
+        const result = await getAuditLogs({ ...filters, page: next, limit: EXPORT_PAGE_SIZE });
+        rows.push(...result.records);
+        pages = result.pagination.totalPages;
+        next += 1;
+      } while (next <= pages && rows.length < EXPORT_MAX_ROWS);
+
+      const lines = [
+        ["Date and Time", "Module", "Action", "Actor", "School", "Description"],
+        ...rows.slice(0, EXPORT_MAX_ROWS).map(item => [
+          new Date(item.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
+          item.module,
+          item.action,
+          item.actor_name,
+          item.school_name ?? "",
+          item.description ?? "",
+        ]),
+      ];
+      const blob = new Blob(
+        ["\uFEFF", lines.map(line => line.map(csv).join(",")).join("\r\n")],
+        { type: "text/csv;charset=utf-8;" }
+      );
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `platform-audit-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (cause) {
+      setError(errorText(cause));
+    } finally {
+      setExporting(false);
+    }
   }
-  const columns: DataTableColumn<AuditLog>[] = [
+
+  const columns: DataTableColumn<AuditLogApiRecord>[] = [
     {
       key: "date", header: "Date and Time",
-      render: row => new Date(row.createdAt).toLocaleString("en-IN"),
+      render: row => new Date(row.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
     },
     { key: "module", header: "Module", render: row => row.module },
     { key: "action", header: "Action", render: row => row.action },
-    { key: "actor", header: "Actor", render: row => row.actor },
+    { key: "actor", header: "Actor", render: row => row.actor_name },
+    { key: "school", header: "School", render: row => row.school_name ?? "—" },
     {
       key: "description", header: "Description",
-      render: row => <p className="min-w-48 break-words text-sm">{row.description}</p>,
+      render: row => (
+        <p className="min-w-48 break-words text-sm">
+          {row.description ?? row.action}
+        </p>
+      ),
     },
   ];
+
+  const summary = data?.summary;
   const stats = [
-    { label: "Total Activities", value: records.length, icon: ClipboardList },
-    { label: "Activities Today", value: records.filter(r => localDate(r.createdAt) === localDate(new Date().toISOString())).length, icon: Clock },
-    { label: "Modules", value: new Set(records.map(r => r.module)).size, icon: Activity },
-    { label: "Settings Updates", value: records.filter(r => r.module === "Settings").length, icon: ShieldCheck },
+    { label: "Total Activities", value: summary?.total_activities ?? 0, icon: ClipboardList },
+    { label: "Activities Today", value: summary?.activities_today ?? 0, icon: Clock },
+    { label: "Last 7 Days", value: summary?.activities_last_7_days ?? 0, icon: CalendarDays },
+    { label: "Modules", value: summary?.modules ?? 0, icon: Activity },
   ];
+  const total = data?.pagination.total ?? 0;
+  const totalPages = Math.max(1, data?.pagination.totalPages ?? 1);
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Audit Logs"
-        description="Review administrative activity and supported preview events."
+        description="Review Super Admin activity across the platform."
         actions={
           <div className="flex flex-wrap gap-2">
-            <button className={secondary} onClick={() => setSnapshot(loadLogs())}>
+            <button
+              className={secondary}
+              disabled={loading}
+              onClick={() => setRefreshKey(value => value + 1)}
+            >
               <span className="flex items-center gap-2"><RefreshCw size={16} /> Refresh</span>
             </button>
-            <button className={primary} disabled={!filtered.length || dateError} onClick={exportLogs}>
-              <span className="flex items-center gap-2"><Download size={16} /> Export CSV</span>
+            <button
+              className={primary}
+              disabled={!total || dateError || exporting || loading || !!error || searchInput.trim() !== search}
+              onClick={exportLogs}
+            >
+              <span className="flex items-center gap-2">
+                <Download size={16} /> {exporting ? "Exporting..." : "Export CSV"}
+              </span>
             </button>
           </div>
         }
       />
       <p className="text-xs text-gray-500">
-        Local preview activity only. Historical subscription and payment
-        events are derived from saved records. This is not a secure audit trail.
+        Records are read from the platform audit trail.
+        CSV export includes up to {EXPORT_MAX_ROWS.toLocaleString("en-IN")} filtered rows.
       </p>
-      {snapshot.error && <p role="alert" className="text-sm text-red-700">{snapshot.error}</p>}
+      {error && (
+        <p role="alert" className="rounded-lg border border-red-200 bg-white p-4 text-sm text-red-700">
+          {error}
+        </p>
+      )}
       <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map(item => {
           const Icon = item.icon;
@@ -146,47 +233,67 @@ export default function AuditLogs() {
           <h2 className="text-lg font-semibold">Activity History</h2>
           <div className="flex flex-wrap items-center gap-3">
             <div className="w-full sm:max-w-xs">
-              <SearchBar value={search} placeholder="Search activities..."
-                onChange={v => { setSearch(v); setPage(1); }} />
+              <SearchBar
+                value={searchInput}
+                placeholder="Search activities..."
+                onChange={v => setSearchInput(v)}
+              />
             </div>
-            <FilterSelect value={module}
-              options={Array.from(new Set(records.map(r => r.module)))}
+            <FilterSelect
+              value={module}
+              options={data?.filter_options.modules ?? []}
               placeholder="All modules"
-              onChange={v => { setModule(v); setPage(1); }} />
-            <FilterSelect value={action}
-              options={Array.from(new Set(records.map(r => r.action)))}
+              onChange={v => { setModule(v); setPage(1); }}
+            />
+            <FilterSelect
+              value={action}
+              options={data?.filter_options.actions ?? []}
               placeholder="All actions"
-              onChange={v => { setAction(v); setPage(1); }} />
+              onChange={v => { setAction(v); setPage(1); }}
+            />
             <button className={secondary} onClick={reset}>Reset</button>
           </div>
           <div className="grid max-w-lg grid-cols-1 gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium">
               From Date
-              <input type="date" value={fromDate}
+              <input
+                type="date"
+                value={fromDate}
                 className="mt-1 block w-full rounded-lg border border-gray-300 p-2"
-                onChange={e => { setFromDate(e.target.value); setPage(1); }} />
+                onChange={e => { setFromDate(e.target.value); setPage(1); }}
+              />
             </label>
             <label className="text-sm font-medium">
               To Date
-              <input type="date" value={toDate}
+              <input
+                type="date"
+                value={toDate}
                 className="mt-1 block w-full rounded-lg border border-gray-300 p-2"
-                onChange={e => { setToDate(e.target.value); setPage(1); }} />
+                onChange={e => { setToDate(e.target.value); setPage(1); }}
+              />
             </label>
           </div>
           {dateError && <p className="text-sm text-red-700">Invalid date range.</p>}
+          {loading && (
+            <p role="status" className="text-sm text-gray-600">Loading audit logs...</p>
+          )}
           <div className="overflow-x-auto">
             <DataTable
-              data={filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize)}
+              data={dateError || loading || error ? [] : data?.records ?? []}
               columns={columns}
               rowKey={row => row.id}
-              emptyState={<p className="py-10 text-center text-sm text-gray-500">No audit activities found.</p>}
+              emptyState={
+                <p className="py-10 text-center text-sm text-gray-500">
+                  {loading ? "Loading..." : "No audit activities found."}
+                </p>
+              }
             />
           </div>
         </div>
         <Pagination
-          currentPage={currentPage}
+          currentPage={Math.min(page, totalPages)}
           totalPages={totalPages}
-          totalItems={filtered.length}
+          totalItems={total}
           pageSize={pageSize}
           onPageChange={setPage}
           onPageSizeChange={v => { setPageSize(v); setPage(1); }}

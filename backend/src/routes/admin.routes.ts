@@ -1,4 +1,4 @@
-import { requireFeature } from "../superAdminPortal/super-admin/middleware/feature-access.middleware";
+import { requireFeature, requireAllFeatures } from "../superAdminPortal/super-admin/middleware/feature-access.middleware";
 
 import { Router } from "express";
 
@@ -158,7 +158,7 @@ router.use("/fee-bills", requireFeature("FEES"), studentFeeBillRoutes);
 router.use("/fee-payments", requireFeature("FEES"), feeCollectionRoutes);
 router.use("/payment-history", requireFeature("FEES"), receiptRoutes);
 router.use("/pending-dues", requireFeature("FEES"), pendingDuesRoutes);
-router.use("/finance-reports", financeReportRoutes);
+router.use("/finance-reports", requireFeature("FINANCE_REPORTS"), financeReportRoutes);
 
 // ==========================================
 // EXPENSE MANAGEMENT
@@ -205,10 +205,10 @@ router.use("/notifications", requireFeature("NOTIFICATION"), notificationRoutes)
 router.use("/certificates", requireFeature("CERTIFICATE"), certificateRoutes);
 router.use("/awards", requireFeature("AWARD"), awardRoutes);
 // Step 91: Academic Reports
-router.use("/academic-reports", academicReportRoutes);
+router.use("/academic-reports", requireAllFeatures("EXAMINATION", "ACADEMIC_REPORTS"), academicReportRoutes);
 
 // Step 92: Attendance Reports
-router.use("/attendance-reports", attendanceReportRoutes);
+router.use("/attendance-reports", requireFeature("ATTENDANCE_REPORTS"), attendanceReportRoutes);
 
 // Step 93: Audit Log Management
 router.use("/audit-logs", auditLogRoutes);
@@ -217,5 +217,4 @@ router.use("/audit-logs", auditLogRoutes);
 router.use("/system-settings", systemSettingRoutes);
 // Admin Dashboard
 router.use("/dashboard", adminDashboardRoutes);
-router.use("/finance-dashboard", accountantDashboardRoutes);
 export default router;
