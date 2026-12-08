@@ -39,6 +39,7 @@ import {
   CalendarCheck,
   NotebookTabs,
   Pencil,
+  IdCard,
 } from "lucide-react";
 
 type UserRole =
@@ -164,6 +165,7 @@ const roleMenus: Record<UserRole, MenuGroup[]> = {
       items: [
         { label: "Class-Subject-Teacher", path: "/admin/class-subject-teacher", icon: Users },
         { label: "Add Teacher", path: "/addTeachers", icon: GraduationCap },
+        { label: "Add Staff", path: "/admin/add-staff", icon: IdCard },
         { label: "Timetable", path: "/admin/timetable", icon: Clock3 },
         { label: "Exams", path: "/admin/exams", icon: ClipboardList },
         { label: "Marks & Grades", path: "/admin/marks-grades", icon: NotebookTabs },

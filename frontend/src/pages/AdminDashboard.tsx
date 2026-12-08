@@ -12,6 +12,7 @@ import {
   CalendarDays,
   FileText,
   RefreshCw,
+  IdCard,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -397,6 +398,14 @@ export default function AdminDashboard() {
             >
               <GraduationCap className="h-5 w-5 text-blue-600" />
               <span className="text-sm font-medium text-gray-700">Add Teacher</span>
+            </button>
+
+            <button
+              onClick={() => navigate("/admin/add-staff?add=1")}
+              className="flex w-full items-center gap-3 rounded-lg border border-gray-200 p-3 text-left hover:bg-gray-50"
+            >
+              <IdCard className="h-5 w-5 text-blue-600" />
+              <span className="text-sm font-medium text-gray-700">Add Staff</span>
             </button>
 
             <button
