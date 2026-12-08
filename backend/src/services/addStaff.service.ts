@@ -37,6 +37,7 @@ import type { CommunicationActor } from "./notification.service";
 
 import {
   BLOOD_GROUPS,
+  INDIAN_STATES,
   GENDER_OPTIONS,
   LOGIN_ROLES,
   PHOTO_MAX_BYTES,
@@ -438,6 +439,7 @@ export async function getStaffFormOptions(schoolId: string) {
     genders: GENDER_OPTIONS,
     statuses: STATUS_OPTIONS,
     blood_groups: BLOOD_GROUPS,
+    states: INDIAN_STATES,
   };
 }
 

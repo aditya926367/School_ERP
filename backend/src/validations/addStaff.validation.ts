@@ -46,6 +46,48 @@ export const STATUS_OPTIONS = [
 // Photo from the camera: a small JPEG/PNG/WebP data URL
 export const PHOTO_MAX_BYTES = 300 * 1024;
 
+// India: 28 states + 8 union territories (State dropdown on the Add Staff form)
+export const INDIAN_STATES = [
+  // States
+  "Andhra Pradesh",
+  "Arunachal Pradesh",
+  "Assam",
+  "Bihar",
+  "Chhattisgarh",
+  "Goa",
+  "Gujarat",
+  "Haryana",
+  "Himachal Pradesh",
+  "Jharkhand",
+  "Karnataka",
+  "Kerala",
+  "Madhya Pradesh",
+  "Maharashtra",
+  "Manipur",
+  "Meghalaya",
+  "Mizoram",
+  "Nagaland",
+  "Odisha",
+  "Punjab",
+  "Rajasthan",
+  "Sikkim",
+  "Tamil Nadu",
+  "Telangana",
+  "Tripura",
+  "Uttar Pradesh",
+  "Uttarakhand",
+  "West Bengal",
+  // Union territories
+  "Andaman and Nicobar Islands",
+  "Chandigarh",
+  "Dadra and Nagar Haveli and Daman and Diu",
+  "Delhi",
+  "Jammu and Kashmir",
+  "Ladakh",
+  "Lakshadweep",
+  "Puducherry",
+] as const;
+
 // ----------------------------------------------------------------------
 // Staff roles
 // ----------------------------------------------------------------------
@@ -140,7 +182,11 @@ const staffFields = z.object({
 
   address: optionalText(2000),
   city: optionalText(100),
-  state: optionalText(100),
+  // Must be one of INDIAN_STATES (empty = not given)
+  state: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+    z.enum(INDIAN_STATES, { error: "Select a state from the list" }).nullable().optional()
+  ),
   postal_code: optionalDigits(6, "PIN code"),
   emergency_contact_name: optionalText(150),
   emergency_contact_phone: optionalDigits(10, "Emergency phone"),
