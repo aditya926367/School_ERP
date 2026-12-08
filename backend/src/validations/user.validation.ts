@@ -9,8 +9,7 @@ const usernameSchema = z
   .max(100)
   .regex(/^[a-zA-Z0-9._-]+$/, {
     message: "Invalid username format",
-  })
-  .transform((value) => value.toLowerCase());
+  });
 
 const emailSchema = z
   .email()

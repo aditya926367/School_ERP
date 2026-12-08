@@ -3,8 +3,8 @@ import { useRef, useState } from "react";
 
 // ---------- Fake data (replace with backend data later) ----------
 const SCHOOL = {
-  name: "Your School Name",
-  address: "Your school address, City",
+  name: "",
+  address: "",
 };
 
 type Student = {
@@ -15,20 +15,7 @@ type Student = {
   dob: string; // yyyy-mm-dd
 };
 
-const students: Student[] = [
-  { id: "AD1001", name: "Aarav Sharma", fatherName: "Rajesh Sharma", className: "8-A", dob: "2012-04-12" },
-  { id: "AD1002", name: "Priya Verma", fatherName: "Anil Verma", className: "10-B", dob: "2010-09-03" },
-  { id: "AD1003", name: "Rohit Gupta", fatherName: "Sunil Gupta", className: "6-A", dob: "2014-01-21" },
-  { id: "AD1004", name: "Ananya Singh", fatherName: "Vikram Singh", className: "8-A", dob: "2012-07-30" },
-  { id: "AD1005", name: "Karan Mehta", fatherName: "Deepak Mehta", className: "8-A", dob: "2012-11-05" },
-  { id: "AD1006", name: "Sneha Rao", fatherName: "Mohan Rao", className: "10-B", dob: "2010-02-18" },
-  { id: "AD1007", name: "Ishaan Khan", fatherName: "Imran Khan", className: "6-A", dob: "2014-06-09" },
-  { id: "AD1008", name: "Diya Patel", fatherName: "Hitesh Patel", className: "7-B", dob: "2013-03-25" },
-  { id: "AD1009", name: "Kabir Yadav", fatherName: "Suresh Yadav", className: "7-B", dob: "2013-10-14" },
-  { id: "AD1010", name: "Meera Joshi", fatherName: "Ramesh Joshi", className: "10-B", dob: "2010-12-01" },
-  { id: "AD1011", name: "Arjun Malhotra", fatherName: "Pankaj Malhotra", className: "6-A", dob: "2014-08-17" },
-  { id: "AD1012", name: "Riya Chopra", fatherName: "Naveen Chopra", className: "7-B", dob: "2013-05-22" },
-];
+const students: Student[] = [];
 
 const conducts = ["Excellent", "Very Good", "Good", "Satisfactory"];
 
@@ -150,7 +137,7 @@ const inputStyle =
 const labelStyle = "mb-1 block text-xs font-semibold uppercase text-gray-500";
 
 export default function CharacterCertificate() {
-  const [studentId, setStudentId] = useState(students[0].id);
+  const [studentId, setStudentId] = useState("");
   const [conduct, setConduct] = useState(conducts[0]);
   const [purpose, setPurpose] = useState("");
   const [date, setDate] = useState(todayIso());
@@ -159,7 +146,7 @@ export default function CharacterCertificate() {
 
   const printRef = useRef<HTMLDivElement>(null);
 
-  const student = students.find((s) => s.id === studentId) ?? students[0];
+  const student = students.find((s) => s.id === studentId) ?? { id: "", name: "", fatherName: "", className: "", dob: "" };
   const serial = "CH" + String(serialNo).padStart(3, "0");
 
   // Certificate text built from the selected options
@@ -171,6 +158,7 @@ export default function CharacterCertificate() {
     (purpose.trim() ? `\n\nThis certificate is issued ${purpose.trim()}.` : "");
 
   function handleIssue() {
+    if (!student.id) return;
     // Later: save the issued certificate through the backend API here
     setMessage(`Character certificate ${serial} issued to ${student.name}`);
     setSerialNo(serialNo + 1);
@@ -241,12 +229,14 @@ export default function CharacterCertificate() {
 
           <div className="flex gap-3">
             <button
+              disabled={!student.id}
               onClick={handleIssue}
               className="h-10 rounded-lg border border-[#27348b] px-4 text-sm font-semibold text-[#27348b] hover:bg-[#27348b] hover:text-white"
             >
               Issue Certificate
             </button>
             <button
+              disabled={!student.id}
               onClick={() => printElement(printRef.current)}
               className="h-10 rounded-lg bg-[#27348b] px-4 text-sm font-semibold text-white hover:bg-[#1f2a73]"
             >

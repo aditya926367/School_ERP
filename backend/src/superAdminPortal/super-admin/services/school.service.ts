@@ -134,6 +134,74 @@ async function requireSchool(
   return rows[0];
 }// 3. Create school with initial admin
 
+
+function isRetryableSchoolTransactionError(
+  error: unknown
+): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+  const err = error as {
+    code?: unknown;
+    meta?: {
+      code?: unknown;
+      driverAdapterError?: {
+        cause?: {
+          originalCode?: unknown;
+          kind?: unknown;
+        };
+      };
+    };
+    cause?: {
+      originalCode?: unknown;
+      kind?: unknown;
+    };
+  };
+  if (err.code === "P2034") {
+    return true;
+  }
+  const codes = [
+    err.code,
+    err.meta?.code,
+    err.meta?.driverAdapterError?.cause?.originalCode,
+    err.cause?.originalCode,
+  ];
+  if (
+    codes.some(code =>
+      code === "40001" || code === "40P01"
+    )
+  ) {
+    return true;
+  }
+  return (
+    err.meta?.driverAdapterError?.cause?.kind ===
+      "TransactionWriteConflict" ||
+    err.cause?.kind === "TransactionWriteConflict"
+  );
+}
+async function retrySchoolTransaction<T>(
+  operation: () => Promise<T>
+): Promise<T> {
+  const maxAttempts = 3;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (
+        attempt >= maxAttempts ||
+        !isRetryableSchoolTransactionError(error)
+      ) {
+        throw error;
+      }
+      const delay =
+        100 * Math.pow(2, attempt - 1) +
+        Math.floor(Math.random() * 100);
+      await new Promise(resolve =>
+        setTimeout(resolve, delay)
+      );
+    }
+  }
+}
 export async function createSchool(
   actor: SuperAdminActor,
   data: CreateSchoolInput
@@ -144,7 +212,7 @@ export async function createSchool(
     12
   );
 
-  return prisma.$transaction(async tx => {
+  return retrySchoolTransaction(() => prisma.$transaction(async tx => {
     await requireActiveSuperAdmin(tx, actor);
 
         await validateActiveOrganization(
@@ -221,7 +289,6 @@ const schoolCode =
         ${actor.id}::uuid,
         'active'
       )
-      ON CONFLICT (school_code) DO NOTHING
       RETURNING
         id,
         organization_id,
@@ -382,7 +449,19 @@ const schoolCode =
         full_name,
         username,
         email
-    `);
+    `).catch((error: unknown) => {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2010" &&
+        String(error.meta?.code) === "23505"
+      ) {
+        throw new StudentError(
+          409,
+          "Username or email already exists"
+        );
+      }
+      throw error;
+    });
 
     const admin = users[0]!;
 
@@ -515,7 +594,7 @@ const schoolCode =
   }, {
     isolationLevel: "Serializable",
     timeout: 30000,
-  });
+  }));
 }
 
 // 4. Get all schools
@@ -546,7 +625,11 @@ export async function getSchools(
     }
 
     if (filters.search) {
-      const search = `%${filters.search}%`;
+      const escapedSearch = filters.search.replace(
+        /[\\%_]/g,
+        character => "\\" + character
+      );
+      const search = "%" + escapedSearch + "%";
 
       conditions.push(Prisma.sql`
         (

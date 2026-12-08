@@ -38,15 +38,15 @@ type AdminSettingsForm = {
 const STORAGE_KEY = "schoolerp:admin:settings:v1";
 
 const defaultSettings: AdminSettingsForm = {
-  schoolName: "My School",
-  schoolEmail: "admin@school.edu",
+  schoolName: "",
+  schoolEmail: "",
   schoolPhone: "",
   address: "",
   timezone: "Asia/Kolkata",
   dateFormat: "DD/MM/YYYY",
-  currentAcademicYear: "2026-2027",
-  termStart: "2026-04-01",
-  termEnd: "2027-03-31",
+  currentAcademicYear: "",
+  termStart: "",
+  termEnd: "",
   emailNotifications: true,
   smsNotifications: false,
   whatsappNotifications: false,

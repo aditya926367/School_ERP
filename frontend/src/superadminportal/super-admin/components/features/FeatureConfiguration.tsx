@@ -13,21 +13,19 @@ import SearchBar from "../../../../components/common/SearchBar";
 import FilterSelect from "../../../../components/common/FilterSelect";
 import StatusBadge from "../../../../components/common/StatusBadge";
 import {
-  productFeatures,
-  featureCategories,
-} from "../../data/features.data";
-import {
-  getFeatureOverrides,
-  saveFeatureOverrides,
-  isPreviewFeatureEnabled,
-} from "../../utils/featurePreviewStore";
+  getSchoolFeatures,
+  bulkUpdateSchoolFeatures,
+  resetSchoolFeature,
+  defaultFeatureAccess,
+} from "../../api/feature.api";
 import type {
-  FeatureOverrides,
-  ProductFeature,
-} from "../../types/feature.types";
+  SchoolFeatureApiRecord,
+  FeatureUpdateItem,
+} from "../../api/feature.api";
 interface Props {
   schoolId: string;
   onDirtyChange?: (dirty: boolean) => void;
+  onBusyChange?: (busy: boolean) => void;
 }
 const panel =
   "rounded-xl border border-gray-200 bg-white shadow-sm";
@@ -35,61 +33,95 @@ const primaryButton =
   "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2 text-sm font-medium text-white hover:bg-[#202b75] disabled:cursor-not-allowed disabled:opacity-50";
 const secondaryButton =
   "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50";
+function errorText(cause: unknown, fallback: string) {
+  return cause instanceof Error ? cause.message : fallback;
+}
 export default function FeatureConfiguration({
   schoolId,
   onDirtyChange,
+  onBusyChange,
 }: Props) {
-  const [saved, setSaved] = useState(
-    () => getFeatureOverrides(schoolId)
-  );
+  // Saved state from the database
+  const [features, setFeatures] =
+    useState<SchoolFeatureApiRecord[]>([]);
+  // Unsaved toggles: feature_code -> enabled
   const [draft, setDraft] =
-    useState<FeatureOverrides>(() => ({ ...saved }));
+    useState<Record<string, boolean>>({});
+  const [reason, setReason] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const enabled = productFeatures.filter(
-    feature => isPreviewFeatureEnabled(feature, draft)
-  ).length;
-  const unavailable = productFeatures.filter(
-    feature => !feature.isAvailable
-  ).length;
-  const disabled =
-    productFeatures.length - enabled - unavailable;
-  const changedCount = productFeatures.filter(feature =>
-    isPreviewFeatureEnabled(feature, saved) !==
-    isPreviewFeatureEnabled(feature, draft)
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    getSchoolFeatures(schoolId, controller.signal)
+      .then(rows => {
+        if (controller.signal.aborted) return;
+        setFeatures(rows);
+        setDraft({});
+        setReason("");
+      })
+      .catch(cause => {
+        if (!controller.signal.aborted) {
+          setError(errorText(cause, "Unable to load school features."));
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [schoolId, refreshKey]);
+
+  const isActive = (feature: SchoolFeatureApiRecord) =>
+    draft[feature.feature_code] ?? feature.is_enabled;
+  const isEditable = (feature: SchoolFeatureApiRecord) =>
+    feature.is_available && !feature.is_core;
+
+  const changes = features.filter(
+    feature => isActive(feature) !== feature.is_enabled
+  );
+  const changedCount = changes.length;
+  const disablingCount = changes.filter(
+    feature => !isActive(feature)
   ).length;
   const dirty = changedCount > 0;
+  const overriddenCount = features.filter(
+    feature => feature.school_override !== null
+  ).length;
+
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
+
+  useEffect(() => {
+    onBusyChange?.(saving || loading);
+  }, [saving, loading, onBusyChange]);
+
+  const enabled = features.filter(feature => feature.is_available && isActive(feature)).length;
+  const unavailable = features.filter(
+    feature => !feature.is_available
+  ).length;
+  const disabled = features.length - enabled - unavailable;
   const stats = [
-    {
-      label: "Total Features",
-      value: productFeatures.length,
-      icon: Layers,
-    },
-    {
-      label: "Enabled Features",
-      value: enabled,
-      icon: CheckCircle,
-    },
-    {
-      label: "Disabled Features",
-      value: disabled,
-      icon: CircleOff,
-    },
-    {
-      label: "Unavailable",
-      value: unavailable,
-      icon: Clock,
-    },
+    { label: "Total Features", value: features.length, icon: Layers },
+    { label: "Enabled Features", value: enabled, icon: CheckCircle },
+    { label: "Disabled Features", value: Math.max(0, disabled), icon: CircleOff },
+    { label: "Unavailable", value: unavailable, icon: Clock },
   ];
-  const filtered = productFeatures.filter(feature => {
+
+  // Categories in display order
+  const featureCategories = Array.from(
+    new Set(features.map(feature => feature.category))
+  );
+  const filtered = features.filter(feature => {
     const text = [
-      feature.name,
-      feature.code,
+      feature.feature_name,
+      feature.feature_code,
       feature.category,
     ].join(" ").toLowerCase();
     return (
@@ -109,69 +141,125 @@ export default function FeatureConfiguration({
       ),
     }))
     .filter(group => group.features.length > 0);
-  function toggleFeature(feature: ProductFeature) {
-    if (feature.isCore || !feature.isAvailable) return;
-    setDraft(previous => ({
-      ...previous,
-      [feature.code]:
-        !isPreviewFeatureEnabled(feature, previous),
-    }));
+
+  function setFeatureDraft(
+    previous: Record<string, boolean>,
+    feature: SchoolFeatureApiRecord,
+    value: boolean
+  ) {
+    const next = { ...previous };
+    if (value === feature.is_enabled) {
+      delete next[feature.feature_code];
+    } else {
+      next[feature.feature_code] = value;
+    }
+    return next;
+  }
+  function toggleFeature(feature: SchoolFeatureApiRecord) {
+    if (!isEditable(feature) || saving) return;
+    setDraft(previous =>
+      setFeatureDraft(previous, feature, !isActive(feature))
+    );
     setMessage("");
     setError("");
   }
   function setAllOptional(value: boolean) {
-    setDraft(previous => ({
-      ...previous,
-      ...Object.fromEntries(
-        productFeatures
-          .filter(feature =>
-            feature.isAvailable &&
-            !feature.isCore
-          )
-          .map(feature => [
-            feature.code,
-            value,
-          ])
-      ),
-    }));
-    setMessage("");
-    setError("");
-  }
-  function resetDefaults() {
-    setDraft({});
+    setDraft(previous =>
+      features
+        .filter(isEditable)
+        .reduce(
+          (next, feature) => setFeatureDraft(next, feature, value),
+          previous
+        )
+    );
     setMessage("");
     setError("");
   }
   function discardChanges() {
-    setDraft({ ...saved });
+    setDraft({});
+    setReason("");
     setMessage("");
     setError("");
   }
-  function saveChanges() {
-    if (!dirty) return;
+
+  async function saveChanges() {
+    if (!dirty || saving || loading) return;
+    if (disablingCount > 0) {
+      setError("Feature disabling is not activated yet. Access-control coverage must be verified first.");
+      return;
+    }
+    const trimmedReason = reason.trim();
     if (!window.confirm(
-      `Save ${changedCount} demonstration feature change(s)?`
+      `Save ${changedCount} feature change(s) for this school?`
     )) {
       return;
     }
+    const items: FeatureUpdateItem[] = changes.map(feature => {
+      const value = isActive(feature);
+      return {
+        feature_code: feature.feature_code,
+        is_enabled: value,
+        ...(value ? {} : { reason: trimmedReason }),
+      };
+    });
+    setSaving(true);
+    setError("");
+    setMessage("");
     try {
-      saveFeatureOverrides(schoolId, draft);
-      const next =
-        getFeatureOverrides(schoolId);
-      setSaved(next);
-      setDraft({ ...next });
-      setError("");
-      setMessage(
-        "Feature configuration saved in preview."
-      );
+      const result = await bulkUpdateSchoolFeatures(schoolId, items);
+      setMessage(`${result.updated_count} feature change(s) saved.`);
+      setRefreshKey(value => value + 1);
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Unable to save feature configuration."
-      );
+      setError(errorText(cause, "Unable to save feature configuration."));
+    } finally {
+      setSaving(false);
     }
   }
+
+  // Remove all school overrides (back to product defaults)
+  async function resetDefaults() {
+    if (saving || loading || overriddenCount === 0) return;
+    if (features.some(feature => feature.school_override !== null && feature.is_enabled && !defaultFeatureAccess(feature))) {
+      setError("Reset would disable an enabled feature. Feature disabling is not activated yet.");
+      return;
+    }
+    if (dirty && !window.confirm("Discard unsaved changes and reset to defaults?")) {
+      return;
+    }
+    if (!window.confirm(
+      `Reset ${overriddenCount} customised feature(s) to product defaults?`
+    )) {
+      return;
+    }
+    setSaving(true);
+    setError("");
+    setMessage("");
+    let done = 0;
+    try {
+      for (const feature of features) {
+        if (feature.school_override === null) continue;
+        await resetSchoolFeature(schoolId, feature.feature_code);
+        done += 1;
+      }
+      setMessage(`${done} feature(s) reset to product defaults.`);
+    } catch (cause) {
+      setError(
+        `${done} feature(s) reset. ${errorText(cause, "Reset failed.")}`
+      );
+    } finally {
+      setSaving(false);
+      setRefreshKey(value => value + 1);
+    }
+  }
+
+  if (loading && features.length === 0) {
+    return (
+      <div className={`${panel} p-10 text-center text-sm text-gray-500`}>
+        Loading school features...
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {message && (
@@ -253,6 +341,7 @@ export default function FeatureConfiguration({
             <button
               type="button"
               className={secondaryButton}
+              disabled={saving || loading}
               onClick={() => setAllOptional(true)}
             >
               Enable All Optional
@@ -260,6 +349,8 @@ export default function FeatureConfiguration({
             <button
               type="button"
               className={secondaryButton}
+              disabled={true}
+              title="Feature disabling is not activated yet"
               onClick={() => setAllOptional(false)}
             >
               Disable All Optional
@@ -267,6 +358,7 @@ export default function FeatureConfiguration({
             <button
               type="button"
               className={secondaryButton}
+              disabled={saving || loading || overriddenCount === 0}
               onClick={resetDefaults}
             >
               Reset Defaults
@@ -293,36 +385,34 @@ export default function FeatureConfiguration({
               <div className="divide-y divide-gray-200
                 border-t border-gray-200">
                 {group.features.map(feature => {
-                  const active =
-                    isPreviewFeatureEnabled(
-                      feature,
-                      draft
-                    );
-                  const changed =
-                    active !== isPreviewFeatureEnabled(
-                      feature,
-                      saved
-                    );
+                  const active = isActive(feature);
+                  const changed = active !== feature.is_enabled;
                   return (
                     <div
-                      key={feature.code}
+                      key={feature.feature_code}
                       className="flex flex-wrap items-center
                         justify-between gap-3 px-4 py-3"
                     >
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-gray-900">
-                          {feature.name}
+                          {feature.feature_name}
                         </p>
                         <p className="mt-1 break-words text-xs text-gray-500">
-                          {feature.code}
+                          {feature.feature_code}
+                          {feature.school_override !== null && " · Customised for this school"}
                         </p>
+                        {!active && feature.reason && !changed && (
+                          <p className="mt-1 break-words text-xs text-gray-500">
+                            Reason: {feature.reason}
+                          </p>
+                        )}
                         {changed && (
                           <p className="mt-1 text-xs text-amber-700">
                             Unsaved change
                           </p>
                         )}
                       </div>
-                      {feature.isCore ? (
+                      {feature.is_core ? (
                         <div className="flex items-center gap-2">
                           <Lock
                             size={15}
@@ -333,7 +423,7 @@ export default function FeatureConfiguration({
                             Required
                           </span>
                         </div>
-                      ) : !feature.isAvailable ? (
+                      ) : !feature.is_available ? (
                         <div className="flex items-center gap-2">
                           <Clock
                             size={15}
@@ -353,8 +443,9 @@ export default function FeatureConfiguration({
                           <button
                             type="button"
                             role="switch"
-                            aria-label={feature.name}
+                            aria-label={feature.feature_name}
                             aria-checked={active}
+                            disabled={saving || loading || (active && feature.is_enabled)}
                             onClick={() =>
                               toggleFeature(feature)
                             }
@@ -364,6 +455,7 @@ export default function FeatureConfiguration({
                               focus-visible:outline-2
                               focus-visible:outline-offset-2
                               focus-visible:outline-blue-600
+                              disabled:opacity-50
                               ${active
                                 ? "bg-[#27348b]"
                                 : "bg-gray-300"}`}
@@ -394,32 +486,50 @@ export default function FeatureConfiguration({
         </div>
       </section>
       {/* Save configuration */}
-      <section className={`${panel}
-        flex flex-wrap items-center
-        justify-between gap-3 p-4`}>
-        <p className="text-sm text-gray-500">
-          {dirty
-            ? `${changedCount} unsaved change(s)`
-            : "No unsaved changes"}
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <button
-            type="button"
-            disabled={!dirty}
-            onClick={discardChanges}
-            className={secondaryButton}
-          >
-            Discard Changes
-          </button>
-          <button
-            type="button"
-            disabled={!dirty}
-            onClick={saveChanges}
-            className={primaryButton}
-          >
-            <Save size={16} />
-            Save Changes
-          </button>
+      <section className={`${panel} space-y-3 p-4`}>
+        {disablingCount > 0 && (
+          <label className="block text-sm font-medium text-gray-700">
+            Reason for disabling {disablingCount} feature(s)
+            <span className="text-red-600"> *</span>
+            <textarea
+              value={reason}
+              maxLength={500}
+              rows={2}
+              disabled={saving || loading}
+              onChange={event => {
+                setReason(event.target.value);
+                setError("");
+              }}
+              placeholder="e.g. Not included in the school's subscription plan"
+              className="mt-1 block w-full rounded-lg border border-gray-300 p-2 text-sm outline-none focus:border-blue-500"
+            />
+          </label>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-gray-500">
+            {dirty
+              ? `${changedCount} unsaved change(s)`
+              : "No unsaved changes"}
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              disabled={!dirty || saving || loading}
+              onClick={discardChanges}
+              className={secondaryButton}
+            >
+              Discard Changes
+            </button>
+            <button
+              type="button"
+              disabled={!dirty || saving || loading}
+              onClick={saveChanges}
+              className={primaryButton}
+            >
+              <Save size={16} />
+              {saving ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
         </div>
       </section>
     </div>

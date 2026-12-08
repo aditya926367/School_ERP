@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 
 type Priority = "Normal" | "Important" | "Urgent";
-type Audience = "All Classes" | "Class 8-A" | "Class 9-B" | "Class 10-A";
+type Audience = string;
 
 type Announcement = {
   id: number;
@@ -302,9 +302,6 @@ const [announcements, setAnnouncements] =
               >
                 <option>All Audiences</option>
                 <option>All Classes</option>
-                <option>Class 8-A</option>
-                <option>Class 9-B</option>
-                <option>Class 10-A</option>
               </select>
             </div>
 
@@ -562,9 +559,6 @@ const [announcements, setAnnouncements] =
                       className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
                     >
                       <option>All Classes</option>
-                      <option>Class 8-A</option>
-                      <option>Class 9-B</option>
-                      <option>Class 10-A</option>
                     </select>
                   </div>
 

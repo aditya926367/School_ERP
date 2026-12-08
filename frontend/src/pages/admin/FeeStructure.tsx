@@ -24,8 +24,8 @@ type FeeStructureItem = {
 const initialFees: FeeStructureItem[] = [];
 
 const emptyForm = {
-  className: "Class 6",
-  academicYear: "2026-2027",
+  className: "",
+  academicYear: "",
   feeType: "Tuition Fee",
   amount: "",
   frequency: "Monthly" as FeeStructureItem["frequency"],
@@ -186,7 +186,7 @@ const [fees, setFees] =
             onChange={(event) => setClassFilter(event.target.value)}
 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"  >        
   <option value="All">All Classes</option>
-            {Array.from({ length: 12 }, (_, index) => `Class ${index + 1}`).map(
+            {([] as string[]).map(
               (className) => (
                 <option key={className} value={className}>
                   {className}
@@ -297,7 +297,7 @@ className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm
                     }
                     className="w-full rounded-lg border bg-white px-3 py-2.5 text-sm"
                   >
-                    {Array.from({ length: 12 }, (_, index) => `Class ${index + 1}`).map(
+                    {([] as string[]).map(
                       (className) => (
                         <option key={className}>{className}</option>
                       ),
@@ -317,9 +317,6 @@ className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm
                     }
                     className="w-full rounded-lg border bg-white px-3 py-2.5 text-sm"
                   >
-                    <option>2026-2027</option>
-                    <option>2027-2028</option>
-                    <option>2025-2026</option>
                   </select>
                 </label>
 

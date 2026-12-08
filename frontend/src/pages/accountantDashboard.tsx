@@ -1,3 +1,5 @@
+// Accountant Dashboard: every figure comes from GET /api/accountant/dashboard.
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -11,17 +13,53 @@ import {
   FaWallet,
   FaMoneyBillWave,
   FaUsers,
+  FaSyncAlt,
 } from "react-icons/fa";
 
+import DotsLoader from "../components/common/DotsLoader";
 import {
-  useFees,
-  money,
-  outstanding,
-  sumAmounts,
-  todayISO,
-} from "../store/accountantStore";
+  getAccountantDashboard,
+  DashboardApiError,
+} from "../services/accountantDashboardApi";
+import type {
+  AccountantDashboardData,
+  FinanceFeature,
+} from "../services/accountantDashboardApi";
 
-import { loadRuns, inr } from "./accountant/payroll/payrollShared";
+// Number of rows for the "Highest Pending Fees" and "Latest Payments" panels
+const PANEL_ROWS = 5;
+
+const MODULE_LABEL: Record<FinanceFeature, string> = {
+  FEES: "Fees",
+  EXPENSE: "Expenses",
+  PAYROLL: "Payroll",
+};
+
+// Amount strings from the API -> ₹ text (school currency, Indian grouping)
+function makeMoney(currency: string | null | undefined) {
+  const code = currency || "INR";
+  return (value: string | number | null | undefined) => {
+    const amount = Number(value) || 0;
+    if (code === "INR") {
+      return `₹${amount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+    }
+    try {
+      return amount.toLocaleString("en-IN", {
+        style: "currency",
+        currency: code,
+        maximumFractionDigits: 2,
+      });
+    } catch {
+      return `${code} ${amount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+    }
+  };
+}
+
+function titleCase(value: string) {
+  return value
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
 
 // ---------- Shared dashboard styles ----------
 const panel =
@@ -42,6 +80,7 @@ function StatBox({
   icon,
   iconBg,
   iconColor,
+  disabled = false,
 }: {
   label: string;
   value: string;
@@ -50,14 +89,16 @@ function StatBox({
   icon: ReactNode;
   iconBg: string;
   iconColor: string;
+  disabled?: boolean;
 }) {
   const navigate = useNavigate();
 
   return (
     <button
       type="button"
+      disabled={disabled}
       onClick={() => navigate(to)}
-      className={`${panel} group flex min-h-[145px] w-full items-start justify-between gap-4 p-5 text-left focus:outline-none focus:ring-2 focus:ring-indigo-500`}
+      className={`${panel} group flex min-h-[145px] w-full items-start justify-between gap-4 p-5 text-left focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-default disabled:bg-slate-50 disabled:opacity-70 disabled:hover:shadow-sm`}
     >
       <div className="min-w-0">
         <p className="text-sm font-medium text-slate-500">{label}</p>
@@ -125,7 +166,7 @@ function Panel({
   children,
 }: {
   title: string;
-  to?: string;
+  to?: string; // leave out to hide the link (e.g. module disabled)
   linkText?: string;
   children: ReactNode;
 }) {
@@ -154,120 +195,234 @@ function Panel({
   );
 }
 
+// ---------- Module disabled notice ----------
+function ModuleDisabled({ module }: { module: string }) {
+  return (
+    <div className="py-10 text-center">
+      <p className="text-sm font-semibold text-slate-700">
+        {module} module is not enabled
+      </p>
+      <p className="mt-1 text-xs text-slate-500">
+        Contact your administrator to enable it for your school.
+      </p>
+    </div>
+  );
+}
+
 // ---------- Accountant Dashboard ----------
 export default function AccountantDashboard() {
   const navigate = useNavigate();
-  const now = new Date();
-  const { students, payments } = useFees();
 
-  const today = todayISO(now);
-  const month = today.slice(0, 7);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [loaded, setLoaded] = useState<{
+    key: number;
+    data: AccountantDashboardData | null;
+    error: string;
+  }>({ key: -1, data: null, error: "" });
 
-  // Summary calculations
-  const todayPayments = payments.filter((p) => p.date === today);
-  const todayTotal = sumAmounts(todayPayments);
+  useEffect(() => {
+    const controller = new AbortController();
+    getAccountantDashboard({
+      recentLimit: PANEL_ROWS,
+      signal: controller.signal,
+    })
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setLoaded({ key: reloadKey, data, error: "" });
+        }
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        const message =
+          err instanceof Error ? err.message : "Could not load the dashboard.";
+        // Session ended or access removed: never keep showing old figures
+        const accessLost =
+          err instanceof DashboardApiError &&
+          (err.status === 401 || err.status === 403);
+        // Other errors: keep the last good data on screen with the error above it
+        setLoaded((prev) => ({
+          key: reloadKey,
+          data: accessLost ? null : prev.data,
+          error: message,
+        }));
+      });
+    return () => controller.abort();
+  }, [reloadKey]);
 
-  const monthPayments = payments.filter((p) =>
-    p.date.startsWith(month)
-  );
-  const monthTotal = sumAmounts(monthPayments);
+  const loading = loaded.key !== reloadKey;
+  const data = loaded.data;
+  const retry = () => setReloadKey((k) => k + 1);
 
-  const totalPending = students.reduce(
-    (sum, student) => sum + outstanding(student),
-    0
-  );
+  // First load: one loader for the whole page
+  if (!data && !loaded.error) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center bg-slate-50 p-6">
+        <DotsLoader block size="lg" label="Loading dashboard" />
+      </div>
+    );
+  }
 
-  const pendingStudents = students.filter(
-    (student) => outstanding(student) > 0
-  ).length;
+  // First load failed: error with retry
+  if (!data) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center bg-slate-50 p-6">
+        <div className={`${panel} max-w-md p-6 text-center`}>
+          <p className="text-base font-bold text-slate-800">
+            Could not load the dashboard
+          </p>
+          <p className="mt-2 text-sm text-slate-500">{loaded.error}</p>
+          <button
+            type="button"
+            onClick={retry}
+            disabled={loading}
+            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-60"
+          >
+            <span className={loading ? "inline-flex animate-spin" : "inline-flex"}><FaSyncAlt /></span>
+            {loading ? "Retrying..." : "Try again"}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
-  const run = loadRuns()[month];
+  // ---------- Feature access ----------
+  // Fail closed: a module is shown only when the API says it is enabled
+  const isEnabled = (code: FinanceFeature) =>
+    data.feature_access?.[code] === true;
+  const feesOn = isEnabled("FEES");
+  const expenseOn = isEnabled("EXPENSE");
+  const payrollOn = isEnabled("PAYROLL");
+  const disabledModules = (["FEES", "EXPENSE", "PAYROLL"] as FinanceFeature[])
+    .filter((code) => !isEnabled(code))
+    .map((code) => MODULE_LABEL[code]);
 
-  const payrollTotal = run
-    ? run.rows.reduce((sum, row) => sum + row.net, 0)
-    : null;
+  const money = makeMoney(data.school.currency);
+  const today = data.today;
+  const shortDay = (iso: string) =>
+    new Date(iso.slice(0, 10) + "T00:00:00").toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+    });
+  const monthLabel = new Date(
+    data.reporting_month.slice(0, 10) + "T00:00:00"
+  ).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 
-  // Last seven days
-  const last7 = Array.from({ length: 7 }, (_, i) => {
-    const date = new Date(now);
-    date.setDate(now.getDate() - (6 - i));
+  // ---------- Summary values ----------
+  const todayTotal = Number(data.collections.today_collection) || 0;
+  const todayCount = data.collections.today_payment_count;
+  const monthTotal = Number(data.collections.monthly_collection) || 0;
+  const monthCount = data.collections.monthly_payment_count;
+  const totalPending = Number(data.fee_overview.total_outstanding) || 0;
+  const pendingStudents = data.fee_overview.students_with_dues;
 
-    const isoDate = todayISO(date);
+  const run = data.payroll.selected_month_run;
+  const payrollTotal = Number(data.payroll.monthly_payable) || 0;
 
+  // ---------- Last seven days ----------
+  const last7 = data.daily_collection.map((day) => ({
+    date: day.date,
+    total: Number(day.collection) || 0,
+  }));
+  const maxDay = Math.max(1, ...last7.map((day) => day.total));
+  const weekTotal = last7.reduce((sum, day) => sum + day.total, 0);
+
+  // ---------- Panels ----------
+  const defaulters = data.top_pending_students;
+  const recent = data.recent_fee_payments;
+  const classes = data.class_collection.map((row) => {
+    const total = Number(row.total_billed) || 0;
+    const paid = Number(row.total_collected) || 0;
     return {
-      date: isoDate,
-      total: sumAmounts(
-        payments.filter((payment) => payment.date === isoDate)
-      ),
+      key: row.class_id ?? "unassigned",
+      className: row.class_name ?? "No class assigned",
+      total,
+      paid,
+      rate: total ? Math.min(100, Math.round((paid / total) * 100)) : 0,
     };
   });
 
-  const maxDay = Math.max(1, ...last7.map((day) => day.total));
+  // ---------- Cash flow (partial when a module is disabled) ----------
+  const inflow = Number(data.financial_summary.monthly_inflow) || 0;
+  const outflow = Number(data.financial_summary.monthly_outflow) || 0;
+  const excluded = [
+    !feesOn && "fee collections",
+    !expenseOn && "expenses",
+    !payrollOn && "salary payments",
+  ].filter(Boolean) as string[];
 
-  const weekTotal = last7.reduce(
-    (sum, day) => sum + day.total,
-    0
-  );
-
-  // Five students with the highest pending fees
-  const defaulters = students
-    .filter((student) => outstanding(student) > 0)
-    .sort(
-      (a, b) => outstanding(b) - outstanding(a)
-    )
-    .slice(0, 5);
-
-  // Latest five payments
-  const recent = [...payments]
-    .sort(
-      (a, b) =>
-        b.date.localeCompare(a.date) || b.id - a.id
-    )
-    .slice(0, 5);
-
-  // Class-wise collection progress
-  const classes = [
-    ...new Set(students.map((student) => student.className)),
-  ]
-    .sort()
-    .map((className) => {
-      const classStudents = students.filter(
-        (student) => student.className === className
-      );
-
-      const total = classStudents.reduce(
-        (sum, student) => sum + student.totalFee,
-        0
-      );
-
-      const paid = classStudents.reduce(
-        (sum, student) => sum + student.paid,
-        0
-      );
-
-      return {
-        className,
-        total,
-        paid,
-        rate: total
-          ? Math.min(100, Math.round((paid / total) * 100))
-          : 0,
-      };
-    });
+  // ---------- Quick actions (only for enabled modules) ----------
+  const quickActions = [
+    { label: "Collect Fees", to: "/feeCollection", icon: <FaRegListAlt />, on: feesOn },
+    { label: "Pending Dues", to: "/pendingdues", icon: <FaThList />, on: feesOn },
+    { label: "Student Fee-Bill", to: "/studentFeeBill", icon: <FaBars />, on: feesOn },
+    { label: "Daybook", to: "/daybookReport", icon: <FaBook />, on: feesOn },
+    { label: "Monthly Payroll", to: "/monthlyPayroll", icon: <FaCalendarAlt />, on: payrollOn },
+  ].filter((action) => action.on);
 
   return (
     <div className="min-h-screen space-y-7 bg-slate-50 p-4 sm:p-6 lg:p-8">
       {/* Dashboard heading */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-800 sm:text-3xl">
-          Accountant Dashboard
-        </h1>
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-800 sm:text-3xl">
+            Accountant Dashboard
+          </h1>
 
-        <p className="mt-2 text-sm text-slate-500">
-          Manage fee collections, outstanding dues, student bills,
-          daybook, and payroll.
-        </p>
+          <p className="mt-2 text-sm text-slate-500">
+            {data.school.name} ({data.school.school_code})
+            {data.academic_year
+              ? ` · Academic year ${data.academic_year.name}`
+              : " · All academic years"}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={retry}
+          disabled={loading}
+          className="inline-flex items-center gap-2 self-start rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+        >
+          <span className={loading ? "inline-flex animate-spin" : "inline-flex"}><FaSyncAlt /></span>
+          {loading ? "Loading..." : "Refresh"}
+        </button>
       </div>
+
+      {loaded.error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700"
+        >
+          <span>Could not refresh the dashboard: {loaded.error}</span>
+          <button
+            type="button"
+            onClick={retry}
+            disabled={loading}
+            className="font-semibold underline disabled:opacity-60"
+          >
+            Try again
+          </button>
+        </div>
+      )}
+
+      {!data.feature_access && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          Module access could not be confirmed, so finance figures are hidden.
+          Please refresh or contact your administrator.
+        </div>
+      )}
+
+      {data.feature_access && disabledModules.length > 0 && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          Not enabled for your school: {disabledModules.join(", ")}. Related
+          figures are hidden and totals below exclude them.
+        </div>
+      )}
+
+      {!data.academic_year && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          No current academic year is set, so fee figures cover all academic years.
+        </div>
+      )}
 
       {/* Summary cards: two per row */}
       <section>
@@ -284,8 +439,9 @@ export default function AccountantDashboard() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <StatBox
             label="Total Collection"
-            value={money(todayTotal)}
-            note={`${todayPayments.length} payment(s) collected today`}
+            value={feesOn ? money(todayTotal) : "—"}
+            note={feesOn ? `${todayCount} payment(s) collected today` : "Fees module is not enabled"}
+            disabled={!feesOn}
             to="/daybookReport"
             icon={<FaRupeeSign />}
             iconBg="bg-emerald-50"
@@ -294,8 +450,9 @@ export default function AccountantDashboard() {
 
           <StatBox
             label="Total Pending"
-            value={money(totalPending)}
-            note={`${pendingStudents} student(s) with outstanding dues`}
+            value={feesOn ? money(totalPending) : "—"}
+            note={feesOn ? `${pendingStudents} student(s) with outstanding dues` : "Fees module is not enabled"}
+            disabled={!feesOn}
             to="/pendingdues"
             icon={<FaWallet />}
             iconBg="bg-rose-50"
@@ -304,8 +461,9 @@ export default function AccountantDashboard() {
 
           <StatBox
             label="Collected This Month"
-            value={money(monthTotal)}
-            note={`${monthPayments.length} payment(s) this month`}
+            value={feesOn ? money(monthTotal) : "—"}
+            note={feesOn ? `${monthCount} payment(s) in ${monthLabel}` : "Fees module is not enabled"}
+            disabled={!feesOn}
             to="/financeReports"
             icon={<FaMoneyBillWave />}
             iconBg="bg-blue-50"
@@ -315,21 +473,50 @@ export default function AccountantDashboard() {
           <StatBox
             label="This Month's Payroll"
             value={
-              payrollTotal === null
-                ? "Not generated"
-                : inr(payrollTotal)
+              !payrollOn
+                ? "—"
+                : run
+                ? money(payrollTotal)
+                : "Not generated"
             }
             note={
-              run
-                ? `Status: ${run.status}`
+              !payrollOn
+                ? "Payroll module is not enabled"
+                : run
+                ? `Status: ${titleCase(run.status)}`
                 : "Open monthly payroll to generate"
             }
+            disabled={!payrollOn}
             to="/monthlyPayroll"
             icon={<FaUsers />}
             iconBg="bg-violet-50"
             iconColor="text-violet-600"
           />
         </div>
+
+        {/* Monthly cash flow (partial when modules are disabled) */}
+        {(feesOn || expenseOn || payrollOn) && (
+        <div className={`${panel} mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-4 text-sm`}>
+          <span className="font-semibold text-slate-700">{monthLabel}</span>
+          <span className="text-slate-500">
+            Inflow <span className="font-semibold text-emerald-700">{money(inflow)}</span>
+          </span>
+          <span className="text-slate-500">
+            Outflow <span className="font-semibold text-rose-700">{money(outflow)}</span>
+          </span>
+          <span className="text-slate-500">
+            Net{" "}
+            <span className={`font-semibold ${inflow - outflow < 0 ? "text-rose-700" : "text-slate-800"}`}>
+              {money(inflow - outflow)}
+            </span>
+          </span>
+          {excluded.length > 0 && (
+            <span className="w-full text-xs text-amber-700">
+              Partial figures: excludes {excluded.join(", ")} (module not enabled).
+            </span>
+          )}
+        </div>
+        )}
       </section>
 
 {/* Quick Actions */}
@@ -340,47 +527,24 @@ export default function AccountantDashboard() {
     </h2>
   </div>
 
+  {quickActions.length === 0 ? (
+    <p className="text-sm text-slate-500">
+      No finance modules are enabled for your school.
+    </p>
+  ) : (
   <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
-    <button
-      onClick={() => navigate("/feeCollection")}
-      className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4 text-left text-base text-slate-800 transition-colors hover:border-blue-300 hover:bg-blue-50"
-    >
-      <span className="inline-flex shrink-0 text-xl text-blue-600"><FaRegListAlt /></span>
-      <span>Collect Fees</span>
-    </button>
-
-    <button
-      onClick={() => navigate("/pendingdues")}
-      className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4 text-left text-base text-slate-800 transition-colors hover:border-blue-300 hover:bg-blue-50"
-    >
-      <span className="inline-flex shrink-0 text-xl text-blue-600"><FaThList /></span>
-      <span>Pending Dues</span>
-    </button>
-
-    <button
-      onClick={() => navigate("/studentFeeBill")}
-      className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4 text-left text-base text-slate-800 transition-colors hover:border-blue-300 hover:bg-blue-50"
-    >
-      <span className="inline-flex shrink-0 text-xl text-blue-600"><FaBars /></span>
-      <span>Student Fee-Bill</span>
-    </button>
-
-    <button
-      onClick={() => navigate("/daybookReport")}
-      className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4 text-left text-base text-slate-800 transition-colors hover:border-blue-300 hover:bg-blue-50"
-    >
-      <span className="inline-flex shrink-0 text-xl text-blue-600"><FaBook /></span>
-      <span>Daybook</span>
-    </button>
-
-    <button
-      onClick={() => navigate("/monthlyPayroll")}
-      className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4 text-left text-base text-slate-800 transition-colors hover:border-blue-300 hover:bg-blue-50"
-    >
-      <span className="inline-flex shrink-0 text-xl text-blue-600"><FaCalendarAlt /></span>
-      <span>Monthly Payroll</span>
-    </button>
+    {quickActions.map((action) => (
+      <button
+        key={action.to}
+        onClick={() => navigate(action.to)}
+        className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4 text-left text-base text-slate-800 transition-colors hover:border-blue-300 hover:bg-blue-50"
+      >
+        <span className="inline-flex shrink-0 text-xl text-blue-600">{action.icon}</span>
+        <span>{action.label}</span>
+      </button>
+    ))}
   </div>
+  )}
 </section>
 
 
@@ -400,9 +564,13 @@ export default function AccountantDashboard() {
           {/* Collection chart */}
           <Panel
             title="Collection in the Last 7 Days"
-            to="/financeReports"
+            to={feesOn ? "/financeReports" : undefined}
             linkText="View Reports"
           >
+            {!feesOn ? (
+              <ModuleDisabled module="Fees" />
+            ) : (
+            <>
             <div className="mb-5 rounded-lg bg-indigo-50 p-4">
               <p className="text-sm text-slate-500">
                 Total collection over the last seven days
@@ -453,15 +621,19 @@ export default function AccountantDashboard() {
                 </div>
               ))}
             </div>
+            </>
+            )}
           </Panel>
 
           {/* Highest pending fees */}
           <Panel
             title="Highest Pending Fees"
-            to="/pendingdues"
+            to={feesOn ? "/pendingdues" : undefined}
             linkText="View All"
           >
-            {defaulters.length === 0 ? (
+            {!feesOn ? (
+              <ModuleDisabled module="Fees" />
+            ) : defaulters.length === 0 ? (
               <div className="py-10 text-center">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-xl text-emerald-600">
                   ✓
@@ -478,28 +650,30 @@ export default function AccountantDashboard() {
             ) : (
               <ul className="divide-y divide-slate-100">
                 {defaulters.map((student) => {
-                  const overdue = student.dueDate < today;
+                  const overdue = student.is_overdue;
 
                   return (
                     <li
-                      key={student.studentId}
+                      key={student.student_id}
                       className="flex items-center justify-between gap-3 py-3"
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-50 text-sm font-bold text-rose-600">
-                          {student.studentName
+                          {(student.student_name || "?")
                             .charAt(0)
                             .toUpperCase()}
                         </div>
 
                         <div className="min-w-0">
                           <p className="truncate text-sm font-semibold text-slate-800">
-                            {student.studentName}
+                            {student.student_name}
                           </p>
 
                           <p className="mt-1 text-xs text-slate-500">
-                            {student.className} · Due{" "}
-                            {shortDay(student.dueDate)}
+                            {student.class_name ?? "No class assigned"}
+                            {student.earliest_due_date
+                              ? ` · Due ${shortDay(student.earliest_due_date)}`
+                              : ""}
                           </p>
 
                           {overdue && (
@@ -511,7 +685,7 @@ export default function AccountantDashboard() {
                       </div>
 
                       <span className="shrink-0 text-sm font-bold text-rose-600">
-                        {money(outstanding(student))}
+                        {money(student.outstanding_amount)}
                       </span>
                     </li>
                   );
@@ -523,10 +697,12 @@ export default function AccountantDashboard() {
           {/* Latest payments */}
           <Panel
             title="Latest Payments"
-            to="/receipts"
+            to={feesOn ? "/receipts" : undefined}
             linkText="All Receipts"
           >
-            {recent.length === 0 ? (
+            {!feesOn ? (
+              <ModuleDisabled module="Fees" />
+            ) : recent.length === 0 ? (
               <div className="py-10 text-center">
                 <p className="text-sm font-semibold text-slate-700">
                   No payments yet
@@ -540,7 +716,7 @@ export default function AccountantDashboard() {
               <ul className="divide-y divide-slate-100">
                 {recent.map((payment) => (
                   <li
-                    key={payment.receiptNo}
+                    key={payment.id}
                     className="flex items-center justify-between gap-3 py-3"
                   >
                     <div className="flex min-w-0 items-center gap-3">
@@ -550,16 +726,18 @@ export default function AccountantDashboard() {
 
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-slate-800">
-                          {payment.studentName}
+                          {payment.student_name}
                         </p>
 
                         <p className="mt-1 text-xs text-slate-500">
-                          {payment.receiptNo} · {shortDay(payment.date)}
+                          {payment.receipt_no ?? "—"} · {shortDay(payment.payment_date)}
                         </p>
 
-                        <p className="mt-1 text-xs text-slate-400">
-                          {payment.mode}
-                        </p>
+                        {payment.payment_mode && (
+                          <p className="mt-1 text-xs text-slate-400">
+                            {titleCase(payment.payment_mode)}
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -575,17 +753,19 @@ export default function AccountantDashboard() {
           {/* Class-wise collection */}
           <Panel
             title="Class-Wise Collection"
-            to="/misStatus"
+            to={feesOn ? "/misStatus" : undefined}
             linkText="MIS Status"
           >
-            {classes.length === 0 ? (
+            {!feesOn ? (
+              <ModuleDisabled module="Fees" />
+            ) : classes.length === 0 ? (
               <p className="py-10 text-center text-sm text-slate-500">
                 No class collection data available.
               </p>
             ) : (
               <ul className="space-y-5">
                 {classes.map((classItem) => (
-                  <li key={classItem.className}>
+                  <li key={classItem.key}>
                     <div className="mb-2 flex items-start justify-between gap-3">
                       <div>
                         <p className="text-sm font-semibold text-slate-800">

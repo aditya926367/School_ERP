@@ -273,9 +273,6 @@ export default function FinanceReports() {
               className={inputClass}
             >
               <option value="All">All Classes</option>
-              <option value="Class 8">Class 8</option>
-              <option value="Class 9">Class 9</option>
-              <option value="Class 10">Class 10</option>
             </select>
           </div>
 

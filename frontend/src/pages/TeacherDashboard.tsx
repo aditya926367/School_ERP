@@ -232,23 +232,7 @@ function TeacherDashboard() {
           </div>
 
           <div className="divide-y">
-            <HomeworkItem
-              subject="Mathematics"
-              className="Class 8-A"
-              submissions="28 / 32 submitted"
-            />
-
-            <HomeworkItem
-              subject="Mathematics"
-              className="Class 9-B"
-              submissions="24 / 30 submitted"
-            />
-
-            <HomeworkItem
-              subject="Mathematics"
-              className="Class 10-A"
-              submissions="26 / 28 submitted"
-            />
+            <p className="p-4 text-sm text-gray-500">No homework data available.</p>
           </div>
         </div>
 
@@ -265,20 +249,7 @@ function TeacherDashboard() {
           </div>
 
           <div className="space-y-3 p-6">
-            <Announcement
-              title="Parent-Teacher Meeting"
-              description="Parent-Teacher meeting is scheduled for 20 October 2026."
-            />
-
-            <Announcement
-              title="Annual Sports Day"
-              description="Teachers are requested to submit participant lists."
-            />
-
-            <Announcement
-              title="Exam Schedule Released"
-              description="The examination schedule for October has been published."
-            />
+            <p className="text-sm text-gray-500">No announcements available.</p>
           </div>
         </div>
       </div>
@@ -350,50 +321,8 @@ function QuickAction({
   );
 }
 
-function HomeworkItem({
-  subject,
-  className,
-  submissions,
-}: {
-  subject: string;
-  className: string;
-  submissions: string;
-}) {
-  return (
-    <div className="flex items-center justify-between px-6 py-4">
-      <div>
-        <p className="text-sm font-medium text-gray-800">
-          {subject}
-        </p>
 
-        <p className="mt-1 text-xs text-gray-500">
-          {className} • {submissions}
-        </p>
-      </div>
 
-      <Clock size={17} className="text-gray-400" />
-    </div>
-  );
-}
 
-function Announcement({
-  title,
-  description,
-}: {
-  title: string;
-  description: string;
-}) {
-  return (
-    <div className="rounded-lg bg-gray-50 p-4">
-      <p className="text-sm font-semibold text-gray-800">
-        {title}
-      </p>
-
-      <p className="mt-1 text-xs leading-5 text-gray-500">
-        {description}
-      </p>
-    </div>
-  );
-}
 
 export default TeacherDashboard;

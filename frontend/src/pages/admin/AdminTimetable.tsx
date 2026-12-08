@@ -28,8 +28,8 @@ type TimetableEntry = {
 const initialEntries: TimetableEntry[] = [];
 
 const emptyForm = {
-  className: "Class 8",
-  section: "A",
+  className: "",
+  section: "",
   day: "Monday",
   period: "Period 1",
   startTime: "09:00",
@@ -252,9 +252,6 @@ export default function AdminTimetable() {
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm"
               >
                 <option>All Classes</option>
-                <option value="Class 8-A">Class 8-A</option>
-                <option value="Class 9-B">Class 9-B</option>
-                <option value="Class 10-A">Class 10-A</option>
               </select>
             </div>
 
@@ -428,9 +425,6 @@ export default function AdminTimetable() {
                       }
                       className="form-control"
                     >
-                      <option>Class 8</option>
-                      <option>Class 9</option>
-                      <option>Class 10</option>
                     </select>
                   </Field>
 

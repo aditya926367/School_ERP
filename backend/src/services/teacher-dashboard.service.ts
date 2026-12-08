@@ -3,6 +3,10 @@ import { Prisma } from "@prisma/client";
 
 import prisma from "../lib/prisma";
 import { StudentError } from "./student.service";
+import {
+  loadFeatureAccess,
+  whenEnabled,
+} from "../utils/feature-access";
 
 import {
   resolveDashboardYear,
@@ -104,6 +108,18 @@ export async function getTeacherDashboard(
     }
 
     const yearId = year?.id ?? null;
+
+    // Module access for this school; disabled sections return empty data
+    const features = await loadFeatureAccess(schoolId, [
+      "ATTENDANCE",
+      "TIMETABLE",
+      "HOMEWORK",
+      "EXAMINATION",
+      "ANNOUNCEMENT",
+      "NOTICE",
+      "MESSAGING",
+      "NOTIFICATION",
+    ] as const);
 
     // School profile
 
@@ -256,7 +272,7 @@ export async function getTeacherDashboard(
             AND sub.status = 'active'
         ) AS assigned_subjects,
 
-        (
+        ${features.TIMETABLE ? Prisma.sql`(
           SELECT COUNT(*)::integer
           FROM school_erp.timetable_entries t
           JOIN assigned_sections a
@@ -266,18 +282,18 @@ export async function getTeacherDashboard(
             AND t.teacher_staff_id = ${staffId}::uuid
             AND t.day_of_week =
               EXTRACT(ISODOW FROM ${today})::integer
-        ) AS today_periods,
+        )` : Prisma.sql`0`} AS today_periods,
 
-        (
+        ${features.HOMEWORK ? Prisma.sql`(
           SELECT COUNT(*)::integer
           FROM school_erp.homework h
           WHERE h.school_id = ${schoolId}::uuid
             AND h.academic_year_id = ${yearId}::uuid
             AND h.teacher_staff_id = ${staffId}::uuid
             AND h.status = 'published'
-        ) AS published_homework,
+        )` : Prisma.sql`0`} AS published_homework,
 
-        (
+        ${features.HOMEWORK ? Prisma.sql`(
           SELECT COUNT(*)::integer
 
           FROM school_erp.homework_submissions hs
@@ -291,9 +307,9 @@ export async function getTeacherDashboard(
             AND h.teacher_staff_id = ${staffId}::uuid
             AND h.status IN ('published', 'closed')
             AND hs.status = 'submitted'
-        ) AS pending_homework_evaluation,
+        )` : Prisma.sql`0`} AS pending_homework_evaluation,
 
-        (
+        ${features.EXAMINATION ? Prisma.sql`(
           SELECT COUNT(*)::integer
 
           FROM school_erp.exam_results r
@@ -339,28 +355,28 @@ export async function getTeacherDashboard(
                 AND cs.teacher_staff_id =
                   ${staffId}::uuid
             )
-        ) AS pending_marks,
+        )` : Prisma.sql`0`} AS pending_marks,
 
-        (
+        ${features.MESSAGING ? Prisma.sql`(
           SELECT COUNT(*)::integer
           FROM school_erp.messages
           WHERE school_id = ${schoolId}::uuid
             AND receiver_user_id = ${actor.userId}::uuid
             AND is_read = false
-        ) AS unread_messages,
+        )` : Prisma.sql`0`} AS unread_messages,
 
-        (
+        ${features.NOTIFICATION ? Prisma.sql`(
           SELECT COUNT(*)::integer
           FROM school_erp.notifications
           WHERE school_id = ${schoolId}::uuid
             AND user_id = ${actor.userId}::uuid
             AND is_read = false
-        ) AS unread_notifications
+        )` : Prisma.sql`0`} AS unread_notifications
     `);
 
     // Today's timetable
 
-    const timetable = await tx.$queryRaw(
+    const timetable = await whenEnabled(features.TIMETABLE, () => tx.$queryRaw(
       Prisma.sql`
         WITH ${assignedSections}
 
@@ -397,11 +413,11 @@ export async function getTeacherDashboard(
           t.start_time NULLS LAST,
           t.period_no
       `
-    );
+    ), []);
 
     // Class-teacher attendance responsibilities
 
-    const classAttendance = await tx.$queryRaw(
+    const classAttendance = await whenEnabled(features.ATTENDANCE, () => tx.$queryRaw(
       Prisma.sql`
         WITH ${assignedSections},
 
@@ -476,11 +492,11 @@ export async function getTeacherDashboard(
 
         ORDER BY a.class_name, a.section_name
       `
-    );
+    ), []);
 
     // Recent homework
 
-    const homework = await tx.$queryRaw(
+    const homework = await whenEnabled(features.HOMEWORK, () => tx.$queryRaw(
       Prisma.sql`
         SELECT
           h.id,
@@ -524,11 +540,11 @@ export async function getTeacherDashboard(
 
         LIMIT ${filters.recent_limit}
       `
-    );
+    ), []);
 
     // Upcoming exam responsibilities
 
-    const upcomingExams = await tx.$queryRaw(
+    const upcomingExams = await whenEnabled(features.EXAMINATION, () => tx.$queryRaw(
       Prisma.sql`
         SELECT
           es.id AS exam_subject_id,
@@ -592,11 +608,11 @@ export async function getTeacherDashboard(
 
         LIMIT ${filters.recent_limit}
       `
-    );
+    ), []);
 
     // Teacher announcements
 
-    const announcements = await tx.$queryRaw(
+    const announcements = await whenEnabled(features.ANNOUNCEMENT, () => tx.$queryRaw(
       Prisma.sql`
         SELECT
           id,
@@ -627,11 +643,11 @@ export async function getTeacherDashboard(
 
         LIMIT ${filters.recent_limit}
       `
-    );
+    ), []);
 
     // Teacher notices
 
-    const notices = await tx.$queryRaw(
+    const notices = await whenEnabled(features.NOTICE, () => tx.$queryRaw(
       Prisma.sql`
         SELECT
           id,
@@ -662,11 +678,11 @@ export async function getTeacherDashboard(
 
         LIMIT ${filters.recent_limit}
       `
-    );
+    ), []);
 
     // Personal notifications
 
-    const notifications = await tx.$queryRaw(
+    const notifications = await whenEnabled(features.NOTIFICATION, () => tx.$queryRaw(
       Prisma.sql`
         SELECT
           id,
@@ -686,7 +702,7 @@ export async function getTeacherDashboard(
 
         LIMIT ${filters.recent_limit}
       `
-    );
+    ), []);
 
     return {
       school: schools[0] ?? null,
@@ -712,6 +728,9 @@ export async function getTeacherDashboard(
       recent_notices: notices,
 
       recent_notifications: notifications,
+
+      // Which modules are enabled; disabled sections above are empty
+      feature_access: features,
 
       generated_at: new Date().toISOString(),
     };

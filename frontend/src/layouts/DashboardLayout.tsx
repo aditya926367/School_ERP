@@ -414,9 +414,9 @@ const roleInfo: Record<UserRole, { name: string; title: string; initials: string
   },
   admin: { name: "Admin", title: "Administrator", initials: "A" },
   accountant: { name: "Accountant", title: "Fees Management", initials: "AC" },
-  teacher: { name: "Rahul Sharma", title: "Teacher", initials: "RS" },
-  student: { name: "Aarav Sharma", title: "Student", initials: "AS" },
-  parent: { name: "Rajesh Sharma", title: "Parent", initials: "RS" },
+  teacher: { name: "Teacher", title: "Teacher", initials: "T" },
+  student: { name: "Student", title: "Student", initials: "S" },
+  parent: { name: "Parent", title: "Parent", initials: "P" },
   library: { name: "Librarian", title: "Library Management", initials: "L" },
  
 };

@@ -1,4 +1,8 @@
 import { Prisma } from "@prisma/client";
+import {
+  loadFeatureAccess,
+  whenEnabled,
+} from "../utils/feature-access";
 
 import prisma from "../lib/prisma";
 
@@ -531,11 +535,18 @@ export async function getFinancialSummary(
 
   requireFinanceAccess(actor);
 
+  // Each part is included only if its module is enabled
+  const features = await loadFeatureAccess(
+    actor.schoolId,
+    ["FEES", "EXPENSE", "PAYROLL"] as const
+  );
+  const zeroTotal = [{ total: "0" }];
+
   return prisma.$transaction(
     async (tx) => {
 
       const collection =
-        await tx.$queryRaw<
+        await whenEnabled(features.FEES, () => tx.$queryRaw<
           { total: string }[]
         >(
           Prisma.sql`
@@ -558,10 +569,10 @@ export async function getFinancialSummary(
                 AND ${filters.to_date}::date
 
           `
-        );
+        ), zeroTotal);
 
       const expenses =
-        await tx.$queryRaw<
+        await whenEnabled(features.EXPENSE, () => tx.$queryRaw<
           { total: string }[]
         >(
           Prisma.sql`
@@ -584,10 +595,10 @@ export async function getFinancialSummary(
     AND ${filters.to_date}::date
 
           `
-        );
+        ), zeroTotal);
 
         const salaryPayments =
-  await tx.$queryRaw<
+  await whenEnabled(features.PAYROLL, () => tx.$queryRaw<
     { total: string }[]
   >(
     Prisma.sql`
@@ -609,7 +620,7 @@ export async function getFinancialSummary(
         AND ${filters.to_date}::date
 
     `
-  );
+  ), zeroTotal);
 
       const collected = new Prisma.Decimal(
         collection[0]?.total ?? 0
@@ -648,6 +659,9 @@ const totalOutflow =
 
   collections_less_total_outflow:
     collected.minus(totalOutflow).toFixed(2),
+
+  // Disabled modules are reported as 0; the UI can hide them
+  feature_access: features,
 };
     },
 
@@ -1064,4 +1078,4 @@ export async function getReconciliationIssues(
       isolationLevel: "RepeatableRead",
     }
   );
-}
+}

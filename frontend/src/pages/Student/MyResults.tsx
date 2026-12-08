@@ -33,56 +33,7 @@ type ExamResult = {
   subjects: SubjectResult[];
 };
 
-const examResults: ExamResult[] = [
-  {
-    id: 1,
-    examName: "Mid-Term Examination",
-    academicYear: "2026–2027",
-    className: "Class 10-A",
-    examDate: "September 2026",
-    publishedDate: "October 5, 2026",
-    status: "Published",
-    subjects: [
-      { subject: "English", code: "ENG101", maxMarks: 100, marksObtained: 82 },
-      { subject: "Mathematics", code: "MAT101", maxMarks: 100, marksObtained: 91 },
-      { subject: "Science", code: "SCI101", maxMarks: 100, marksObtained: 78 },
-      { subject: "Social Science", code: "SST101", maxMarks: 100, marksObtained: 85 },
-      { subject: "Computer Science", code: "CS101", maxMarks: 100, marksObtained: 94 },
-    ],
-  },
-  {
-    id: 2,
-    examName: "Unit Test 1",
-    academicYear: "2026–2027",
-    className: "Class 10-A",
-    examDate: "July 2026",
-    publishedDate: "August 2, 2026",
-    status: "Published",
-    subjects: [
-      { subject: "English", code: "ENG101", maxMarks: 50, marksObtained: 40 },
-      { subject: "Mathematics", code: "MAT101", maxMarks: 50, marksObtained: 45 },
-      { subject: "Science", code: "SCI101", maxMarks: 50, marksObtained: 38 },
-      { subject: "Social Science", code: "SST101", maxMarks: 50, marksObtained: 42 },
-      { subject: "Computer Science", code: "CS101", maxMarks: 50, marksObtained: 47 },
-    ],
-  },
-  {
-    id: 3,
-    examName: "Final Examination",
-    academicYear: "2026–2027",
-    className: "Class 10-A",
-    examDate: "March 2027",
-    publishedDate: "",
-    status: "Pending",
-    subjects: [
-      { subject: "English", code: "ENG101", maxMarks: 100, marksObtained: null },
-      { subject: "Mathematics", code: "MAT101", maxMarks: 100, marksObtained: null },
-      { subject: "Science", code: "SCI101", maxMarks: 100, marksObtained: null },
-      { subject: "Social Science", code: "SST101", maxMarks: 100, marksObtained: null },
-      { subject: "Computer Science", code: "CS101", maxMarks: 100, marksObtained: null },
-    ],
-  },
-];
+const examResults: ExamResult[] = [];
 
 function getGrade(percentage: number) {
   if (percentage >= 90) return "A+";
@@ -108,13 +59,13 @@ function getGradeColor(grade: string) {
 }
 
 export default function MyResults() {
-  const [selectedExamId, setSelectedExamId] = useState(1);
+  const [selectedExamId, setSelectedExamId] = useState(0);
   const [searchTerm, setSearchTerm] = useState("");
   const [examFilter, setExamFilter] = useState("All");
 
   const selectedExam =
     examResults.find((exam) => exam.id === selectedExamId) ??
-    examResults[0];
+    examResults[0] ?? { id: 0, examName: "No results available", academicYear: "", className: "", examDate: "", publishedDate: "", status: "Pending" as const, subjects: [] };
 
   const publishedResults = examResults.filter(
     (exam) => exam.status === "Published"

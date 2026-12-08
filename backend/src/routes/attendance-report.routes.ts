@@ -10,18 +10,27 @@ import {
   getStaffAttendanceReportController,
 } from "../controllers/admin/attendance-report.controller";
 
+import {
+  requireFeature,
+} from "../superAdminPortal/super-admin/middleware/feature-access.middleware";
+
 const router = Router();
 
-router.get("/overview", getAttendanceOverviewController);
+// ATTENDANCE_REPORTS is checked where this router is mounted.
+// Student reports also need ATTENDANCE; the staff report needs STAFF_ATTENDANCE.
+const studentAttendance = requireFeature("ATTENDANCE");
+const staffAttendance = requireFeature("STAFF_ATTENDANCE");
 
-router.get("/class-wise", getClassAttendanceReportController);
+router.get("/overview", studentAttendance, getAttendanceOverviewController);
 
-router.get("/student-wise", getStudentAttendanceReportController);
+router.get("/class-wise", studentAttendance, getClassAttendanceReportController);
 
-router.get("/monthly", getMonthlyAttendanceReportController);
+router.get("/student-wise", studentAttendance, getStudentAttendanceReportController);
 
-router.get("/low-attendance", getLowAttendanceReportController);
+router.get("/monthly", studentAttendance, getMonthlyAttendanceReportController);
 
-router.get("/staff", getStaffAttendanceReportController);
+router.get("/low-attendance", studentAttendance, getLowAttendanceReportController);
+
+router.get("/staff", staffAttendance, getStaffAttendanceReportController);
 
 export default router;

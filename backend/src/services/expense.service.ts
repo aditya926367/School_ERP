@@ -52,8 +52,9 @@ interface ExpenseRecord {
   cancelled_at: Date | null;
   cancellation_reason: string | null;
 
-  created_at: Date;
-  updated_at: Date;
+  // NULL for expenses recorded before the workflow columns were added
+  created_at: Date | null;
+  updated_at: Date | null;
 }
 
 // ==========================================
@@ -389,7 +390,8 @@ export async function getExpenses(
           ORDER BY
 
             expense_date DESC,
-            created_at DESC,
+            -- Expenses recorded before the workflow columns existed have no created_at
+            created_at DESC NULLS LAST,
             id ASC
 
           LIMIT ${filters.limit}
@@ -1015,4 +1017,4 @@ export async function getExpenseSummary(
       isolationLevel: "RepeatableRead",
     }
   );
-}
+}

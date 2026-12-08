@@ -16,41 +16,7 @@ type Announcement = {
   pinned?: boolean;
 };
 
-const announcements: Announcement[] = [
-  {
-    id: 1,
-    title: "Parent-Teacher Meeting",
-    category: "Meeting",
-    date: "2026-10-20",
-    description:
-      "A parent-teacher meeting will be held to discuss student performance, attendance, and academic progress. Parents are requested to attend.",
-    pinned: true,
-  },
-  {
-    id: 2,
-    title: "Annual Sports Day",
-    category: "Events",
-    date: "2026-10-25",
-    description:
-      "The school will organize its annual sports day. Students should arrive on time in their sports uniform and follow their class teacher's instructions.",
-  },
-  {
-    id: 3,
-    title: "Upcoming Examination",
-    category: "Examination",
-    date: "2026-10-28",
-    description:
-      "The next examination is approaching. Parents are requested to help children follow their revision schedule and complete pending assignments.",
-  },
-  {
-    id: 4,
-    title: "Fee Payment Reminder",
-    category: "Fees",
-    date: "2026-10-15",
-    description:
-      "Parents are requested to check the Fee Details section for outstanding school fees and applicable payment deadlines.",
-  },
-];
+const announcements: Announcement[] = [];
 
 export default function ParentAnnouncements() {
   const [search, setSearch] = useState("");
