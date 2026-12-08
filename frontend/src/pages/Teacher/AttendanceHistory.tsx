@@ -181,9 +181,6 @@ export default function TeacherAttendanceHistory() {
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
               >
                 <option>All Classes</option>
-                <option>Class 8-A</option>
-                <option>Class 9-B</option>
-                <option>Class 10-A</option>
               </select>
             </div>
 

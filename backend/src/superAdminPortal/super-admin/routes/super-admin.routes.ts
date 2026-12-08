@@ -67,6 +67,12 @@ router.post(
 
 // All following routes require platform authentication
 
+// Logout works even after session expiry.
+router.post(
+  "/logout",
+  logoutSuperAdminController
+);
+// Protected platform routes.
 router.use(authenticateSuperAdmin);
 router.use("/school-admins", schoolAdminRoutes);
 router.use("/master-data", masterDataRoutes);
@@ -76,10 +82,7 @@ router.use("/", featureRoutes);
 
 // Authentication
 
-router.post(
-  "/logout",
-  logoutSuperAdminController
-);
+
 
 router.get(
   "/profile",

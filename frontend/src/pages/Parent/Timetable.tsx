@@ -26,58 +26,7 @@ const weekDays = [
   "Friday",
 ];
 
-const timetable: Record<string, TimetableEntry[]> = {
-  Monday: [
-    { time: "08:30 - 09:15", subject: "Mathematics", teacher: "Rahul Verma", room: "Room 201", start: 510, end: 555 },
-    { time: "09:15 - 10:00", subject: "English", teacher: "Priya Sharma", room: "Room 201", start: 555, end: 600 },
-    { time: "10:00 - 10:15", subject: "Short Break", teacher: "—", room: "School Campus", start: 600, end: 615 },
-    { time: "10:15 - 11:00", subject: "Science", teacher: "Anjali Singh", room: "Lab 1", start: 615, end: 660 },
-    { time: "11:00 - 11:45", subject: "Social Studies", teacher: "Amit Kumar", room: "Room 201", start: 660, end: 705 },
-    { time: "11:45 - 12:30", subject: "Computer", teacher: "Neha Gupta", room: "Computer Lab", start: 705, end: 750 },
-    { time: "12:30 - 13:15", subject: "Lunch Break", teacher: "—", room: "School Cafeteria", start: 750, end: 795 },
-    { time: "13:15 - 14:00", subject: "Hindi", teacher: "Sunita Devi", room: "Room 201", start: 795, end: 840 },
-  ],
-  Tuesday: [
-    { time: "08:30 - 09:15", subject: "English", teacher: "Priya Sharma", room: "Room 201", start: 510, end: 555 },
-    { time: "09:15 - 10:00", subject: "Mathematics", teacher: "Rahul Verma", room: "Room 201", start: 555, end: 600 },
-    { time: "10:00 - 10:15", subject: "Short Break", teacher: "—", room: "School Campus", start: 600, end: 615 },
-    { time: "10:15 - 11:00", subject: "Hindi", teacher: "Sunita Devi", room: "Room 201", start: 615, end: 660 },
-    { time: "11:00 - 11:45", subject: "Science", teacher: "Anjali Singh", room: "Lab 1", start: 660, end: 705 },
-    { time: "11:45 - 12:30", subject: "Physical Education", teacher: "Vikas Singh", room: "Playground", start: 705, end: 750 },
-    { time: "12:30 - 13:15", subject: "Lunch Break", teacher: "—", room: "School Cafeteria", start: 750, end: 795 },
-    { time: "13:15 - 14:00", subject: "Computer", teacher: "Neha Gupta", room: "Computer Lab", start: 795, end: 840 },
-  ],
-  Wednesday: [
-    { time: "08:30 - 09:15", subject: "Science", teacher: "Anjali Singh", room: "Lab 1", start: 510, end: 555 },
-    { time: "09:15 - 10:00", subject: "Mathematics", teacher: "Rahul Verma", room: "Room 201", start: 555, end: 600 },
-    { time: "10:00 - 10:15", subject: "Short Break", teacher: "—", room: "School Campus", start: 600, end: 615 },
-    { time: "10:15 - 11:00", subject: "English", teacher: "Priya Sharma", room: "Room 201", start: 615, end: 660 },
-    { time: "11:00 - 11:45", subject: "Computer", teacher: "Neha Gupta", room: "Computer Lab", start: 660, end: 705 },
-    { time: "11:45 - 12:30", subject: "Hindi", teacher: "Sunita Devi", room: "Room 201", start: 705, end: 750 },
-    { time: "12:30 - 13:15", subject: "Lunch Break", teacher: "—", room: "School Cafeteria", start: 750, end: 795 },
-    { time: "13:15 - 14:00", subject: "Social Studies", teacher: "Amit Kumar", room: "Room 201", start: 795, end: 840 },
-  ],
-  Thursday: [
-    { time: "08:30 - 09:15", subject: "Mathematics", teacher: "Rahul Verma", room: "Room 201", start: 510, end: 555 },
-    { time: "09:15 - 10:00", subject: "Science", teacher: "Anjali Singh", room: "Lab 1", start: 555, end: 600 },
-    { time: "10:00 - 10:15", subject: "Short Break", teacher: "—", room: "School Campus", start: 600, end: 615 },
-    { time: "10:15 - 11:00", subject: "Social Studies", teacher: "Amit Kumar", room: "Room 201", start: 615, end: 660 },
-    { time: "11:00 - 11:45", subject: "English", teacher: "Priya Sharma", room: "Room 201", start: 660, end: 705 },
-    { time: "11:45 - 12:30", subject: "Computer", teacher: "Neha Gupta", room: "Computer Lab", start: 705, end: 750 },
-    { time: "12:30 - 13:15", subject: "Lunch Break", teacher: "—", room: "School Cafeteria", start: 750, end: 795 },
-    { time: "13:15 - 14:00", subject: "Art & Craft", teacher: "Meena Kumari", room: "Art Room", start: 795, end: 840 },
-  ],
-  Friday: [
-    { time: "08:30 - 09:15", subject: "Hindi", teacher: "Sunita Devi", room: "Room 201", start: 510, end: 555 },
-    { time: "09:15 - 10:00", subject: "Mathematics", teacher: "Rahul Verma", room: "Room 201", start: 555, end: 600 },
-    { time: "10:00 - 10:15", subject: "Short Break", teacher: "—", room: "School Campus", start: 600, end: 615 },
-    { time: "10:15 - 11:00", subject: "Science", teacher: "Anjali Singh", room: "Lab 1", start: 615, end: 660 },
-    { time: "11:00 - 11:45", subject: "English", teacher: "Priya Sharma", room: "Room 201", start: 660, end: 705 },
-    { time: "11:45 - 12:30", subject: "Social Studies", teacher: "Amit Kumar", room: "Room 201", start: 705, end: 750 },
-    { time: "12:30 - 13:15", subject: "Lunch Break", teacher: "—", room: "School Cafeteria", start: 750, end: 795 },
-    { time: "13:15 - 14:00", subject: "Physical Education", teacher: "Vikas Singh", room: "Playground", start: 795, end: 840 },
-  ],
-};
+const timetable: Record<string, TimetableEntry[]> = {};
 
 const subjectColors: Record<string, string> = {
   Mathematics: "border-blue-400 bg-blue-50",
@@ -93,7 +42,7 @@ const subjectColors: Record<string, string> = {
 };
 
 export default function ParentTimetable() {
-  const [selectedStudent, setSelectedStudent] = useState("Aarav Sharma");
+  const [selectedStudent, setSelectedStudent] = useState("");
   const [selectedDay, setSelectedDay] = useState("Monday");
 
   const dayIndex = weekDays.indexOf(selectedDay);
@@ -132,8 +81,6 @@ export default function ParentTimetable() {
               onChange={(event) => setSelectedStudent(event.target.value)}
               className="mt-1 bg-transparent text-sm font-semibold text-gray-900 outline-none"
             >
-              <option value="Aarav Sharma">Aarav Sharma · Class 8-A</option>
-              <option value="Anaya Sharma">Anaya Sharma · Class 5-B</option>
             </select>
           </div>
         </div>
@@ -176,7 +123,7 @@ export default function ParentTimetable() {
           <div>
             <h2 className="font-semibold text-gray-900">Weekly Schedule</h2>
             <p className="mt-1 text-sm text-gray-500">
-              {selectedStudent} · {selectedStudent === "Aarav Sharma" ? "Class 8-A" : "Class 5-B"}
+              {selectedStudent || "No child selected"}
             </p>
           </div>
 

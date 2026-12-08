@@ -13,7 +13,7 @@ import { StudentError } from "../../../services/student.service";
 
 import type {
   SuperAdminLoginInput,
-} from "../../../validations/super-admin.validation";
+} from "../validations/super-admin.validation";
 
 export interface SuperAdminSessionMetadata {
   ipAddress?: string | null;
@@ -412,4 +412,40 @@ export async function logoutAllSuperAdminSessions(
   }, {
     isolationLevel: "Serializable",
   });
+}
+// Logout also works for idle-expired sessions.
+export async function logoutSuperAdminByToken(token: string) {
+  if (!/^[a-f0-9]{64}$/.test(token)) {
+    return { logged_out: true };
+  }
+  await prisma.$transaction(async tx => {
+    const rows = await tx.$queryRaw<
+      { super_admin_id: string }[]
+    >(Prisma.sql`
+      UPDATE school_erp.super_admin_sessions
+      SET
+        revoked_at = CURRENT_TIMESTAMP,
+        revocation_reason = 'USER_LOGOUT'
+      WHERE token_hash = ${hashToken(token)}
+        AND revoked_at IS NULL
+      RETURNING super_admin_id
+    `);
+    const superAdminId = rows[0]?.super_admin_id;
+    if (!superAdminId) return;
+    await tx.$executeRaw(Prisma.sql`
+      INSERT INTO school_erp.super_admin_audit_logs (
+        super_admin_id,
+        action,
+        module,
+        description
+      )
+      VALUES (
+        ${superAdminId}::uuid,
+        'LOGOUT',
+        'authentication',
+        'Super Admin signed out'
+      )
+    `);
+  });
+  return { logged_out: true };
 }

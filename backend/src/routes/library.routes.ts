@@ -1,3 +1,4 @@
+import { requireFeature } from "../superAdminPortal/super-admin/middleware/feature-access.middleware";
 import { Router } from "express";
 
 import {
@@ -44,6 +45,16 @@ import notificationRoutes from "./notification.routes";
 
 const router = Router();
 
+router.use("/my-payslips", requireFeature("PAYROLL"), personalPayslipRoutes);
+router.use("/announcements", requireFeature("ANNOUNCEMENT"), libraryAnnouncementRoutes);
+router.use("/notices", requireFeature("NOTICE"), libraryNoticeRoutes);
+router.use("/messages", requireFeature("MESSAGING"), messageRoutes);
+router.use("/notifications", requireFeature("NOTIFICATION"), notificationRoutes);
+
+// Library feature protection
+router.use(requireFeature("LIBRARY"));
+
+
 // ==========================================
 // LIBRARY DASHBOARD
 // ==========================================
@@ -57,10 +68,7 @@ router.use(
 // PERSONAL PAYSLIPS
 // ==========================================
 
-router.use(
-  "/my-payslips",
-  personalPayslipRoutes
-);
+
 
 // ==========================================
 // LIBRARY CATALOG
@@ -134,16 +142,11 @@ router.use(
   libraryReportRoutes
 );
 
-router.use(
-  "/announcements",
-  libraryAnnouncementRoutes
-);
 
-router.use(
-  "/notices",
-  libraryNoticeRoutes
-);
 
-router.use("/messages", messageRoutes);
-router.use("/notifications", notificationRoutes);
+
+
+
+
+
 export default router;

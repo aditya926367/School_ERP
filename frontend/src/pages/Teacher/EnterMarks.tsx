@@ -20,14 +20,10 @@ type StudentMark = {
 
 const initialStudents: StudentMark[] = [];
 
-const classOptions = [
-  { value: "Class 8-A", count: 35 },
-  { value: "Class 9-B", count: 32 },
-  { value: "Class 10-A", count: 30 },
-];
+const classOptions = [] as { value: string; count: number }[];
 
-const subjects = ["Mathematics", "English", "Science", "Social Studies"];
-const exams = ["Unit Test 1", "Half-Yearly Examination", "Unit Test 2", "Annual Examination"];
+const subjects = [] as string[];
+const exams = [] as string[];
 
 function getGrade(percentage: number) {
   if (percentage >= 90) return "A+";
@@ -77,9 +73,9 @@ function usePersistentState<T>(key: string, initialValue: T) {
 }
 
 export default function TeacherEnterMarks() {
-  const [selectedClass, setSelectedClass] = useState("Class 8-A");
-  const [selectedSubject, setSelectedSubject] = useState("Mathematics");
-  const [selectedExam, setSelectedExam] = useState("Unit Test 1");
+  const [selectedClass, setSelectedClass] = useState("");
+  const [selectedSubject, setSelectedSubject] = useState("");
+  const [selectedExam, setSelectedExam] = useState("");
   const [maxMarks, setMaxMarks] = useState("100");
 const [students, setStudents] = usePersistentState<StudentMark[]>(
   "schoolerp:pages_teacher_entermarks_tsx:students",

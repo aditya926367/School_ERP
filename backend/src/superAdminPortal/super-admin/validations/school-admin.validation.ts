@@ -3,8 +3,7 @@ const username = z.string()
   .trim()
   .min(3)
   .max(100)
-  .regex(/^[A-Za-z0-9_.-]+$/)
-  .transform(value => value.toLowerCase());
+  .regex(/^[A-Za-z0-9_.-]+$/);
 const password = z.string()
   .min(12)
   .refine(

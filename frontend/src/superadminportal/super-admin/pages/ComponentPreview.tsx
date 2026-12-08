@@ -22,14 +22,7 @@ type SchoolRecord = {
   students: number;
   status: string;
 };
-const demoSchools: SchoolRecord[] = [
-  { id: "SCH001", name: "Sunrise Public School", city: "Noida", students: 1250, status: "Active" },
-  { id: "SCH002", name: "Green Valley Academy", city: "Greater Noida", students: 980, status: "Active" },
-  { id: "SCH003", name: "Oxford Public School", city: "Patna", students: 850, status: "Inactive" },
-  { id: "SCH004", name: "Delhi Heights School", city: "New Delhi", students: 1600, status: "Pending" },
-  { id: "SCH005", name: "Modern International School", city: "Ghaziabad", students: 720, status: "Active" },
-  { id: "SCH006", name: "Lotus Valley Academy", city: "Noida", students: 1100, status: "Active" },
-];
+const demoSchools: SchoolRecord[] = [];
 const primary =
   "inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white hover:opacity-90";
 const secondary =

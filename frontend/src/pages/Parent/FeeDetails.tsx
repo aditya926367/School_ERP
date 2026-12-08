@@ -166,20 +166,21 @@ export default function ParentFeeDetails() {
       <div className={`${cardClass} flex flex-col justify-between gap-4 sm:flex-row sm:items-center`}>
         <div className="flex items-center gap-4">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#27348b] font-bold text-white">
-            AS
+
+            —
           </div>
 
           <div>
-            <h2 className="font-semibold text-gray-800">Aarav Sharma</h2>
+            <h2 className="font-semibold text-gray-800">No child selected</h2>
             <p className="mt-1 text-sm text-gray-500">
-              Class 8-A · Admission No. ADM2026001
+              No student details available
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 text-sm text-gray-600">
           <CalendarDays size={18} className="text-[#27348b]" />
-          Academic Year: <span className="font-semibold">2026-27</span>
+          Academic Year: <span className="font-semibold">—</span>
         </div>
       </div>
 

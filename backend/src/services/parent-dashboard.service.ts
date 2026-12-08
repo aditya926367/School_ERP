@@ -11,7 +11,13 @@ import {
 import {
   getStudentDashboardData,
   getDashboardCommunication,
+  STUDENT_DASHBOARD_FEATURES,
 } from "./student-dashboard.service";
+
+import {
+  loadFeatureAccess,
+  whenEnabled,
+} from "../utils/feature-access";
 
 import type {
   CommunicationActor,
@@ -154,6 +160,12 @@ export async function getParentDashboard(
   filters: ParentDashboardQuery
 ) {
 
+  // Module access; disabled sections return empty data
+  const features = await loadFeatureAccess(
+    actor.schoolId,
+    STUDENT_DASHBOARD_FEATURES
+  );
+
   return prisma.$transaction(async tx => {
     const schoolId = actor.schoolId;
 
@@ -228,6 +240,7 @@ export async function getParentDashboard(
           "parent",
           year,
           filters.recent_limit,
+          features,
           selectedChild.id
         )
 
@@ -243,12 +256,13 @@ export async function getParentDashboard(
         childDashboard?.student ?? null,
         childDashboard?.enrollment ?? null,
         yearId,
-        filters.recent_limit
+        filters.recent_limit,
+        features
       );
 
     // Combined family fee summary
 
-    const familyFinance = await tx.$queryRaw<
+    const familyFinance = await whenEnabled(features.FEES, () => tx.$queryRaw<
       Record<string, unknown>[]
     >(Prisma.sql`
       WITH linked_children AS (
@@ -340,7 +354,7 @@ export async function getParentDashboard(
         )::integer AS pending_invoices
 
       FROM balances
-    `);
+    `), [{ total_billed: "0", total_paid: "0", total_outstanding: "0", pending_invoices: 0 }]);
 
     return {
       school: schools[0] ?? null,
@@ -375,6 +389,9 @@ export async function getParentDashboard(
       family_finance: familyFinance[0],
 
       communication,
+
+      // Which modules are enabled; disabled sections above are empty
+      feature_access: features,
 
       generated_at: new Date().toISOString(),
     };

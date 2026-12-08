@@ -5,8 +5,8 @@ import type { CSSProperties, Dispatch, SetStateAction } from "react";
 
 // ---------- Demo data (replace with backend data later) ----------
 const SCHOOL = {
-  name: "Your School Name",
-  address: "Your school address, City",
+  name: "",
+  address: "",
 };
 
 type Student = {
@@ -18,11 +18,11 @@ type Student = {
 };
 
 const sample: Student = {
-  id: "AD1001",
-  name: "Aarav Sharma",
-  fatherName: "Rajesh Sharma",
-  className: "8-A",
-  dob: "2012-04-12",
+  id: "",
+  name: "",
+  fatherName: "",
+  className: "",
+  dob: "",
 };
 
 const certTypes = [
@@ -590,7 +590,7 @@ export default function CreateCertificate() {
             Live Preview
           </h2>
           <p className="text-sm text-gray-500">
-            Sample student: {sample.name} ({sample.className})
+            No student selected
           </p>
         </div>
         <div id="certificate-preview">
@@ -605,7 +605,7 @@ export default function CreateCertificate() {
           />
         </div>
         <p className="mt-3 text-xs text-gray-500">
-          Preview uses sample student data. Connect real student records before
+          Preview has no student data. Connect real student records before
           issuing certificates.
         </p>
       </section>

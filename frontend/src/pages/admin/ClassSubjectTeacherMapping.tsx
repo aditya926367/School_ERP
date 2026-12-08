@@ -32,20 +32,10 @@ interface MappingForm {
 
 const initialMappings: Mapping[] = [];
 
-const subjects = [
-  { name: "Mathematics", code: "MATH", type: "Core" as const },
-  { name: "Science", code: "SCI", type: "Core" as const },
-  { name: "English", code: "ENG", type: "Core" as const },
-  { name: "Computer Science", code: "CS", type: "Elective" as const },
-  { name: "French", code: "FRE", type: "Elective" as const },
-];
+const subjects = [] as { name: string; code: string; type: "Core" | "Elective" }[];
 
-const teachers = ["Rahul Sharma", "Priya Singh", "Amit Kumar", "Neha Verma", "Vikas Gupta"];
-const classes = [
-  { name: "Class 8", sections: ["A", "B"] },
-  { name: "Class 9", sections: ["A", "B"] },
-  { name: "Class 10", sections: ["A"] },
-];
+const teachers = [] as string[];
+const classes = [] as { name: string; sections: string[] }[];
 
 export default function ClassSubjectTeacherMapping() {
   const [showForm, setShowForm] = useState(false);

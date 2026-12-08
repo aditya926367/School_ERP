@@ -25,21 +25,7 @@ type TimetableEntry = {
   status: ClassStatus;
 };
 
-const timetable: TimetableEntry[] = [
-  { id: 1, day: "Monday", startTime: "09:00 AM", endTime: "09:45 AM", subject: "Mathematics", className: "Class 8-A", room: "Room 204", status: "Completed" },
-  { id: 2, day: "Monday", startTime: "11:00 AM", endTime: "11:45 AM", subject: "Mathematics", className: "Class 9-B", room: "Room 206", status: "Upcoming" },
-  { id: 3, day: "Monday", startTime: "01:00 PM", endTime: "01:45 PM", subject: "Mathematics", className: "Class 10-A", room: "Room 208", status: "Upcoming" },
-  { id: 4, day: "Tuesday", startTime: "09:00 AM", endTime: "09:45 AM", subject: "Science", className: "Class 8-B", room: "Science Lab", status: "Completed" },
-  { id: 5, day: "Tuesday", startTime: "10:00 AM", endTime: "10:45 AM", subject: "Mathematics", className: "Class 7-B", room: "Room 202", status: "Upcoming" },
-  { id: 6, day: "Tuesday", startTime: "01:00 PM", endTime: "01:45 PM", subject: "Mathematics", className: "Class 10-A", room: "Room 208", status: "Upcoming" },
-  { id: 7, day: "Wednesday", startTime: "09:00 AM", endTime: "09:45 AM", subject: "Mathematics", className: "Class 8-A", room: "Room 204", status: "Completed" },
-  { id: 8, day: "Wednesday", startTime: "10:00 AM", endTime: "10:45 AM", subject: "Science", className: "Class 8-B", room: "Science Lab", status: "Upcoming" },
-  { id: 9, day: "Wednesday", startTime: "12:00 PM", endTime: "12:45 PM", subject: "Mathematics", className: "Class 9-B", room: "Room 206", status: "Upcoming" },
-  { id: 10, day: "Thursday", startTime: "09:00 AM", endTime: "09:45 AM", subject: "Mathematics", className: "Class 7-B", room: "Room 202", status: "Completed" },
-  { id: 11, day: "Thursday", startTime: "11:00 AM", endTime: "11:45 AM", subject: "Science", className: "Class 9-A", room: "Science Lab", status: "Upcoming" },
-  { id: 12, day: "Friday", startTime: "09:00 AM", endTime: "09:45 AM", subject: "Mathematics", className: "Class 8-A", room: "Room 204", status: "Upcoming" },
-  { id: 13, day: "Friday", startTime: "11:00 AM", endTime: "11:45 AM", subject: "Mathematics", className: "Class 10-A", room: "Room 208", status: "Upcoming" },
-];
+const timetable: TimetableEntry[] = [];
 
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 

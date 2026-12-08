@@ -64,7 +64,7 @@ export default function TeacherMarkAttendance() {
     initialStudents
   );
 
-  const [selectedClass, setSelectedClass] = useState("Class 8-A");
+  const [selectedClass, setSelectedClass] = useState("");
 
   const [attendanceDate, setAttendanceDate] = useState(
     new Date().toISOString().slice(0, 10)
@@ -216,9 +216,6 @@ export default function TeacherMarkAttendance() {
                 }}
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
               >
-                <option>Class 8-A</option>
-                <option>Class 9-B</option>
-                <option>Class 10-A</option>
               </select>
             </div>
 
