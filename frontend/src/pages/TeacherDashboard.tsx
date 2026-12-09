@@ -380,8 +380,6 @@ function TeacherDashboard() {
               <p className="mt-1 text-xs text-gray-500">Recent announcements and notices for teachers</p>
             </div>
             <Megaphone size={19} className="text-[#27348b]" />
-          <div className="divide-y">
-            <p className="p-4 text-sm text-gray-500">No homework data available.</p>
           </div>
 
           {data && data.recent_announcements.length === 0 && data.recent_notices.length === 0 ? (
@@ -432,9 +430,6 @@ function TeacherDashboard() {
                 </span>
               </div>
             ))}
-
-          <div className="space-y-3 p-6">
-            <p className="text-sm text-gray-500">No announcements available.</p>
           </div>
         </div>
       )}
@@ -502,10 +497,5 @@ function QuickAction({
     </button>
   );
 }
-
-export default TeacherDashboard;
-
-
-
 
 export default TeacherDashboard;

@@ -9,7 +9,4 @@ const router = Router();
 
 router.get("/", getTeacherDashboardController);
 
-const router = Router();
-
-router.get("/", getTeacherDashboardController);
 export default router;

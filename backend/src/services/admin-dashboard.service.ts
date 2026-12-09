@@ -311,10 +311,7 @@ export async function getAdminDashboard(
       WHERE s.school_id = ${schoolId}::uuid
         AND s.status = 'active'
         AND s.staff_type = 'teaching'
-    `);
-      WHERE school_id = ${schoolId}::uuid
-        AND attendance_date = ${today}
-    `), [{ recorded_staff: 0, present: 0, absent: 0, late: 0, leave: 0 }]);
+    `), [{ total_teachers: 0, recorded_teachers: 0, present: 0, absent: 0, late: 0, leave: 0, not_marked: 0 }]);
 
     // School-wide cash collection
 

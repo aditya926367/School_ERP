@@ -362,6 +362,16 @@ export default function HolidaysCalendar() {
 
   const noYears = options !== null && options.academic_years.length === 0;
 
+  // One loader for the whole page until the first data arrives
+  // (later year changes keep the page and show the table loader instead)
+  if ((!options && !optionsError) || (loading && loaded.key === "")) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center bg-slate-50 p-6">
+        <DotsLoader block size="lg" label="Loading calendar" />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">

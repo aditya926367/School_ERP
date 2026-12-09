@@ -12,6 +12,7 @@ import {
   CalendarDays,
   FileText,
   RefreshCw,
+  IdCard,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -141,6 +142,7 @@ export default function AdminDashboard() {
   const attendanceOn = isEnabled("ATTENDANCE");
   const feesOn = isEnabled("FEES");
   const holidaysOn = isEnabled("HOLIDAY");
+  const staffAttendanceOn = isEnabled("STAFF_ATTENDANCE");
   const year = data?.academic_year?.name;
 
   const attendance = data?.student_attendance;
@@ -175,30 +177,16 @@ export default function AdminDashboard() {
         : "Teaching staff",
       to: "/addTeachers",
     },
-    {
-      title: "Student Attendance Today",
-      value: recorded === 0 || percent === null ? "—" : `${percent}%`,
-      icon: ClipboardCheck,
-      description: data && recorded === 0 ? "Not marked yet today" : `${recorded} students marked`,
-      to: "/admin/student-attendance",
-    },
-    {
-      title: "Fee Collection",
-      value: formatRupees(data?.finance.year_collection ?? 0),
-      icon: IndianRupee,
-      description: year ? `Academic year ${year}` : "This academic year",
-      to: "/feeCollection",
-    },
     attendanceOn
       ? {
-          title: "Today's Attendance",
+          title: "Student Attendance Today",
           value: recorded === 0 || percent === null ? "—" : `${percent}%`,
           icon: ClipboardCheck,
-          description: data && recorded === 0 ? "Not marked yet today" : "Student attendance",
+          description: data && recorded === 0 ? "Not marked yet today" : `${recorded} students marked`,
           to: "/admin/student-attendance",
         }
       : {
-          title: "Today's Attendance",
+          title: "Student Attendance Today",
           value: "—",
           icon: ClipboardCheck,
           description: "Attendance module is not enabled",
@@ -336,14 +324,6 @@ export default function AdminDashboard() {
             <div>
               <h2 className="text-lg font-semibold text-gray-900">Today's Attendance</h2>
               <p className="mt-1 text-sm text-gray-500">{todayLabel}</p>
-              <h2 className="text-lg font-semibold text-gray-900">Attendance Overview</h2>
-              <p className="mt-1 text-sm text-gray-500">
-                {!attendanceOn
-                  ? "Attendance module is not enabled for this school"
-                  : data && recorded === 0
-                  ? "Today's attendance has not been marked yet"
-                  : `Today's student attendance · ${recorded} marked`}
-              </p>
             </div>
 
             <ClipboardCheck className="h-6 w-6 text-blue-600" />
@@ -351,40 +331,17 @@ export default function AdminDashboard() {
 
           <div className="mt-6">
             <div className="space-y-6">
-              <AttendanceBlock group={studentGroup} onOpen={() => navigate(studentGroup.to)} />
-              <AttendanceBlock group={teacherGroup} onOpen={() => navigate(teacherGroup.to)} />
-            {attendanceOn && (
-            <>
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-gray-600">Present</span>
-              <span className="font-semibold text-gray-900">{percent === null ? "—" : `${percent}%`}</span>
+              {attendanceOn ? (
+                <AttendanceBlock group={studentGroup} onOpen={() => navigate(studentGroup.to)} />
+              ) : (
+                <p className="text-sm text-gray-500">Student attendance module is not enabled for this school.</p>
+              )}
+              {staffAttendanceOn ? (
+                <AttendanceBlock group={teacherGroup} onOpen={() => navigate(teacherGroup.to)} />
+              ) : (
+                <p className="text-sm text-gray-500">Staff attendance module is not enabled for this school.</p>
+              )}
             </div>
-
-            <div className="mt-2 h-3 overflow-hidden rounded-full bg-gray-100">
-              <div
-                className="h-full rounded-full bg-blue-600 transition-all"
-                style={{ width: `${Math.min(100, percent ?? 0)}%` }}
-              />
-            </div>
-
-            <div className="mt-4 grid grid-cols-3 gap-4">
-              <div className="rounded-lg bg-gray-50 p-4">
-                <p className="text-xs text-gray-500">Present{attendance?.late ? ` (incl. ${attendance.late} late)` : ""}</p>
-                <p className="mt-1 text-lg font-semibold text-gray-900">{presentCount}</p>
-              </div>
-
-              <div className="rounded-lg bg-gray-50 p-4">
-                <p className="text-xs text-gray-500">Absent</p>
-                <p className="mt-1 text-lg font-semibold text-gray-900">{attendance?.absent ?? 0}</p>
-              </div>
-
-              <div className="rounded-lg bg-gray-50 p-4">
-                <p className="text-xs text-gray-500">Leave</p>
-                <p className="mt-1 text-lg font-semibold text-gray-900">{attendance?.leave ?? 0}</p>
-              </div>
-            </div>
-            </>
-            )}
 
             <div className="mt-6 border-t border-gray-100 pt-4">
               <div className="mb-2 flex items-center justify-between">
@@ -444,6 +401,14 @@ export default function AdminDashboard() {
             </button>
 
             <button
+              onClick={() => navigate("/admin/add-staff?add=1")}
+              className="flex w-full items-center gap-3 rounded-lg border border-gray-200 p-3 text-left hover:bg-gray-50"
+            >
+              <IdCard className="h-5 w-5 text-blue-600" />
+              <span className="text-sm font-medium text-gray-700">Add Staff</span>
+            </button>
+
+            <button
               onClick={() => navigate("/admin/classes-sections")}
               className="flex w-full items-center gap-3 rounded-lg border border-gray-200 p-3 text-left hover:bg-gray-50"
             >
@@ -451,21 +416,6 @@ export default function AdminDashboard() {
               <span className="text-sm font-medium text-gray-700">Manage Classes</span>
             </button>
 
-            <button
-              onClick={() => navigate("/admin/holidays-calendar")}
-              className="flex w-full items-center gap-3 rounded-lg border border-gray-200 p-3 text-left hover:bg-gray-50"
-            >
-              <CalendarDays className="h-5 w-5 text-blue-600" />
-              <span className="text-sm font-medium text-gray-700">Academic Calendar</span>
-            </button>
-
-            <button
-              onClick={() => navigate("/admin/staff-attendance")}
-              className="flex w-full items-center gap-3 rounded-lg border border-gray-200 p-3 text-left hover:bg-gray-50"
-            >
-              <ClipboardCheck className="h-5 w-5 text-blue-600" />
-              <span className="text-sm font-medium text-gray-700">Staff Attendance</span>
-            </button>
             {holidaysOn && (
               <button
                 onClick={() => navigate("/admin/holidays-calendar")}
@@ -473,6 +423,16 @@ export default function AdminDashboard() {
               >
                 <CalendarDays className="h-5 w-5 text-blue-600" />
                 <span className="text-sm font-medium text-gray-700">Academic Calendar</span>
+              </button>
+            )}
+
+            {staffAttendanceOn && (
+              <button
+                onClick={() => navigate("/admin/staff-attendance")}
+                className="flex w-full items-center gap-3 rounded-lg border border-gray-200 p-3 text-left hover:bg-gray-50"
+              >
+                <ClipboardCheck className="h-5 w-5 text-blue-600" />
+                <span className="text-sm font-medium text-gray-700">Staff Attendance</span>
               </button>
             )}
           </div>

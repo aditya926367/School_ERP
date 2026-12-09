@@ -961,6 +961,16 @@ export default function Students() {
     }
   }
 
+  // One loader for the whole page until the first data arrives
+  // (so the cards never show 0 while the API is still loading)
+  if (!result && !loadError) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center bg-gray-50 p-6">
+        <DotsLoader block size="lg" label="Loading students" />
+      </div>
+    );
+  }
+
   const students = result?.students ?? [];
   const totalItems = result?.pagination.total ?? 0;
   const totalPages = result?.pagination.totalPages ?? 1;

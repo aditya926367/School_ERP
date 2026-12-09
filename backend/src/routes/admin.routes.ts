@@ -16,6 +16,7 @@ import studentManagementRoutes from "./student-management.routes";
 import admissionRoutes from "./admission.routes";
 import teacherManagementRoutes from "./teacher-management.routes";
 import adminTeacherRoutes from "./admin-teacher.routes";
+import addStaffRoutes from "./addStaff.routes";
 import adminClassRoutes from "./admin-class.routes";
 import adminStudentRoutes from "./admin-student.routes";
 import parentManagementRoutes from "./parent-management.routes";
@@ -112,6 +113,8 @@ router.use("/students", studentManagementRoutes);
 router.use("/admissions", requireFeature("ADMISSION"), admissionRoutes);
 router.use("/", teacherManagementRoutes);
 router.use("/teachers", adminTeacherRoutes);
+// Non-teaching staff (accountant, librarian, driver, ...) with logins
+router.use("/add-staff", addStaffRoutes);
 router.use("/student-records", adminStudentRoutes);
 router.use("/class-management", adminClassRoutes);
 router.use("/parents", parentManagementRoutes);
