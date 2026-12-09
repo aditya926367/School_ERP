@@ -1,209 +1,329 @@
-import { useMemo, useState } from "react";
-import { usePersistentState } from "../../utils/usePersistentState";
-import { Plus, X, BookOpen, Users, GraduationCap } from "lucide-react";
+// Admin > Class-Subject-Teacher Mapping
+// Which subjects each class studies and who teaches them (current academic year).
+// Saved in: class_subjects (class + subject + teacher). The teacher covers every
+// section of the class; Timetable, Teacher Dashboard, Marks and Homework use it.
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Plus, X, BookOpen, Users, GraduationCap, Loader2 } from "lucide-react";
 import DataTable from "../../components/common/DataTable";
 import SearchBar from "../../components/common/SearchBar";
 import Pagination from "../../components/common/Pagination";
 import PageHeader from "../../components/common/PageHeader";
 import SummaryCard from "../../components/common/SummaryCard";
 import StatusBadge from "../../components/common/StatusBadge";
+import DotsLoader from "../../components/common/DotsLoader";
+import { EditButton, DeleteButton } from "../../components/common/ActionButtons";
 import {
-  EditButton,
-  DeleteButton,
-} from "../../components/common/ActionButtons";
-
+  getClassOverview,
+  addClassSubject,
+  updateClassSubjectTeacher,
+  removeClassSubject,
+} from "../../../api/classApi";
+import type { ClassOverview } from "../../../api/classApi";
 
 interface Mapping {
-  id: number;
+  id: string; // class_subjects id
+  classId: string;
   className: string;
-  section: string;
+  sections: string;
+  subjectId: string;
   subject: string;
   subjectCode: string;
+  type: string;
+  teacherId: string | null;
   teacher: string;
-  type: "Core" | "Elective";
 }
 
 interface MappingForm {
-  className: string;
-  section: string;
-  subject: string;
-  teacher: string;
+  classId: string;
+  subjectId: string;
+  teacherId: string;
 }
 
-const initialMappings: Mapping[] = [];
+type Notice = { kind: "success" | "error"; text: string } | null;
 
-const subjects = [] as { name: string; code: string; type: "Core" | "Elective" }[];
+const emptyForm: MappingForm = { classId: "", subjectId: "", teacherId: "" };
+const PAGE_SIZES = [5, 10, 20, 50];
 
-const teachers = [] as string[];
-const classes = [] as { name: string; sections: string[] }[];
+const errorText = (error: unknown, fallback: string) =>
+  error instanceof Error && error.message ? error.message : fallback;
+
+const typeLabel = (type: string) => (type ? type.charAt(0).toUpperCase() + type.slice(1) : "-");
 
 export default function ClassSubjectTeacherMapping() {
+  const [overview, setOverview] = useState<ClassOverview | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [notice, setNotice] = useState<Notice>(null);
+
   const [showForm, setShowForm] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editing, setEditing] = useState<Mapping | null>(null);
+  const [form, setForm] = useState<MappingForm>(emptyForm);
+  const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const PAGE_SIZES = [5, 10, 20, 50];
-  const [mappings, setMappings] = usePersistentState<Mapping[]>('schoolerp:pages_admin_classsubjectteachermapping_tsx:mappings', []);
-  const [form, setForm] = useState<MappingForm>({
-    className: "",
-    section: "",
-    subject: "",
-    teacher: "",
-  });
 
-  const selectedClass = classes.find((schoolClass) => schoolClass.name === form.className);
-  const selectedSubject = subjects.find((subject) => subject.name === form.subject);
+  const reload = useCallback(async () => {
+    setOverview(await getClassOverview());
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    getClassOverview()
+      .then((data) => {
+        if (!cancelled) setOverview(data);
+      })
+      .catch((error) => {
+        if (!cancelled) setLoadError(errorText(error, "Could not load class subjects."));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const classes = useMemo(() => overview?.classes ?? [], [overview]);
+  const teachers = overview?.teachers ?? [];
+  const allSubjects = useMemo(() => overview?.subjects ?? [], [overview]);
+  const academicYear = overview?.current_academic_year ?? null;
+  const yearLocked = !academicYear || academicYear.status === "completed";
+
+  const mappings = useMemo<Mapping[]>(
+    () =>
+      classes.flatMap((schoolClass) =>
+        schoolClass.subjects.map((cs) => ({
+          id: cs.id,
+          classId: schoolClass.id,
+          className: schoolClass.name,
+          sections:
+            schoolClass.sections.length > 0
+              ? schoolClass.sections.map((s) => s.name).join(", ")
+              : "No sections",
+          subjectId: cs.subject_id,
+          subject: cs.name,
+          subjectCode: cs.code,
+          type: typeLabel(cs.subject_type),
+          teacherId: cs.teacher_staff_id,
+          teacher: cs.teacher_name ?? "Not assigned",
+        }))
+      ),
+    [classes]
+  );
 
   const filteredMappings = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return mappings.filter((mapping) =>
-      [mapping.className, mapping.section, mapping.subject, mapping.subjectCode, mapping.teacher, mapping.type]
-        .some((value) => value.toLowerCase().includes(query))
+    if (!query) return mappings;
+    return mappings.filter((m) =>
+      [m.className, m.sections, m.subject, m.subjectCode, m.teacher, m.type].some((value) =>
+        value.toLowerCase().includes(query)
+      )
     );
   }, [mappings, search]);
 
   const totalPages = Math.max(1, Math.ceil(filteredMappings.length / pageSize));
   const currentPage = Math.min(page, totalPages);
-  const visibleMappings = filteredMappings.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize
-  );
+  const visibleMappings = filteredMappings.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
-  const classesCovered = new Set(mappings.map((mapping) => `${mapping.className}-${mapping.section}`)).size;
-  const teachersAssigned = new Set(mappings.map((mapping) => mapping.teacher)).size;
+  const classesCovered = new Set(mappings.map((m) => m.classId)).size;
+  const teachersAssigned = new Set(mappings.filter((m) => m.teacherId).map((m) => m.teacherId)).size;
 
-  const resetForm = () => {
-    setForm({ className: "", section: "", subject: "", teacher: "" });
-    setEditingId(null);
+  // Subjects not yet added to the chosen class (no duplicates)
+  const formClass = classes.find((c) => c.id === form.classId);
+  const subjectOptions = useMemo(() => {
+    if (editing) return allSubjects.filter((s) => s.id === editing.subjectId);
+    const taken = new Set((formClass?.subjects ?? []).map((s) => s.subject_id));
+    return allSubjects.filter((s) => !taken.has(s.id));
+  }, [allSubjects, formClass, editing]);
+
+  const closeForm = () => {
+    if (saving) return;
     setShowForm(false);
+    setEditing(null);
+    setForm(emptyForm);
+    setFormError("");
   };
 
-  const handleAddMapping = () => {
-    if (!form.className || !form.section || !form.subject || !form.teacher || !selectedSubject) return;
+  const openAddForm = () => {
+    setEditing(null);
+    setForm(emptyForm);
+    setFormError("");
+    setNotice(null);
+    setShowForm(true);
+  };
 
-    const duplicate = mappings.some(
-      (mapping) =>
-        mapping.id !== editingId &&
-        mapping.className === form.className &&
-        mapping.section === form.section &&
-        mapping.subject === selectedSubject.name
-    );
-    if (duplicate) {
-      window.alert("This subject is already assigned to the selected class and section.");
+  const openEditForm = (mapping: Mapping) => {
+    setEditing(mapping);
+    setForm({ classId: mapping.classId, subjectId: mapping.subjectId, teacherId: mapping.teacherId ?? "" });
+    setFormError("");
+    setNotice(null);
+    setShowForm(true);
+  };
+
+  const handleSave = async () => {
+    if (!form.classId || !form.subjectId || !form.teacherId) {
+      setFormError("Please select a class, subject and teacher.");
       return;
     }
 
-    const updatedMapping: Mapping = {
-      id: editingId ?? Date.now(),
-      className: form.className,
-      section: form.section,
-      subject: selectedSubject.name,
-      subjectCode: selectedSubject.code,
-      teacher: form.teacher,
-      type: selectedSubject.type,
-    };
-
-    setMappings((current) =>
-      editingId === null
-        ? [...current, updatedMapping]
-        : current.map((mapping) => (mapping.id === editingId ? updatedMapping : mapping))
-    );
-    if (editingId === null) setPage(1);
-    resetForm();
+    setSaving(true);
+    setFormError("");
+    try {
+      if (editing) {
+        await updateClassSubjectTeacher(editing.id, form.teacherId);
+      } else {
+        await addClassSubject(form.classId, { subject_id: form.subjectId, teacher_staff_id: form.teacherId });
+      }
+      await reload();
+      setNotice({ kind: "success", text: editing ? "Teacher updated." : "Mapping added." });
+      if (!editing) setPage(1);
+      setShowForm(false);
+      setEditing(null);
+      setForm(emptyForm);
+    } catch (error) {
+      setFormError(errorText(error, "Could not save the mapping."));
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const deleteMapping = (id: number) => {
-    setMappings((current) => current.filter((mapping) => mapping.id !== id));
+  const deleteMapping = async (mapping: Mapping) => {
+    if (!window.confirm(`Remove ${mapping.subject} from ${mapping.className}?`)) return;
+
+    setBusyId(mapping.id);
+    try {
+      await removeClassSubject(mapping.id);
+      await reload();
+      setNotice({ kind: "success", text: `${mapping.subject} removed from ${mapping.className}.` });
+    } catch (error) {
+      setNotice({ kind: "error", text: errorText(error, "Could not remove the mapping.") });
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const columns = [
     {
       key: "className",
       header: "Class",
-      render: (mapping: Mapping) => <span className="font-medium text-gray-800">{mapping.className}</span>,
+      render: (m: Mapping) => <span className="font-medium text-gray-800">{m.className}</span>,
     },
     {
       key: "section",
-      header: "Section",
-      render: (mapping: Mapping) => (
-        <span className="rounded-md bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700">{mapping.section}</span>
+      header: "Sections",
+      render: (m: Mapping) => (
+        <span className="rounded-md bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700">{m.sections}</span>
       ),
     },
     {
       key: "subject",
       header: "Subject",
-      render: (mapping: Mapping) => (
+      render: (m: Mapping) => (
         <div>
-          <p className="font-medium text-gray-800">{mapping.subject}</p>
-          <p className="mt-0.5 text-xs text-gray-400">{mapping.subjectCode}</p>
+          <p className="font-medium text-gray-800">{m.subject}</p>
+          <p className="mt-0.5 text-xs text-gray-400">{m.subjectCode}</p>
         </div>
       ),
     },
     {
       key: "type",
       header: "Type",
-      render: (mapping: Mapping) => (
+      render: (m: Mapping) => (
         <StatusBadge
-          status={mapping.type}
-          className={mapping.type === "Core" ? "bg-blue-50 text-blue-700" : "bg-purple-50 text-purple-700"}
+          status={m.type}
+          className={m.type === "Core" ? "bg-blue-50 text-blue-700" : "bg-purple-50 text-purple-700"}
         />
       ),
     },
     {
       key: "teacher",
       header: "Teacher",
-      render: (mapping: Mapping) => <span className="text-gray-600">{mapping.teacher}</span>,
+      render: (m: Mapping) =>
+        m.teacherId ? (
+          <span className="text-gray-600">{m.teacher}</span>
+        ) : (
+          <span className="text-amber-600">Not assigned</span>
+        ),
     },
     {
       key: "actions",
       header: "Actions",
       className: "text-right",
-      render: (mapping: Mapping) => (
-        <div className="flex justify-end gap-1">
-  <EditButton
-    title="Edit Mapping"
-    onClick={() => {
-      setEditingId(mapping.id);
-      setForm({
-        className: mapping.className,
-        section: mapping.section,
-        subject: mapping.subject,
-        teacher: mapping.teacher,
-      });
-      setShowForm(true);
-    }}
-  />
-
-  <DeleteButton
-    title="Delete Mapping"
-    onClick={() => deleteMapping(mapping.id)}
-  />
-</div>
+      render: (m: Mapping) => (
+        <div className="flex items-center justify-end gap-1">
+          {busyId === m.id && <Loader2 size={14} className="animate-spin text-gray-400" />}
+          <EditButton title="Change Teacher" onClick={() => openEditForm(m)} />
+          <DeleteButton title="Remove Mapping" onClick={() => void deleteMapping(m)} />
+        </div>
       ),
     },
   ];
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <DotsLoader block size="lg" label="Loading class subjects" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
       <PageHeader
         title="Class-Subject-Teacher Mapping"
-        description="Assign subjects and teachers to each class and section."
+        description={
+          academicYear
+            ? `Assign subjects and teachers to each class. Academic year: ${academicYear.name}`
+            : "Assign subjects and teachers to each class."
+        }
         actions={
           <button
             type="button"
-            onClick={() => {
-              setEditingId(null);
-              setForm({ className: "", section: "", subject: "", teacher: "" });
-              setShowForm(true);
-            }}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#1f2a70]"
+            onClick={openAddForm}
+            disabled={yearLocked}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#1f2a70] disabled:opacity-60"
           >
             <Plus size={18} />
             Add Mapping
           </button>
         }
       />
+
+      {loadError && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {loadError}
+        </div>
+      )}
+
+      {!loadError && !academicYear && (
+        <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          No current academic year is set. Set one on the Academic Years page first.
+        </div>
+      )}
+
+      {academicYear?.status === "completed" && (
+        <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          Academic year {academicYear.name} is completed, so mappings can't be changed.
+        </div>
+      )}
+
+      {notice && (
+        <div
+          role={notice.kind === "error" ? "alert" : "status"}
+          className={`rounded-lg border px-4 py-3 text-sm ${
+            notice.kind === "error"
+              ? "border-red-200 bg-red-50 text-red-700"
+              : "border-green-200 bg-green-50 text-green-700"
+          }`}
+        >
+          {notice.text}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
         <SummaryCard
@@ -233,7 +353,9 @@ export default function ClassSubjectTeacherMapping() {
         <div className="flex flex-col gap-4 border-b border-gray-200 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-lg font-semibold text-gray-800">Mapping List</h2>
-            <p className="mt-1 text-sm text-gray-500">Current subject and teacher assignments.</p>
+            <p className="mt-1 text-sm text-gray-500">
+              Each teacher teaches the subject in all sections of the class.
+            </p>
           </div>
           <div className="w-full sm:w-72">
             <SearchBar
@@ -250,7 +372,7 @@ export default function ClassSubjectTeacherMapping() {
         <DataTable
           data={visibleMappings}
           columns={columns}
-          rowKey={(mapping: Mapping) => mapping.id}
+          rowKey={(m: Mapping) => m.id}
           emptyState={
             <div className="px-5 py-10 text-center">
               <p className="text-sm font-medium text-gray-700">No mappings found.</p>
@@ -265,7 +387,10 @@ export default function ClassSubjectTeacherMapping() {
           totalItems={filteredMappings.length}
           pageSize={pageSize}
           onPageChange={setPage}
-          onPageSizeChange={setPageSize}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
           pageSizes={PAGE_SIZES}
         />
       </section>
@@ -274,18 +399,22 @@ export default function ClassSubjectTeacherMapping() {
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) resetForm();
+            if (event.target === event.currentTarget) closeForm();
           }}
         >
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
               <div>
-                <h2 className="text-lg font-semibold text-gray-800">{editingId === null ? "Add Mapping" : "Edit Mapping"}</h2>
-                <p className="mt-1 text-xs text-gray-500">Assign a subject and teacher to a class section.</p>
+                <h2 className="text-lg font-semibold text-gray-800">{editing ? "Change Teacher" : "Add Mapping"}</h2>
+                <p className="mt-1 text-xs text-gray-500">
+                  {editing
+                    ? `${editing.subject} in ${editing.className}`
+                    : "Assign a subject and its teacher to a class."}
+                </p>
               </div>
               <button
                 type="button"
-                onClick={resetForm}
+                onClick={closeForm}
                 aria-label="Close mapping form"
                 className="rounded-lg p-2 text-gray-400 hover:bg-gray-100"
               >
@@ -297,64 +426,70 @@ export default function ClassSubjectTeacherMapping() {
               className="space-y-5 p-6"
               onSubmit={(event) => {
                 event.preventDefault();
-                handleAddMapping();
+                void handleSave();
               }}
             >
+              {formError && (
+                <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                  {formError}
+                </div>
+              )}
+
               <FormSelect
                 label="Class"
-                value={form.className}
+                value={form.classId}
                 placeholder="Select class"
-                options={classes.map((schoolClass) => ({ label: schoolClass.name, value: schoolClass.name }))}
-                onChange={(value) =>
-                  setForm((current) => ({ ...current, className: value, section: "" }))
-                }
-                required
+                options={classes
+                  .filter((c) => c.status === "active" || c.id === form.classId)
+                  .map((c) => ({ label: c.name, value: c.id }))}
+                onChange={(value) => setForm((current) => ({ ...current, classId: value, subjectId: "" }))}
+                disabled={Boolean(editing)}
               />
-              <FormSelect
-                label="Section"
-                value={form.section}
-                placeholder="Select section"
-                options={(selectedClass?.sections ?? []).map((section) => ({
-                  label: `Section ${section}`,
-                  value: section,
-                }))}
-                onChange={(value) => setForm((current) => ({ ...current, section: value }))}
-                disabled={!selectedClass}
-                required
-              />
+
+              {formClass && (
+                <p className="-mt-3 text-xs text-gray-500">
+                  Sections:{" "}
+                  {formClass.sections.length > 0
+                    ? formClass.sections.map((s) => s.name).join(", ")
+                    : "none yet"}{" "}
+                  (the teacher covers all of them)
+                </p>
+              )}
+
               <FormSelect
                 label="Subject"
-                value={form.subject}
-                placeholder="Select subject"
-                options={subjects.map((subject) => ({
-                  label: `${subject.name} (${subject.code})`,
-                  value: subject.name,
-                }))}
-                onChange={(value) => setForm((current) => ({ ...current, subject: value }))}
-                required
+                value={form.subjectId}
+                placeholder={
+                  form.classId && subjectOptions.length === 0 ? "All subjects already added" : "Select subject"
+                }
+                options={subjectOptions.map((s) => ({ label: `${s.name} (${s.code})`, value: s.id }))}
+                onChange={(value) => setForm((current) => ({ ...current, subjectId: value }))}
+                disabled={Boolean(editing) || !form.classId}
               />
+
               <FormSelect
                 label="Teacher"
-                value={form.teacher}
-                placeholder="Select teacher"
-                options={teachers.map((teacher) => ({ label: teacher, value: teacher }))}
-                onChange={(value) => setForm((current) => ({ ...current, teacher: value }))}
-                required
+                value={form.teacherId}
+                placeholder={teachers.length === 0 ? "No active teachers" : "Select teacher"}
+                options={teachers.map((t) => ({ label: `${t.name} (${t.employee_id})`, value: t.id }))}
+                onChange={(value) => setForm((current) => ({ ...current, teacherId: value }))}
               />
 
               <div className="flex justify-end gap-3 border-t border-gray-200 pt-4">
                 <button
                   type="button"
-                  onClick={resetForm}
+                  onClick={closeForm}
                   className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1f2a70]"
+                  disabled={saving}
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1f2a70] disabled:opacity-60"
                 >
-                  {editingId === null ? "Add Mapping" : "Save Changes"}
+                  {saving && <Loader2 size={16} className="animate-spin" />}
+                  {editing ? "Save Changes" : "Add Mapping"}
                 </button>
               </div>
             </form>
@@ -372,7 +507,6 @@ function FormSelect({
   options,
   onChange,
   disabled = false,
-  required = false,
 }: {
   label: string;
   value: string;
@@ -380,16 +514,17 @@ function FormSelect({
   options: { label: string; value: string }[];
   onChange: (value: string) => void;
   disabled?: boolean;
-  required?: boolean;
 }) {
   return (
     <div>
-      <label className="mb-2 block text-sm font-medium text-gray-700">{label}</label>
+      <label className="mb-2 block text-sm font-medium text-gray-700">
+        {label}
+        <span className="ml-0.5 text-red-500" aria-hidden="true">*</span>
+      </label>
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
         disabled={disabled}
-        required={required}
         className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm outline-none focus:border-[#27348b] focus:ring-2 focus:ring-[#27348b]/10 disabled:bg-gray-100"
       >
         <option value="">{placeholder}</option>

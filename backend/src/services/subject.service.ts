@@ -77,11 +77,36 @@ export async function getSubjectById(
   return subject;
 }
 
+// Subject codes are unique per school
+async function assertCodeFree(
+  schoolId: string,
+  code: string,
+  exceptId?: string
+) {
+  const existing = await prisma.subjects.findFirst({
+    where: {
+      school_id: schoolId,
+      code: { equals: code, mode: "insensitive" },
+      ...(exceptId ? { id: { not: exceptId } } : {}),
+    },
+    select: { name: true },
+  });
+
+  if (existing) {
+    throw new SubjectError(
+      409,
+      `Subject code ${code} is already used by ${existing.name}`
+    );
+  }
+}
+
 // 3. Create subject
 export async function createSubject(
   schoolId: string,
   data: CreateSubjectInput
 ) {
+  await assertCodeFree(schoolId, data.code);
+
   return prisma.subjects.create({
     data: {
       school_id: schoolId,
@@ -100,6 +125,10 @@ export async function updateSubject(
   subjectId: string,
   data: UpdateSubjectInput
 ) {
+  if (data.code) {
+    await assertCodeFree(schoolId, data.code, subjectId);
+  }
+
   return prisma.subjects.update({
     where: {
       school_id_id: {
@@ -140,14 +169,17 @@ export async function deleteSubject(
       throw new SubjectError(404, "Subject not found");
     }
 
-    const hasDependencies = Object.values(
-      subject._count
-    ).some((count) => count > 0);
+    const usage = [
+      subject._count.class_subjects > 0 && "class mappings",
+      subject._count.timetable_entries > 0 && "timetable",
+      subject._count.exam_subjects > 0 && "exams",
+      subject._count.homework > 0 && "homework",
+    ].filter(Boolean);
 
-    if (hasDependencies) {
+    if (usage.length > 0) {
       throw new SubjectError(
         409,
-        "Subject cannot be deleted because it contains dependent records"
+        `${subject.name} is used in ${usage.join(", ")} and cannot be deleted. Mark it Inactive instead.`
       );
     }
 
