@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BORROW_LIMIT_MAX } from "../services/library-policy";
 
 export const libraryMemberIdSchema = z.uuid();
 
@@ -13,10 +14,12 @@ export const memberStatusSchema = z.enum([
   "suspended",
 ]);
 
+// Upper bound is the staff maximum; the service also checks the
+// member-type maximum (students 50, staff 100: see library-policy.ts).
 const borrowingLimitSchema = z.number()
   .int()
   .min(1)
-  .max(50);
+  .max(BORROW_LIMIT_MAX.staff);
 
 const commonFields = {
 
@@ -141,6 +144,23 @@ export const libraryMemberQuerySchema =
   }).strict();
 
 // ==========================================
+// FIND STUDENT / STAFF FOR MEMBERSHIP
+// ==========================================
+
+// code = student admission number or staff code
+export const memberCandidateQuerySchema =
+  z.object({
+
+    member_type: memberTypeSchema,
+
+    code: z.string()
+      .trim()
+      .min(1)
+      .max(60),
+
+  }).strict();
+
+// ==========================================
 // TYPES
 // ==========================================
 
@@ -155,3 +175,5 @@ export type UpdateMemberStatusInput =
 
 export type LibraryMemberQueryInput =
   z.infer<typeof libraryMemberQuerySchema>;
+export type MemberCandidateQueryInput =
+  z.infer<typeof memberCandidateQuerySchema>;

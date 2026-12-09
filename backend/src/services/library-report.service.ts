@@ -3,6 +3,13 @@ import { Prisma } from "@prisma/client";
 import prisma from "../lib/prisma";
 
 import {
+  getActorCampusId,
+  lateFineSql,
+  memberCampusSql,
+  policyJoin,
+} from "./library-policy";
+
+import {
   requireLibraryAccess,
 } from "./library-catalog.service";
 
@@ -678,11 +685,17 @@ export async function getOverdueReport(
 
   requireLibraryAccess(actor);
 
+  // Lists members: limited to the user's campus (see library-policy.ts).
+  const campusId = await getActorCampusId(prisma, actor);
+
   const conditions: Prisma.Sql[] = [
 
     Prisma.sql`
       i.school_id = ${actor.schoolId}::uuid
     `,
+
+    memberCampusSql("m", campusId),
+
 
     Prisma.sql`
       i.returned_on IS NULL
@@ -759,12 +772,13 @@ export async function getOverdueReport(
         ${today} - i.due_date
           AS overdue_days,
 
-        (
-          (${today} - i.due_date)
-          * i.fine_per_day
-        )::text AS estimated_fine
-
+        ${lateFineSql(
+          Prisma.sql`${today}`,
+          Prisma.sql`i.due_date`,
+          Prisma.sql`i.fine_per_day`
+        )}::text AS estimated_fine
       FROM school_erp.library_book_issues i
+      ${policyJoin(Prisma.sql`i.school_id`)}
 
       JOIN school_erp.library_members m
 
@@ -892,11 +906,17 @@ export async function getMemberReport(
 
   requireLibraryAccess(actor);
 
+  // Lists members: limited to the user's campus (see library-policy.ts).
+  const campusId = await getActorCampusId(prisma, actor);
+
   const conditions: Prisma.Sql[] = [
 
     Prisma.sql`
       m.school_id = ${actor.schoolId}::uuid
     `,
+
+    memberCampusSql("m", campusId),
+
   ];
 
   if (filters.member_type) {

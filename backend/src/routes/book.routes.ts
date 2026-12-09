@@ -12,6 +12,7 @@ import {
   getBookCopyByIdController,
   updateBookCopyController,
   updateBookCopyStatusController,
+  importBooksController,
 } from "../controllers/library/book.controller";
 
 const router = Router();
@@ -23,6 +24,7 @@ const router = Router();
 router.get("/", getBooksController);
 
 router.post("/", createBookController);
+router.post("/import", importBooksController);
 
 router.get("/:id", getBookByIdController);
 
@@ -67,4 +69,4 @@ router.patch(
   updateBookCopyStatusController
 );
 
-export default router;
+export default router;

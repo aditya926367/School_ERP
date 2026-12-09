@@ -1,121 +1,296 @@
-
+// src/pages/admin/library/Fines.tsx
+// Library fines. Data: GET /api/library/fines, POST /fines/:id/payments,
+// PATCH /fines/:id/waive. Fine amounts are calculated by the server
+// from the library settings (fine per day, grace days, maximum fine).
 import { useState } from "react";
-import { useFines } from "../../../store/libraryStore";
+import Pagination from "../../../components/common/Pagination";
+import {
+  collectFine,
+  getFines,
+  waiveFine,
+  type FinePaymentMode,
+  type LibraryFine,
+} from "../../../../api/libraryApi";
+import {
+  PAGE_SIZES,
+  errorText,
+  inputStyle,
+  money,
+  isRefusedRequest,
+  newIdempotencyKey,
+  primaryBtn,
+  secondaryBtn,
+  smallBtn,
+  titleCase,
+  useDebounced,
+  useIsAdmin,
+  usePendingRequests,
+  useRemote,
+} from "./libraryShared";
+import { TableState, SessionBoundary } from "./libraryUi";
 
-const RATE_PER_DAY = 5;
+const statusStyle: Record<string, string> = {
+  unpaid: "bg-red-100 text-red-700",
+  partially_paid: "bg-yellow-100 text-yellow-700",
+  paid: "bg-green-100 text-green-700",
+  waived: "bg-gray-200 text-gray-700",
+};
 
-const PAGE_SIZES = [5, 10, 25, 50];
+const paymentModes: FinePaymentMode[] = ["cash", "upi", "bank_transfer", "card", "cheque", "dd"];
 
-function getPageNumbers(
-  page: number,
-  totalPages: number
-): (number | "...")[] {
-  if (totalPages <= 7) {
-    return Array.from({ length: totalPages }, (_, i) => i + 1);
-  }
+type PaymentBody = Omit<Parameters<typeof collectFine>[1], "idempotency_key">;
 
-  const pages: (number | "...")[] = [1];
-  const start = Math.max(2, page - 1);
-  const end = Math.min(totalPages - 1, page + 1);
+type Action =
+  | { kind: "collect"; fine: LibraryFine; key: string; locked: boolean }
+  | { kind: "waive"; fine: LibraryFine };
 
-  if (start > 2) pages.push("...");
-
-  for (let i = start; i <= end; i++) {
-    pages.push(i);
-  }
-
-  if (end < totalPages - 1) pages.push("...");
-
-  pages.push(totalPages);
-
-  return pages;
-}
-
-const pageBtn = "h-8 min-w-8 rounded-lg border px-2 text-sm font-semibold";
-const pageBtnNormal = `${pageBtn} border-gray-300 text-gray-700 hover:bg-gray-50`;
-const pageBtnActive = `${pageBtn} border-[#27348b] bg-[#27348b] text-white`;
-const pageBtnDisabled = `${pageBtn} cursor-not-allowed border-gray-200 text-gray-300`;
-
-export default function Fines() {
-  const [fines, setFines] = useFines();
-
+function FinesContent() {
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebounced(search);
+  const [statusFilter, setStatusFilter] = useState("All");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(10);
 
-  function markPaid(id: number) {
-    setFines(
-      fines.map((fine) =>
-        fine.id === id ? { ...fine, paid: true } : fine
-      )
+  const [action, setAction] = useState<Action | null>(null);
+  const [amount, setAmount] = useState("");
+  const [mode, setMode] = useState<FinePaymentMode>("cash");
+  const [reference, setReference] = useState("");
+  const [remarks, setRemarks] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const { data, loading, error, reload } = useRemote(
+    () =>
+      getFines({
+        search: debouncedSearch.trim(),
+        status: statusFilter === "All" ? undefined : statusFilter,
+        page,
+        limit: pageSize,
+      }),
+    [debouncedSearch, statusFilter, page, pageSize]
+  );
+
+  const fines = data?.records ?? [];
+  const summary = data?.summary;
+
+  // Waivers are approved by admins only (the backend refuses others).
+  const isAdmin = useIsAdmin();
+
+  // Payments whose result is unknown (network or server failure), kept
+  // with their key and exact body across refresh and navigation. Until
+  // one is confirmed, the fine can only be paid by resending that body.
+  const pending = usePendingRequests<PaymentBody>("fine-payment");
+  const pendingIds = Object.keys(pending.entries);
+
+  function openCollect(fine: LibraryFine) {
+    const entry = pending.entries[fine.id];
+    setAction({ kind: "collect", fine, key: entry?.key ?? newIdempotencyKey(), locked: Boolean(entry) });
+    setAmount(entry ? entry.payload.amount : Number(fine.outstanding_amount).toFixed(2));
+    setMode(entry ? entry.payload.payment_mode : "cash");
+    setReference(entry?.payload.transaction_reference ?? "");
+    setRemarks(entry?.payload.remarks ?? "");
+    setActionError(
+      entry
+        ? "The last payment for this fine was not confirmed. Send it again unchanged: if it was already saved it will not be recorded twice."
+        : ""
     );
   }
 
-  const pendingTotal = fines
-    .filter((fine) => !fine.paid)
-    .reduce(
-      (sum, fine) => sum + fine.daysLate * RATE_PER_DAY,
-      0
-    );
+  // Sends a payment. The key and exact body are saved BEFORE the request
+  // goes out, so a refresh, navigation or closed tab while it is in flight
+  // leaves it listed as unconfirmed. They are removed only after success
+  // (new or replayed) or a definitive refusal (isRefusedRequest).
+  async function sendPayment(
+    fineId: string,
+    key: string,
+    body: PaymentBody,
+    label: string
+  ): Promise<{ problem: string; kept: boolean }> {
+    pending.save(fineId, { key, payload: body, label, at: new Date().toISOString() });
+    try {
+      const result = await collectFine(fineId, { idempotency_key: key, ...body });
+      pending.clear(fineId);
+      setNotice(
+        result.replayed
+          ? `The earlier payment of ${money(body.amount)} (${label}) was already saved. Nothing was recorded twice.`
+          : `${money(body.amount)} collected (${label}).`
+      );
+      return { problem: "", kept: false };
+    } catch (err) {
+      if (isRefusedRequest(err)) {
+        pending.clear(fineId);
+        return { problem: errorText(err), kept: false };
+      }
+      return {
+        kept: true,
+        problem: `We could not confirm the payment (${errorText(err)}). Send it again unchanged: it will not be recorded twice.`,
+      };
+    } finally {
+      void reload();
+    }
+  }
 
-  const collectedTotal = fines
-    .filter((fine) => fine.paid)
-    .reduce(
-      (sum, fine) => sum + fine.daysLate * RATE_PER_DAY,
-      0
-    );
+  async function resendPending(fineId: string) {
+    const entry = pending.entries[fineId];
+    if (!entry) return;
+    setSaving(true);
+    const { problem } = await sendPayment(fineId, entry.key, entry.payload, entry.label);
+    if (problem) setNotice(problem);
+    setSaving(false);
+  }
 
-  const totalPages = Math.max(
-    1,
-    Math.ceil(fines.length / pageSize)
-  );
+  function openWaive(fine: LibraryFine) {
+    setAction({ kind: "waive", fine });
+    setRemarks("");
+    setActionError("");
+  }
 
-  const safePage = Math.min(page, totalPages);
+  async function submitAction() {
+    if (!action) return;
+    setActionError("");
 
-  const paged = fines.slice(
-    (safePage - 1) * pageSize,
-    safePage * pageSize
-  );
+    if (action.kind === "collect" && !action.locked) {
+      const value = Number(amount);
+      if (!/^\d{1,8}(\.\d{1,2})?$/.test(amount.trim()) || value <= 0) {
+        setActionError("Enter a valid amount.");
+        return;
+      }
+      if (value > Number(action.fine.outstanding_amount)) {
+        setActionError("Amount cannot be more than the outstanding fine.");
+        return;
+      }
+      if (mode !== "cash" && !reference.trim()) {
+        setActionError("Transaction reference is required for non-cash payments.");
+        return;
+      }
+    } else if (remarks.trim().length < 5) {
+      setActionError("Enter a reason of at least 5 characters.");
+      return;
+    }
 
-  const from =
-    fines.length === 0 ? 0 : (safePage - 1) * pageSize + 1;
+    setSaving(true);
+    try {
+      if (action.kind === "collect") {
+        const entry = pending.entries[action.fine.id];
+        const body: PaymentBody =
+          action.locked && entry
+            ? entry.payload
+            : {
+                amount: amount.trim(),
+                payment_mode: mode,
+                transaction_reference: reference.trim() || null,
+                remarks: remarks.trim() || null,
+              };
+        const { problem, kept } = await sendPayment(
+          action.fine.id,
+          action.key,
+          body,
+          `${action.fine.member_code}, fine ${money(action.fine.amount)}`
+        );
+        if (problem) {
+          // Unconfirmed: lock the form to this body. Refused: a new key for a new attempt.
+          setAction({ ...action, locked: kept, key: kept ? action.key : newIdempotencyKey() });
+          setActionError(problem);
+          return;
+        }
+      } else {
+        await waiveFine(action.fine.id, remarks.trim());
+        setNotice(`Fine waived for ${action.fine.member_name}.`);
+        void reload();
+      }
+      setAction(null);
+    } catch (err) {
+      setActionError(errorText(err));
+    } finally {
+      setSaving(false);
+    }
+  }
 
-  const to = Math.min(safePage * pageSize, fines.length);
+  const open = (fine: LibraryFine) => fine.status === "unpaid" || fine.status === "partially_paid";
 
   return (
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">
-          Fines
-        </h1>
-
-        <p className="text-sm text-gray-500">
-          Late return fines (₹{RATE_PER_DAY} per day)
-        </p>
+        <h1 className="text-2xl font-bold text-gray-900">Fines</h1>
+        <p className="text-sm text-gray-500">Late return, damage and loss fines</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <div className="text-xs font-semibold uppercase text-gray-500">
-            Pending Fine
-          </div>
-
+          <div className="text-xs font-semibold uppercase text-gray-500">Pending Fine</div>
           <div className="mt-1 text-2xl font-bold text-red-600">
-            ₹{pendingTotal}
+            {summary ? money(summary.total_outstanding) : loading ? "..." : "—"}
           </div>
         </div>
-
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <div className="text-xs font-semibold uppercase text-gray-500">
-            Collected
-          </div>
-
+          <div className="text-xs font-semibold uppercase text-gray-500">Collected</div>
           <div className="mt-1 text-2xl font-bold text-green-600">
-            ₹{collectedTotal}
+            {summary ? money(summary.total_paid) : loading ? "..." : "—"}
+          </div>
+        </div>
+        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase text-gray-500">Waived</div>
+          <div className="mt-1 text-2xl font-bold text-gray-700">
+            {summary ? money(summary.total_waived) : loading ? "..." : "—"}
           </div>
         </div>
       </div>
+
+      {notice && (
+        <div role="status" className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+          {notice}
+        </div>
+      )}
+
+      {pendingIds.length > 0 && (
+        <div role="alert" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="font-semibold">
+            {pendingIds.length === 1 ? "1 payment was" : `${pendingIds.length} payments were`} not confirmed by the
+            server. Send each again unchanged: a payment that was already saved is not recorded twice.
+          </p>
+          {pendingIds.map((id) => (
+            <div key={id} className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {pending.entries[id].label} · {money(pending.entries[id].payload.amount)} ·{" "}
+                {titleCase(pending.entries[id].payload.payment_mode)}
+              </span>
+              <button type="button" disabled={saving} onClick={() => void resendPending(id)} className={smallBtn}>
+                Send again
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div className="flex flex-col gap-3 border-b border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <input
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Search member, book or barcode..."
+            className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-[#27348b] sm:w-[320px]"
+          />
+          <select
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
+            className="h-10 rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-[#27348b]"
+          >
+            <option value="All">All statuses</option>
+            {Object.keys(statusStyle).map((s) => (
+              <option key={s} value={s}>
+                {titleCase(s)}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm text-gray-800">
             <thead className="bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500">
@@ -124,138 +299,169 @@ export default function Fines() {
                 <th className="px-4 py-3">Book</th>
                 <th className="px-4 py-3">Days Late</th>
                 <th className="px-4 py-3">Fine</th>
+                <th className="px-4 py-3">Outstanding</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Action</th>
               </tr>
             </thead>
-
             <tbody>
-              {paged.map((fine) => (
-                <tr
-                  key={fine.id}
-                  className="border-t border-gray-200 hover:bg-gray-50"
-                >
-                  <td className="px-4 py-3 font-semibold">
-                    {fine.member}
-                  </td>
-
-                  <td className="px-4 py-3">{fine.book}</td>
-
-                  <td className="px-4 py-3">{fine.daysLate}</td>
-
-                  <td className="px-4 py-3">
-                    ₹{fine.daysLate * RATE_PER_DAY}
-                  </td>
-
-                  <td className="px-4 py-3">
-                    {fine.paid ? (
-                      <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-700">
-                        Paid
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-700">
-                        Unpaid
-                      </span>
-                    )}
-                  </td>
-
-                  <td className="px-4 py-3">
-                    {!fine.paid && (
-                      <button
-                        onClick={() => markPaid(fine.id)}
-                        className="rounded-lg border border-[#27348b] px-3 py-1 text-xs font-semibold text-[#27348b] hover:bg-[#27348b] hover:text-white"
+              {!loading &&
+                !error &&
+                fines.map((fine) => (
+                  <tr key={fine.id} className="border-t border-gray-200 hover:bg-gray-50">
+                    <td className="px-4 py-3">
+                      <p className="font-semibold">{fine.member_name}</p>
+                      <p className="text-xs text-gray-500">{fine.member_code}</p>
+                    </td>
+                    <td className="px-4 py-3">{fine.book_title}</td>
+                    <td className="px-4 py-3">{fine.overdue_days}</td>
+                    <td className="px-4 py-3">{money(fine.amount)}</td>
+                    <td className="px-4 py-3 font-semibold">{money(fine.outstanding_amount)}</td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${statusStyle[fine.status] ?? ""}`}
                       >
-                        Mark Paid
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-
-              {fines.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="px-4 py-8 text-center text-gray-500"
-                  >
-                    No fines found
-                  </td>
-                </tr>
-              )}
+                        {titleCase(fine.status)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      {open(fine) && (
+                        <div className="flex gap-2">
+                          <button onClick={() => openCollect(fine)} className={smallBtn}>
+                            Collect
+                          </button>
+                          {isAdmin && (
+                            <button onClick={() => openWaive(fine)} className={smallBtn}>
+                              Waive
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              <TableState
+                colSpan={7}
+                loading={loading}
+                error={error}
+                empty={fines.length === 0}
+                emptyText="No fines found"
+                onRetry={() => void reload()}
+              />
             </tbody>
           </table>
         </div>
 
-        <div className="flex flex-col gap-3 border-t border-gray-200 px-4 py-3 text-sm text-gray-600 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <span>
-              Showing <b>{from}</b>-<b>{to}</b> of <b>{fines.length}</b>
-            </span>
-
-            <select
-              value={pageSize}
-              onChange={(e) => {
-                setPageSize(Number(e.target.value));
-                setPage(1);
-              }}
-              className="h-8 rounded-lg border border-gray-300 px-2 text-sm outline-none focus:border-[#27348b]"
-            >
-              {PAGE_SIZES.map((size) => (
-                <option key={size} value={size}>
-                  {size} / page
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => setPage(safePage - 1)}
-              disabled={safePage === 1}
-              className={
-                safePage === 1 ? pageBtnDisabled : pageBtnNormal
-              }
-            >
-              Prev
-            </button>
-
-            {getPageNumbers(safePage, totalPages).map((number, index) =>
-              number === "..." ? (
-                <span
-                  key={`dots-${index}`}
-                  className="px-1 text-gray-400"
-                >
-                  ...
-                </span>
-              ) : (
-                <button
-                  key={number}
-                  onClick={() => setPage(number)}
-                  className={
-                    number === safePage
-                      ? pageBtnActive
-                      : pageBtnNormal
-                  }
-                >
-                  {number}
-                </button>
-              )
-            )}
-
-            <button
-              onClick={() => setPage(safePage + 1)}
-              disabled={safePage === totalPages}
-              className={
-                safePage === totalPages
-                  ? pageBtnDisabled
-                  : pageBtnNormal
-              }
-            >
-              Next
-            </button>
-          </div>
+        <div className="border-t border-gray-200 px-4 py-3">
+          <Pagination
+            currentPage={data?.pagination.page ?? page}
+            totalPages={Math.max(1, data?.pagination.totalPages ?? 1)}
+            totalItems={data?.pagination.total ?? 0}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+            pageSizes={PAGE_SIZES}
+            itemLabel="fines"
+          />
         </div>
       </div>
+
+      {action && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setAction(null)}
+        >
+          <div
+            className="w-full max-w-[440px] space-y-4 rounded-xl bg-white p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <h2 className="text-lg font-bold text-gray-900">
+                {action.kind === "collect" ? "Collect Fine" : "Waive Fine"}
+              </h2>
+              <p className="mt-1 text-sm text-gray-500">
+                {action.fine.member_name} · outstanding {money(action.fine.outstanding_amount)}
+              </p>
+            </div>
+
+            {action.kind === "collect" && (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-sm font-medium text-gray-700">Amount</label>
+                    <input
+                      value={amount}
+                      disabled={action.locked}
+                      onChange={(e) => setAmount(e.target.value)}
+                      className={inputStyle}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-sm font-medium text-gray-700">Payment Mode</label>
+                    <select
+                      value={mode}
+                      disabled={action.locked}
+                      onChange={(e) => setMode(e.target.value as FinePaymentMode)}
+                      className={inputStyle}
+                    >
+                      {paymentModes.map((m) => (
+                        <option key={m} value={m}>
+                          {m === "upi" || m === "dd" ? m.toUpperCase() : titleCase(m)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                {mode !== "cash" && (
+                  <div>
+                    <label className="mb-1 block text-sm font-medium text-gray-700">Transaction Reference</label>
+                    <input
+                      value={reference}
+                      disabled={action.locked}
+                      onChange={(e) => setReference(e.target.value)}
+                      className={inputStyle}
+                    />
+                  </div>
+                )}
+              </>
+            )}
+
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                {action.kind === "collect" ? "Remarks (optional)" : "Reason"}
+              </label>
+              <input
+                value={remarks}
+                disabled={action.kind === "collect" && action.locked}
+                onChange={(e) => setRemarks(e.target.value)}
+                className={inputStyle}
+              />
+            </div>
+
+            {actionError && <p className="text-sm text-red-600">{actionError}</p>}
+
+            <div className="flex justify-end gap-3">
+              <button type="button" onClick={() => setAction(null)} className={secondaryBtn}>
+                Cancel
+              </button>
+              <button type="button" onClick={() => void submitAction()} disabled={saving} className={primaryBtn}>
+                {saving ? "Saving..." : action.kind === "collect" ? (action.locked ? "Send again" : "Collect") : "Waive"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+export default function Fines() {
+  return (
+    <SessionBoundary>
+      <FinesContent />
+    </SessionBoundary>
   );
 }
