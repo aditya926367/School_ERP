@@ -46,14 +46,35 @@ async function validateStaff(
 
 // 1. Get all subjects
 export async function getSubjects(schoolId: string) {
-  return prisma.subjects.findMany({
+  const subjects = await prisma.subjects.findMany({
     where: {
       school_id: schoolId,
+    },
+    include: {
+      // Where each subject is used further along the flow
+      _count: {
+        select: {
+          class_subjects: true,
+          timetable_entries: true,
+          exam_subjects: true,
+          homework: true,
+        },
+      },
     },
     orderBy: {
       name: "asc",
     },
   });
+
+  return subjects.map(({ _count, ...subject }) => ({
+    ...subject,
+    usage: {
+      classes: _count.class_subjects,
+      timetable: _count.timetable_entries,
+      exams: _count.exam_subjects,
+      homework: _count.homework,
+    },
+  }));
 }
 
 // 2. Get subject by ID

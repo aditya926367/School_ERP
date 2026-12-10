@@ -19,6 +19,14 @@ export type Subject = {
   subject_type: SubjectType;
   description: string | null;
   status: SubjectStatus;
+  // Where the subject is used (class mappings, timetable, exams, homework).
+  // A used subject cannot be deleted, only marked Inactive.
+  usage?: {
+    classes: number;
+    timetable: number;
+    exams: number;
+    homework: number;
+  };
 };
 
 export type SubjectInput = {

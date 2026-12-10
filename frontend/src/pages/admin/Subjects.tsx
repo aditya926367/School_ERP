@@ -2,7 +2,8 @@
 // Saved in: subjects. Active subjects appear in Class-Subject-Teacher Mapping.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, BookOpen, Search, X, Loader2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Plus, BookOpen, Search, X, Loader2, ArrowRight } from "lucide-react";
 import { EditButton, DeleteButton } from "../../components/common/ActionButtons";
 import DotsLoader from "../../components/common/DotsLoader";
 import {
@@ -45,6 +46,22 @@ const errorText = (error: unknown, fallback: string) =>
 
 const typeLabel = (type: string) => TYPE_OPTIONS.find((t) => t.value === type)?.label ?? type;
 
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+// Where a subject is used further along the flow (from the backend)
+function usageParts(subject: Subject) {
+  const u = subject.usage;
+  if (!u) return [];
+  return [
+    u.classes > 0 && plural(u.classes, "class"),
+    u.timetable > 0 && plural(u.timetable, "timetable period"),
+    u.exams > 0 && plural(u.exams, "exam"),
+    u.homework > 0 && "homework",
+  ].filter((part): part is string => Boolean(part));
+}
+
+type StatusFilter = "all" | SubjectStatus;
+
 function RequiredMark() {
   return (
     <span className="ml-0.5 text-red-500" aria-hidden="true">
@@ -67,6 +84,7 @@ function Subjects() {
   const [saving, setSaving] = useState(false);
 
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
   const reload = useCallback(async () => {
     setSubjects(await getSubjects());
@@ -91,17 +109,21 @@ function Subjects() {
 
   const filteredSubjects = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return subjects;
-    return subjects.filter((subject) =>
-      [subject.name, subject.code, typeLabel(subject.subject_type), subject.status].some((value) =>
+    return subjects.filter((subject) => {
+      if (statusFilter !== "all" && subject.status !== statusFilter) return false;
+      if (!query) return true;
+      return [subject.name, subject.code, typeLabel(subject.subject_type), subject.status].some((value) =>
         value.toLowerCase().includes(query)
-      )
-    );
-  }, [subjects, search]);
+      );
+    });
+  }, [subjects, search, statusFilter]);
 
   const totalSubjects = subjects.length;
   const coreSubjects = subjects.filter((s) => s.subject_type === "core").length;
   const electiveSubjects = subjects.filter((s) => s.subject_type !== "core").length;
+  // Active subjects not yet given to any class: the next step of the flow
+  const unmappedActive = subjects.filter((s) => s.status === "active" && s.usage?.classes === 0).length;
+  const editingSubject = subjects.find((s) => s.id === editingSubjectId) ?? null;
 
   const openAddForm = () => {
     setEditingSubjectId(null);
@@ -248,6 +270,23 @@ function Subjects() {
         />
       </div>
 
+      {/* Next step of the flow: give subjects to classes */}
+      {unmappedActive > 0 && (
+        <div className="flex flex-col gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800 sm:flex-row sm:items-center sm:justify-between">
+          <span>
+            {plural(unmappedActive, "active subject")} {unmappedActive === 1 ? "is" : "are"} not assigned to any
+            class yet. Assign them to classes and teachers to use them in the timetable and exams.
+          </span>
+          <Link
+            to="/admin/class-subject-teacher"
+            className="inline-flex shrink-0 items-center gap-1.5 font-medium text-[#27348b] hover:underline"
+          >
+            Class-Subject-Teacher
+            <ArrowRight size={16} />
+          </Link>
+        </div>
+      )}
+
       {/* Subject List */}
       <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
         <div className="flex flex-col gap-4 border-b border-gray-200 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -256,15 +295,28 @@ function Subjects() {
             <p className="mt-1 text-sm text-gray-500">All subjects configured for the school.</p>
           </div>
 
-          <div className="relative w-full sm:w-72">
-            <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search subjects..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 py-2.5 pl-9 pr-4 text-sm outline-none focus:border-[#27348b] focus:ring-2 focus:ring-[#27348b]/10"
-            />
+          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+            <div className="relative w-full sm:w-72">
+              <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search subjects..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                aria-label="Search subjects"
+                className="w-full rounded-lg border border-gray-300 py-2.5 pl-9 pr-4 text-sm outline-none focus:border-[#27348b] focus:ring-2 focus:ring-[#27348b]/10"
+              />
+            </div>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+              aria-label="Filter by status"
+              className={`${inputClass} bg-white sm:w-40`}
+            >
+              <option value="all">All statuses</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
           </div>
         </div>
 
@@ -272,7 +324,7 @@ function Subjects() {
           <table className="w-full min-w-[800px] text-left">
             <thead className="bg-gray-50">
               <tr>
-                {["Subject", "Code", "Type", "Description", "Status"].map((heading) => (
+                {["Subject", "Code", "Type", "Description", "Used In", "Status"].map((heading) => (
                   <th
                     key={heading}
                     className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500"
@@ -312,6 +364,14 @@ function Subjects() {
 
                   <td className="max-w-xs px-5 py-4 text-sm text-gray-500">{subject.description || "—"}</td>
 
+                  <td className="px-5 py-4 text-sm">
+                    {usageParts(subject).length > 0 ? (
+                      <span className="text-gray-600">{usageParts(subject).join(", ")}</span>
+                    ) : (
+                      <span className="text-gray-400">Not assigned</span>
+                    )}
+                  </td>
+
                   <td className="px-5 py-4">
                     <span
                       className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${
@@ -326,7 +386,15 @@ function Subjects() {
                     <div className="flex items-center justify-end gap-2">
                       {busyId === subject.id && <Loader2 size={14} className="animate-spin text-gray-400" />}
                       <EditButton title="Edit Subject" onClick={() => handleEditSubject(subject)} />
-                      <DeleteButton title="Delete Subject" onClick={() => void handleDeleteSubject(subject)} />
+                      <DeleteButton
+                        title={
+                          usageParts(subject).length > 0
+                            ? `In use (${usageParts(subject).join(", ")}). Mark it Inactive instead.`
+                            : "Delete Subject"
+                        }
+                        disabled={usageParts(subject).length > 0 || busyId === subject.id}
+                        onClick={() => void handleDeleteSubject(subject)}
+                      />
                     </div>
                   </td>
                 </tr>
@@ -334,7 +402,7 @@ function Subjects() {
 
               {filteredSubjects.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-5 py-10 text-center text-sm text-gray-500">
+                  <td colSpan={7} className="px-5 py-10 text-center text-sm text-gray-500">
                     {subjects.length === 0 ? "No subjects yet. Add your first subject." : "No subjects found."}
                   </td>
                 </tr>
@@ -449,6 +517,14 @@ function Subjects() {
                   </select>
                 </div>
               </div>
+
+              {form.status === "inactive" && (
+                <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  Inactive subjects can't be assigned to new classes.
+                  {editingSubject && usageParts(editingSubject).length > 0 &&
+                    ` Its existing records (${usageParts(editingSubject).join(", ")}) are kept.`}
+                </p>
+              )}
 
               <div>
                 <label htmlFor="subject-description" className="mb-2 block text-sm font-medium text-gray-700">
