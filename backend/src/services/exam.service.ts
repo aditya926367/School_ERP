@@ -679,11 +679,22 @@ export async function updateExamStatus(
 
 export async function getPersonalExamSchedule(
   actor: ExamActor,
-  academicYearId: string,
+  requestedYearId?: string,
   childId?: string
 ) {
   return prisma.$transaction(
     async (tx) => {
+      // No year given: use the current academic year
+      let academicYearId = requestedYearId;
+      if (!academicYearId) {
+        const current = await tx.academic_years.findFirst({
+          where: { school_id: actor.schoolId, is_current: true },
+          select: { id: true },
+        });
+        if (!current) return [];
+        academicYearId = current.id;
+      }
+
       let where: Prisma.exam_subjectsWhereInput = {
         school_id: actor.schoolId,
 

@@ -71,3 +71,25 @@ export async function saveMarks(paperId: string, records: MarksInput[], role: Ro
   );
   return res.data;
 }
+
+// ---------- Teacher ----------
+
+export type TeacherPaper = {
+  id: string; // exam_subjects id
+  exam_date: string | null;
+  start_time: string | null;
+  end_time: string | null;
+  max_marks: string | number;
+  pass_marks: string | number;
+  room_no: string | null;
+  subjects: { id: string; name: string };
+  sections: { id: string; name: string; classes: { id: string; name: string } };
+  exams: { id: string; name: string; exam_type: string | null; status: string };
+};
+
+// Papers of the logged-in teacher (only their own class + subject assignments),
+// current academic year, for exams that are scheduled or later.
+export async function getTeacherPapers() {
+  const res = await apiClient.get<ApiResponse<TeacherPaper[]>>("/teacher/exams");
+  return res.data;
+}

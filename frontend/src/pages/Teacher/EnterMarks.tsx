@@ -1,561 +1,177 @@
-import { useMemo, useState, useEffect } from "react";import {
-  BookOpen,
-  Search,
-  Save,
-  ClipboardList,
-  Users,
-  CheckCircle2,
-  AlertCircle,
-  RotateCcw,
-  FileSpreadsheet,
-} from "lucide-react";
+// Teacher > Enter Marks
+// The logged-in teacher enters marks for their own exam papers only.
+// Papers come from GET /api/teacher/exams: the backend finds the teacher from
+// the login session and returns only the class + subject pairs assigned to them
+// (Class-Subject-Teacher), for the current academic year.
+// Marks are loaded from and saved to the database (exam_results) through
+// /api/teacher/marks; the backend refuses a paper that is not theirs and works
+// out each grade from the exam's grading scale. Nothing is kept in the browser.
 
-type StudentMark = {
-  id: number;
-  rollNo: number;
-  admissionNo: string;
-  name: string;
-  marksObtained: string;
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BookOpen, ClipboardList } from "lucide-react";
+
+import DotsLoader from "../../components/common/DotsLoader";
+import MarksSheet from "../../components/common/MarksSheet";
+import { getTeacherPapers } from "../../../api/marksApi";
+import type { TeacherPaper } from "../../../api/marksApi";
+
+const STATUS_LABELS: Record<string, string> = {
+  scheduled: "Not started",
+  ongoing: "Marks open",
+  completed: "Completed",
+  published: "Published",
 };
 
-const initialStudents: StudentMark[] = [];
+const inputClass =
+  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none transition focus:border-[#27348b] focus:ring-2 focus:ring-[#27348b]/10";
 
-const classOptions = [] as { value: string; count: number }[];
-
-const subjects = [] as string[];
-const exams = [] as string[];
-
-function getGrade(percentage: number) {
-  if (percentage >= 90) return "A+";
-  if (percentage >= 80) return "A";
-  if (percentage >= 70) return "B";
-  if (percentage >= 60) return "C";
-  if (percentage >= 50) return "D";
-  return "F";
+function errorText(error: unknown, fallback: string) {
+  return error instanceof Error && error.message ? error.message : fallback;
 }
 
-function getGradeStyle(grade: string) {
-  if (grade === "A+" || grade === "A") {
-    return "bg-emerald-50 text-emerald-700";
-  }
-  if (grade === "B" || grade === "C") {
-    return "bg-blue-50 text-blue-700";
-  }
-  if (grade === "D") {
-    return "bg-amber-50 text-amber-700";
-  }
-  return "bg-red-50 text-red-700";
+function formatDate(value: string | null) {
+  if (!value) return "";
+  return new Date(`${value.slice(0, 10)}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
 }
 
-function usePersistentState<T>(key: string, initialValue: T) {
-  const [state, setState] = useState<T>(() => {
-    try {
-      const savedValue = localStorage.getItem(key);
-
-      return savedValue !== null
-        ? (JSON.parse(savedValue) as T)
-        : initialValue;
-    } catch (error) {
-      console.error("Error reading localStorage:", error);
-      return initialValue;
-    }
-  });
+export default function EnterMarks() {
+  const [papers, setPapers] = useState<TeacherPaper[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [examId, setExamId] = useState("");
+  const [paperId, setPaperId] = useState("");
+  const dirty = useRef(false);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(key, JSON.stringify(state));
-    } catch (error) {
-      console.error("Error saving to localStorage:", error);
-    }
-  }, [key, state]);
-
-  return [state, setState] as const;
-}
-
-export default function TeacherEnterMarks() {
-  const [selectedClass, setSelectedClass] = useState("");
-  const [selectedSubject, setSelectedSubject] = useState("");
-  const [selectedExam, setSelectedExam] = useState("");
-  const [maxMarks, setMaxMarks] = useState("100");
-const [students, setStudents] = usePersistentState<StudentMark[]>(
-  "schoolerp:pages_teacher_entermarks_tsx:students",
-  initialStudents
-);
-  const [search, setSearch] = useState("");
-const [savedRecords, setSavedRecords] = usePersistentState<
-  Record<string, StudentMark[]>
->(
-  "schoolerp:pages_teacher_entermarks_tsx:savedRecords",
-  {}
-);
-  const [message, setMessage] = useState("");
-  const [savedKey, setSavedKey] = useState("");
-
-  const maximum = Number(maxMarks);
-  const validMaximum = Number.isFinite(maximum) && maximum > 0;
-
-  const filteredStudents = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    return students.filter((student) =>
-      `${student.name} ${student.admissionNo} ${student.rollNo}`
-        .toLowerCase()
-        .includes(query)
-    );
-  }, [students, search]);
-
-  const enteredMarks = students.filter(
-    (student) => student.marksObtained.trim() !== ""
-  );
-
-  const validMarks = enteredMarks.filter((student) => {
-    const mark = Number(student.marksObtained);
-    return (
-      student.marksObtained.trim() !== "" &&
-      Number.isFinite(mark) &&
-      mark >= 0 &&
-      mark <= maximum
-    );
-  });
-
-  const invalidCount = enteredMarks.length - validMarks.length;
-
-  const stats = useMemo(() => {
-    const percentages = validMarks.map(
-      (student) => (Number(student.marksObtained) / maximum) * 100
-    );
-
-    return {
-      total: students.length,
-      entered: enteredMarks.length,
-      pending: students.length - enteredMarks.length,
-      average: percentages.length
-        ? Math.round(
-            percentages.reduce((sum, value) => sum + value, 0) /
-              percentages.length
-          )
-        : 0,
-      passed: validMarks.filter(
-        (student) => Number(student.marksObtained) / maximum >= 0.33
-      ).length,
+    let cancelled = false;
+    getTeacherPapers()
+      .then((data) => {
+        if (cancelled) return;
+        setPapers(data);
+        // Open on a paper whose marks can be entered now, if any
+        const first = data.find((p) => p.exams.status === "ongoing") ?? data[0];
+        if (first) {
+          setExamId(first.exams.id);
+          setPaperId(first.id);
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) setLoadError(errorText(error, "Could not load your exam papers."));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
     };
-  }, [students, enteredMarks.length, validMarks, maximum]);
+  }, []);
 
-  const updateMarks = (id: number, value: string) => {
-    setStudents((current) =>
-      current.map((student) =>
-        student.id === id ? { ...student, marksObtained: value } : student
-      )
+  // Exams that have at least one of this teacher's papers
+  const exams = useMemo(() => {
+    const map = new Map<string, TeacherPaper["exams"]>();
+    for (const p of papers) map.set(p.exams.id, p.exams);
+    return [...map.values()];
+  }, [papers]);
+
+  const examPapers = papers.filter((p) => p.exams.id === examId);
+  const openCount = papers.filter((p) => p.exams.status === "ongoing").length;
+
+  const handleDirtyChange = useCallback((value: boolean) => {
+    dirty.current = value;
+  }, []);
+
+  function confirmDiscard() {
+    return !dirty.current || window.confirm("You have unsaved marks. Discard them?");
+  }
+
+  function selectExam(id: string) {
+    if (!confirmDiscard()) return;
+    setExamId(id);
+    setPaperId(papers.find((p) => p.exams.id === id)?.id ?? "");
+  }
+
+  function selectPaper(id: string) {
+    if (!confirmDiscard()) return;
+    setPaperId(id);
+  }
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <DotsLoader block size="lg" label="Loading your exam papers" />
+      </div>
     );
-    setMessage("");
-    setSavedKey("");
-  };
-
-  const saveMarks = () => {
-    if (!validMaximum) {
-      setMessage("Maximum marks must be greater than zero.");
-      return;
-    }
-
-    if (invalidCount > 0) {
-      setMessage("Please correct invalid marks before saving.");
-      return;
-    }
-
-    if (enteredMarks.length === 0) {
-      setMessage("Enter marks for at least one student before saving.");
-      return;
-    }
-
-    const key = `${selectedClass}|${selectedSubject}|${selectedExam}`;
-
-    setSavedRecords((current) => ({
-      ...current,
-      [key]: students.map((student) => ({ ...student })),
-    }));
-
-    setSavedKey(key);
-    setMessage(
-      `Marks saved for ${selectedClass} — ${selectedSubject} — ${selectedExam}.`
-    );
-  };
-
-  const loadSavedMarks = () => {
-    const key = `${selectedClass}|${selectedSubject}|${selectedExam}`;
-    const saved = savedRecords[key];
-
-    if (!saved) {
-      setMessage("No saved marks found for this class, subject, and exam.");
-      return;
-    }
-
-    setStudents(saved.map((student) => ({ ...student })));
-    setSavedKey(key);
-    setMessage("Saved marks loaded successfully.");
-  };
-
-  const resetMarks = () => {
-    const confirmed = window.confirm(
-      "Clear all marks entered for the currently displayed students?"
-    );
-
-    if (!confirmed) return;
-
-    setStudents((current) =>
-      current.map((student) => ({ ...student, marksObtained: "" }))
-    );
-    setMessage("Marks cleared. Remember to save if you want to keep this change.");
-    setSavedKey("");
-  };
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <div className="mb-2 flex items-center gap-2 text-sm font-medium text-indigo-600">
-              <BookOpen size={18} />
-              Teacher Portal
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              Enter Student Marks
-            </h1>
-            <p className="mt-1 text-sm text-slate-500">
-              Record exam marks and review student performance.
-            </p>
-          </div>
-
-          <button
-            onClick={saveMarks}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#27348b] px-5 py-3 text-sm font-semibold text-white shadow-sm "
-          >
-            <Save size={18} />
-            Save Marks
-          </button>
-        </div>
-
-        {message && (
-          <div
-            role="status"
-            className={`rounded-xl border px-4 py-3 text-sm ${
-              message.startsWith("Marks saved") ||
-              message.startsWith("Saved marks")
-                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                : "border-amber-200 bg-amber-50 text-amber-800"
-            }`}
-          >
-            {message}
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard title="Total Students" value={stats.total} icon={<Users size={20} />} tone="indigo" />
-          <StatCard title="Marks Entered" value={stats.entered} icon={<CheckCircle2 size={20} />} tone="green" />
-          <StatCard title="Pending Entry" value={stats.pending} icon={<AlertCircle size={20} />} tone="amber" />
-          <StatCard title="Average Percentage" value={`${stats.average}%`} icon={<FileSpreadsheet size={20} />} tone="blue" />
-        </div>
-
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-          <h2 className="mb-4 text-lg font-bold text-slate-900">
-            Exam Details
-          </h2>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <FormField label="Class">
-              <select
-                value={selectedClass}
-                onChange={(event) => {
-                  setSelectedClass(event.target.value);
-                  setMessage("");
-                  setSavedKey("");
-                }}
-                className="form-select"
-              >
-                {classOptions.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.value}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-
-            <FormField label="Subject">
-              <select
-                value={selectedSubject}
-                onChange={(event) => {
-                  setSelectedSubject(event.target.value);
-                  setMessage("");
-                  setSavedKey("");
-                }}
-                className="form-select"
-              >
-                {subjects.map((subject) => (
-                  <option key={subject}>{subject}</option>
-                ))}
-              </select>
-            </FormField>
-
-            <FormField label="Examination">
-              <select
-                value={selectedExam}
-                onChange={(event) => {
-                  setSelectedExam(event.target.value);
-                  setMessage("");
-                  setSavedKey("");
-                }}
-                className="form-select"
-              >
-                {exams.map((exam) => (
-                  <option key={exam}>{exam}</option>
-                ))}
-              </select>
-            </FormField>
-
-            <FormField label="Maximum Marks">
-              <input
-                type="number"
-                min="1"
-                max="1000"
-                value={maxMarks}
-                onChange={(event) => {
-                  setMaxMarks(event.target.value);
-                  setMessage("");
-                  setSavedKey("");
-                }}
-                className="form-select"
-              />
-            </FormField>
-          </div>
-
-          {!validMaximum && (
-            <p className="mt-3 text-sm text-red-600">
-              Enter a maximum mark greater than zero.
-            </p>
-          )}
-        </section>
-
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-col gap-4 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-            <div>
-              <h2 className="text-lg font-bold text-slate-900">
-                Student Marks
-              </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                {selectedClass} · {selectedSubject} · {selectedExam}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                onClick={loadSavedMarks}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                <RotateCcw size={16} />
-                Load Saved
-              </button>
-              <button
-                onClick={resetMarks}
-                className="rounded-xl border border-red-100 px-3 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50"
-              >
-                Clear Marks
-              </button>
-            </div>
-          </div>
-
-          <div className="border-b border-slate-100 p-4 sm:px-6">
-            <div className="relative max-w-md">
-              <Search
-                size={18}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search by student name, roll no. or admission no."
-                className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-              />
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px] text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-5 py-4 font-semibold">Roll No.</th>
-                  <th className="px-5 py-4 font-semibold">Student</th>
-                  <th className="px-5 py-4 font-semibold">Admission No.</th>
-                  <th className="px-5 py-4 font-semibold">Marks Obtained</th>
-                  <th className="px-5 py-4 font-semibold">Percentage</th>
-                  <th className="px-5 py-4 font-semibold">Grade</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredStudents.map((student) => {
-                  const entered = student.marksObtained.trim() !== "";
-                  const mark = Number(student.marksObtained);
-                  const valid =
-                    entered &&
-                    validMaximum &&
-                    Number.isFinite(mark) &&
-                    mark >= 0 &&
-                    mark <= maximum;
-
-                  const percentage = valid ? (mark / maximum) * 100 : null;
-                  const grade = percentage === null ? null : getGrade(percentage);
-
-                  return (
-                    <tr key={student.id} className="transition hover:bg-slate-50/70">
-                      <td className="px-5 py-4 font-semibold text-slate-700">
-                        {String(student.rollNo).padStart(2, "0")}
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-bold text-indigo-700">
-                            {student.name
-                              .split(" ")
-                              .map((part) => part[0])
-                              .slice(0, 2)
-                              .join("")}
-                          </div>
-                          <span className="font-semibold text-slate-900">
-                            {student.name}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-5 py-4 text-slate-600">
-                        {student.admissionNo}
-                      </td>
-                      <td className="px-5 py-4">
-                        <input
-                          aria-label={`Marks for ${student.name}`}
-                          type="number"
-                          min="0"
-                          max={validMaximum ? maximum : undefined}
-                          step="0.5"
-                          value={student.marksObtained}
-                          onChange={(event) =>
-                            updateMarks(student.id, event.target.value)
-                          }
-                          placeholder="Enter marks"
-                          className={`w-32 rounded-lg border px-3 py-2.5 text-sm outline-none focus:ring-2 ${
-                            entered && !valid
-                              ? "border-red-300 focus:border-red-500 focus:ring-red-100"
-                              : "border-slate-200 focus:border-indigo-500 focus:ring-indigo-100"
-                          }`}
-                        />
-                        {entered && !valid && (
-                          <p className="mt-1 text-xs text-red-600">
-                            Enter 0–{validMaximum ? maximum : "valid marks"}
-                          </p>
-                        )}
-                      </td>
-                      <td className="px-5 py-4 text-slate-600">
-                        {percentage === null ? "—" : `${percentage.toFixed(1)}%`}
-                      </td>
-                      <td className="px-5 py-4">
-                        {grade ? (
-                          <span className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ${getGradeStyle(grade)}`}>
-                            {grade}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-
-                {filteredStudents.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="px-6 py-12 text-center">
-                      <Search size={30} className="mx-auto mb-3 text-slate-300" />
-                      <p className="font-semibold text-slate-700">No students found</p>
-                      <p className="mt-1 text-sm text-slate-500">
-                        Try another search term.
-                      </p>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 border-t border-slate-100 bg-slate-50 p-4 sm:grid-cols-3 sm:p-6">
-            <MiniStat label="Valid Marks Entered" value={`${validMarks.length} / ${students.length}`} />
-            <MiniStat label="Passed (33% threshold)" value={String(stats.passed)} />
-            <MiniStat label="Invalid Entries" value={String(invalidCount)} />
-          </div>
-
-          <div className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500 sm:px-6">
-            Demo data only. Marks are kept in page memory and are not yet saved to PostgreSQL.
-          </div>
-        </section>
-
-        {savedKey && (
-          <p className="text-xs text-slate-500">
-            Saved in this page session: {savedKey.replaceAll("|", " · ")}
-          </p>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function FormField({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <label className="mb-2 block text-sm font-medium text-slate-700">
-        {label}
-      </label>
-      {children}
-    </div>
-  );
-}
-
-function StatCard({
-  title,
-  value,
-  icon,
-  tone,
-}: {
-  title: string;
-  value: string | number;
-  icon: React.ReactNode;
-  tone: "indigo" | "green" | "amber" | "blue";
-}) {
-  const tones = {
-    indigo: "bg-indigo-50 text-indigo-600",
-    green: "bg-emerald-50 text-emerald-600",
-    amber: "bg-amber-50 text-amber-600",
-    blue: "bg-blue-50 text-blue-600",
-  };
-
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-sm font-medium text-slate-500">{title}</p>
-          <p className="mt-2 text-2xl font-bold text-slate-900">{value}</p>
+          <div className="mb-2 flex items-center gap-2 text-sm font-medium text-indigo-600">
+            <BookOpen size={18} />
+            Teacher Portal
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Enter Student Marks</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Enter marks for the exam papers of your own classes and subjects. Grades are worked out automatically.
+          </p>
         </div>
-        <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${tones[tone]}`}>
-          {icon}
-        </div>
-      </div>
-    </div>
-  );
-}
 
-function MiniStat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className="mt-1 text-xl font-bold text-slate-900">{value}</p>
+        {loadError && (
+          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {loadError}
+          </div>
+        )}
+
+        {!loadError && papers.length === 0 && (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+            <ClipboardList size={36} className="mx-auto text-slate-400" />
+            <h2 className="mt-3 font-semibold text-slate-900">No exam papers for you yet</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Papers appear here once the admin schedules an exam with a paper for a class and subject you teach.
+            </p>
+          </div>
+        )}
+
+        {papers.length > 0 && (
+          <>
+            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg font-bold text-slate-900">Choose a paper</h2>
+                <span className="text-sm text-slate-500">
+                  {openCount} paper{openCount === 1 ? "" : "s"} open for marks
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <label className="space-y-1.5">
+                  <span className="text-sm font-medium text-slate-700">Exam</span>
+                  <select value={examId} onChange={(e) => selectExam(e.target.value)} className={inputClass}>
+                    {exams.map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {e.name}
+                        {e.exam_type ? ` · ${e.exam_type}` : ""} ({STATUS_LABELS[e.status] ?? e.status})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="space-y-1.5">
+                  <span className="text-sm font-medium text-slate-700">Paper (class + subject)</span>
+                  <select value={paperId} onChange={(e) => selectPaper(e.target.value)} className={inputClass}>
+                    {examPapers.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.sections.classes.name}-{p.sections.name} · {p.subjects.name}
+                        {p.exam_date ? ` (${formatDate(p.exam_date)})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </section>
+
+            <MarksSheet key={paperId} paperId={paperId} role="teacher" onDirtyChange={handleDirtyChange} />
+          </>
+        )}
+      </div>
     </div>
   );
 }
