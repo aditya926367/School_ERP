@@ -930,6 +930,12 @@ export default function AdminExams() {
                         onChange={(e) => setPaperForm({ ...paperForm, exam_date: e.target.value })}
                         className={inputClass}
                       />
+                      {/* Paper dates must fall inside the exam's dates */}
+                      <span className="block text-xs text-gray-500">
+                        {papersExam.start_date?.slice(0, 10) === papersExam.end_date?.slice(0, 10)
+                          ? `Only ${formatDate(papersExam.start_date)}: this exam is one day. Edit the exam's end date to allow more days.`
+                          : `Allowed: ${formatDate(papersExam.start_date)} to ${formatDate(papersExam.end_date)}`}
+                      </span>
                     </label>
                     <label className="space-y-1">
                       <span className="text-xs text-gray-500">Start time</span>
