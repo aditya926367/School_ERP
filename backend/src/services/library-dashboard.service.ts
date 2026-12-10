@@ -3,6 +3,13 @@ import { Prisma } from "@prisma/client";
 import prisma from "../lib/prisma";
 
 import {
+  getActorCampusId,
+  lateFineSql,
+  memberCampusSql,
+  policyJoin,
+} from "./library-policy";
+
+import {
   StudentError,
 } from "./student.service";
 
@@ -58,6 +65,11 @@ export async function getLibraryDashboard(
     async (tx) => {
 
       const schoolId = actor.schoolId;
+
+      // Counts and totals are school-wide; lists that name members
+      // (overdue list, recent issues/returns) follow the user's campus.
+      const campusId = await getActorCampusId(tx, actor);
+      const memberVisible = memberCampusSql("m", campusId);
 
       // ====================================
       // 1. REPORTING PERIOD
@@ -522,14 +534,17 @@ export async function getLibraryDashboard(
               COUNT(*)::integer
                 AS overdue_books,
 
-              COUNT(DISTINCT member_id)::integer
+              COUNT(DISTINCT i.member_id)::integer
                 AS overdue_members,
 
               COALESCE(
 
                 SUM(
-                  (${schoolToday} - due_date)
-                  * fine_per_day
+                  ${lateFineSql(
+                    Prisma.sql`${schoolToday}`,
+                    Prisma.sql`i.due_date`,
+                    Prisma.sql`i.fine_per_day`
+                  )}
                 ),
 
                 0
@@ -539,20 +554,22 @@ export async function getLibraryDashboard(
               COALESCE(
 
                 MAX(
-                  ${schoolToday} - due_date
+                  ${schoolToday} - i.due_date
                 ),
 
                 0
 
               )::integer AS maximum_overdue_days
 
-            FROM school_erp.library_book_issues
+            FROM school_erp.library_book_issues i
 
-            WHERE school_id = ${schoolId}::uuid
+            ${policyJoin(Prisma.sql`i.school_id`)}
 
-            AND returned_on IS NULL
+            WHERE i.school_id = ${schoolId}::uuid
 
-            AND due_date < ${schoolToday}
+            AND i.returned_on IS NULL
+
+            AND i.due_date < ${schoolToday}
 
           `
         );
@@ -1207,12 +1224,13 @@ export async function getLibraryDashboard(
               ${schoolToday} - i.due_date
                 AS overdue_days,
 
-              (
-                (${schoolToday} - i.due_date)
-                * i.fine_per_day
-              )::text AS estimated_fine
-
+              ${lateFineSql(
+                Prisma.sql`${schoolToday}`,
+                Prisma.sql`i.due_date`,
+                Prisma.sql`i.fine_per_day`
+              )}::text AS estimated_fine
             FROM school_erp.library_book_issues i
+            ${policyJoin(Prisma.sql`i.school_id`)}
 
             JOIN school_erp.library_members m
 
@@ -1245,6 +1263,8 @@ export async function getLibraryDashboard(
               AND sf.id = m.staff_id
 
             WHERE i.school_id = ${schoolId}::uuid
+
+            AND ${memberVisible}
 
             AND i.returned_on IS NULL
 
@@ -1312,6 +1332,8 @@ export async function getLibraryDashboard(
               WHERE i.school_id =
                 ${schoolId}::uuid
 
+              AND ${memberVisible}
+
 
               UNION ALL
 
@@ -1370,6 +1392,8 @@ export async function getLibraryDashboard(
 
               WHERE i.school_id =
                 ${schoolId}::uuid
+
+              AND ${memberVisible}
 
               AND i.returned_on IS NOT NULL
 

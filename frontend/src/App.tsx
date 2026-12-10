@@ -115,6 +115,7 @@ import AdminMessages from "./pages/admin/communication/messages.tsx";
 import LibraryDashboard from "./pages/libraryDashboard";
 import AccountDashbaord from "./pages/accountantDashboard.tsx";
 import AuthorList from "./pages/admin/library/authorList.tsx";
+import CategoryMaster from "./pages/admin/library/categoryMaster.tsx";
 import ImportBookMaster from "./pages/admin/library/importBookMaster.tsx";
 import ChangeBookStatus from "./pages/admin/library/changeBookStatus.tsx";
 import BarcodeGenerator from "./pages/admin/library/barcodeGenerator.tsx";
@@ -304,6 +305,7 @@ function App() {
           <Route path="/fines" element={<Fines />} />
           <Route path="/accountantDashboard" element={<AccountDashbaord />} />
           <Route path="/authorList" element={<AuthorList />} />
+          <Route path="/categoryMaster" element={<CategoryMaster />} />
           <Route path="/importBookMaster" element={<ImportBookMaster />} />
           <Route path="/changeBookStatus" element={<ChangeBookStatus />} />
           <Route path="/barcodeGenerator" element={<BarcodeGenerator />} />

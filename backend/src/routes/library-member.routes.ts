@@ -7,6 +7,7 @@ import {
   updateLibraryMemberController,
   updateLibraryMemberStatusController,
   getLibraryMemberByCodeController,
+  findMemberCandidateController,
 } from "../controllers/library/member.controller";
 
 const router = Router();
@@ -23,6 +24,14 @@ router.get(
 router.post(
   "/",
   createLibraryMemberController
+);
+
+// Find a student / staff member to register
+// (?member_type=student|staff&code=ADMISSION_NO|STAFF_CODE)
+
+router.get(
+  "/lookup",
+  findMemberCandidateController
 );
 
 // Get member by membership code
@@ -53,4 +62,4 @@ router.patch(
   updateLibraryMemberStatusController
 );
 
-export default router;
+export default router;

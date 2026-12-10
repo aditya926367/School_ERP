@@ -1,82 +1,147 @@
-
+// src/pages/admin/library/changeBookStatus.tsx
+// Change the status of book copies. Data: GET /api/library/books/:id/copies,
+// PATCH /books/:id/copies/:copyId/status ("issued" is set only by circulation).
 import { useState } from "react";
 import Pagination from "../../../components/common/Pagination";
 import {
-  useBookCopies,
+  getBook,
+  getBookCopies,
+  lookupBarcode,
+  updateCopyStatus,
+  type BookCopy,
   type CopyStatus,
-} from "../../../store/libraryStore";
+  type LibraryBook,
+} from "../../../../api/libraryApi";
+import {
+  PAGE_SIZES,
+  errorText,
+  inputStyle,
+  primaryBtn,
+  secondaryBtn,
+  titleCase,
+  useRemote,
+} from "./libraryShared";
+import { BookPicker, Notice, TableState, SessionBoundary } from "./libraryUi";
 
-const statuses: CopyStatus[] = [
-  "Available",
-  "Issued",
-  "Lost",
-  "Damaged",
-  "Under Repair",
-];
+type ManualStatus = Exclude<CopyStatus, "issued">;
 
-const PAGE_SIZES = [5, 10, 25, 50];
+const statuses: CopyStatus[] = ["available", "issued", "damaged", "lost", "withdrawn"];
+const manualStatuses: ManualStatus[] = ["available", "damaged", "lost", "withdrawn"];
 
 const statusColor: Record<CopyStatus, string> = {
-  Available: "bg-green-100 text-green-700",
-  Issued: "bg-yellow-100 text-yellow-700",
-  Lost: "bg-red-100 text-red-700",
-  Damaged: "bg-orange-100 text-orange-700",
-  "Under Repair": "bg-blue-100 text-blue-700",
+  available: "bg-green-100 text-green-700",
+  issued: "bg-yellow-100 text-yellow-700",
+  lost: "bg-red-100 text-red-700",
+  damaged: "bg-orange-100 text-orange-700",
+  withdrawn: "bg-gray-200 text-gray-700",
 };
 
-export default function ChangeBookStatus() {
-  const [copies, setCopies] = useBookCopies();
-  const [search, setSearch] = useState("");
+function ChangeBookStatusContent() {
+  const [book, setBook] = useState<LibraryBook | null>(null);
+  // Find a copy by its barcode (like the old "search by copy ID").
+  const [barcode, setBarcode] = useState("");
+  const [foundBarcode, setFoundBarcode] = useState("");
+  const [findError, setFindError] = useState("");
+
+  async function findByBarcode() {
+    const code = barcode.trim();
+    if (!code) return;
+    setFindError("");
+    try {
+      const copy = await lookupBarcode(code);
+      setBook(await getBook(copy.book_id));
+      setStatusFilter("All");
+      setPage(1);
+      setFoundBarcode(copy.barcode);
+      setSuccess("");
+    } catch (err) {
+      setFindError(errorText(err));
+    }
+  }
   const [statusFilter, setStatusFilter] = useState<"All" | CopyStatus>("All");
-
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(10);
 
-  const filtered = copies.filter(
-    (c) =>
-      (statusFilter === "All" || c.status === statusFilter) &&
-      (c.title.toLowerCase().includes(search.toLowerCase()) ||
-        c.id.toLowerCase().includes(search.toLowerCase()))
+  const [editing, setEditing] = useState<{ copy: BookCopy; status: ManualStatus } | null>(null);
+  const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  const { data, loading, error, reload } = useRemote(
+    () =>
+      book
+        ? getBookCopies(book.id, {
+            copy_status: statusFilter === "All" ? undefined : statusFilter,
+            page,
+            limit: pageSize,
+          })
+        : Promise.resolve(null),
+    [book?.id, statusFilter, page, pageSize]
   );
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const safePage = Math.min(page, totalPages);
+  const copies = data?.copies ?? [];
 
-  const paged = filtered.slice(
-    (safePage - 1) * pageSize,
-    safePage * pageSize
-  );
-
-  function changeStatus(id: string, status: CopyStatus) {
-    setCopies(
-      copies.map((copy) =>
-        copy.id === id ? { ...copy, status } : copy
-      )
-    );
+  async function saveStatus() {
+    if (!book || !editing) return;
+    if (notes.trim().length < 3) {
+      setFormError("Enter a reason of at least 3 characters.");
+      return;
+    }
+    setSaving(true);
+    setFormError("");
+    try {
+      await updateCopyStatus(book.id, editing.copy.id, {
+        copy_status: editing.status,
+        condition_notes: notes.trim(),
+      });
+      setSuccess(`${editing.copy.barcode} marked ${titleCase(editing.status)}.`);
+      setEditing(null);
+      void reload();
+    } catch (err) {
+      setFormError(errorText(err));
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">
-          Change Book Status
-        </h1>
+        <h1 className="text-2xl font-bold text-gray-900">Change Book Status</h1>
         <p className="text-sm text-gray-500">
-          Mark book copies as available, issued, lost or damaged
+          Mark book copies as available, damaged, lost or withdrawn
         </p>
       </div>
 
       <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <input
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Search by title or copy ID..."
-            className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-[#27348b] sm:w-[320px]"
-          />
+          <div className="w-full sm:w-[420px]">
+            <BookPicker
+              value={book}
+              onChange={(next) => {
+                setBook(next);
+                setPage(1);
+                setSuccess("");
+                setFoundBarcode("");
+              }}
+            />
+          </div>
+
+          <div className="flex w-full gap-2 sm:w-[300px]">
+            <input
+              value={barcode}
+              onChange={(e) => setBarcode(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void findByBarcode();
+              }}
+              placeholder="Or find by copy barcode..."
+              className={inputStyle}
+            />
+            <button type="button" onClick={() => void findByBarcode()} className={secondaryBtn}>
+              Find
+            </button>
+          </div>
 
           <select
             value={statusFilter}
@@ -87,76 +152,99 @@ export default function ChangeBookStatus() {
             className="h-10 rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-[#27348b]"
           >
             <option value="All">All statuses</option>
-
             {statuses.map((status) => (
               <option key={status} value={status}>
-                {status}
+                {titleCase(status)}
               </option>
             ))}
           </select>
         </div>
 
+        {findError && (
+          <div className="px-4 pt-3">
+            <Notice kind="error" text={findError} />
+          </div>
+        )}
+
+        {success && (
+          <div className="px-4 pt-3">
+            <Notice kind="success" text={success} />
+          </div>
+        )}
+
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm text-gray-800">
             <thead className="bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500">
               <tr>
-                <th className="px-4 py-3">Copy ID</th>
+                <th className="px-4 py-3">Barcode</th>
                 <th className="px-4 py-3">Title</th>
                 <th className="px-4 py-3">Current Status</th>
+                <th className="px-4 py-3">Notes</th>
                 <th className="px-4 py-3">Change To</th>
               </tr>
             </thead>
-
             <tbody>
-              {paged.map((copy) => (
-                <tr
-                  key={copy.id}
-                  className="border-t border-gray-200 hover:bg-gray-50"
-                >
-                  <td className="px-4 py-3 text-gray-500">{copy.id}</td>
-
-                  <td className="px-4 py-3 font-semibold">
-                    {copy.title}
-                  </td>
-
-                  <td className="px-4 py-3">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColor[copy.status]}`}
-                    >
-                      {copy.status}
-                    </span>
-                  </td>
-
-                  <td className="px-4 py-3">
-                    <select
-                      value={copy.status}
-                      onChange={(e) =>
-                        changeStatus(
-                          copy.id,
-                          e.target.value as CopyStatus
-                        )
-                      }
-                      className="h-9 rounded-lg border border-gray-300 px-2 text-sm outline-none focus:border-[#27348b]"
-                    >
-                      {statuses.map((status) => (
-                        <option key={status} value={status}>
-                          {status}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                </tr>
-              ))}
-
-              {filtered.length === 0 && (
+              {!book ? (
                 <tr>
-                  <td
-                    colSpan={4}
-                    className="px-4 py-8 text-center text-gray-500"
-                  >
-                    No book copies found
+                  <td colSpan={5} className="px-4 py-8 text-center text-gray-500">
+                    Search and select a book to see its copies
                   </td>
                 </tr>
+              ) : (
+                <>
+                  {!loading &&
+                    !error &&
+                    copies.map((copy) => (
+                      <tr
+                        key={copy.id}
+                        className={`border-t border-gray-200 hover:bg-gray-50 ${
+                          copy.barcode === foundBarcode ? "bg-yellow-50" : ""
+                        }`}
+                      >
+                        <td className="px-4 py-3 font-mono text-xs text-gray-600">{copy.barcode}</td>
+                        <td className="px-4 py-3 font-semibold">{book.title}</td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColor[copy.copy_status]}`}
+                          >
+                            {titleCase(copy.copy_status)}
+                          </span>
+                        </td>
+                        <td className="max-w-[240px] truncate px-4 py-3 text-xs text-gray-500">
+                          {copy.condition_notes ?? "-"}
+                        </td>
+                        <td className="px-4 py-3">
+                          {copy.copy_status === "issued" ? (
+                            <span className="text-xs text-gray-500">Return it first</span>
+                          ) : (
+                            <select
+                              value={copy.copy_status}
+                              onChange={(e) => {
+                                setEditing({ copy, status: e.target.value as ManualStatus });
+                                setNotes("");
+                                setFormError("");
+                              }}
+                              className="h-9 rounded-lg border border-gray-300 px-2 text-sm outline-none focus:border-[#27348b]"
+                            >
+                              {manualStatuses.map((status) => (
+                                <option key={status} value={status}>
+                                  {titleCase(status)}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  <TableState
+                    colSpan={5}
+                    loading={loading}
+                    error={error}
+                    empty={copies.length === 0}
+                    emptyText="No book copies found"
+                    onRetry={() => void reload()}
+                  />
+                </>
               )}
             </tbody>
           </table>
@@ -164,9 +252,9 @@ export default function ChangeBookStatus() {
 
         <div className="border-t border-gray-200 px-4 py-3">
           <Pagination
-            currentPage={safePage}
-            totalPages={totalPages}
-            totalItems={filtered.length}
+            currentPage={data?.pagination.page ?? page}
+            totalPages={Math.max(1, data?.pagination.totalPages ?? 1)}
+            totalItems={data?.pagination.total ?? 0}
             pageSize={pageSize}
             onPageChange={(nextPage: number) => setPage(nextPage)}
             onPageSizeChange={(size: number) => {
@@ -178,6 +266,43 @@ export default function ChangeBookStatus() {
           />
         </div>
       </div>
+
+      {editing && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setEditing(null)}
+        >
+          <div
+            className="w-full max-w-[440px] space-y-4 rounded-xl bg-white p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-lg font-bold text-gray-900">
+              Mark {editing.copy.barcode} as {titleCase(editing.status)}
+            </h2>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Reason / condition notes</label>
+              <input value={notes} onChange={(e) => setNotes(e.target.value)} className={inputStyle} />
+            </div>
+            <Notice kind="error" text={formError} />
+            <div className="flex justify-end gap-3">
+              <button type="button" onClick={() => setEditing(null)} className={secondaryBtn}>
+                Cancel
+              </button>
+              <button type="button" onClick={() => void saveStatus()} disabled={saving} className={primaryBtn}>
+                {saving ? "Saving..." : "Save"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+export default function ChangeBookStatus() {
+  return (
+    <SessionBoundary>
+      <ChangeBookStatusContent />
+    </SessionBoundary>
   );
 }

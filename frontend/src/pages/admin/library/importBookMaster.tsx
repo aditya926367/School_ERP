@@ -1,73 +1,152 @@
-
+// src/pages/admin/library/importBookMaster.tsx
+// Bulk book import from CSV. Data: POST /api/library/books/import
+// (checked first with dry_run, then saved; nothing is saved unless every row is valid).
 import { useState } from "react";
 import type { ChangeEvent } from "react";
-import { useBooks } from "../../../store/libraryStore";
+import { importBooks, type ImportBookRow } from "../../../../api/libraryApi";
+import {
+  errorText,
+} from "./libraryShared";
+import { SessionBoundary } from "./libraryUi";
 
 type ImportRow = {
   line: number;
   title: string;
-  author: string;
+  accession_code: string;
+  isbn: string;
+  authors: string;
   category: string;
   copies: string;
   error: string;
 };
 
-const CSV_TEMPLATE = "title,author,category,copies\n";
+const COLUMNS = ["title", "accession_code", "isbn", "authors", "category", "copies"];
+const CSV_TEMPLATE = `${COLUMNS.join(",")}\n`;
+const MAX_ROWS = 500;
+
+// Splits one CSV line, allowing "quoted, values" and "" inside quotes.
+function splitCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let current = "";
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else if (ch === '"') {
+        quoted = false;
+      } else {
+        current += ch;
+      }
+    } else if (ch === '"') {
+      quoted = true;
+    } else if (ch === ",") {
+      out.push(current.trim());
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  out.push(current.trim());
+  return out;
+}
 
 function parseCsv(text: string): ImportRow[] {
   const lines = text.split(/\r?\n/).filter((line) => line.trim() !== "");
+  if (lines.length === 0) return [];
+
+  const header = splitCsvLine(lines[0]).map((h) => h.toLowerCase());
+  const col = (name: string) => header.indexOf(name);
 
   return lines.slice(1).map((line, i) => {
-    const [title = "", author = "", category = "", copies = ""] =
-      line.split(",").map((value) => value.trim());
-
-    let error = "";
-
-    if (!title || !author) {
-      error = "Title and author are required";
-    } else if (!Number.isInteger(Number(copies)) || Number(copies) < 1) {
-      error = "Copies must be a whole number of 1 or more";
-    }
-
-    return {
+    const cells = splitCsvLine(line);
+    const cell = (name: string) => (col(name) >= 0 ? cells[col(name)] ?? "" : "");
+    const row = {
       line: i + 2,
-      title,
-      author,
-      category: category || "Other",
-      copies,
-      error,
+      title: cell("title"),
+      accession_code: cell("accession_code"),
+      isbn: cell("isbn"),
+      authors: cell("authors") || cell("author"),
+      category: cell("category"),
+      copies: cell("copies") || "0",
+      error: "",
     };
+    const copies = Number(row.copies);
+    if (row.title.length < 2) row.error = "Title is required";
+    else if (!row.accession_code) row.error = "Accession code is required";
+    else if (!Number.isInteger(copies) || copies < 0 || copies > 100)
+      row.error = "Copies must be a whole number from 0 to 100";
+    return row;
   });
 }
 
-export default function ImportBookMaster() {
-  const [books, setBooks] = useBooks();
+function toPayload(row: ImportRow): ImportBookRow {
+  return {
+    title: row.title,
+    accession_code: row.accession_code,
+    isbn: row.isbn || null,
+    category: row.category || null,
+    authors: row.authors
+      .split(";")
+      .map((a) => a.trim())
+      .filter(Boolean),
+    copies: Number(row.copies),
+  };
+}
+
+function ImportBookMasterContent() {
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [fileName, setFileName] = useState("");
   const [message, setMessage] = useState("");
+  const [failure, setFailure] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [checked, setChecked] = useState(false);
 
   const validRows = rows.filter((row) => row.error === "");
   const invalidCount = rows.length - validRows.length;
 
+  // Asks the server to check every row without saving.
+  async function checkRows(parsed: ImportRow[]) {
+    setChecked(false);
+    if (parsed.length === 0 || parsed.some((r) => r.error)) return;
+    setBusy(true);
+    try {
+      const result = await importBooks(parsed.map(toPayload), true);
+      const byIndex = new Map(result.errors.map((e) => [e.row, e.errors.join("; ")]));
+      setRows(parsed.map((r, i) => ({ ...r, error: byIndex.get(i + 1) ?? "" })));
+      setChecked(result.errors.length === 0);
+    } catch (err) {
+      setFailure(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function handleFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-
     if (!file) return;
 
     setMessage("");
+    setFailure("");
     setFileName(file.name);
 
     const reader = new FileReader();
-
     reader.onload = () => {
-      setRows(parseCsv(String(reader.result)));
+      const parsed = parseCsv(String(reader.result));
+      if (parsed.length > MAX_ROWS) {
+        setRows([]);
+        setFailure(`A file can have at most ${MAX_ROWS} books.`);
+        return;
+      }
+      setRows(parsed);
+      void checkRows(parsed);
     };
-
     reader.onerror = () => {
-      setMessage("Unable to read CSV file");
+      setFailure("Unable to read CSV file");
       setRows([]);
     };
-
     reader.readAsText(file);
     e.target.value = "";
   }
@@ -76,51 +155,52 @@ export default function ImportBookMaster() {
     const blob = new Blob([CSV_TEMPLATE], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-
     link.href = url;
     link.download = "book-master-template.csv";
     link.click();
-
     URL.revokeObjectURL(url);
   }
 
-  function handleImport() {
-    const newBooks = validRows.map((row, index) => {
-      const copies = Number(row.copies);
-
-      return {
-        id: `BOOK-${Date.now()}-${index + 1}`,
-        title: row.title,
-        author: row.author,
-        category: row.category,
-        copies,
-        available: copies,
-      };
-    });
-
-    setBooks([...books, ...newBooks]);
-
-    setMessage(`${newBooks.length} books imported successfully`);
-    setRows([]);
-    setFileName("");
+  async function handleImport() {
+    setBusy(true);
+    setFailure("");
+    try {
+      const result = await importBooks(rows.map(toPayload), false);
+      if (!result.saved) {
+        const byIndex = new Map(result.errors.map((e) => [e.row, e.errors.join("; ")]));
+        setRows(rows.map((r, i) => ({ ...r, error: byIndex.get(i + 1) ?? "" })));
+        setChecked(false);
+        setFailure("Nothing was saved. Fix the rows with errors and upload the file again.");
+        return;
+      }
+      setMessage(
+        `${result.imported} books imported successfully (${result.copies_created} copies created)`
+      );
+      setRows([]);
+      setFileName("");
+      setChecked(false);
+    } catch (err) {
+      setFailure(errorText(err));
+    } finally {
+      setBusy(false);
+    }
   }
+
+  const canImport = checked && !busy && rows.length > 0 && invalidCount === 0;
 
   return (
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Import BookMaster</h1>
-        <p className="text-sm text-gray-500">
-          Bulk import book records from a CSV file
-        </p>
+        <p className="text-sm text-gray-500">Bulk import book records from a CSV file</p>
       </div>
 
       <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-        <h2 className="mb-1 text-base font-semibold text-gray-900">
-          Step 1: Choose a CSV file
-        </h2>
+        <h2 className="mb-1 text-base font-semibold text-gray-900">Step 1: Choose a CSV file</h2>
 
         <p className="mb-4 text-sm text-gray-500">
-          Columns must be: <b>title, author, category, copies</b>
+          Columns must be: <b>{COLUMNS.join(", ")}</b>. Separate several authors with ";".
+          Authors and categories must already exist in the catalogue.
         </p>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -128,6 +208,7 @@ export default function ImportBookMaster() {
             type="file"
             accept=".csv"
             onChange={handleFile}
+            disabled={busy}
             className="text-sm text-gray-700 file:mr-3 file:h-10 file:rounded-lg file:border-0 file:bg-[#27348b] file:px-4 file:text-sm file:font-semibold file:text-white hover:file:bg-[#1f2a73]"
           />
 
@@ -144,39 +225,35 @@ export default function ImportBookMaster() {
             Selected file: <b>{fileName}</b>
           </p>
         )}
-
-        {message && (
-          <p className="mt-3 text-sm font-semibold text-green-700">
-            {message}
-          </p>
-        )}
+        {message && <p className="mt-3 text-sm font-semibold text-green-700">{message}</p>}
+        {failure && <p className="mt-3 text-sm font-semibold text-red-600">{failure}</p>}
       </div>
 
       {rows.length > 0 && (
         <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
           <div className="flex flex-col gap-3 border-b border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-base font-semibold text-gray-900">
-                Step 2: Preview
-              </h2>
-
+              <h2 className="text-base font-semibold text-gray-900">Step 2: Preview</h2>
               <p className="text-sm text-gray-500">
-                <span className="font-semibold text-green-700">
-                  {validRows.length} valid
-                </span>
-                {" · "}
-                <span className="font-semibold text-red-600">
-                  {invalidCount} with errors
-                </span>
+                {busy ? (
+                  "Checking with the server..."
+                ) : (
+                  <>
+                    <span className="font-semibold text-green-700">{validRows.length} valid</span>
+                    {" · "}
+                    <span className="font-semibold text-red-600">{invalidCount} with errors</span>
+                    {invalidCount > 0 && " · fix every row before importing"}
+                  </>
+                )}
               </p>
             </div>
 
             <button
-              onClick={handleImport}
-              disabled={validRows.length === 0}
+              onClick={() => void handleImport()}
+              disabled={!canImport}
               className="h-10 rounded-lg bg-[#27348b] px-4 text-sm font-semibold text-white hover:bg-[#1f2a73] disabled:cursor-not-allowed disabled:bg-gray-300"
             >
-              Import {validRows.length} valid books
+              {busy ? "Please wait..." : `Import ${rows.length} books`}
             </button>
           </div>
 
@@ -185,32 +262,29 @@ export default function ImportBookMaster() {
               <thead className="sticky top-0 bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500">
                 <tr>
                   <th className="px-4 py-3">Line</th>
+                  <th className="px-4 py-3">Accession No.</th>
                   <th className="px-4 py-3">Title</th>
-                  <th className="px-4 py-3">Author</th>
+                  <th className="px-4 py-3">Authors</th>
                   <th className="px-4 py-3">Category</th>
                   <th className="px-4 py-3">Copies</th>
                   <th className="px-4 py-3">Result</th>
                 </tr>
               </thead>
-
               <tbody>
                 {rows.map((row) => (
                   <tr
                     key={row.line}
-                    className={`border-t border-gray-200 ${
-                      row.error ? "bg-red-50" : ""
-                    }`}
+                    className={`border-t border-gray-200 ${row.error ? "bg-red-50" : ""}`}
                   >
                     <td className="px-4 py-3 text-gray-500">{row.line}</td>
+                    <td className="px-4 py-3">{row.accession_code}</td>
                     <td className="px-4 py-3">{row.title}</td>
-                    <td className="px-4 py-3">{row.author}</td>
+                    <td className="px-4 py-3">{row.authors}</td>
                     <td className="px-4 py-3">{row.category}</td>
                     <td className="px-4 py-3">{row.copies}</td>
                     <td className="px-4 py-3">
                       {row.error ? (
-                        <span className="text-xs font-medium text-red-700">
-                          {row.error}
-                        </span>
+                        <span className="text-xs font-medium text-red-700">{row.error}</span>
                       ) : (
                         <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-700">
                           Valid
@@ -225,5 +299,13 @@ export default function ImportBookMaster() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function ImportBookMaster() {
+  return (
+    <SessionBoundary>
+      <ImportBookMasterContent />
+    </SessionBoundary>
   );
 }

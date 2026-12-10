@@ -2,18 +2,21 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import Pagination from "../../../components/common/Pagination";
-import { useAuthors } from "../../../store/libraryStore";
+import { createAuthor, getAuthors } from "../../../../api/libraryApi";
+import {
+  PAGE_SIZES,
+  errorText,
+  inputStyle,
+  useDebounced,
+  useRemote,
+} from "./libraryShared";
+import { TableState, SessionBoundary } from "./libraryUi";
 
-const emptyForm = { name: "", country: "India", books: "1" };
+const emptyForm = { name: "", country: "" };
 
-const inputStyle =
-  "h-10 w-full rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-[#27348b]";
-
-const PAGE_SIZES = [5, 10, 25, 50];
-
-export default function AuthorList() {
-  const [authors, setAuthors] = useAuthors();
+function AuthorListContent() {
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebounced(search);
 
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
@@ -21,29 +24,16 @@ export default function AuthorList() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  const filtered = authors.filter(
-    (a) =>
-      a.name.toLowerCase().includes(search.toLowerCase()) ||
-      a.country.toLowerCase().includes(search.toLowerCase())
+  const { data, loading, error: loadError, reload } = useRemote(
+    () => getAuthors({ search: debouncedSearch.trim(), page, limit: pageSize }),
+    [debouncedSearch, page, pageSize]
   );
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const safePage = Math.min(page, totalPages);
-
-  const paged = filtered.slice(
-    (safePage - 1) * pageSize,
-    safePage * pageSize
-  );
-
-  function nextId(): string {
-    const max = authors.reduce(
-      (m, a) => Math.max(m, Number(a.id.slice(2)) || 0),
-      0
-    );
-
-    return "AU" + String(max + 1).padStart(3, "0");
-  }
+  const authors = data?.records ?? [];
+  const total = data?.pagination.total ?? 0;
+  const totalPages = Math.max(1, data?.pagination.totalPages ?? 1);
 
   function openForm() {
     setForm(emptyForm);
@@ -52,34 +42,32 @@ export default function AuthorList() {
   }
 
   function closeForm() {
-    setShowForm(false);
+    if (!saving) setShowForm(false);
   }
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    const books = Number(form.books);
-
-    if (!form.name.trim() || !form.country.trim()) {
-      setError("Name and country are required");
+    if (form.name.trim().length < 2) {
+      setError("Author name must be at least 2 characters");
       return;
     }
 
-    if (!Number.isInteger(books) || books < 0) {
-      setError("Books must be 0 or more");
-      return;
+    setSaving(true);
+    setError("");
+    try {
+      await createAuthor({
+        name: form.name.trim(),
+        country: form.country.trim() || null,
+      });
+      setShowForm(false);
+      if (page === 1) await reload();
+      else setPage(1);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setSaving(false);
     }
-
-    const newAuthor = {
-      id: nextId(),
-      name: form.name.trim(),
-      country: form.country.trim(),
-      books,
-    };
-
-    setAuthors([newAuthor, ...authors]);
-    setPage(1);
-    closeForm();
   }
 
   return (
@@ -115,7 +103,6 @@ export default function AuthorList() {
           <table className="w-full text-left text-sm text-gray-800">
             <thead className="bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500">
               <tr>
-                <th className="px-4 py-3">ID</th>
                 <th className="px-4 py-3">Author</th>
                 <th className="px-4 py-3">Country</th>
                 <th className="px-4 py-3">Books in Library</th>
@@ -123,13 +110,11 @@ export default function AuthorList() {
             </thead>
 
             <tbody>
-              {paged.map((a) => (
+              {!loading && !loadError && authors.map((a) => (
                 <tr
                   key={a.id}
                   className="border-t border-gray-200 hover:bg-gray-50"
                 >
-                  <td className="px-4 py-3 text-gray-500">{a.id}</td>
-
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
                       <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#27348b] text-xs font-bold text-white">
@@ -139,30 +124,28 @@ export default function AuthorList() {
                     </div>
                   </td>
 
-                  <td className="px-4 py-3">{a.country}</td>
-                  <td className="px-4 py-3">{a.books}</td>
+                  <td className="px-4 py-3">{a.country || "-"}</td>
+                  <td className="px-4 py-3">{a.book_count}</td>
                 </tr>
               ))}
 
-              {filtered.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={4}
-                    className="px-4 py-8 text-center text-gray-500"
-                  >
-                    No authors found
-                  </td>
-                </tr>
-              )}
+              <TableState
+                colSpan={3}
+                loading={loading}
+                error={loadError}
+                empty={authors.length === 0}
+                emptyText="No authors found"
+                onRetry={reload}
+              />
             </tbody>
           </table>
         </div>
 
         <div className="border-t border-gray-200 px-4 py-3">
           <Pagination
-            currentPage={safePage}
+            currentPage={page}
             totalPages={totalPages}
-            totalItems={filtered.length}
+            totalItems={total}
             pageSize={pageSize}
             onPageChange={(nextPage: number) => setPage(nextPage)}
             onPageSizeChange={(size: number) => {
@@ -214,36 +197,19 @@ export default function AuthorList() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold uppercase text-gray-500">
-                    Country
-                  </label>
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase text-gray-500">
+                  Country
+                </label>
 
-                  <input
-                    value={form.country}
-                    onChange={(e) =>
-                      setForm({ ...form, country: e.target.value })
-                    }
-                    className={inputStyle}
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-semibold uppercase text-gray-500">
-                    Books
-                  </label>
-
-                  <input
-                    type="number"
-                    min={0}
-                    value={form.books}
-                    onChange={(e) =>
-                      setForm({ ...form, books: e.target.value })
-                    }
-                    className={inputStyle}
-                  />
-                </div>
+                <input
+                  value={form.country}
+                  onChange={(e) =>
+                    setForm({ ...form, country: e.target.value })
+                  }
+                  placeholder="Optional"
+                  className={inputStyle}
+                />
               </div>
 
               {error && (
@@ -261,9 +227,10 @@ export default function AuthorList() {
 
                 <button
                   type="submit"
-                  className="h-10 rounded-lg bg-[#27348b] px-4 text-sm font-semibold text-white hover:bg-[#1f2a73]"
+                  disabled={saving}
+                  className="h-10 rounded-lg bg-[#27348b] px-4 text-sm font-semibold text-white hover:bg-[#1f2a73] disabled:opacity-60"
                 >
-                  Save Author
+                  {saving ? "Saving..." : "Save Author"}
                 </button>
               </div>
             </form>
@@ -271,5 +238,13 @@ export default function AuthorList() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function AuthorList() {
+  return (
+    <SessionBoundary>
+      <AuthorListContent />
+    </SessionBoundary>
   );
 }

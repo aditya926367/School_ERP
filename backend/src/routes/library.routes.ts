@@ -42,6 +42,10 @@ import {
 
 import messageRoutes from "./message.routes";
 import notificationRoutes from "./notification.routes";
+import {
+  getLibrarySettingsController,
+  updateLibrarySettingsController,
+} from "../controllers/library/library-settings.controller";
 
 const router = Router();
 
@@ -53,6 +57,9 @@ router.use("/notifications", requireFeature("NOTIFICATION"), notificationRoutes)
 
 // Library feature protection
 router.use(requireFeature("LIBRARY"));
+
+router.get("/settings", getLibrarySettingsController);
+router.patch("/settings", updateLibrarySettingsController);
 
 
 // ==========================================
@@ -149,4 +156,4 @@ router.use(
 
 
 
-export default router;
+export default router;

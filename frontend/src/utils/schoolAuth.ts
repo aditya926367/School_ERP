@@ -3,9 +3,7 @@
 // Credentials are the ones the super admin created (stored in the `users` table).
 
 import type { UserRole } from "./currentUser";
-
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
+import { API_BASE_URL } from "../config/api";
 
 const LAST_SCHOOL_CODE_KEY = "last_school_code";
 
@@ -137,6 +135,7 @@ export async function schoolLogin(
       schoolName: user.schoolName,
     })
   );
+  window.dispatchEvent(new Event(SCHOOL_SESSION_CHANGED));
 
   return { user, role };
 }
@@ -150,6 +149,11 @@ export async function schoolLogin(
 
 // Fired when the server session is gone (expired, revoked, user/school disabled).
 export const SCHOOL_SESSION_EXPIRED = "erp:school-session-expired";
+
+// Fired in this tab whenever the stored session is set or cleared (login,
+// logout, expiry). The browser "storage" event only reaches other tabs, so
+// pages that hold protected data listen to this one for same-tab changes.
+export const SCHOOL_SESSION_CHANGED = "erp:school-session-changed";
 
 export class SchoolAuthError extends Error {
   public readonly status: number;
@@ -166,6 +170,7 @@ export function clearSchoolSession(): void {
   localStorage.removeItem("username");
   localStorage.removeItem("logged_in_user");
   localStorage.removeItem("demoLoggedIn");
+  window.dispatchEvent(new Event(SCHOOL_SESSION_CHANGED));
 }
 
 function expireSession(): void {

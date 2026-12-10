@@ -1,22 +1,22 @@
-
-
-import { useMemo, useState } from "react";
-import type { ReactNode } from "react";
-
-import {
-  useBooks,
-  useTransactions,
-  type Transaction,
-  type Book,
-} from "../../../store/libraryStore";
+// src/pages/admin/library/IssueBook.tsx
+// Issue / return / renew. Data: GET/POST /api/library/book-issues,
+// GET /book-issues/barcode/:barcode, GET /members/code/:code,
+// PATCH /book-issues/:id/return, PATCH /book-issues/:id/renew.
+// The due date comes from the library settings (loan days), not from this page.
+import { useState } from "react";
+import { ArrowLeftRight, BookOpenCheck, CheckCircle2, Clock, Plus } from "lucide-react";
 
 import {
-  ArrowLeftRight,
-  BookOpenCheck,
-  CheckCircle2,
-  Clock,
-  Plus,
-} from "lucide-react";
+  getIssues,
+  getMemberByCode,
+  issueBook,
+  lookupBarcode,
+  renewBook,
+  returnBook,
+  type BookIssue,
+  type CopyLookup,
+  type LibraryMember,
+} from "../../../../api/libraryApi";
 
 import DataTable from "../../../components/common/DataTable";
 import FilterSelect from "../../../components/common/FilterSelect";
@@ -25,249 +25,255 @@ import Pagination from "../../../components/common/Pagination";
 import SearchBar from "../../../components/common/SearchBar";
 import StatusBadge from "../../../components/common/StatusBadge";
 import SummaryCard from "../../../components/common/SummaryCard";
+import {
+  PAGE_SIZES,
+  errorText,
+  inputStyle,
+  money,
+  primaryBtn,
+  secondaryBtn,
+  shortDate,
+  smallBtn,
+  titleCase,
+  useDebounced,
+  useRemote,
+} from "./libraryShared";
+import { SessionBoundary } from "./libraryUi";
 
-type TransactionStatus = "Issued" | "Returned" | "Overdue";
+type ReturnCondition = "available" | "damaged" | "lost";
 
-type TransactionColumn = {
-  key: string;
-  header: string;
-  className?: string;
-  render: (transaction: Transaction) => ReactNode;
-};
-
-const PAGE_SIZES = [5, 10, 25, 50];
-
-const inputStyle =
-  "h-10 w-full rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-[#27348b] focus:ring-2 focus:ring-blue-100";
-
-function getStatus(transaction: Transaction): TransactionStatus {
-  if (transaction.returned) return "Returned";
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const dueDate = new Date(`${transaction.dueDate}T00:00:00`);
-
-  return dueDate < today ? "Overdue" : "Issued";
-}
-
-export default function IssueBook() {
-  const [transactions, setTransactions] = useTransactions();
-  const [books, setBooks] = useBooks();
-
-  const [memberId, setMemberId] = useState("");
-  const [bookId, setBookId] = useState("");
-  const [dueDate, setDueDate] = useState("");
+function IssueBookContent() {
+  const [memberCode, setMemberCode] = useState("");
+  const [barcode, setBarcode] = useState("");
+  const [member, setMember] = useState<LibraryMember | null>(null);
+  const [copy, setCopy] = useState<CopyLookup | null>(null);
+  const [checking, setChecking] = useState<"" | "member" | "copy">("");
+  const [issuing, setIssuing] = useState(false);
 
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebounced(search);
   const [statusFilter, setStatusFilter] = useState("All");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(10);
 
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
+  const [busyId, setBusyId] = useState("");
 
-  const filteredTransactions = useMemo(() => {
-    const query = search.trim().toLowerCase();
+  const [returning, setReturning] = useState<BookIssue | null>(null);
+  const [condition, setCondition] = useState<ReturnCondition>("available");
+  const [returnRemarks, setReturnRemarks] = useState("");
+  const [returnError, setReturnError] = useState("");
 
-    return transactions.filter((transaction) => {
-      const matchesSearch = [
-        transaction.memberId,
-        transaction.bookId,
-      ].some((value) => value.toLowerCase().includes(query));
-
-      const matchesStatus =
-        statusFilter === "All" || getStatus(transaction) === statusFilter;
-
-      return matchesSearch && matchesStatus;
-    });
-  }, [transactions, search, statusFilter]);
-
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredTransactions.length / pageSize)
+  const { data, loading, error, reload } = useRemote(
+    () =>
+      getIssues({
+        search: debouncedSearch.trim(),
+        status: statusFilter === "All" ? undefined : statusFilter,
+        page,
+        limit: pageSize,
+      }),
+    [debouncedSearch, statusFilter, page, pageSize]
   );
 
-  const safePage = Math.min(page, totalPages);
+  const records = data?.records ?? [];
+  const summary = data?.summary;
 
-  const pagedTransactions = filteredTransactions.slice(
-    (safePage - 1) * pageSize,
-    safePage * pageSize
-  );
-
-  const activeCount = transactions.filter(
-    (transaction) => !transaction.returned
-  ).length;
-
-  const returnedCount = transactions.filter(
-    (transaction) => transaction.returned
-  ).length;
-
-  const overdueCount = transactions.filter(
-    (transaction) => getStatus(transaction) === "Overdue"
-  ).length;
-
-  // Issue a book
-  function handleIssue() {
+  async function findMember() {
+    const code = memberCode.trim();
+    setMember(null);
+    if (!code) return;
+    setChecking("member");
     setFormError("");
-    setNotice("");
-
-    if (!memberId.trim() || !bookId.trim() || !dueDate) {
-      setFormError("Please fill in the member ID, book ID, and due date.");
-      return;
+    try {
+      setMember(await getMemberByCode(code));
+    } catch (err) {
+      setFormError(errorText(err));
+    } finally {
+      setChecking("");
     }
-
-    const selectedBook = books.find(
-      (book) => book.id.toLowerCase() === bookId.trim().toLowerCase()
-    );
-
-    if (!selectedBook) {
-      setFormError("Book ID not found. Please enter a valid Book ID.");
-      return;
-    }
-
-    if (selectedBook.available <= 0) {
-      setFormError("This book has no available copies.");
-      return;
-    }
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    if (new Date(`${dueDate}T00:00:00`) < today) {
-      setFormError("Due date cannot be in the past.");
-      return;
-    }
-
-    const newTransaction: Transaction = {
-      id: Date.now(),
-      memberId: memberId.trim(),
-      bookId: selectedBook.id,
-      issueDate: new Date().toISOString().slice(0, 10),
-      dueDate,
-      returned: false,
-    };
-
-    // Save the issue transaction
-    setTransactions((current) => [newTransaction, ...current]);
-
-    // Decrease available copies in Books Management
-    setBooks((current) =>
-      current.map((book) =>
-        book.id === selectedBook.id
-          ? {
-              ...book,
-              available: Math.max(0, book.available - 1),
-            }
-          : book
-      )
-    );
-
-    setPage(1);
-    setMemberId("");
-    setBookId("");
-    setDueDate("");
-    setNotice("Book issued successfully. Available copies updated.");
   }
 
-  // Return a book
-  function handleReturn(id: number) {
-    setNotice("");
+  async function findCopy() {
+    const code = barcode.trim();
+    setCopy(null);
+    if (!code) return;
+    setChecking("copy");
     setFormError("");
-
-    const transaction = transactions.find((item) => item.id === id);
-
-    if (!transaction) {
-      setFormError("Transaction not found.");
-      return;
+    try {
+      setCopy(await lookupBarcode(code));
+    } catch (err) {
+      setFormError(errorText(err));
+    } finally {
+      setChecking("");
     }
-
-    if (transaction.returned) {
-      setFormError("This book has already been returned.");
-      return;
-    }
-
-    // Mark the transaction as returned
-    setTransactions((current) =>
-      current.map((item) =>
-        item.id === id
-          ? { ...item, returned: true }
-          : item
-      )
-    );
-
-    // Increase available copies in Books Management
-    setBooks((current) =>
-      current.map((book) =>
-        book.id === transaction.bookId
-          ? {
-              ...book,
-              available: Math.min(book.copies, book.available + 1),
-            }
-          : book
-      )
-    );
-
-    setNotice("Book returned successfully. Available copies updated.");
   }
 
-  const columns: TransactionColumn[] = [
+  async function handleIssue() {
+    setFormError("");
+    setNotice("");
+    if (!member || !copy) {
+      setFormError("Find the member and the book copy first.");
+      return;
+    }
+    if (!copy.can_issue) {
+      setFormError("This copy cannot be issued right now.");
+      return;
+    }
+    setIssuing(true);
+    try {
+      const issue = await issueBook({ member_id: member.id, copy_id: copy.copy_id });
+      setNotice(`"${issue.book_title}" issued to ${issue.member_name}. Due on ${shortDate(issue.due_date)}.`);
+      setMember(null);
+      setCopy(null);
+      setMemberCode("");
+      setBarcode("");
+      setPage(1);
+      void reload();
+    } catch (err) {
+      setFormError(errorText(err));
+    } finally {
+      setIssuing(false);
+    }
+  }
+
+  async function handleRenew(issue: BookIssue) {
+    setNotice("");
+    setFormError("");
+    setBusyId(issue.id);
+    try {
+      const renewed = await renewBook(issue.id, issue.renewal_count);
+      setNotice(`Renewed. New due date: ${shortDate(renewed.due_date)}.`);
+      void reload();
+    } catch (err) {
+      setFormError(errorText(err));
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  async function confirmReturn() {
+    if (!returning) return;
+    if (condition !== "available" && !returnRemarks.trim()) {
+      setReturnError("Remarks are required for damaged or lost books.");
+      return;
+    }
+    setBusyId(returning.id);
+    setReturnError("");
+    try {
+      const result = await returnBook(returning.id, {
+        return_condition: condition,
+        remarks: returnRemarks.trim() || null,
+      });
+      const fine = Number(result.fine_amount ?? 0);
+      setNotice(
+        fine > 0
+          ? `Book returned. A fine of ${money(fine)} was added.`
+          : "Book returned successfully."
+      );
+      setReturning(null);
+      void reload();
+    } catch (err) {
+      setReturnError(errorText(err));
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  const columns = [
     {
-      key: "memberId",
-      header: "Member ID",
-      render: (transaction) => (
-        <span className="font-semibold text-gray-900">
-          {transaction.memberId}
-        </span>
+      key: "member",
+      header: "Member",
+      render: (issue: BookIssue) => (
+        <div>
+          <p className="font-semibold text-gray-900">{issue.member_name}</p>
+          <p className="text-xs text-gray-500">{issue.member_code}</p>
+        </div>
       ),
     },
     {
-      key: "bookId",
-      header: "Book ID",
-      render: (transaction) => (
-        <span className="font-medium text-indigo-700">
-          {transaction.bookId}
-        </span>
+      key: "book",
+      header: "Book",
+      render: (issue: BookIssue) => (
+        <div>
+          <p className="font-medium text-indigo-700">{issue.book_title}</p>
+          <p className="font-mono text-xs text-gray-500">{issue.barcode}</p>
+        </div>
       ),
     },
     {
       key: "issueDate",
       header: "Issue Date",
-      render: (transaction) => transaction.issueDate,
+      render: (issue: BookIssue) => shortDate(issue.issued_on),
     },
     {
       key: "dueDate",
       header: "Due Date",
-      render: (transaction) => transaction.dueDate,
+      render: (issue: BookIssue) => (
+        <span>
+          {shortDate(issue.due_date)}
+          {issue.overdue_days > 0 && !issue.returned_on && (
+            <span className="ml-1 text-xs text-red-600">({issue.overdue_days}d late)</span>
+          )}
+        </span>
+      ),
     },
     {
       key: "status",
       header: "Status",
       className: "w-[140px] whitespace-nowrap px-3",
-      render: (transaction) => (
-        <StatusBadge status={getStatus(transaction)} />
-      ),
+      render: (issue: BookIssue) => <StatusBadge status={titleCase(issue.display_status)} />,
     },
     {
       key: "action",
       header: "Action",
-      className: "w-[140px] whitespace-nowrap text-right px-3",
-      render: (transaction) =>
-        transaction.returned ? (
-          <span className="text-xs text-gray-400">
-            Completed
-          </span>
+      className: "w-[200px] whitespace-nowrap text-right px-3",
+      render: (issue: BookIssue) =>
+        issue.returned_on ? (
+          <span className="text-xs text-gray-400">Returned {shortDate(issue.returned_on)}</span>
         ) : (
-          <button
-            type="button"
-            onClick={() => handleReturn(transaction.id)}
-            className="inline-flex min-h-9 items-center justify-center whitespace-nowrap rounded-lg border border-[#27348b] bg-white px-3 py-2 text-xs font-semibold text-[#27348b] transition-colors hover:bg-[#27348b] hover:text-white focus:outline-none focus:ring-2 focus:ring-[#27348b] focus:ring-offset-1"
-          >
-            Mark Returned
-          </button>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              className={smallBtn}
+              disabled={busyId === issue.id || issue.renewal_count >= issue.max_renewals}
+              title={
+                issue.renewal_count >= issue.max_renewals ? "Renewal limit reached" : "Renew"
+              }
+              onClick={() => void handleRenew(issue)}
+            >
+              Renew
+            </button>
+            <button
+              type="button"
+              className={smallBtn}
+              disabled={busyId === issue.id}
+              onClick={() => {
+                setReturning(issue);
+                setCondition("available");
+                setReturnRemarks("");
+                setReturnError("");
+              }}
+            >
+              Mark Returned
+            </button>
+          </div>
         ),
     },
   ];
+
+  const emptyState = loading ? (
+    "Loading records..."
+  ) : error ? (
+    <span className="text-red-600">
+      {error}{" "}
+      <button onClick={() => void reload()} className="ml-2 font-semibold text-[#27348b] underline">
+        Retry
+      </button>
+    </span>
+  ) : (
+    "No records match your search or filter."
+  );
 
   return (
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
@@ -279,23 +285,21 @@ export default function IssueBook() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <SummaryCard
           label="Active Issues"
-          value={activeCount}
+          value={summary?.currently_issued ?? (loading ? "..." : "—")}
           icon={<ArrowLeftRight size={21} />}
           iconClassName="text-indigo-700"
           iconBackgroundClassName="bg-indigo-50"
         />
-
         <SummaryCard
           label="Books Returned"
-          value={returnedCount}
+          value={summary?.returned ?? (loading ? "..." : "—")}
           icon={<CheckCircle2 size={21} />}
           iconClassName="text-green-700"
           iconBackgroundClassName="bg-green-50"
         />
-
         <SummaryCard
           label="Overdue Issues"
-          value={overdueCount}
+          value={summary?.overdue ?? (loading ? "..." : "—")}
           icon={<Clock size={21} />}
           iconClassName="text-red-700"
           iconBackgroundClassName="bg-red-50"
@@ -307,73 +311,80 @@ export default function IssueBook() {
           <span className="rounded-lg bg-indigo-50 p-2 text-indigo-700">
             <BookOpenCheck size={20} />
           </span>
-
           <div>
             <h2 className="font-semibold text-gray-900">Issue a Book</h2>
             <p className="mt-0.5 text-sm text-gray-500">
-              Enter the member, book, and expected return date.
+              Enter the membership code and scan the copy barcode. The due date follows the library settings.
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div className="min-w-0">
-            <label
-              htmlFor="memberId"
-              className="mb-1 block text-sm font-medium text-gray-700"
-            >
-              Member ID
+            <label htmlFor="memberCode" className="mb-1 block text-sm font-medium text-gray-700">
+              Membership Code
             </label>
             <input
-              id="memberId"
-              value={memberId}
-              onChange={(event) => setMemberId(event.target.value)}
-              placeholder="e.g. M101"
+              id="memberCode"
+              value={memberCode}
+              onChange={(event) => {
+                setMemberCode(event.target.value);
+                setMember(null);
+              }}
+              onBlur={() => void findMember()}
+              onKeyDown={(event) => event.key === "Enter" && void findMember()}
               className={inputStyle}
             />
+            <p className="mt-1 min-h-[1rem] text-xs">
+              {checking === "member" ? (
+                <span className="text-gray-500">Checking...</span>
+              ) : member ? (
+                <span className={member.status === "active" ? "text-green-700" : "text-red-600"}>
+                  {member.member_name} · {titleCase(member.status)} · borrowed{" "}
+                  {member.currently_borrowed ?? 0}/{member.borrowing_limit}
+                </span>
+              ) : null}
+            </p>
           </div>
 
           <div className="min-w-0">
-            <label
-              htmlFor="bookId"
-              className="mb-1 block text-sm font-medium text-gray-700"
-            >
-              Book ID
+            <label htmlFor="barcode" className="mb-1 block text-sm font-medium text-gray-700">
+              Copy Barcode
             </label>
             <input
-              id="bookId"
-              value={bookId}
-              onChange={(event) => setBookId(event.target.value)}
-              placeholder="e.g. B001"
+              id="barcode"
+              value={barcode}
+              onChange={(event) => {
+                setBarcode(event.target.value);
+                setCopy(null);
+              }}
+              onBlur={() => void findCopy()}
+              onKeyDown={(event) => event.key === "Enter" && void findCopy()}
               className={inputStyle}
             />
+            <p className="mt-1 min-h-[1rem] text-xs">
+              {checking === "copy" ? (
+                <span className="text-gray-500">Checking...</span>
+              ) : copy ? (
+                <span className={copy.can_issue ? "text-green-700" : "text-red-600"}>
+                  {copy.title} · {titleCase(copy.copy_status)}
+                  {copy.active_issue_id && copy.due_date ? ` · due ${shortDate(copy.due_date)}` : ""}
+                </span>
+              ) : null}
+            </p>
           </div>
 
-          <div className="min-w-0">
-            <label
-              htmlFor="dueDate"
-              className="mb-1 block text-sm font-medium text-gray-700"
+          <div className="pt-6">
+            <button
+              type="button"
+              onClick={() => void handleIssue()}
+              disabled={issuing || !member || !copy}
+              className="inline-flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#27348b] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1f2a73] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
             >
-              Due Date
-            </label>
-            <input
-              id="dueDate"
-              type="date"
-              value={dueDate}
-              min={new Date().toISOString().slice(0, 10)}
-              onChange={(event) => setDueDate(event.target.value)}
-              className={inputStyle}
-            />
+              <Plus size={17} />
+              {issuing ? "Issuing..." : "Issue Book"}
+            </button>
           </div>
-
-          <button
-            type="button"
-            onClick={handleIssue}
-            className="mt-2 inline-flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#27348b] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1f2a73] focus:outline-none focus:ring-2 focus:ring-[#27348b] focus:ring-offset-2 sm:mt-0 sm:w-auto"
-          >
-            <Plus size={17} />
-            Issue Book
-          </button>
         </div>
 
         {formError && (
@@ -384,10 +395,7 @@ export default function IssueBook() {
       </section>
 
       {notice && (
-        <div
-          role="status"
-          className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800"
-        >
+        <div role="status" className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
           {notice}
         </div>
       )}
@@ -396,9 +404,7 @@ export default function IssueBook() {
         <div className="flex flex-col gap-3 border-b border-gray-200 p-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="font-semibold text-gray-900">Issue History</h2>
-            <p className="mt-1 text-sm text-gray-500">
-              {filteredTransactions.length} matching records
-            </p>
+            <p className="mt-1 text-sm text-gray-500">{data?.pagination.total ?? 0} matching records</p>
           </div>
 
           <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:w-auto lg:min-w-[520px]">
@@ -412,10 +418,9 @@ export default function IssueBook() {
                   setSearch(value);
                   setPage(1);
                 }}
-                placeholder="Search member ID or book ID..."
+                placeholder="Search member, book or barcode..."
               />
             </div>
-
             <div className="min-w-0">
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-500">
                 Filter by status
@@ -427,10 +432,9 @@ export default function IssueBook() {
                   setPage(1);
                 }}
                 options={[
-                  { label: "All statuses", value: "All" },
-                  "Issued",
-                  "Returned",
-                  "Overdue",
+                  { label: "Issued", value: "issued" },
+                  { label: "Returned", value: "returned" },
+                  { label: "Overdue", value: "overdue" },
                 ]}
                 placeholder="All statuses"
               />
@@ -438,19 +442,19 @@ export default function IssueBook() {
           </div>
         </div>
 
-        <DataTable<Transaction>
-          data={pagedTransactions}
+        <DataTable<BookIssue>
+          data={loading || error ? [] : records}
           columns={columns}
-          rowKey={(transaction) => transaction.id}
-          tableClassName="min-w-[800px] text-sm text-gray-800"
-          emptyState="No records match your search or filter."
+          rowKey={(issue) => issue.id}
+          tableClassName="min-w-[900px] text-sm text-gray-800"
+          emptyState={emptyState}
         />
 
         <div className="border-t border-gray-200 px-5 py-3">
           <Pagination
-            currentPage={safePage}
-            totalPages={totalPages}
-            totalItems={filteredTransactions.length}
+            currentPage={data?.pagination.page ?? page}
+            totalPages={Math.max(1, data?.pagination.totalPages ?? 1)}
+            totalItems={data?.pagination.total ?? 0}
             pageSize={pageSize}
             onPageChange={(nextPage) => setPage(nextPage)}
             onPageSizeChange={(size) => {
@@ -462,7 +466,63 @@ export default function IssueBook() {
           />
         </div>
       </section>
+
+      {returning && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setReturning(null)}
+        >
+          <div
+            className="w-full max-w-[440px] space-y-4 rounded-xl bg-white p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <h2 className="text-lg font-bold text-gray-900">Return Book</h2>
+              <p className="mt-1 text-sm text-gray-500">
+                {returning.book_title} · {returning.member_name}
+              </p>
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Condition</label>
+              <select
+                value={condition}
+                onChange={(e) => setCondition(e.target.value as ReturnCondition)}
+                className={inputStyle}
+              >
+                <option value="available">Good</option>
+                <option value="damaged">Damaged</option>
+                <option value="lost">Lost</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Remarks</label>
+              <input value={returnRemarks} onChange={(e) => setReturnRemarks(e.target.value)} className={inputStyle} />
+            </div>
+            {returnError && <p className="text-sm text-red-600">{returnError}</p>}
+            <div className="flex justify-end gap-3">
+              <button type="button" onClick={() => setReturning(null)} className={secondaryBtn}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void confirmReturn()}
+                disabled={busyId === returning.id}
+                className={primaryBtn}
+              >
+                {busyId === returning.id ? "Saving..." : "Confirm Return"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
+export default function IssueBook() {
+  return (
+    <SessionBoundary>
+      <IssueBookContent />
+    </SessionBoundary>
+  );
+}

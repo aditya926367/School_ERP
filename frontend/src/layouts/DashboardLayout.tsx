@@ -353,6 +353,7 @@ const roleMenus: Record<UserRole, MenuGroup[]> = {
       title: "Library Management",
       items: [
         { label: "Library Setup", path: "/librarySetup", icon: Pencil },
+        { label: "Category Master", path: "/categoryMaster", icon: NotebookTabs },
         { label: "Issue and Return", path: "/issueBooks", icon: BookMarked },
         { label: "Stock Verification", path: "/stockVerification", icon: ClipboardCheck },
         { label: "Reports", path: "/libraryReports", icon: BarChart3 },
@@ -455,6 +456,7 @@ const libraryPaths = [
   "/issueReturn",
   "/libraryReports",
   "/authorList",
+  "/categoryMaster",
   "/importBookMaster",
   "/changeBookStatus",
   "/barcodeGenerator",

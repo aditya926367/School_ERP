@@ -22,6 +22,7 @@ import type {
   UpdateCopyStatusInput,
   BookQueryInput,
   BookCopyQueryInput,
+  ImportBooksInput,
 } from "../validations/book.validation";
 
 // ==========================================
@@ -34,6 +35,7 @@ interface BookRecord {
   accession_code: string;
   title: string;
   status: string;
+  category_id: string | null;
 }
 
 interface CopyRecord {
@@ -460,6 +462,90 @@ async function readBookDetails(
 // 1. CREATE BOOK
 // ==========================================
 
+// Insert one book with its authors (shared by create and bulk import).
+async function insertBook(
+  tx: Prisma.TransactionClient,
+  schoolId: string,
+  data: Omit<CreateBookInput, "copies">
+) {
+  await validateCatalog(
+    tx,
+    schoolId,
+    data
+  );
+
+  const rows = await tx.$queryRaw<
+    BookRecord[]
+  >(
+    Prisma.sql`
+
+      INSERT INTO school_erp.library_books (
+
+        school_id,
+        accession_code,
+        title,
+        isbn,
+        category_id,
+        publisher_id,
+        edition,
+        publication_year,
+        language,
+        shelf_location,
+        description,
+        status
+      )
+
+      VALUES (
+
+        ${schoolId}::uuid,
+
+        ${data.accession_code},
+
+        ${data.title},
+
+        ${data.isbn ?? null},
+
+        ${data.category_id ?? null}::uuid,
+
+        ${data.publisher_id ?? null}::uuid,
+
+        ${data.edition ?? null},
+
+        ${data.publication_year ?? null}::smallint,
+
+        ${data.language ?? null},
+
+        ${data.shelf_location ?? null},
+
+        ${data.description ?? null},
+
+        'active'
+      )
+
+      ON CONFLICT DO NOTHING
+
+      RETURNING *
+
+    `
+  );
+
+  if (!rows[0]) {
+    throw new StudentError(
+      409,
+      "Book accession code already exists"
+    );
+  }
+
+  await replaceAuthors(
+    tx,
+    schoolId,
+    rows[0].id,
+    data.author_ids
+  );
+
+  return rows[0].id;
+}
+
 export async function createBook(
   actor: LibraryActor,
   data: CreateBookInput
@@ -470,90 +556,30 @@ export async function createBook(
   return prisma.$transaction(
     async (tx) => {
 
-      await validateCatalog(
-        tx,
-        actor.schoolId,
-        data
-      );
+      const { copies = 0, ...bookData } = data;
 
-      const rows = await tx.$queryRaw<
-        BookRecord[]
-      >(
-        Prisma.sql`
+      const bookId = await insertBook(tx, actor.schoolId, bookData);
 
-          INSERT INTO school_erp.library_books (
-
-            school_id,
-            accession_code,
-            title,
-            isbn,
-            category_id,
-            publisher_id,
-            edition,
-            publication_year,
-            language,
-            shelf_location,
-            description,
-            status
-          )
-
-          VALUES (
-
-            ${actor.schoolId}::uuid,
-
-            ${data.accession_code},
-
-            ${data.title},
-
-            ${data.isbn ?? null},
-
-            ${data.category_id ?? null}::uuid,
-
-            ${data.publisher_id ?? null}::uuid,
-
-            ${data.edition ?? null},
-
-            ${data.publication_year ?? null}::smallint,
-
-            ${data.language ?? null},
-
-            ${data.shelf_location ?? null},
-
-            ${data.description ?? null},
-
-            'active'
-          )
-
-          ON CONFLICT DO NOTHING
-
-          RETURNING *
-
-        `
-      );
-
-      if (!rows[0]) {
-        throw new StudentError(
-          409,
-          "Book accession code already exists"
-        );
+      // Book and its first copies are saved together or not at all.
+      for (let i = 0; i < copies; i++) {
+        await insertCopy(tx, actor.schoolId, bookId, {
+          barcode: `BC-${randomUUID().replace(/-/g, "").toUpperCase()}`,
+          acquired_on: null,
+          purchase_price: null,
+          condition_notes: null,
+        });
       }
-
-      await replaceAuthors(
-        tx,
-        actor.schoolId,
-        rows[0].id,
-        data.author_ids
-      );
 
       return readBookDetails(
         tx,
         actor.schoolId,
-        rows[0].id
+        bookId
       );
     },
 
     {
       isolationLevel: "Serializable",
+      timeout: 60000,
     }
   );
 }
@@ -838,17 +864,25 @@ export async function updateBook(
   return prisma.$transaction(
     async (tx) => {
 
-      await requireBook(
+      const current = await requireBook(
         tx,
         actor.schoolId,
         bookId,
         true
       );
 
+      // A book keeps its category when that category is later deactivated:
+      // re-sending the same category is allowed; a change needs an active one.
       await validateCatalog(
         tx,
         actor.schoolId,
-        data
+        {
+          ...data,
+          category_id:
+            data.category_id === current.category_id
+              ? undefined
+              : data.category_id,
+        }
       );
 
       const updates: Prisma.Sql[] = [
@@ -1603,6 +1637,147 @@ export async function updateBookCopyStatus(
 
     {
       isolationLevel: "Serializable",
+    }
+  );
+}
+
+// ==========================================
+// BULK BOOK IMPORT
+// ==========================================
+
+export async function importBooks(
+  actor: LibraryActor,
+  data: ImportBooksInput
+) {
+  requireLibraryAccess(actor);
+
+  const schoolId = actor.schoolId;
+  const key = (v: string) => v.trim().toLowerCase();
+
+  return prisma.$transaction(
+    async (tx) => {
+      const [categories, publishers, authors, existing] = await Promise.all([
+        tx.library_categories.findMany({
+          where: { school_id: schoolId, status: "active" },
+          select: { id: true, name: true },
+        }),
+        tx.library_publishers.findMany({
+          where: { school_id: schoolId },
+          select: { id: true, name: true },
+        }),
+        tx.library_authors.findMany({
+          where: { school_id: schoolId },
+          select: { id: true, name: true },
+        }),
+        tx.library_books.findMany({
+          where: {
+            school_id: schoolId,
+            accession_code: { in: data.books.map((b) => b.accession_code) },
+          },
+          select: { accession_code: true },
+        }),
+      ]);
+
+      // Names must be unambiguous to be used
+      const index = (rows: { id: string; name: string }[]) => {
+        const map = new Map<string, string | null>();
+        for (const r of rows) map.set(key(r.name), map.has(key(r.name)) ? null : r.id);
+        return map;
+      };
+      const categoryIds = index(categories);
+      const publisherIds = index(publishers);
+      const authorIds = index(authors);
+      const taken = new Set(existing.map((b) => b.accession_code));
+      const seen = new Set<string>();
+
+      const errors: { row: number; accession_code: string; errors: string[] }[] = [];
+      const ready: { input: Omit<CreateBookInput, "copies">; copies: number }[] = [];
+
+      const lookup = (map: Map<string, string | null>, name: string, label: string, rowErrors: string[]) => {
+        const id = map.get(key(name));
+        if (id === undefined) rowErrors.push(`${label} "${name}" not found`);
+        else if (id === null) rowErrors.push(`${label} "${name}" matches more than one record`);
+        return id ?? null;
+      };
+
+      data.books.forEach((book, i) => {
+        const rowErrors: string[] = [];
+
+        if (taken.has(book.accession_code)) rowErrors.push("Accession code already exists");
+        if (seen.has(book.accession_code)) rowErrors.push("Accession code repeated in this file");
+        seen.add(book.accession_code);
+
+        const category_id = book.category ? lookup(categoryIds, book.category, "Category", rowErrors) : null;
+        const publisher_id = book.publisher ? lookup(publisherIds, book.publisher, "Publisher", rowErrors) : null;
+        const author_ids = [...new Set(
+          book.authors
+            .map((name) => lookup(authorIds, name, "Author", rowErrors))
+            .filter((id): id is string => !!id)
+        )];
+
+        if (rowErrors.length) {
+          errors.push({ row: i + 1, accession_code: book.accession_code, errors: rowErrors });
+          return;
+        }
+
+        ready.push({
+          input: {
+            title: book.title,
+            accession_code: book.accession_code,
+            isbn: book.isbn ?? null,
+            category_id,
+            publisher_id,
+            edition: book.edition ?? null,
+            publication_year: book.publication_year ?? null,
+            language: book.language ?? null,
+            shelf_location: book.shelf_location ?? null,
+            description: book.description ?? null,
+            author_ids,
+          },
+          copies: book.copies,
+        });
+      });
+
+      if (errors.length || data.dry_run) {
+        return {
+          saved: false,
+          total_rows: data.books.length,
+          valid_rows: ready.length,
+          errors,
+          imported: 0,
+          copies_created: 0,
+        };
+      }
+
+      let copiesCreated = 0;
+
+      for (const row of ready) {
+        const bookId = await insertBook(tx, schoolId, row.input);
+
+        for (let c = 0; c < row.copies; c++) {
+          await insertCopy(tx, schoolId, bookId, {
+            barcode: `BC-${randomUUID().replace(/-/g, "").toUpperCase()}`,
+            acquired_on: null,
+            purchase_price: null,
+            condition_notes: null,
+          });
+          copiesCreated++;
+        }
+      }
+
+      return {
+        saved: true,
+        total_rows: data.books.length,
+        valid_rows: ready.length,
+        errors,
+        imported: ready.length,
+        copies_created: copiesCreated,
+      };
+    },
+    {
+      isolationLevel: "Serializable",
+      timeout: 120000,
+      maxWait: 10000,
     }
   );
 }
