@@ -4,6 +4,7 @@ import { studentFeeBillRoutes } from "./student-fee-bill.routes";
 import { studentResultRoutes } from "./result.routes";
 import { personalExamRoutes } from "./exam.routes";
 import { studentHomeworkRoutes } from "./homework.routes";
+import { studentTimetableRoutes } from "./timetable.routes";
 
 import express from "express";
 
@@ -26,6 +27,8 @@ const router = express.Router();
 
 
 router.use("/homework", requireFeature("HOMEWORK"), studentHomeworkRoutes);
+
+router.use("/timetable", requireFeature("TIMETABLE"), studentTimetableRoutes);
 
 router.use("/exams", requireFeature("EXAMINATION"), personalExamRoutes);
 

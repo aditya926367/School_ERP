@@ -1065,3 +1065,66 @@ export async function getChildTimetable(
     READ_TX
   );
 }
+// ==========================================
+// 8. STUDENT: MY TIMETABLE
+// The student is found from the login session (users.id -> students.user_id),
+// never from an id sent by the browser.
+// ==========================================
+
+export async function getMyStudentTimetable(
+  schoolId: string,
+  userId: string,
+  filters: PersonalTimetableQueryInput
+) {
+  return prisma.$transaction(
+    async (tx) => {
+      const student = await tx.students.findFirst({
+        where: {
+          school_id: schoolId,
+          user_id: userId,
+          status: "active",
+          users: { status: "active" },
+        },
+        select: { id: true },
+      });
+
+      if (!student) {
+        throw new StudentError(403, "Active student profile not found");
+      }
+
+      const year = await resolveYear(tx, schoolId, filters.academic_year_id);
+      if (!year) return [];
+
+      const enrollment = await tx.student_enrollments.findFirst({
+        where: {
+          school_id: schoolId,
+          student_id: student.id,
+          academic_year_id: year.id,
+          status: "active",
+        },
+        select: { section_id: true },
+      });
+
+      // Not placed in a section yet: nothing scheduled
+      if (!enrollment?.section_id) return [];
+
+      const entries = await tx.timetable_entries.findMany({
+        where: {
+          school_id: schoolId,
+          academic_year_id: year.id,
+          section_id: enrollment.section_id,
+          day_of_week: filters.day_of_week,
+        },
+        include: timetableInclude,
+        orderBy: [
+          { day_of_week: "asc" },
+          { start_time: "asc" },
+          { period_no: "asc" },
+        ],
+      });
+
+      return formatEntries(tx, schoolId, entries);
+    },
+    READ_TX
+  );
+}
