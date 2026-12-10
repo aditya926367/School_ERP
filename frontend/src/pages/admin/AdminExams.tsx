@@ -10,7 +10,7 @@ import type { FormEvent, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { CalendarDays, CheckCircle2, Clock, FileText, Plus, Search, Trash2, X } from "lucide-react";
 
-import { EditButton, DeleteButton, ViewButton } from "../../components/common/ActionButtons";
+import { EditButton, DeleteButton } from "../../components/common/ActionButtons";
 import DotsLoader from "../../components/common/DotsLoader";
 import Pagination from "../../components/common/Pagination";
 import { getAcademicYears } from "../../../api/academicYearApi";
@@ -121,9 +121,18 @@ function formatTime(value: string | null) {
   return `${String(hour).padStart(2, "0")}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
 }
 
-function paperClasses(exam: Exam) {
-  const names = [...new Set(exam.exam_subjects.map((p) => `${p.sections.classes.name}-${p.sections.name}`))];
-  return names;
+// Papers in date-sheet order: date, then start time, then class
+function sortedPapers(exam: Exam) {
+  return [...exam.exam_subjects].sort(
+    (a, b) =>
+      (a.exam_date ?? "").localeCompare(b.exam_date ?? "") ||
+      (a.start_time ?? "").localeCompare(b.start_time ?? "") ||
+      `${a.sections.classes.name}-${a.sections.name}`.localeCompare(
+        `${b.sections.classes.name}-${b.sections.name}`,
+        undefined,
+        { numeric: true }
+      )
+  );
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -554,108 +563,151 @@ export default function AdminExams() {
         </div>
       </div>
 
-      {/* Exam table */}
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="border-b border-gray-200 px-5 py-4">
-          <h2 className="font-semibold text-gray-900">Scheduled Exams</h2>
-          <p className="mt-1 text-sm text-gray-500">
-            {filteredExams.length} exam{filteredExams.length === 1 ? "" : "s"} found
-          </p>
+      {/* Exams: one card each, with its date sheet */}
+      <div className="space-y-4">
+        <div className="flex items-end justify-between">
+          <div>
+            <h2 className="font-semibold text-gray-900">Exams &amp; Date Sheets</h2>
+            <p className="mt-1 text-sm text-gray-500">
+              {filteredExams.length} exam{filteredExams.length === 1 ? "" : "s"} found
+            </p>
+          </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px] text-left text-sm">
-            <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-              <tr>
-                <th className="px-5 py-4 font-semibold">Exam</th>
-                <th className="px-5 py-4 font-semibold">Dates</th>
-                <th className="px-5 py-4 font-semibold">Classes</th>
-                <th className="px-5 py-4 font-semibold">Papers</th>
-                <th className="px-5 py-4 font-semibold">Status</th>
-                <th className="px-5 py-4 text-right font-semibold">Actions</th>
-              </tr>
-            </thead>
+        {paginatedExams.map((exam) => {
+          const planned = exam.status === "planned";
+          const step = NEXT_STEP[exam.status];
+          const papers = sortedPapers(exam);
+          const canEditPapers = planned && !yearLocked;
+          return (
+            <div key={exam.id} className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+              {/* Exam header */}
+              <div className="flex flex-col gap-3 border-b border-gray-200 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-base font-bold text-gray-900">{exam.name}</h3>
+                    <StatusBadge status={exam.status} />
+                  </div>
+                  <p className="mt-1 text-sm text-gray-500">
+                    {exam.exam_type && <span>{exam.exam_type} · </span>}
+                    {formatDate(exam.start_date)}
+                    {exam.end_date && exam.end_date !== exam.start_date && <> – {formatDate(exam.end_date)}</>}
+                    {" · "}
+                    {papers.length} paper{papers.length === 1 ? "" : "s"}
+                  </p>
+                </div>
 
-            <tbody className="divide-y divide-gray-100">
-              {paginatedExams.map((exam) => {
-                const planned = exam.status === "planned";
-                const step = NEXT_STEP[exam.status];
-                const classNames = paperClasses(exam);
-                return (
-                  <tr key={exam.id} className="transition hover:bg-gray-50">
-                    <td className="px-5 py-4">
-                      <p className="font-medium text-gray-900">{exam.name}</p>
-                      {exam.exam_type && <p className="mt-1 text-xs text-gray-500">{exam.exam_type}</p>}
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-4 text-gray-600">
-                      {formatDate(exam.start_date)}
-                      {exam.end_date && exam.end_date !== exam.start_date && <> – {formatDate(exam.end_date)}</>}
-                    </td>
-                    <td className="max-w-[220px] px-5 py-4 text-gray-600">
-                      {classNames.length > 0 ? classNames.join(", ") : <span className="text-gray-400">—</span>}
-                    </td>
-                    <td className="px-5 py-4 text-gray-600">{exam.exam_subjects.length}</td>
-                    <td className="px-5 py-4">
-                      <StatusBadge status={exam.status} />
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex items-center justify-end gap-2">
-                        {step && !yearLocked && (
-                          <button
-                            type="button"
-                            onClick={() => void handleNextStep(exam)}
-                            disabled={busyId === exam.id || (planned && exam.exam_subjects.length === 0)}
-                            title={
-                              planned && exam.exam_subjects.length === 0 ? "Add at least one paper first" : step.confirm
-                            }
-                            className="rounded-lg border border-[#27348b] px-3 py-1.5 text-xs font-semibold text-[#27348b] hover:bg-[#27348b]/10 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            {busyId === exam.id ? "..." : step.label}
-                          </button>
-                        )}
-                        <ViewButton title="Papers (subjects, dates, marks)" onClick={() => openPapers(exam)} />
-                        <EditButton
-                          title={planned ? "Edit Exam" : "Only planned exams can be edited"}
-                          onClick={planned && !yearLocked ? () => openEditExam(exam) : undefined}
-                        />
-                        <DeleteButton
-                          title={planned ? "Delete Exam" : "Only planned exams can be deleted"}
-                          disabled={busyId === exam.id}
-                          onClick={planned && !yearLocked ? () => void handleDeleteExam(exam) : undefined}
-                        />
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openPapers(exam)}
+                    className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                  >
+                    {canEditPapers ? "Add / Remove Papers" : "View Papers"}
+                  </button>
+                  {step && !yearLocked && (
+                    <button
+                      type="button"
+                      onClick={() => void handleNextStep(exam)}
+                      disabled={busyId === exam.id || (planned && papers.length === 0)}
+                      title={planned && papers.length === 0 ? "Add at least one paper first" : step.confirm}
+                      className="rounded-lg bg-[#27348b] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1f2a70] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {busyId === exam.id ? "..." : step.label}
+                    </button>
+                  )}
+                  {planned && !yearLocked && (
+                    <>
+                      <EditButton title="Edit Exam" onClick={() => openEditExam(exam)} />
+                      <DeleteButton
+                        title="Delete Exam"
+                        disabled={busyId === exam.id}
+                        onClick={() => void handleDeleteExam(exam)}
+                      />
+                    </>
+                  )}
+                </div>
+              </div>
 
-              {filteredExams.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="px-5 py-12 text-center">
-                    <FileText size={32} className="mx-auto mb-3 text-gray-300" />
-                    <p className="font-medium text-gray-700">No exams found</p>
-                    <p className="mt-1 text-sm text-gray-500">
-                      {exams.length === 0 ? "Click \"Create Exam\" to add the first exam." : "Change your search or filter."}
-                    </p>
-                  </td>
-                </tr>
+              {/* Date sheet: which class writes which subject, when and where */}
+              {papers.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                      <tr>
+                        <th className="px-5 py-2.5 font-semibold">Date</th>
+                        <th className="px-5 py-2.5 font-semibold">Time</th>
+                        <th className="px-5 py-2.5 font-semibold">Class</th>
+                        <th className="px-5 py-2.5 font-semibold">Subject</th>
+                        <th className="px-5 py-2.5 font-semibold">Room</th>
+                        <th className="px-5 py-2.5 font-semibold">Marks</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {papers.map((paper) => (
+                        <tr key={paper.id} className="hover:bg-gray-50">
+                          <td className="whitespace-nowrap px-5 py-2.5 font-medium text-gray-800">
+                            {formatDate(paper.exam_date)}
+                          </td>
+                          <td className="whitespace-nowrap px-5 py-2.5 text-gray-600">
+                            {formatTime(paper.start_time)} – {formatTime(paper.end_time)}
+                          </td>
+                          <td className="px-5 py-2.5">
+                            <span className="rounded-md bg-[#27348b]/10 px-2 py-0.5 text-xs font-semibold text-[#27348b]">
+                              {paper.sections.classes.name}-{paper.sections.name}
+                            </span>
+                          </td>
+                          <td className="px-5 py-2.5 text-gray-800">{paper.subjects.name}</td>
+                          <td className="px-5 py-2.5 text-gray-600">{paper.room_no || "—"}</td>
+                          <td className="whitespace-nowrap px-5 py-2.5 text-gray-600">
+                            {Number(paper.max_marks)}
+                            <span className="text-xs text-gray-400"> (pass {Number(paper.pass_marks)})</span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="px-5 py-6 text-center text-sm text-gray-500">
+                  No papers yet.{" "}
+                  {canEditPapers && (
+                    <button type="button" onClick={() => openPapers(exam)} className="font-medium text-[#27348b] underline">
+                      Add the first paper
+                    </button>
+                  )}
+                </p>
               )}
-            </tbody>
-          </table>
-        </div>
+            </div>
+          );
+        })}
 
-        <Pagination
-          currentPage={page}
-          totalPages={totalPages}
-          totalItems={filteredExams.length}
-          pageSize={pageSize}
-          onPageChange={setCurrentPage}
-          onPageSizeChange={(size) => {
-            setPageSize(size);
-            setCurrentPage(1);
-          }}
-          pageSizes={[5, 10, 20, 50]}
-        />
+        {filteredExams.length === 0 && (
+          <div className="rounded-xl border border-gray-200 bg-white px-5 py-12 text-center shadow-sm">
+            <FileText size={32} className="mx-auto mb-3 text-gray-300" />
+            <p className="font-medium text-gray-700">No exams found</p>
+            <p className="mt-1 text-sm text-gray-500">
+              {exams.length === 0 ? "Click \"Create Exam\" to add the first exam." : "Change your search or filter."}
+            </p>
+          </div>
+        )}
+
+        {filteredExams.length > 0 && (
+          <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
+            <Pagination
+              currentPage={page}
+              totalPages={totalPages}
+              totalItems={filteredExams.length}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setCurrentPage(1);
+              }}
+              pageSizes={[5, 10, 20, 50]}
+            />
+          </div>
+        )}
       </div>
 
       {/* Create / Edit exam */}
