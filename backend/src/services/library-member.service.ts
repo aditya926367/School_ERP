@@ -5,6 +5,15 @@ import { randomUUID } from "node:crypto";
 import prisma from "../lib/prisma";
 
 import {
+  BORROW_LIMIT_MAX,
+  getActorCampusId,
+  getLibraryPolicy,
+  memberCampusSql,
+  requireMemberInCampus,
+  rulesFor,
+} from "./library-policy";
+
+import {
   StudentError,
 } from "./student.service";
 
@@ -21,6 +30,7 @@ import type {
   UpdateLibraryMemberInput,
   UpdateMemberStatusInput,
   LibraryMemberQueryInput,
+  MemberCandidateQueryInput,
 } from "../validations/library-member.validation";
 
 // ==========================================
@@ -117,6 +127,51 @@ export async function requireLibraryMember(
 }
 
 // ==========================================
+// CAMPUS SCOPE
+// ==========================================
+
+// Library books are school-wide (library tables have no campus column).
+// People are not: a librarian assigned to a campus may only register and
+// look up students / staff of that campus (or with no campus set).
+// Admins work across the whole school.
+
+function requireSameCampus(
+  actorCampusId: string | null,
+  personCampusId: string | null,
+  label: string
+) {
+
+  if (
+    actorCampusId &&
+    personCampusId &&
+    personCampusId !== actorCampusId
+  ) {
+    throw new StudentError(
+      403,
+      `This ${label} belongs to another campus`
+    );
+  }
+}
+
+// Borrowing limit must fit the member type (Library Setup uses the same caps).
+function requireBorrowingLimit(
+  memberType: string,
+  limit: number
+) {
+
+  const max = memberType === "student"
+    ? BORROW_LIMIT_MAX.student
+    : BORROW_LIMIT_MAX.staff;
+
+  if (limit < 1 || limit > max) {
+    throw new StudentError(
+      400,
+      `Borrowing limit for ${memberType} members must be from 1 to ${max}`
+    );
+  }
+}
+
+// ==========================================
 // VALIDATE STUDENT / STAFF
 // ==========================================
 
@@ -124,7 +179,8 @@ async function validateMemberPerson(
   tx: Prisma.TransactionClient,
   schoolId: string,
   memberType: string,
-  personId: string
+  personId: string,
+  actorCampusId: string | null
 ) {
 
   if (memberType === "student") {
@@ -139,6 +195,7 @@ async function validateMemberPerson(
 
       select: {
         id: true,
+        campus_id: true,
       },
     });
 
@@ -149,6 +206,8 @@ async function validateMemberPerson(
         "Active student not found"
       );
     }
+
+    requireSameCampus(actorCampusId, student.campus_id, "student");
 
     return;
   }
@@ -165,6 +224,7 @@ async function validateMemberPerson(
 
       select: {
         id: true,
+        campus_id: true,
       },
     });
 
@@ -175,6 +235,8 @@ async function validateMemberPerson(
         "Active staff member not found"
       );
     }
+
+    requireSameCampus(actorCampusId, staff.campus_id, "staff member");
 
     return;
   }
@@ -268,6 +330,11 @@ const memberDetailsQuery = Prisma.sql`
 
     sf.staff_type,
 
+    -- Current class of a student member (latest academic year).
+    enr.class_name,
+
+    enr.section_name,
+
     issues.total_issued_books,
 
     issues.currently_borrowed,
@@ -298,6 +365,34 @@ const memberDetailsQuery = Prisma.sql`
     ON sf.school_id = m.school_id
 
     AND sf.id = m.staff_id
+
+  LEFT JOIN LATERAL (
+
+    SELECT c.name AS class_name, s.name AS section_name
+
+    FROM school_erp.student_enrollments e
+
+    INNER JOIN school_erp.academic_years y
+      ON y.school_id = e.school_id
+      AND y.id = e.academic_year_id
+
+    INNER JOIN school_erp.classes c
+      ON c.school_id = e.school_id
+      AND c.id = e.class_id
+
+    LEFT JOIN school_erp.sections s
+      ON s.school_id = e.school_id
+      AND s.id = e.section_id
+
+    WHERE m.member_type = 'student'
+    AND e.school_id = m.school_id
+    AND e.student_id = m.student_id
+
+    ORDER BY y.is_current DESC, y.start_date DESC
+
+    LIMIT 1
+
+  ) enr ON TRUE
 
   LEFT JOIN LATERAL (
 
@@ -431,13 +526,9 @@ export async function createLibraryMember(
     data.member_code ??
     generateMemberCode(data.member_type);
 
-  const borrowingLimit =
-    data.borrowing_limit ??
-    (
-      data.member_type === "student"
-        ? 3
-        : 5
-    );
+  if (data.borrowing_limit !== undefined) {
+    requireBorrowingLimit(data.member_type, data.borrowing_limit);
+  }
 
   return prisma.$transaction(
 
@@ -447,8 +538,17 @@ export async function createLibraryMember(
         tx,
         actor.schoolId,
         data.member_type,
-        personId
+        personId,
+        await getActorCampusId(tx, actor)
       );
+
+      // Default limit: Library Setup max books for the member type.
+      const borrowingLimit =
+        data.borrowing_limit ??
+        rulesFor(
+          await getLibraryPolicy(tx, actor.schoolId),
+          data.member_type
+        ).max_books;
 
       const rows = await tx.$queryRaw<
         LibraryMemberRecord[]
@@ -536,11 +636,16 @@ export async function getLibraryMembers(
 
   requireLibraryAccess(actor);
 
+  const campusId = await getActorCampusId(prisma, actor);
+
+
   const conditions: Prisma.Sql[] = [
 
     Prisma.sql`
       m.school_id = ${actor.schoolId}::uuid
     `,
+
+    memberCampusSql("m", campusId),
   ];
 
   if (filters.member_type) {
@@ -739,6 +844,9 @@ export async function getLibraryMemberById(
 
     async (tx) => {
 
+      await requireMemberInCampus(tx, actor, memberId);
+
+
       const member = await readMemberDetails(
         tx,
         actor.schoolId,
@@ -830,12 +938,19 @@ export async function updateLibraryMember(
 
     async (tx) => {
 
-      await requireLibraryMember(
+      await requireMemberInCampus(tx, actor, memberId);
+
+
+      const member = await requireLibraryMember(
         tx,
         actor.schoolId,
         memberId,
         true
       );
+
+      if (data.borrowing_limit !== undefined) {
+        requireBorrowingLimit(member.member_type, data.borrowing_limit);
+      }
 
       const updates: Prisma.Sql[] = [
 
@@ -920,6 +1035,9 @@ export async function updateLibraryMemberStatus(
 
     async (tx) => {
 
+      await requireMemberInCampus(tx, actor, memberId);
+
+
       const member =
         await requireLibraryMember(
           tx,
@@ -947,7 +1065,8 @@ export async function updateLibraryMemberStatus(
           tx,
           actor.schoolId,
           member.member_type,
-          personId
+          personId,
+          await getActorCampusId(tx, actor)
         );
       }
 
@@ -1018,11 +1137,11 @@ export async function getLibraryMemberByCode(
     async (tx) => {
 
       const rows = await tx.$queryRaw<
-        { id: string }[]
+        { id: string; member_code: string }[]
       >(
         Prisma.sql`
 
-          SELECT id
+          SELECT id, member_code
 
           FROM school_erp.library_members
 
@@ -1031,12 +1150,31 @@ export async function getLibraryMemberByCode(
           AND LOWER(member_code) =
             LOWER(${memberCode})
 
-          LIMIT 1
+          ORDER BY member_code, id
+
+          LIMIT 20
 
         `
       );
 
-      if (!rows[0]) {
+      // Exact match first; a case-insensitive match only when it is the
+      // only one (codes are unique per school with exact letter case).
+      const exact = rows.filter((r) => r.member_code === memberCode);
+      const match = exact.length === 1
+        ? exact[0]
+        : rows.length === 1
+          ? rows[0]
+          : undefined;
+
+      if (!match && rows.length > 1) {
+
+        throw new StudentError(
+          409,
+          "More than one membership matches this code with different letter case. Type the code exactly."
+        );
+      }
+
+      if (!match) {
 
         throw new StudentError(
           404,
@@ -1044,11 +1182,197 @@ export async function getLibraryMemberByCode(
         );
       }
 
+      await requireMemberInCampus(tx, actor, match.id);
+
       return readMemberDetails(
         tx,
         actor.schoolId,
-        rows[0].id
+        match.id
       );
+    },
+
+    {
+      isolationLevel: "RepeatableRead",
+    }
+  );
+}
+// ==========================================
+// 7. FIND STUDENT / STAFF FOR NEW MEMBERSHIP
+// ==========================================
+
+// Lets library staff find a student (by admission number) or a staff
+// member (by staff code) in their own school before creating a membership,
+// without needing access to the admin student / staff modules.
+//
+// Codes are unique per school only with exact letter case, so the match is:
+// 1. an exact match, if there is one;
+// 2. otherwise a case-insensitive match, but only when exactly one person
+//    matches. Several matches are reported, never guessed.
+// A librarian assigned to a campus only finds people of that campus.
+
+type CandidateRow = {
+  person_id: string;
+  person_code: string;
+  person_name: string;
+  person_status: string;
+  campus_id: string | null;
+  class_name?: string | null;
+  section_name?: string | null;
+  designation?: string | null;
+  member_id: string | null;
+  member_code: string | null;
+  member_status: string | null;
+};
+
+function pickCandidate(
+  rows: CandidateRow[],
+  code: string,
+  label: string
+) {
+
+  const exact = rows.filter((r) => r.person_code === code);
+
+  if (exact.length === 1) {
+    return exact[0]!;
+  }
+
+  if (rows.length === 1) {
+    return rows[0]!;
+  }
+
+  if (rows.length > 1) {
+    throw new StudentError(
+      409,
+      `More than one ${label} matches "${code}" with different letter case. Type the code exactly as recorded.`
+    );
+  }
+
+  return null;
+}
+
+export async function findMemberCandidate(
+  actor: LibraryActor,
+  query: MemberCandidateQueryInput
+) {
+
+  requireLibraryAccess(actor);
+
+  return prisma.$transaction(
+
+    async (tx) => {
+
+      const actorCampusId = await getActorCampusId(tx, actor);
+
+      const campusFilter = (column: Prisma.Sql) =>
+        actorCampusId
+          ? Prisma.sql`AND (${column} IS NULL OR ${column} = ${actorCampusId}::uuid)`
+          : Prisma.empty;
+
+      if (query.member_type === "student") {
+
+        const rows = await tx.$queryRaw<CandidateRow[]>(
+          Prisma.sql`
+
+            SELECT
+              st.id AS person_id,
+              st.admission_no AS person_code,
+              CONCAT_WS(' ', st.first_name, st.last_name) AS person_name,
+              st.status AS person_status,
+              st.campus_id,
+              enr.class_name,
+              enr.section_name,
+              m.id AS member_id,
+              m.member_code,
+              m.status AS member_status
+
+            FROM school_erp.students st
+
+            LEFT JOIN LATERAL (
+              SELECT c.name AS class_name, s.name AS section_name
+              FROM school_erp.student_enrollments e
+              INNER JOIN school_erp.academic_years y
+                ON y.school_id = e.school_id
+                AND y.id = e.academic_year_id
+              INNER JOIN school_erp.classes c
+                ON c.school_id = e.school_id
+                AND c.id = e.class_id
+              LEFT JOIN school_erp.sections s
+                ON s.school_id = e.school_id
+                AND s.id = e.section_id
+              WHERE e.school_id = st.school_id
+              AND e.student_id = st.id
+              ORDER BY y.is_current DESC, y.start_date DESC
+              LIMIT 1
+            ) enr ON TRUE
+
+            LEFT JOIN school_erp.library_members m
+              ON m.school_id = st.school_id
+              AND m.student_id = st.id
+
+            WHERE st.school_id = ${actor.schoolId}::uuid
+            AND LOWER(st.admission_no) = LOWER(${query.code})
+            ${campusFilter(Prisma.sql`st.campus_id`)}
+
+            ORDER BY st.admission_no, st.id
+            LIMIT 20
+
+          `
+        );
+
+        const row = pickCandidate(rows, query.code, "student");
+
+        if (!row) {
+          throw new StudentError(
+            404,
+            "No student found with this admission number"
+          );
+        }
+
+        const { campus_id: _campus, ...person } = row;
+        return { member_type: "student" as const, ...person };
+      }
+
+      const rows = await tx.$queryRaw<CandidateRow[]>(
+        Prisma.sql`
+
+          SELECT
+            sf.id AS person_id,
+            sf.staff_code AS person_code,
+            CONCAT_WS(' ', sf.first_name, sf.last_name) AS person_name,
+            sf.status AS person_status,
+            sf.campus_id,
+            sf.designation,
+            m.id AS member_id,
+            m.member_code,
+            m.status AS member_status
+
+          FROM school_erp.staff sf
+
+          LEFT JOIN school_erp.library_members m
+            ON m.school_id = sf.school_id
+            AND m.staff_id = sf.id
+
+          WHERE sf.school_id = ${actor.schoolId}::uuid
+          AND LOWER(sf.staff_code) = LOWER(${query.code})
+          ${campusFilter(Prisma.sql`sf.campus_id`)}
+
+          ORDER BY sf.staff_code, sf.id
+          LIMIT 20
+
+        `
+      );
+
+      const row = pickCandidate(rows, query.code, "staff member");
+
+      if (!row) {
+        throw new StudentError(
+          404,
+          "No staff member found with this staff code"
+        );
+      }
+
+      const { campus_id: _campus, ...person } = row;
+      return { member_type: "staff" as const, ...person };
     },
 
     {

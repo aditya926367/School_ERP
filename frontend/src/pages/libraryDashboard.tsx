@@ -12,54 +12,19 @@ import {
   LibraryBig,
   PackageCheck,
   ReceiptText,
-  ShoppingCart,
   Users,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { usePersistentState } from "../utils/usePersistentState";
+import { getLibraryDashboard, type LibraryDashboard as DashboardData } from "../../api/libraryApi";
+import { useRemote } from "./admin/library/libraryShared";
+import { SessionBoundary } from "./admin/library/libraryUi";
 
-type Book = {
-  id: string;
-  title: string;
-  author: string;
-  category: string;
-  copies: number;
-  available: number;
-};
+// Library dashboard. Data: GET /api/library/dashboard (counts, overdue list,
+// recent activity), all calculated by the server for the user's school.
 
-type Member = {
-  id: string;
-  name: string;
-  type: "Student" | "Staff";
-  className: string;
-  booksIssued: number;
-  active: boolean;
-};
-
-type Transaction = {
-  id: number;
-  memberId: string;
-  bookId: string;
-  issueDate: string;
-  dueDate: string;
-  returned: boolean;
-};
-
-type TransactionStatus = "Issued" | "Returned" | "Overdue";
-
-function getStatus(transaction: Transaction): TransactionStatus {
-  if (transaction.returned) return "Returned";
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const dueDate = new Date(`${transaction.dueDate}T00:00:00`);
-
-  return dueDate < today ? "Overdue" : "Issued";
-}
-
-function formatDate(value: string): string {
+function formatDate(value: string | null | undefined): string {
   if (!value) return "—";
-  const date = new Date(`${value}T00:00:00`);
+  const date = new Date(value.length === 10 ? `${value}T00:00:00` : value);
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleDateString(undefined, {
     day: "2-digit",
@@ -68,13 +33,13 @@ function formatDate(value: string): string {
   });
 }
 
-function getDaysOverdue(dueDate: string): number {
-  const due = new Date(`${dueDate}T00:00:00`);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  if (Number.isNaN(due.getTime())) return 0;
-  return Math.max(0, Math.floor((today.getTime() - due.getTime()) / 86400000));
-}
+const activityLabel: Record<DashboardData["recent_activities"][number]["activity_type"], string> = {
+  book_issued: "Issued",
+  book_returned: "Returned",
+  fine_payment: "Fine paid",
+  book_delivery: "Books received",
+  stock_verified: "Stock verified",
+};
 
 // -------------------- Quick Actions --------------------
 
@@ -115,89 +80,39 @@ function SectionHeading({
 
 // -------------------- Library Dashboard --------------------
 
-export default function LibraryDashboard() {
+function LibraryDashboardContent() {
   const navigate = useNavigate();
 
-  // Use the exact same localStorage keys as the Library Books, Members,
-  // and Issue / Return pages so dashboard values stay in sync with them.
-  const [books] = usePersistentState<Book[]>(
-    "schoolerp:pages_admin_library_books_tsx:books",
-    [],
-  );
-  const [members] = usePersistentState<Member[]>(
-    "schoolerp:pages_admin_library_members_tsx:members",
-    [],
-  );
-  const [transactions] = usePersistentState<Transaction[]>(
-    "schoolerp:pages_admin_library_issuereturn_tsx:transactions",
+  const { data, loading, error, reload } = useRemote(
+    () => getLibraryDashboard({ recent_limit: 5 }),
     [],
   );
 
-  const totalBookCopies = books.reduce(
-    (total, book) => total + (Number(book.copies) || 0),
-    0,
-  );
-  const activeTransactions = transactions.filter(
-    (transaction) => !transaction.returned,
-  );
-  const currentlyIssued = activeTransactions.length;
-  const availableCopies = Math.max(0, totalBookCopies - currentlyIssued);
-  const overdueTransactions = activeTransactions.filter(
-    (transaction) => getStatus(transaction) === "Overdue",
-  );
-
-  const memberById = new Map(members.map((member) => [member.id, member]));
-  const bookById = new Map(books.map((book) => [book.id, book]));
-
-  const recentActivity = [...transactions]
-    .sort((a, b) => {
-      const dateDifference =
-        new Date(b.issueDate).getTime() - new Date(a.issueDate).getTime();
-      return dateDifference || b.id - a.id;
-    })
-    .slice(0, 5)
-    .map((transaction) => ({
-      ...transaction,
-      member: memberById.get(transaction.memberId),
-      book: bookById.get(transaction.bookId),
-      status: getStatus(transaction),
-    }));
-
-  const overdueBooks = [...overdueTransactions]
-    .sort(
-      (a, b) =>
-        new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime(),
-    )
-    .slice(0, 5)
-    .map((transaction) => ({
-      ...transaction,
-      member: memberById.get(transaction.memberId),
-      book: bookById.get(transaction.bookId),
-      daysOverdue: getDaysOverdue(transaction.dueDate),
-    }));
+  const recentActivity = data?.recent_activities ?? [];
+  const overdueBooks = data?.overdue_books ?? [];
 
   const summaryCards = [
     {
       label: "Total book copies",
-      value: totalBookCopies,
+      value: data?.inventory.total_copies ?? null,
       note: "Across all book records",
       icon: LibraryBig,
     },
     {
       label: "Currently issued",
-      value: currentlyIssued,
+      value: data?.circulation.currently_issued ?? null,
       note: "Books not yet returned",
       icon: BookMarked,
     },
     {
       label: "Available copies",
-      value: availableCopies,
-      note: "Calculated from total stock and active issues",
+      value: data?.inventory.available_copies ?? null,
+      note: "Copies on the shelf now",
       icon: BookOpen,
     },
     {
       label: "Overdue books",
-      value: overdueTransactions.length,
+      value: data?.overdue.overdue_books ?? null,
       note: "Active issues past their due date",
       icon: Clock3,
     },
@@ -212,6 +127,15 @@ export default function LibraryDashboard() {
           Overview of library inventory and daily circulation.
         </p>
       </div>
+
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {error}{" "}
+          <button onClick={() => void reload()} className="ml-2 font-semibold text-[#27348b] underline">
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
@@ -228,7 +152,7 @@ export default function LibraryDashboard() {
                     {card.label}
                   </p>
                   <p className="mt-2 text-2xl font-bold text-gray-900">
-                    {card.value.toLocaleString()}
+                    {loading ? "..." : card.value === null ? "—" : card.value.toLocaleString()}
                   </p>
                   <p className="mt-1 text-xs text-gray-500">{card.note}</p>
                 </div>
@@ -279,7 +203,7 @@ export default function LibraryDashboard() {
             </div>
             <button
               type="button"
-              onClick={() => navigate("/issueReturn")}
+              onClick={() => navigate("/issueBooks")}
               className="hidden items-center gap-1 text-sm font-semibold text-blue-600 hover:underline sm:inline-flex"
             >
               View all
@@ -292,7 +216,7 @@ export default function LibraryDashboard() {
               <thead className="bg-gray-50">
                 <tr>
                   <th className="px-6 py-3 text-xs font-semibold uppercase text-gray-500">
-                    Student / Member
+                    Details
                   </th>
                   <th className="px-6 py-3 text-xs font-semibold uppercase text-gray-500">
                     Book
@@ -307,42 +231,39 @@ export default function LibraryDashboard() {
               </thead>
               <tbody className="divide-y divide-gray-200">
                 {recentActivity.map((row) => (
-                  <tr key={row.id} className="hover:bg-gray-50">
+                  <tr key={`${row.activity_type}-${row.reference_id}`} className="hover:bg-gray-50">
                     <td className="px-6 py-4">
                       <p className="text-sm font-medium text-gray-900">
-                        {row.member?.name || row.memberId}
-                      </p>
-                      <p className="mt-1 text-xs text-gray-500">
-                        {row.member?.className || row.member?.type || "Member ID"}
+                        {row.description}
                       </p>
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-600">
-                      {row.book?.title || row.bookId}
+                      {row.title}
                     </td>
                     <td className="px-6 py-4">
                       <span
                         className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${
-                          row.status === "Returned"
+                          row.activity_type === "book_returned"
                             ? "bg-emerald-50 text-emerald-700"
-                            : row.status === "Overdue"
-                              ? "bg-red-50 text-red-700"
-                              : "bg-blue-50 text-blue-700"
+                            : row.activity_type === "book_issued"
+                              ? "bg-blue-50 text-blue-700"
+                              : "bg-gray-100 text-gray-700"
                         }`}
                       >
-                        {row.status === "Returned" ? (
+                        {row.activity_type === "book_returned" ? (
                           <ArrowDownLeft className="mr-1" size={13} />
                         ) : (
                           <ArrowUpRight className="mr-1" size={13} />
                         )}
-                        {row.status}
+                        {activityLabel[row.activity_type] ?? row.activity_type}
                       </span>
                     </td>
                     <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-600">
-                      {formatDate(row.issueDate)}
+                      {formatDate(row.activity_date)}
                     </td>
                   </tr>
                 ))}
-                {recentActivity.length === 0 && (
+                {data && recentActivity.length === 0 && (
                   <tr>
                     <td
                       colSpan={4}
@@ -360,7 +281,7 @@ export default function LibraryDashboard() {
           <div className="border-t border-gray-200 px-6 py-3 sm:hidden">
             <button
               type="button"
-              onClick={() => navigate("/issueReturn")}
+              onClick={() => navigate("/issueBooks")}
               className="inline-flex items-center gap-1 text-sm font-semibold text-blue-600 hover:underline"
             >
               View all transactions
@@ -374,12 +295,12 @@ export default function LibraryDashboard() {
           <SectionHeading
             title="Overdue Books"
             action="View all"
-            onAction={() => navigate("/issueReturn")}
+            onAction={() => navigate("/issueBooks")}
           />
           <div className="divide-y divide-gray-200">
             {overdueBooks.map((row) => (
               <div
-                key={row.id}
+                key={row.issue_id}
                 className="flex gap-3 py-4 first:pt-1 last:pb-1"
               >
                 <div className="h-fit shrink-0 rounded-lg bg-blue-50 p-2">
@@ -388,23 +309,22 @@ export default function LibraryDashboard() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <p className="text-sm font-medium text-gray-900">
-                      {row.member?.name || row.memberId}
+                      {row.member_name}
                     </p>
                     <span className="text-xs font-semibold text-red-600">
-                      {row.daysOverdue} {row.daysOverdue === 1 ? "day" : "days"} overdue
+                      {row.overdue_days} {row.overdue_days === 1 ? "day" : "days"} overdue
                     </span>
                   </div>
                   <p className="mt-1 text-sm text-gray-600">
-                    {row.book?.title || row.bookId}
+                    {row.book_title}
                   </p>
                   <p className="mt-1 text-xs text-gray-500">
-                    {row.member?.className || row.member?.type || "Member"} · Due{" "}
-                    {formatDate(row.dueDate)}
+                    {row.member_code} · Due {formatDate(row.due_date)}
                   </p>
                 </div>
               </div>
             ))}
-            {overdueBooks.length === 0 && (
+            {data && overdueBooks.length === 0 && (
               <p className="py-8 text-center text-sm text-gray-500">
                 No overdue books. All active issues are within their due dates.
               </p>
@@ -468,5 +388,13 @@ export default function LibraryDashboard() {
         </div>
       </section>
     </div>
+  );
+}
+
+export default function LibraryDashboard() {
+  return (
+    <SessionBoundary>
+      <LibraryDashboardContent />
+    </SessionBoundary>
   );
 }

@@ -132,7 +132,7 @@ async function requireCatalogRecord(
 async function checkDuplicateName(
   tx: Prisma.TransactionClient,
   actor: LibraryActor,
-  type: "category" | "publisher",
+  type: CatalogType,
   name: string,
   excludeId?: string
 ) {
@@ -411,10 +411,7 @@ async function updateCatalog(
         true
       );
 
-      if (
-        newName !== undefined &&
-        type !== "author"
-      ) {
+      if (newName !== undefined) {
 
         await checkDuplicateName(
           tx,
@@ -613,36 +610,43 @@ export async function createAuthor(
 
   requireLibraryAccess(actor);
 
-  const rows =
-    await prisma.$queryRaw<
-      CatalogRecord[]
-    >(
-      Prisma.sql`
+  return prisma.$transaction(
 
-        INSERT INTO school_erp.library_authors (
+    async (tx) => {
 
-          school_id,
+      // Same rule as categories: one name per school, ignoring letter case.
+      await checkDuplicateName(
+        tx,
+        actor,
+        "author",
+        data.name
+      );
 
-          name,
+      const rows =
+        await tx.$queryRaw<
+          CatalogRecord[]
+        >(
+          Prisma.sql`
+            INSERT INTO school_erp.library_authors (
+              school_id,
+              name,
+              country
+            )
+            VALUES (
+              ${actor.schoolId}::uuid,
+              ${data.name},
+              ${data.country ?? null}
+            )
+            RETURNING *
+          `
+        );
 
-          country
-        )
-
-        VALUES (
-
-          ${actor.schoolId}::uuid,
-
-          ${data.name},
-
-          ${data.country ?? null}
-        )
-
-        RETURNING *
-
-      `
-    );
-
-  return rows[0]!;
+      return rows[0]!;
+    },
+    {
+      isolationLevel: "Serializable",
+    }
+  );
 }
 
 export async function getAuthors(
@@ -702,7 +706,8 @@ export async function updateAuthor(
     actor,
     "author",
     id,
-    updates
+    updates,
+    data.name
   );
 }
 

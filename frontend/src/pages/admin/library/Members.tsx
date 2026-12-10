@@ -1,15 +1,20 @@
-
-
-import { useMemo, useState } from "react";
+// src/pages/admin/library/Members.tsx
+// Library members. Data: GET/POST /api/library/members, GET /members/lookup,
+// PATCH /members/:id/status.
+import { useState } from "react";
 import type { FormEvent } from "react";
-import { BookUser, Plus, Users, X, CheckCircle2, AlertCircle } from "lucide-react";
+import { AlertCircle, BookUser, CheckCircle2, Plus, Users, X } from "lucide-react";
 
 import {
-  useMembers,
-  type Member,
-} from "../../../store/libraryStore";
-
-import { useStudents } from "../../../store/studentStore";
+  createMember,
+  findMemberCandidate,
+  getMembers,
+  updateMemberStatus,
+  type LibraryMember,
+  type MemberCandidate,
+  type MemberStatus,
+  type MemberType,
+} from "../../../../api/libraryApi";
 
 import DataTable from "../../../components/common/DataTable";
 import FilterSelect from "../../../components/common/FilterSelect";
@@ -18,224 +23,162 @@ import Pagination from "../../../components/common/Pagination";
 import SearchBar from "../../../components/common/SearchBar";
 import StatusBadge from "../../../components/common/StatusBadge";
 import SummaryCard from "../../../components/common/SummaryCard";
-
-type MemberType = "Student" | "Staff";
-
-const PAGE_SIZES = [5, 10, 25, 50];
-
-const inputStyle =
-  "h-10 w-full rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-[#27348b] focus:ring-2 focus:ring-blue-100";
+import {
+  BORROW_LIMIT_MAX,
+  PAGE_SIZES,
+  errorText,
+  inputStyle,
+  primaryBtn,
+  secondaryBtn,
+  smallBtn,
+  titleCase,
+  useDebounced,
+  useRemote,
+} from "./libraryShared";
+import { SessionBoundary } from "./libraryUi";
 
 const emptyForm = {
-  type: "Student" as MemberType,
-  admissionNo: "",
-  name: "",
-  className: "",
-  active: true,
+  type: "student" as MemberType,
+  code: "",
+  borrowingLimit: "",
 };
 
-export default function Members() {
-  const [members, setMembers] = useMembers();
-  const [students] = useStudents();
-
+function MembersContent() {
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebounced(search);
   const [typeFilter, setTypeFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(10);
 
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyForm);
-  const [error, setError] = useState("");
+  const [candidate, setCandidate] = useState<MemberCandidate | null>(null);
+  const [lookupError, setLookupError] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  // Find student in Student Master using Admission Number.
-  const normalizedAdmissionNo = form.admissionNo.trim().toLowerCase();
+  const [statusEdit, setStatusEdit] = useState<{ member: LibraryMember; status: MemberStatus } | null>(null);
+  const [statusRemarks, setStatusRemarks] = useState("");
+  const [statusError, setStatusError] = useState("");
 
-  const selectedStudent = useMemo(() => {
-    if (form.type !== "Student" || !normalizedAdmissionNo) {
-      return undefined;
-    }
-
-    return students.find(
-      (student) =>
-        student.admissionNo.trim().toLowerCase() ===
-        normalizedAdmissionNo
-    );
-  }, [students, form.type, normalizedAdmissionNo]);
-
-  // Check whether this student is already a Library Member.
-  const alreadyRegistered = useMemo(() => {
-    if (!selectedStudent) return false;
-
-    return members.some(
-      (member) =>
-        member.studentId === selectedStudent.id ||
-        (member.admissionNo || "").trim().toLowerCase() ===
-          normalizedAdmissionNo
-    );
-  }, [members, selectedStudent, normalizedAdmissionNo]);
-
-  const filteredMembers = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    return members.filter((member) => {
-      const matchesSearch = [
-        member.id,
-        member.name,
-        member.className,
-        member.admissionNo || "",
-      ].some((value) => value.toLowerCase().includes(query));
-
-      return (
-        matchesSearch &&
-        (typeFilter === "All" || member.type === typeFilter) &&
-        (statusFilter === "All" ||
-          (statusFilter === "Active" ? member.active : !member.active))
-      );
-    });
-  }, [members, search, typeFilter, statusFilter]);
-
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredMembers.length / pageSize)
+  const { data, loading, error, reload } = useRemote(
+    () =>
+      getMembers({
+        search: debouncedSearch.trim(),
+        member_type: typeFilter === "All" ? undefined : typeFilter,
+        status: statusFilter === "All" ? undefined : statusFilter,
+        page,
+        limit: pageSize,
+      }),
+    [debouncedSearch, typeFilter, statusFilter, page, pageSize]
   );
 
-  const safePage = Math.min(page, totalPages);
-
-  const pagedMembers = filteredMembers.slice(
-    (safePage - 1) * pageSize,
-    safePage * pageSize
-  );
-
-  const activeCount = members.filter((member) => member.active).length;
-
-  const studentCount = members.filter(
-    (member) => member.type === "Student"
-  ).length;
-
-  const issuedCount = members.reduce(
-    (sum, member) => sum + member.booksIssued,
-    0
-  );
-
-  function nextId() {
-    const max = members.reduce(
-      (currentMax, member) =>
-        Math.max(
-          currentMax,
-          Number(member.id.slice(1)) || 0
-        ),
-      0
-    );
-
-    return `M${max + 1}`;
-  }
+  const members = data?.members ?? [];
+  const summary = data?.summary;
 
   function closeForm() {
     setShowForm(false);
     setForm(emptyForm);
-    setError("");
+    setCandidate(null);
+    setLookupError("");
+    setFormError("");
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function verify() {
+    const code = form.code.trim();
+    setCandidate(null);
+    setLookupError("");
+    if (!code) return;
+    setChecking(true);
+    try {
+      setCandidate(await findMemberCandidate(form.type, code));
+    } catch (err) {
+      setLookupError(errorText(err));
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError("");
+    setFormError("");
 
-    let newMember: Member;
-
-    // Student verification
-    if (form.type === "Student") {
-      if (!form.admissionNo.trim()) {
-        setError("Please enter the student's Admission Number.");
-        return;
-      }
-
-      // Check current Student Master record.
-      const student = students.find(
-        (item) =>
-          item.admissionNo.trim().toLowerCase() ===
-          normalizedAdmissionNo
+    if (!candidate) {
+      setFormError(
+        form.type === "student"
+          ? "Enter the admission number and click Verify."
+          : "Enter the staff code and click Verify."
       );
-
-      if (!student) {
-        setError(
-          "Student not found in Student Master. Please check the Admission Number."
-        );
-        return;
-      }
-
-      if (student.status !== "Active") {
-        setError(
-          "This student is inactive. Library membership cannot be created."
-        );
-        return;
-      }
-
-      const duplicate = members.some(
-        (member) =>
-          member.studentId === student.id ||
-          (member.admissionNo || "").trim().toLowerCase() ===
-            normalizedAdmissionNo
-      );
-
-      if (duplicate) {
-        setError("This student is already registered as a Library Member.");
-        return;
-      }
-
-      newMember = {
-        id: nextId(),
-        studentId: student.id,
-        admissionNo: student.admissionNo,
-        name: student.name,
-        type: "Student",
-        className: `${student.className}${student.section ? `-${student.section}` : ""}`,
-        booksIssued: 0,
-        active: form.active,
-      };
-    } else {
-      // Staff registration is manual for now.
-      if (!form.name.trim()) {
-        setError("Staff name is required.");
-        return;
-      }
-
-      newMember = {
-        id: nextId(),
-        studentId: null,
-        admissionNo: "",
-        name: form.name.trim(),
-        type: "Staff",
-        className: "-",
-        booksIssued: 0,
-        active: form.active,
-      };
+      return;
+    }
+    if (candidate.member_id) {
+      setFormError("This person is already a library member.");
+      return;
+    }
+    if (candidate.person_status !== "active") {
+      setFormError("Only active students and staff can become members.");
+      return;
+    }
+    const limit = form.borrowingLimit.trim() ? Number(form.borrowingLimit) : undefined;
+    const maxLimit = BORROW_LIMIT_MAX[candidate.member_type];
+    if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > maxLimit)) {
+      setFormError(`Borrowing limit must be a whole number from 1 to ${maxLimit}.`);
+      return;
     }
 
-    setMembers((current) => [newMember, ...current]);
+    setSaving(true);
+    try {
+      if (candidate.member_type === "student") {
+        await createMember({ member_type: "student", student_id: candidate.person_id, borrowing_limit: limit });
+      } else {
+        await createMember({ member_type: "staff", staff_id: candidate.person_id, borrowing_limit: limit });
+      }
+      closeForm();
+      setPage(1);
+      void reload();
+    } catch (err) {
+      setFormError(errorText(err));
+    } finally {
+      setSaving(false);
+    }
+  }
 
-    setPage(1);
-    closeForm();
+  async function saveStatus() {
+    if (!statusEdit) return;
+    if (statusRemarks.trim().length < 3) {
+      setStatusError("Enter a reason of at least 3 characters.");
+      return;
+    }
+    setSaving(true);
+    setStatusError("");
+    try {
+      await updateMemberStatus(statusEdit.member.id, statusEdit.status, statusRemarks.trim());
+      setStatusEdit(null);
+      void reload();
+    } catch (err) {
+      setStatusError(errorText(err));
+    } finally {
+      setSaving(false);
+    }
   }
 
   const columns = [
     {
       key: "member",
       header: "Member",
-      render: (member: Member) => (
+      render: (member: LibraryMember) => (
         <div className="flex items-center gap-3">
           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-700">
-            {member.name.charAt(0).toUpperCase()}
+            {member.member_name.charAt(0).toUpperCase()}
           </span>
-
           <div>
-            <p className="font-semibold text-gray-900">{member.name}</p>
-            <p className="mt-0.5 text-xs text-gray-500">
-              {member.id}
-            </p>
-            {member.type === "Student" && member.admissionNo && (
+            <p className="font-semibold text-gray-900">{member.member_name}</p>
+            <p className="mt-0.5 text-xs text-gray-500">{member.member_code}</p>
+            {member.person_code && (
               <p className="mt-0.5 text-xs text-gray-400">
-                Admission No: {member.admissionNo}
+                {member.member_type === "student" ? "Admission No" : "Staff Code"}: {member.person_code}
               </p>
             )}
           </div>
@@ -245,33 +188,83 @@ export default function Members() {
     {
       key: "type",
       header: "Member Type",
-      render: (member: Member) => (
+      render: (member: LibraryMember) => (
         <span className="inline-flex items-center gap-1.5 text-gray-700">
           <BookUser size={15} className="text-gray-400" />
-          {member.type}
+          {titleCase(member.member_type)}
         </span>
       ),
     },
     {
       key: "className",
       header: "Class",
-      render: (member: Member) => member.className,
+      render: (member: LibraryMember) =>
+        member.member_type === "student"
+          ? member.class_name
+            ? `${member.class_name}${member.section_name ? `-${member.section_name}` : ""}`
+            : "-"
+          : member.designation || "-",
+    },
+    {
+      key: "limit",
+      header: "Borrowing Limit",
+      render: (member: LibraryMember) => member.borrowing_limit,
     },
     {
       key: "booksIssued",
       header: "Books Issued",
-      render: (member: Member) => (
-        <span className="font-medium">{member.booksIssued}</span>
+      render: (member: LibraryMember) => (
+        <span className="font-medium">
+          {member.currently_borrowed ?? 0}
+          {(member.overdue_books ?? 0) > 0 && (
+            <span className="ml-1 text-xs text-red-600">({member.overdue_books} overdue)</span>
+          )}
+        </span>
       ),
     },
     {
       key: "status",
       header: "Status",
-      render: (member: Member) => (
-        <StatusBadge status={member.active ? "Active" : "Inactive"} />
+      render: (member: LibraryMember) => <StatusBadge status={titleCase(member.status)} />,
+    },
+    {
+      key: "actions",
+      header: "Change Status",
+      render: (member: LibraryMember) => (
+        <div className="flex gap-2">
+          {(["active", "suspended", "inactive"] as MemberStatus[])
+            .filter((s) => s !== member.status)
+            .map((s) => (
+              <button
+                key={s}
+                type="button"
+                className={smallBtn}
+                onClick={() => {
+                  setStatusEdit({ member, status: s });
+                  setStatusRemarks("");
+                  setStatusError("");
+                }}
+              >
+                {s === "active" ? "Activate" : s === "suspended" ? "Suspend" : "Deactivate"}
+              </button>
+            ))}
+        </div>
       ),
     },
   ];
+
+  const emptyState = loading ? (
+    "Loading members..."
+  ) : error ? (
+    <span className="text-red-600">
+      {error}{" "}
+      <button onClick={() => void reload()} className="ml-2 font-semibold text-[#27348b] underline">
+        Retry
+      </button>
+    </span>
+  ) : (
+    "No members match your search or filters."
+  );
 
   return (
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
@@ -282,8 +275,7 @@ export default function Members() {
           <button
             type="button"
             onClick={() => {
-              setForm(emptyForm);
-              setError("");
+              closeForm();
               setShowForm(true);
             }}
             className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#27348b] px-4 text-sm font-semibold text-white hover:bg-[#1f2a73]"
@@ -297,23 +289,21 @@ export default function Members() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <SummaryCard
           label="Total Members"
-          value={members.length}
+          value={summary?.total ?? (loading ? "..." : "—")}
           icon={<Users size={21} />}
           iconClassName="text-indigo-700"
           iconBackgroundClassName="bg-indigo-50"
         />
-
         <SummaryCard
           label="Student Members"
-          value={studentCount}
+          value={summary?.student_count ?? (loading ? "..." : "—")}
           icon={<BookUser size={21} />}
           iconClassName="text-blue-700"
           iconBackgroundClassName="bg-blue-50"
         />
-
         <SummaryCard
           label="Active Members"
-          value={activeCount}
+          value={summary?.active_count ?? (loading ? "..." : "—")}
           icon={<Users size={21} />}
           iconClassName="text-green-700"
           iconBackgroundClassName="bg-green-50"
@@ -329,10 +319,9 @@ export default function Members() {
                 setSearch(value);
                 setPage(1);
               }}
-              placeholder="Search by member name, ID, or class..."
+              placeholder="Search by name, member code, admission no..."
             />
           </div>
-
           <div className="w-full sm:w-44">
             <FilterSelect
               value={typeFilter}
@@ -340,11 +329,13 @@ export default function Members() {
                 setTypeFilter(value);
                 setPage(1);
               }}
-              options={["Student", "Staff"]}
+              options={[
+                { label: "Student", value: "student" },
+                { label: "Staff", value: "staff" },
+              ]}
               placeholder="All member types"
             />
           </div>
-
           <div className="w-full sm:w-40">
             <FilterSelect
               value={statusFilter}
@@ -352,70 +343,52 @@ export default function Members() {
                 setStatusFilter(value);
                 setPage(1);
               }}
-              options={["Active", "Inactive"]}
+              options={[
+                { label: "Active", value: "active" },
+                { label: "Suspended", value: "suspended" },
+                { label: "Inactive", value: "inactive" },
+              ]}
               placeholder="All statuses"
             />
           </div>
         </div>
 
-        <DataTable<Member>
-          data={pagedMembers}
+        <DataTable<LibraryMember>
+          data={loading || error ? [] : members}
           columns={columns}
           rowKey={(member) => member.id}
-          tableClassName="min-w-[750px] text-sm text-gray-800"
-          emptyState="No members match your search or filters."
+          tableClassName="min-w-[1000px] text-sm text-gray-800"
+          emptyState={emptyState}
         />
 
-        <div className="flex flex-col gap-3 border-t border-gray-200 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <label className="flex items-center gap-2 text-sm text-gray-500">
-            Rows per page
-
-            <select
-              value={pageSize}
-              onChange={(event) => {
-                setPageSize(Number(event.target.value));
-                setPage(1);
-              }}
-              className="rounded-lg border border-gray-300 px-2 py-1.5 text-sm outline-none focus:border-blue-500"
-            >
-              {PAGE_SIZES.map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-          </label>
-
+        <div className="border-t border-gray-200 px-5 py-3">
           <Pagination
-            currentPage={safePage}
-            totalPages={totalPages}
-            totalItems={filteredMembers.length}
+            currentPage={data?.pagination.page ?? page}
+            totalPages={Math.max(1, data?.pagination.totalPages ?? 1)}
+            totalItems={data?.pagination.total ?? 0}
             pageSize={pageSize}
             onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+            pageSizes={PAGE_SIZES}
             itemLabel="members"
           />
         </div>
       </section>
 
       {showForm && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4"
-          onClick={closeForm}
-        >
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4" onClick={closeForm}>
           <div
             className="w-full max-w-[480px] rounded-xl bg-white shadow-xl"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
               <div>
-                <h2 className="text-lg font-bold text-gray-900">
-                  Add Member
-                </h2>
-                <p className="mt-1 text-sm text-gray-500">
-                  Register an existing student or add a staff member.
-                </p>
+                <h2 className="text-lg font-bold text-gray-900">Add Member</h2>
+                <p className="mt-1 text-sm text-gray-500">Register an existing student or staff member.</p>
               </div>
-
               <button
                 type="button"
                 onClick={closeForm}
@@ -427,200 +400,136 @@ export default function Members() {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4 px-5 py-4">
-              {/* Member Type */}
               <div>
-                <label className="mb-1 block text-sm font-medium text-gray-700">
-                  Member Type
-                </label>
-
+                <label className="mb-1 block text-sm font-medium text-gray-700">Member Type</label>
                 <select
                   value={form.type}
                   onChange={(event) => {
-                    setForm({
-                      ...emptyForm,
-                      type: event.target.value as MemberType,
-                    });
-                    setError("");
+                    setForm({ ...emptyForm, type: event.target.value as MemberType });
+                    setCandidate(null);
+                    setLookupError("");
+                    setFormError("");
                   }}
                   className={inputStyle}
                 >
-                  <option value="Student">Student</option>
-                  <option value="Staff">Staff</option>
+                  <option value="student">Student</option>
+                  <option value="staff">Staff</option>
                 </select>
               </div>
 
-              {form.type === "Student" ? (
-                <>
-                  {/* Student Admission Number */}
-                  <div>
-                    <label className="mb-1 block text-sm font-medium text-gray-700">
-                      Student Admission Number
-                    </label>
-
-                    <input
-                      value={form.admissionNo}
-                      onChange={(event) => {
-                        setForm({
-                          ...form,
-                          admissionNo: event.target.value,
-                        });
-                        setError("");
-                      }}
-                      placeholder="Enter student admission number"
-                      className={inputStyle}
-                    />
-                  </div>
-
-                  {/* Student Verification Result */}
-                  {normalizedAdmissionNo && (
-                    <div className="rounded-lg border p-3">
-                      {selectedStudent ? (
-                        selectedStudent.status === "Inactive" ? (
-                          <div className="flex items-start gap-2 text-red-600">
-                            <AlertCircle size={19} className="mt-0.5 shrink-0" />
-                            <div>
-                              <p className="text-sm font-semibold">
-                                Student is Inactive
-                              </p>
-                              <p className="mt-1 text-xs">
-                                This student cannot be registered as a new
-                                Library Member.
-                              </p>
-                            </div>
-                          </div>
-                        ) : alreadyRegistered ? (
-                          <div className="flex items-start gap-2 text-amber-600">
-                            <AlertCircle size={19} className="mt-0.5 shrink-0" />
-                            <div>
-                              <p className="text-sm font-semibold">
-                                Already Registered
-                              </p>
-                              <p className="mt-1 text-xs">
-                                This student is already a Library Member.
-                              </p>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="space-y-2">
-                            <div className="flex items-center gap-2 text-green-700">
-                              <CheckCircle2 size={18} />
-                              <p className="text-sm font-semibold">
-                                Student Verified Successfully
-                              </p>
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-3 text-sm">
-                              <div>
-                                <p className="text-xs text-gray-500">
-                                  Student Name
-                                </p>
-                                <p className="font-medium text-gray-800">
-                                  {selectedStudent.name}
-                                </p>
-                              </div>
-
-                              <div>
-                                <p className="text-xs text-gray-500">
-                                  Admission Number
-                                </p>
-                                <p className="font-medium text-gray-800">
-                                  {selectedStudent.admissionNo}
-                                </p>
-                              </div>
-
-                              <div>
-                                <p className="text-xs text-gray-500">
-                                  Class
-                                </p>
-                                <p className="font-medium text-gray-800">
-                                  {selectedStudent.className}
-                                  {selectedStudent.section
-                                    ? `-${selectedStudent.section}`
-                                    : ""}
-                                </p>
-                              </div>
-
-                              <div>
-                                <p className="text-xs text-gray-500">
-                                  Student Status
-                                </p>
-                                <p className="font-medium text-green-700">
-                                  {selectedStudent.status}
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                        )
-                      ) : (
-                        <div className="flex items-start gap-2 text-red-600">
-                          <AlertCircle size={19} className="mt-0.5 shrink-0" />
-                          <div>
-                            <p className="text-sm font-semibold">
-                              Student Not Found
-                            </p>
-                            <p className="mt-1 text-xs">
-                              No student with this Admission Number exists in
-                              Student Master.
-                            </p>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </>
-              ) : (
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-gray-700">
-                    Staff Full Name
-                  </label>
-
+              <div>
+                <label className="mb-1 block text-sm font-medium text-gray-700">
+                  {form.type === "student" ? "Student Admission Number" : "Staff Code"}
+                </label>
+                <div className="flex gap-2">
                   <input
-                    value={form.name}
-                    onChange={(event) =>
-                      setForm({ ...form, name: event.target.value })
-                    }
-                    placeholder="Enter staff full name"
+                    value={form.code}
+                    onChange={(event) => {
+                      setForm({ ...form, code: event.target.value });
+                      setCandidate(null);
+                      setLookupError("");
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        void verify();
+                      }
+                    }}
                     className={inputStyle}
                   />
+                  <button type="button" onClick={() => void verify()} disabled={checking} className={secondaryBtn}>
+                    {checking ? "..." : "Verify"}
+                  </button>
+                </div>
+              </div>
 
-                  <p className="mt-1 text-xs text-amber-600">
-                    Staff verification with Staff Master is not connected yet.
-                  </p>
+              {lookupError && (
+                <div className="flex items-start gap-2 rounded-lg border p-3 text-red-600">
+                  <AlertCircle size={19} className="mt-0.5 shrink-0" />
+                  <p className="text-sm font-semibold">{lookupError}</p>
                 </div>
               )}
 
-              <label className="flex items-center gap-2 text-sm text-gray-700">
-                <input
-                  type="checkbox"
-                  checked={form.active}
-                  onChange={(event) =>
-                    setForm({ ...form, active: event.target.checked })
-                  }
-                  className="h-4 w-4"
-                />
-                Active member
-              </label>
+              {candidate && (
+                <div className="rounded-lg border p-3">
+                  {candidate.member_id ? (
+                    <div className="flex items-start gap-2 text-amber-600">
+                      <AlertCircle size={19} className="mt-0.5 shrink-0" />
+                      <div>
+                        <p className="text-sm font-semibold">Already Registered</p>
+                        <p className="mt-1 text-xs">
+                          {candidate.person_name} is already a member ({candidate.member_code}).
+                        </p>
+                      </div>
+                    </div>
+                  ) : candidate.person_status !== "active" ? (
+                    <div className="flex items-start gap-2 text-red-600">
+                      <AlertCircle size={19} className="mt-0.5 shrink-0" />
+                      <div>
+                        <p className="text-sm font-semibold">{candidate.person_name} is {titleCase(candidate.person_status)}</p>
+                        <p className="mt-1 text-xs">Only active students and staff can become members.</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 text-green-700">
+                        <CheckCircle2 size={18} />
+                        <p className="text-sm font-semibold">Verified Successfully</p>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3 text-sm">
+                        <div>
+                          <p className="text-xs text-gray-500">Name</p>
+                          <p className="font-medium text-gray-800">{candidate.person_name}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-gray-500">
+                            {candidate.member_type === "student" ? "Admission Number" : "Staff Code"}
+                          </p>
+                          <p className="font-medium text-gray-800">{candidate.person_code}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-gray-500">
+                            {candidate.member_type === "student" ? "Class" : "Designation"}
+                          </p>
+                          <p className="font-medium text-gray-800">
+                            {candidate.member_type === "student"
+                              ? `${candidate.class_name ?? "-"}${candidate.section_name ? `-${candidate.section_name}` : ""}`
+                              : candidate.designation ?? "-"}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
-              {error && (
+              <div>
+                <label className="mb-1 block text-sm font-medium text-gray-700">
+                  Borrowing Limit (optional)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={BORROW_LIMIT_MAX[form.type]}
+                  value={form.borrowingLimit}
+                  onChange={(event) => setForm({ ...form, borrowingLimit: event.target.value })}
+                  placeholder="Default from library settings"
+                  className={inputStyle}
+                />
+              </div>
+
+              {formError && (
                 <p role="alert" className="text-sm text-red-600">
-                  {error}
+                  {formError}
                 </p>
               )}
 
               <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={closeForm}
-                  className="h-10 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50"
-                >
+                <button type="button" onClick={closeForm} className={secondaryBtn}>
                   Cancel
                 </button>
-
-                <button
-                  type="submit"
-                  className="h-10 rounded-lg bg-[#27348b] px-4 text-sm font-semibold text-white hover:bg-[#1f2a73]"
-                >
-                  Save Member
+                <button type="submit" disabled={saving} className={primaryBtn}>
+                  {saving ? "Saving..." : "Save Member"}
                 </button>
               </div>
             </form>
@@ -628,11 +537,42 @@ export default function Members() {
         </div>
       )}
 
-      <p className="text-xs text-gray-500">
-        Library members are saved in browser LocalStorage. Student membership
-        is verified against Student Master. Staff verification is not connected
-        yet. {issuedCount} books are currently issued across these members.
-      </p>
+      {statusEdit && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setStatusEdit(null)}
+        >
+          <div
+            className="w-full max-w-[440px] space-y-4 rounded-xl bg-white p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-lg font-bold text-gray-900">
+              Mark {statusEdit.member.member_name} as {titleCase(statusEdit.status)}
+            </h2>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Reason</label>
+              <input value={statusRemarks} onChange={(e) => setStatusRemarks(e.target.value)} className={inputStyle} />
+            </div>
+            {statusError && <p className="text-sm text-red-600">{statusError}</p>}
+            <div className="flex justify-end gap-3">
+              <button type="button" onClick={() => setStatusEdit(null)} className={secondaryBtn}>
+                Cancel
+              </button>
+              <button type="button" onClick={() => void saveStatus()} disabled={saving} className={primaryBtn}>
+                {saving ? "Saving..." : "Save"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+export default function Members() {
+  return (
+    <SessionBoundary>
+      <MembersContent />
+    </SessionBoundary>
   );
 }

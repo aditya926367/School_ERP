@@ -15,6 +15,7 @@ import {
 import {
   bookIdSchema,
   createBookSchema,
+  importBooksSchema,
   updateBookSchema,
   updateBookStatusSchema,
   createBookCopySchema,
@@ -336,6 +337,32 @@ export async function updateBookCopyStatusController(
       data
     );
 
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
+
+// POST /library/books/import
+export async function importBooksController(
+  req: Request,
+  res: Response
+) {
+  try {
+    const data = await service.importBooks(
+      getLibraryActor(req),
+      importBooksSchema.parse(req.body)
+    );
+
+    return sendSuccess(
+      res,
+      data.saved ? 201 : 200,
+      data.saved
+        ? "Books imported successfully"
+        : data.errors.length
+          ? "Some rows have errors. Nothing was saved."
+          : "All rows are valid",
+      data
+    );
   } catch (error) {
     return handleAcademicError(res, error);
   }

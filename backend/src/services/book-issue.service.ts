@@ -2,6 +2,16 @@ import { Prisma } from "@prisma/client";
 
 import prisma from "../lib/prisma";
 
+import {
+  getActorCampusId,
+  getLibraryPolicy,
+  lateFineSql,
+  memberCampusSql,
+  policyJoin,
+  requireMemberInCampus,
+  rulesFor,
+} from "./library-policy";
+
 import { StudentError } from "./student.service";
 
 import {
@@ -48,13 +58,7 @@ interface IssueRecord {
   fine_per_day: Prisma.Decimal;
 }
 
-interface LibraryPolicy {
-  circulation_student_days: number;
-  circulation_staff_days: number;
-  circulation_renewal_days: number;
-  circulation_max_renewals: number;
-  circulation_daily_fine: string;
-}
+
 
 const today = Prisma.sql`
   (
@@ -62,51 +66,6 @@ const today = Prisma.sql`
     AT TIME ZONE 'Asia/Kolkata'
   )::date
 `;
-
-// ==========================================
-// GET LIBRARY POLICY
-// ==========================================
-
-async function getPolicy(
-  tx: Prisma.TransactionClient,
-  schoolId: string
-): Promise<LibraryPolicy> {
-
-  const rows = await tx.$queryRaw<LibraryPolicy[]>(
-    Prisma.sql`
-
-      SELECT
-
-        circulation_student_days,
-
-        circulation_staff_days,
-
-        circulation_renewal_days,
-
-        circulation_max_renewals,
-
-        circulation_daily_fine::text
-
-      FROM school_erp.library_settings
-
-      WHERE school_id = ${schoolId}::uuid
-
-    `
-  );
-
-  return rows[0] ?? {
-
-    circulation_student_days: 14,
-
-    circulation_staff_days: 30,
-
-    circulation_renewal_days: 7,
-
-    circulation_max_renewals: 2,
-
-    circulation_daily_fine: "2.00",
-  };
-}
 
 // ==========================================
 // REQUIRE BOOK ISSUE
@@ -439,13 +398,17 @@ const issueDetailsQuery = Prisma.sql`
     ) AS overdue_days,
 
     (
-      GREATEST(
-        COALESCE(
-          i.returned_on,
-          ${today}
-        ) - i.due_date,
-        0
-      ) * i.fine_per_day
+      CASE
+        -- Returned: the fine created at return is final.
+        WHEN i.returned_on IS NOT NULL
+        THEN COALESCE(f.amount, 0)
+        -- Still out: estimate with grace days and maximum fine.
+        ELSE ${lateFineSql(
+          Prisma.sql`${today}`,
+          Prisma.sql`i.due_date`,
+          Prisma.sql`i.fine_per_day`
+        )}
+      END
     )::text AS calculated_late_fine,
 
     f.id AS fine_id,
@@ -514,6 +477,8 @@ const issueDetailsQuery = Prisma.sql`
 
     AND f.issue_id = i.id
 
+  ${policyJoin(Prisma.sql`i.school_id`)}
+
 `;
 
 // ==========================================
@@ -565,6 +530,9 @@ export async function issueBook(
   return prisma.$transaction(
 
     async (tx) => {
+
+      await requireMemberInCampus(tx, actor, data.member_id);
+
 
       const bookId = await findBookId(
         tx,
@@ -637,17 +605,21 @@ export async function issueBook(
         data.member_id
       );
 
-      const policy = await getPolicy(
+      const policy = await getLibraryPolicy(
         tx,
         actor.schoolId
       );
 
-      const borrowingDays =
+      // Loan days and renewal limit follow the member type
+      // (Library Setup: students / staff).
+      const rules = rulesFor(
+        policy,
         member.member_type === "student"
+          ? "student"
+          : "staff"
+      );
 
-          ? policy.circulation_student_days
-
-          : policy.circulation_staff_days;
+      const borrowingDays = rules.loan_days;
 
       const rows = await tx.$queryRaw<
         IssueRecord[]
@@ -695,11 +667,9 @@ export async function issueBook(
 
             ${today} + ${borrowingDays}::integer,
 
-            ${policy.circulation_renewal_days},
-
-            ${policy.circulation_max_renewals},
-
-            ${policy.circulation_daily_fine}::numeric,
+            ${policy.renewal_days},
+            ${rules.max_renewals},
+            ${policy.fine_per_day}::numeric,
 
             ${actor.userId}::uuid,
 
@@ -787,6 +757,9 @@ export async function returnBook(
         issueId
       );
 
+      await requireMemberInCampus(tx, actor, existing.member_id);
+
+
       const bookId = await findBookId(
         tx,
         actor.schoolId,
@@ -850,24 +823,20 @@ export async function returnBook(
         Prisma.sql`
 
           SELECT
-
             GREATEST(
-              ${today} - due_date,
+              ${today} - i.due_date,
               0
             ) AS overdue_days,
-
-            (
-              GREATEST(
-                ${today} - due_date,
-                0
-              ) * fine_per_day
-            )::text AS fine_amount
-
-          FROM school_erp.library_book_issues
-
-          WHERE school_id = ${actor.schoolId}::uuid
-
-          AND id = ${issueId}::uuid
+            -- Grace days and maximum fine from Library Setup.
+            ${lateFineSql(
+              Prisma.sql`${today}`,
+              Prisma.sql`i.due_date`,
+              Prisma.sql`i.fine_per_day`
+            )}::text AS fine_amount
+          FROM school_erp.library_book_issues i
+          ${policyJoin(Prisma.sql`i.school_id`)}
+          WHERE i.school_id = ${actor.schoolId}::uuid
+          AND i.id = ${issueId}::uuid
 
         `
       );
@@ -1021,6 +990,9 @@ export async function renewBook(
         actor.schoolId,
         issueId
       );
+
+      await requireMemberInCampus(tx, actor, existing.member_id);
+
 
       const bookId = await findBookId(
         tx,
@@ -1180,11 +1152,15 @@ export async function getBookIssues(
 
   requireLibraryAccess(actor);
 
+  const campusId = await getActorCampusId(prisma, actor);
+
   const conditions: Prisma.Sql[] = [
 
     Prisma.sql`
       i.school_id = ${actor.schoolId}::uuid
     `,
+
+    memberCampusSql("m", campusId),
   ];
 
   if (filters.member_id) {
@@ -1426,6 +1402,14 @@ export async function getBookIssueById(
 
   requireLibraryAccess(actor);
 
+  const issue = await requireBookIssue(
+    prisma,
+    actor.schoolId,
+    issueId
+  );
+
+  await requireMemberInCampus(prisma, actor, issue.member_id);
+
   return readIssueDetails(
     prisma,
     actor.schoolId,
@@ -1443,6 +1427,12 @@ export async function getCopyByBarcode(
 ) {
 
   requireLibraryAccess(actor);
+
+  // Copy and availability are school-wide; the borrower is shown only to
+  // users of the borrower's campus.
+  const campusId = await getActorCampusId(prisma, actor);
+  const borrowerVisible = memberCampusSql("m", campusId);
+
 
   const rows = await prisma.$queryRaw<
     Record<string, unknown>[]
@@ -1473,11 +1463,11 @@ export async function getCopyByBarcode(
 
         i.id AS active_issue_id,
 
-        i.member_id,
+        CASE WHEN ${borrowerVisible} THEN i.member_id END AS member_id,
 
         i.due_date,
 
-        m.member_code,
+        CASE WHEN ${borrowerVisible} THEN m.member_code END AS member_code,
 
         (
           b.status = 'active'
@@ -1511,24 +1501,36 @@ export async function getCopyByBarcode(
         AND m.id = i.member_id
 
       WHERE c.school_id = ${actor.schoolId}::uuid
-
       AND LOWER(c.barcode) =
         LOWER(${barcode})
-
-      LIMIT 1
-
+      ORDER BY c.barcode, c.id
+      LIMIT 20
     `
   );
 
-  if (!rows[0]) {
+  // Exact match first; a case-insensitive match only when it is the only one.
+  const exact = rows.filter((r) => r.barcode === barcode);
+  const match = exact.length === 1
+    ? exact[0]
+    : rows.length === 1
+      ? rows[0]
+      : undefined;
 
+  if (!match && rows.length > 1) {
+    throw new StudentError(
+      409,
+      "More than one copy matches this barcode with different letter case. Type the barcode exactly."
+    );
+  }
+
+  if (!match) {
     throw new StudentError(
       404,
       "Barcode not found"
     );
   }
 
-  return rows[0];
+  return match;
 }
 
 // ==========================================
@@ -1541,8 +1543,21 @@ export async function getCirculationPolicy(
 
   requireLibraryAccess(actor);
 
-  return getPolicy(
+  const policy = await getLibraryPolicy(
     prisma,
     actor.schoolId
   );
+
+  return {
+    ...policy,
+    // Older field names, kept for existing clients.
+    circulation_student_days: policy.student_loan_days,
+    circulation_staff_days: policy.staff_loan_days,
+    circulation_renewal_days: policy.renewal_days,
+    circulation_max_renewals: Math.max(
+      policy.student_max_renewals,
+      policy.staff_max_renewals
+    ),
+    circulation_daily_fine: policy.fine_per_day,
+  };
 }

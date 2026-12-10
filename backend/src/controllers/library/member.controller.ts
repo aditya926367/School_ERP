@@ -20,6 +20,7 @@ import {
   updateLibraryMemberSchema,
   updateMemberStatusSchema,
   libraryMemberQuerySchema,
+  memberCandidateQuerySchema,
 } from "../../validations/library-member.validation";
 
 import * as service
@@ -230,6 +231,39 @@ export async function getLibraryMemberByCodeController(
       res,
       200,
       "Library member retrieved",
+      data
+    );
+
+  } catch (error) {
+
+    return handleAcademicError(res, error);
+  }
+}
+// ==========================================
+// FIND STUDENT / STAFF FOR NEW MEMBERSHIP
+// ==========================================
+
+export async function findMemberCandidateController(
+  req: Request,
+  res: Response
+) {
+
+  try {
+
+    const data =
+      await service.findMemberCandidate(
+
+        getLibraryActor(req),
+
+        memberCandidateQuerySchema.parse(
+          req.query
+        )
+      );
+
+    return sendSuccess(
+      res,
+      200,
+      "Person found",
       data
     );
 

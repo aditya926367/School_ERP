@@ -23,6 +23,12 @@ import {
   requireLibraryMember,
 } from "./library-member.service";
 
+import {
+  getActorCampusId,
+  memberCampusSql,
+  requireMemberInCampus,
+} from "./library-policy";
+
 import type {
   CollectLibraryFineInput,
   WaiveLibraryFineInput,
@@ -57,6 +63,57 @@ const today = Prisma.sql`
     AT TIME ZONE 'Asia/Kolkata'
   )::date
 `;
+
+// ==========================================
+// CAMPUS SCOPE (rules in library-policy.ts)
+// ==========================================
+
+// SQL condition: the fine row `fineAlias` belongs to a member visible to
+// a user of `campusId` (TRUE when campusId is null).
+function fineCampusSql(
+  fineAlias: string,
+  campusId: string | null
+): Prisma.Sql {
+
+  if (!campusId) {
+    return Prisma.sql`TRUE`;
+  }
+
+  const f = Prisma.raw(fineAlias);
+
+  return Prisma.sql`EXISTS (
+    SELECT 1
+    FROM school_erp.library_book_issues ci
+    JOIN school_erp.library_members cm
+      ON cm.school_id = ci.school_id
+      AND cm.id = ci.member_id
+    WHERE ci.school_id = ${f}.school_id
+    AND ci.id = ${f}.issue_id
+    AND ${memberCampusSql("cm", campusId)}
+  )`;
+}
+
+// Refuses (403) a fine whose member belongs to another campus.
+async function requireFineInCampus(
+  tx: Prisma.TransactionClient,
+  actor: LibraryActor,
+  fineId: string
+) {
+
+  const rows = await tx.$queryRaw<{ member_id: string }[]>(
+    Prisma.sql`
+      SELECT i.member_id
+      FROM school_erp.library_book_fines f
+      JOIN school_erp.library_book_issues i
+        ON i.school_id = f.school_id
+        AND i.id = f.issue_id
+      WHERE f.school_id = ${actor.schoolId}::uuid
+      AND f.id = ${fineId}::uuid
+    `
+  );
+
+  await requireMemberInCampus(tx, actor, rows[0]?.member_id);
+}
 
 // ==========================================
 // REQUIRE FINE RECORD
@@ -540,11 +597,15 @@ export async function getLibraryFines(
 
   requireLibraryAccess(actor);
 
+  const campusId = await getActorCampusId(prisma, actor);
+
   const conditions: Prisma.Sql[] = [
 
     Prisma.sql`
       f.school_id = ${actor.schoolId}::uuid
     `,
+
+    memberCampusSql("m", campusId),
   ];
 
   if (filters.member_id) {
@@ -758,6 +819,9 @@ export async function getLibraryFineById(
 
     async (tx) => {
 
+      await requireFineInCampus(tx, actor, fineId);
+
+
       const fine = await readFineDetails(
         tx,
         actor.schoolId,
@@ -818,6 +882,8 @@ export async function collectLibraryFine(
         actor.schoolId,
         fineId
       );
+
+      await requireFineInCampus(tx, actor, fineId);
 
       const fine = await requireLibraryFine(
         tx,
@@ -1088,6 +1154,8 @@ export async function waiveLibraryFine(
         fineId
       );
 
+      await requireFineInCampus(tx, actor, fineId);
+
       const fine = await requireLibraryFine(
         tx,
         actor.schoolId,
@@ -1172,11 +1240,15 @@ export async function getLibraryFinePayments(
 
   requireLibraryAccess(actor);
 
+  const campusId = await getActorCampusId(prisma, actor);
+
   const conditions: Prisma.Sql[] = [
 
     Prisma.sql`
       p.school_id = ${actor.schoolId}::uuid
     `,
+
+    memberCampusSql("m", campusId),
   ];
 
   if (filters.fine_id) {
@@ -1384,6 +1456,8 @@ export async function getLibraryFineReceipt(
         paymentId
       );
 
+      await requireFineInCampus(tx, actor, String(payment.fine_id));
+
       const schools = await tx.$queryRaw<
         Record<string, unknown>[]
       >(
@@ -1458,6 +1532,8 @@ export async function getLibraryFineSummary(
 
   requireLibraryAccess(actor);
 
+  const campusId = await getActorCampusId(prisma, actor);
+
   return prisma.$transaction(
 
     async (tx) => {
@@ -1515,10 +1591,11 @@ export async function getLibraryFineSummary(
 
             )::text AS total_outstanding
 
-          FROM school_erp.library_book_fines
+          FROM school_erp.library_book_fines sf
 
           WHERE school_id = ${actor.schoolId}::uuid
 
+          AND ${fineCampusSql("sf", campusId)}
         `
       );
 
@@ -1562,10 +1639,17 @@ export async function getLibraryFineSummary(
               0
             )::text AS recorded_collections
 
-          FROM school_erp.library_fine_payments
+          FROM school_erp.library_fine_payments sp
 
           WHERE school_id = ${actor.schoolId}::uuid
 
+          AND EXISTS (
+            SELECT 1
+            FROM school_erp.library_book_fines pf
+            WHERE pf.school_id = sp.school_id
+            AND pf.id = sp.fine_id
+            AND ${fineCampusSql("pf", campusId)}
+          )
         `
       );
 

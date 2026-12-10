@@ -103,15 +103,22 @@ export const createBookSchema = z.object({
 
   author_ids: authorIdsSchema.default([]),
 
+  // Copies to create with the book, in the same transaction
+  // (barcodes are generated). 0 = add copies later.
+  copies: z.number()
+    .int()
+    .min(0)
+    .max(100)
+    .default(0),
+
 }).strict();
 
 // Accession code remains immutable.
-
+// Copies are added through the copies endpoints, not by editing a book.
 export const updateBookSchema =
   createBookSchema.omit({
-
     accession_code: true,
-
+    copies: true,
   }).partial().refine(
 
     (data) => Object.keys(data).length > 0,
@@ -179,6 +186,49 @@ export const bulkBookCopiesSchema = z.object({
     .optional(),
 
 }).strict();
+
+// ==========================================
+// BULK BOOK IMPORT (CSV rows parsed by the client)
+// ==========================================
+// Category, publisher and authors are given by name and must already
+// exist in the catalog. Nothing is saved unless every row is valid.
+
+export const importBookRowSchema = z.object({
+  title: z.string().trim().min(2).max(240),
+
+  accession_code: z.string().trim().min(1).max(60)
+    .transform((value) => value.toUpperCase()),
+
+  isbn: z.string().trim().min(1).max(30).nullable().optional(),
+
+  category: z.string().trim().min(1).max(100).nullable().optional(),
+
+  publisher: z.string().trim().min(1).max(180).nullable().optional(),
+
+  authors: z.array(z.string().trim().min(1).max(180)).max(20).default([]),
+
+  edition: z.string().trim().max(60).nullable().optional(),
+
+  publication_year: z.number().int().min(1).max(9999).nullable().optional(),
+
+  language: z.string().trim().max(60).nullable().optional(),
+
+  shelf_location: z.string().trim().max(100).nullable().optional(),
+
+  description: z.string().trim().max(5000).nullable().optional(),
+
+  copies: z.number().int().min(0).max(100).default(0),
+}).strict();
+
+export const importBooksSchema = z.object({
+  books: z.array(importBookRowSchema).min(1).max(500),
+
+  // true: only check the rows and report errors, save nothing
+  dry_run: z.boolean().default(false),
+}).strict();
+
+export type ImportBooksInput =
+  z.infer<typeof importBooksSchema>;
 
 // ==========================================
 // UPDATE COPY

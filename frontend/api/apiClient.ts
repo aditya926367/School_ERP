@@ -1,12 +1,22 @@
 import { schoolAuthFetch } from "../src/utils/schoolAuth";
-
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "/api";
+import { API_BASE_URL } from "../src/config/api";
 
 type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
 };
+
+// Error thrown for an HTTP error response. It is still an Error, so
+// existing `catch (err) { err.message }` code keeps working; `status`
+// lets callers tell a rejected request (4xx) from a server failure (5xx).
+export class ApiError extends Error {
+  public readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
 
 // Returns null when the body is empty or not JSON (e.g. an HTML error page)
 function parseJson(text: string) {
@@ -46,11 +56,12 @@ const data = parseJson(responseText);
     // For "Validation failed" show the first real reason (e.g. "Phone number must be 10 digits")
     const firstIssue = Array.isArray(data?.errors) ? data.errors[0]?.message : undefined;
 
-    throw new Error(
+    throw new ApiError(
       firstIssue ||
       data?.message ||
       data?.error ||
-      `API Error: ${response.status}`
+      `API Error: ${response.status}`,
+      response.status
     );
   }
 
