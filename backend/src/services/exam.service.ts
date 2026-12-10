@@ -473,6 +473,52 @@ export async function removeExamSubject(
   );
 }
 
+// Delete an exam. Only a planned exam can be deleted: once it is scheduled,
+// the student roster and marks records exist and must be kept.
+export async function deleteExam(
+  schoolId: string,
+  examId: string
+) {
+  return prisma.$transaction(
+    async (tx) => {
+      const exam = await requireExam(tx, schoolId, examId);
+
+      if (exam.status !== "planned") {
+        throw new StudentError(
+          409,
+          "Only planned exams can be deleted"
+        );
+      }
+
+      await requireWritableYear(tx, schoolId, exam.academic_year_id);
+
+      const results = await tx.exam_results.count({
+        where: {
+          school_id: schoolId,
+          exam_subjects: { exam_id: examId },
+        },
+      });
+
+      if (results > 0) {
+        throw new StudentError(409, "Exam contains marks records");
+      }
+
+      // exam_subjects are removed with the exam (ON DELETE CASCADE)
+      await tx.exams.delete({
+        where: {
+          school_id_id: {
+            school_id: schoolId,
+            id: examId,
+          },
+        },
+      });
+    },
+    {
+      isolationLevel: "Serializable",
+    }
+  );
+}
+
 // Schedule exam and freeze the student roster.
 
 export async function updateExamStatus(

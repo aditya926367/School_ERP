@@ -17,6 +17,7 @@ import type {
   AcademicYear,
   AcademicYearStatus,
 } from "../../../api/academicYearApi";
+import DotsLoader from "../../components/common/DotsLoader";
 
 interface YearForm {
   name: string;
@@ -363,9 +364,8 @@ function AcademicYears() {
       {/* Academic Year Cards */}
       <div className="space-y-6">
         {loading && (
-          <div className="flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white py-10 text-sm text-gray-500">
-            <Loader2 size={18} className="animate-spin" />
-            Loading academic years...
+          <div className="rounded-xl border border-gray-200 bg-white">
+            <DotsLoader block size="lg" label="Loading academic years" />
           </div>
         )}
 

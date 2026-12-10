@@ -1,115 +1,144 @@
-import { useMemo, useState, useEffect } from "react";
-import type { FormEvent, ReactNode, SetStateAction } from "react";
-import {
-  CalendarDays,
-  Plus,
-  Search,
-  X,
-  FileText,
-  Users,
-  CheckCircle2,
-  Clock,
-} from "lucide-react";
-import {
-  EditButton,
-  DeleteButton,
-} from "../../components/common/ActionButtons";
+// Admin > Exam Management
+// Exams of the current academic year, loaded from and saved to the backend
+// (/api/admin/exams). An exam (e.g. "Half Yearly") has papers: one per class
+// section + subject, with date, time and marks.
+// Flow: Planned (edit, add papers) -> Scheduled (student list created for marks)
+//       -> Ongoing -> Completed. Nothing is kept in the browser.
+
+import { useEffect, useMemo, useState } from "react";
+import type { FormEvent, ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { CalendarDays, CheckCircle2, Clock, FileText, Plus, Search, Trash2, X } from "lucide-react";
+
+import { EditButton, DeleteButton, ViewButton } from "../../components/common/ActionButtons";
+import DotsLoader from "../../components/common/DotsLoader";
 import Pagination from "../../components/common/Pagination";
+import { getAcademicYears } from "../../../api/academicYearApi";
+import type { AcademicYear } from "../../../api/academicYearApi";
+import { getClassOverview } from "../../../api/classApi";
+import type { SchoolClass } from "../../../api/classApi";
+import {
+  addExamPaper,
+  createExam,
+  createStandardGradingScale,
+  deleteExam,
+  getExams,
+  getGradingScales,
+  removeExamPaper,
+  updateExam,
+  updateExamStatus,
+} from "../../../api/examApi";
+import type { Exam, ExamPaper, GradingScale } from "../../../api/examApi";
 
-// Persist component state in localStorage and restore it on reload.
-function usePersistentState<T>(
-  storageKey: string,
-  initialValue: T,
-): [T, React.Dispatch<SetStateAction<T>>] {
-  const [value, setValue] = useState<T>(() => {
-    if (typeof window === "undefined") return initialValue;
-
-    try {
-      const storedValue = window.localStorage.getItem(storageKey);
-      return storedValue === null ? initialValue : (JSON.parse(storedValue) as T);
-    } catch {
-      return initialValue;
-    }
-  });
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify(value));
-    } catch {
-      // Keep the component usable if browser storage is unavailable.
-    }
-  }, [storageKey, value]);
-
-  return [value, setValue];
-}
-
-type ExamStatus = "Upcoming" | "Ongoing" | "Completed";
-
-type Exam = {
-  id: number;
+type ExamForm = {
   name: string;
-  className: string;
-  subject: string;
-  examDate: string;
-  startTime: string;
-  duration: number;
-  totalMarks: number;
-  status: ExamStatus;
+  exam_type: string;
+  start_date: string;
+  end_date: string;
+  grading_scale_id: string;
 };
 
-const initialExams: Exam[] = [];
+type PaperForm = {
+  class_id: string;
+  section_id: string;
+  subject_id: string;
+  exam_date: string;
+  start_time: string;
+  end_time: string;
+  max_marks: string;
+  pass_marks: string;
+  room_no: string;
+};
 
-const emptyExam: Omit<Exam, "id"> = {
-  name: "",
-  className: "",
-  subject: "",
-  examDate: "",
-  startTime: "09:00",
-  duration: 60,
-  totalMarks: 100,
-  status: "Upcoming",
+const EXAM_TYPES = ["Unit Test", "Periodic Test", "Half Yearly", "Annual", "Pre-Board", "Practical"];
+
+const STATUS_STYLES: Record<string, string> = {
+  planned: "bg-gray-100 text-gray-700",
+  scheduled: "bg-blue-100 text-blue-700",
+  ongoing: "bg-amber-100 text-amber-700",
+  completed: "bg-green-100 text-green-700",
+  published: "bg-purple-100 text-purple-700",
+};
+
+const STATUS_LABELS: Record<string, string> = {
+  planned: "Planned",
+  scheduled: "Scheduled",
+  ongoing: "Ongoing",
+  completed: "Completed",
+  published: "Published",
+};
+
+// Next step of the flow and the button text for it
+const NEXT_STEP: Record<string, { status: "scheduled" | "ongoing" | "completed"; label: string; confirm: string }> = {
+  planned: {
+    status: "scheduled",
+    label: "Schedule",
+    confirm:
+      "Schedule this exam? The student list for marks entry is created and the papers can no longer be changed.",
+  },
+  scheduled: { status: "ongoing", label: "Start", confirm: "Mark this exam as ongoing?" },
+  ongoing: {
+    status: "completed",
+    label: "Complete",
+    confirm: "Mark this exam as completed? All marks must be entered first.",
+  },
+};
+
+const emptyExamForm: ExamForm = { name: "", exam_type: "", start_date: "", end_date: "", grading_scale_id: "" };
+
+const emptyPaperForm: PaperForm = {
+  class_id: "",
+  section_id: "",
+  subject_id: "",
+  exam_date: "",
+  start_time: "09:00",
+  end_time: "12:00",
+  max_marks: "100",
+  pass_marks: "33",
+  room_no: "",
 };
 
 const inputClass =
-  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
+  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none transition focus:border-[#27348b] focus:ring-2 focus:ring-[#27348b]/10 disabled:bg-gray-100";
 
-function formatDate(date: string) {
-  if (!date) return "—";
-
-  return new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+function errorText(error: unknown, fallback: string) {
+  return error instanceof Error && error.message ? error.message : fallback;
 }
 
-function StatusBadge({ status }: { status: ExamStatus }) {
-  const styles: Record<ExamStatus, string> = {
-    Upcoming: "bg-blue-100 text-blue-700",
-    Ongoing: "bg-amber-100 text-amber-700",
-    Completed: "bg-green-100 text-green-700",
-  };
+function formatDate(value: string | null) {
+  if (!value) return "—";
+  const date = new Date(`${value.slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+}
 
+// "1970-01-01T09:30:00.000Z" -> "09:30 AM"
+function formatTime(value: string | null) {
+  if (!value) return "--";
+  const hhmm = value.includes("T") ? value.slice(11, 16) : value.slice(0, 5);
+  const [h, m] = hhmm.split(":").map(Number);
+  const hour = h % 12 === 0 ? 12 : h % 12;
+  return `${String(hour).padStart(2, "0")}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+}
+
+function paperClasses(exam: Exam) {
+  const names = [...new Set(exam.exam_subjects.map((p) => `${p.sections.classes.name}-${p.sections.name}`))];
+  return names;
+}
+
+function StatusBadge({ status }: { status: string }) {
   return (
     <span
-      className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${styles[status]}`}
+      className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
+        STATUS_STYLES[status] ?? "bg-gray-100 text-gray-700"
+      }`}
     >
-      {status}
+      {STATUS_LABELS[status] ?? status}
     </span>
   );
 }
 
-function StatCard({
-  title,
-  value,
-  icon,
-  iconClass,
-}: {
-  title: string;
-  value: number;
-  icon: ReactNode;
-  iconClass: string;
-}) {
+function StatCard({ title, value, icon, iconClass }: { title: string; value: number; icon: ReactNode; iconClass: string }) {
   return (
     <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
       <div>
@@ -122,129 +151,292 @@ function StatCard({
 }
 
 export default function AdminExams() {
-  const [exams, setExams] = usePersistentState<Exam[]>('schoolerp:pages_admin_adminexams_tsx:exams', []);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All");
-  const [showModal, setShowModal] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [form, setForm] = useState<Omit<Exam, "id">>(emptyExam);
-  const [error, setError] = useState("");
+  // Data from the backend
+  const [year, setYear] = useState<AcademicYear | null>(null);
+  const [classes, setClasses] = useState<SchoolClass[]>([]);
+  const [scales, setScales] = useState<GradingScale[]>([]);
+  const [exams, setExams] = useState<Exam[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [creatingScale, setCreatingScale] = useState(false);
 
-  // Pagination states
+  // Filters
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
 
+  // Exam form
+  const [showExamForm, setShowExamForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [examForm, setExamForm] = useState<ExamForm>(emptyExamForm);
+  const [examFormError, setExamFormError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  // Papers dialog
+  const [papersExamId, setPapersExamId] = useState<string | null>(null);
+  const [paperForm, setPaperForm] = useState<PaperForm>(emptyPaperForm);
+  const [paperError, setPaperError] = useState("");
+  const [savingPaper, setSavingPaper] = useState(false);
+
+  async function reloadExams(yearId: string) {
+    setExams(await getExams(yearId));
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [years, overview, gradingScales] = await Promise.all([
+          getAcademicYears(),
+          getClassOverview(),
+          getGradingScales(),
+        ]);
+        if (cancelled) return;
+        const current = years.find((y) => y.is_current) ?? null;
+        setYear(current);
+        setClasses(overview.classes.filter((c) => c.status === "active"));
+        setScales(gradingScales);
+        if (current) {
+          const data = await getExams(current.id);
+          if (!cancelled) setExams(data);
+        }
+      } catch (error) {
+        if (!cancelled) setLoadError(errorText(error, "Could not load exams."));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const yearLocked = year?.status === "completed";
+  const activeScales = scales.filter((s) => s.status === "active");
+
   const filteredExams = useMemo(() => {
     const query = search.trim().toLowerCase();
-
     return exams.filter((exam) => {
-      const matchesSearch = [
+      if (statusFilter !== "all" && exam.status !== statusFilter) return false;
+      if (!query) return true;
+      return [
         exam.name,
-        exam.className,
-        exam.subject,
-      ].some((value) => value.toLowerCase().includes(query));
-
-      const matchesStatus =
-        statusFilter === "All" || exam.status === statusFilter;
-
-      return matchesSearch && matchesStatus;
+        exam.exam_type ?? "",
+        ...exam.exam_subjects.map((p) => `${p.subjects.name} ${p.sections.classes.name} ${p.sections.name}`),
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(query);
     });
   }, [exams, search, statusFilter]);
 
-  // Reset page to 1 when search or filter changes
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [search, statusFilter]);
-
   const totalPages = Math.max(1, Math.ceil(filteredExams.length / pageSize));
-
-  const paginatedExams = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return filteredExams.slice(start, start + pageSize);
-  }, [filteredExams, currentPage, pageSize]);
-
-  useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
-    }
-  }, [currentPage, totalPages]);
+  const page = Math.min(currentPage, totalPages);
+  const paginatedExams = filteredExams.slice((page - 1) * pageSize, page * pageSize);
 
   const stats = {
     total: exams.length,
-    upcoming: exams.filter((exam) => exam.status === "Upcoming").length,
-    ongoing: exams.filter((exam) => exam.status === "Ongoing").length,
-    completed: exams.filter((exam) => exam.status === "Completed").length,
+    upcoming: exams.filter((e) => e.status === "planned" || e.status === "scheduled").length,
+    ongoing: exams.filter((e) => e.status === "ongoing").length,
+    completed: exams.filter((e) => e.status === "completed" || e.status === "published").length,
   };
 
-  function openAddModal() {
-    setEditingId(null);
-    setForm({ ...emptyExam });
-    setError("");
-    setShowModal(true);
+  const papersExam = exams.find((e) => e.id === papersExamId) ?? null;
+  const paperClass = classes.find((c) => c.id === paperForm.class_id) ?? null;
+
+  async function handleCreateScale() {
+    setCreatingScale(true);
+    try {
+      await createStandardGradingScale();
+      setScales(await getGradingScales());
+      setNotice({ kind: "success", text: "Standard grading scale (A1-E) created. You can now create exams." });
+    } catch (error) {
+      setNotice({ kind: "error", text: errorText(error, "Could not create the grading scale.") });
+    } finally {
+      setCreatingScale(false);
+    }
   }
 
-  function openEditModal(exam: Exam) {
+  // ---------- Exam create / edit / delete ----------
+
+  function openAddExam() {
+    setEditingId(null);
+    setExamForm({ ...emptyExamForm, grading_scale_id: activeScales[0]?.id ?? "" });
+    setExamFormError("");
+    setShowExamForm(true);
+  }
+
+  function openEditExam(exam: Exam) {
     setEditingId(exam.id);
-    setForm({
+    setExamForm({
       name: exam.name,
-      className: exam.className,
-      subject: exam.subject,
-      examDate: exam.examDate,
-      startTime: exam.startTime,
-      duration: exam.duration,
-      totalMarks: exam.totalMarks,
-      status: exam.status,
+      exam_type: exam.exam_type ?? "",
+      start_date: exam.start_date?.slice(0, 10) ?? "",
+      end_date: exam.end_date?.slice(0, 10) ?? "",
+      grading_scale_id: exam.grading_scale_id ?? "",
     });
-    setError("");
-    setShowModal(true);
+    setExamFormError("");
+    setShowExamForm(true);
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    if (
-      !form.name.trim() ||
-      !form.className.trim() ||
-      !form.subject.trim() ||
-      !form.examDate ||
-      !form.startTime
-    ) {
-      setError("Please fill in all required fields.");
-      return;
-    }
-
-    if (form.duration <= 0 || form.totalMarks <= 0) {
-      setError("Duration and total marks must be greater than zero.");
-      return;
-    }
-
-    if (editingId !== null) {
-      setExams((current) =>
-        current.map((exam) =>
-          exam.id === editingId ? { ...form, id: editingId } : exam,
-        ),
-      );
-    } else {
-      setExams((current) => [
-        ...current,
-        { ...form, id: Date.now() },
-      ]);
-    }
-
-    setShowModal(false);
+  function closeExamForm() {
+    if (saving) return;
+    setShowExamForm(false);
     setEditingId(null);
-    setForm({ ...emptyExam });
-    setError("");
   }
 
-  function deleteExam(id: number) {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this exam?",
-    );
+  async function handleExamSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!year) return;
 
-    if (confirmed) {
-      setExams((current) => current.filter((exam) => exam.id !== id));
+    const name = examForm.name.trim();
+    const examType = examForm.exam_type.trim();
+    if (!name || !examType || !examForm.start_date || !examForm.end_date || !examForm.grading_scale_id) {
+      setExamFormError("Please fill in all required fields.");
+      return;
     }
+    if (examForm.end_date < examForm.start_date) {
+      setExamFormError("End date cannot be before the start date.");
+      return;
+    }
+    if (examForm.start_date < year.start_date.slice(0, 10) || examForm.end_date > year.end_date.slice(0, 10)) {
+      setExamFormError(
+        `Dates must be within ${year.name} (${formatDate(year.start_date)} to ${formatDate(year.end_date)}).`
+      );
+      return;
+    }
+
+    const payload = {
+      name,
+      exam_type: examType,
+      start_date: examForm.start_date,
+      end_date: examForm.end_date,
+      grading_scale_id: examForm.grading_scale_id,
+    };
+
+    setSaving(true);
+    setExamFormError("");
+    try {
+      if (editingId) {
+        await updateExam(editingId, payload);
+      } else {
+        await createExam({ ...payload, academic_year_id: year.id });
+      }
+      await reloadExams(year.id);
+      setNotice({
+        kind: "success",
+        text: editingId ? `"${name}" updated.` : `"${name}" created. Now add its papers (subjects).`,
+      });
+      setShowExamForm(false);
+      setEditingId(null);
+    } catch (error) {
+      setExamFormError(errorText(error, "Could not save the exam."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteExam(exam: Exam) {
+    if (!year || !window.confirm(`Delete "${exam.name}" and all its papers?`)) return;
+    setBusyId(exam.id);
+    try {
+      await deleteExam(exam.id);
+      await reloadExams(year.id);
+      setNotice({ kind: "success", text: `"${exam.name}" deleted.` });
+    } catch (error) {
+      setNotice({ kind: "error", text: errorText(error, "Could not delete the exam.") });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleNextStep(exam: Exam) {
+    const step = NEXT_STEP[exam.status];
+    if (!year || !step || !window.confirm(step.confirm)) return;
+    setBusyId(exam.id);
+    try {
+      await updateExamStatus(exam.id, step.status);
+      await reloadExams(year.id);
+      setNotice({ kind: "success", text: `"${exam.name}" is now ${STATUS_LABELS[step.status].toLowerCase()}.` });
+    } catch (error) {
+      setNotice({ kind: "error", text: errorText(error, "Could not change the exam status.") });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  // ---------- Papers ----------
+
+  function openPapers(exam: Exam) {
+    setPapersExamId(exam.id);
+    setPaperForm({ ...emptyPaperForm, exam_date: exam.start_date?.slice(0, 10) ?? "" });
+    setPaperError("");
+  }
+
+  async function handleAddPaper(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!year || !papersExam) return;
+
+    const maxMarks = Number(paperForm.max_marks);
+    const passMarks = Number(paperForm.pass_marks);
+    if (!paperForm.section_id || !paperForm.subject_id || !paperForm.exam_date) {
+      setPaperError("Select class, section, subject and date.");
+      return;
+    }
+    if (paperForm.end_time <= paperForm.start_time) {
+      setPaperError("End time must be after the start time.");
+      return;
+    }
+    if (!(maxMarks > 0) || passMarks < 0 || passMarks > maxMarks) {
+      setPaperError("Maximum marks must be above 0 and pass marks between 0 and the maximum.");
+      return;
+    }
+
+    setSavingPaper(true);
+    setPaperError("");
+    try {
+      await addExamPaper(papersExam.id, {
+        section_id: paperForm.section_id,
+        subject_id: paperForm.subject_id,
+        exam_date: paperForm.exam_date,
+        start_time: paperForm.start_time,
+        end_time: paperForm.end_time,
+        max_marks: maxMarks,
+        pass_marks: passMarks,
+        room_no: paperForm.room_no.trim() || null,
+        instructions: null,
+      });
+      await reloadExams(year.id);
+      // Keep class/section/date for the next paper; clear the subject
+      setPaperForm((f) => ({ ...f, subject_id: "", room_no: "" }));
+    } catch (error) {
+      setPaperError(errorText(error, "Could not add the paper."));
+    } finally {
+      setSavingPaper(false);
+    }
+  }
+
+  async function handleRemovePaper(paper: ExamPaper) {
+    if (!year || !papersExam) return;
+    if (!window.confirm(`Remove ${paper.subjects.name} (${paper.sections.classes.name}-${paper.sections.name})?`)) return;
+    setPaperError("");
+    try {
+      await removeExamPaper(papersExam.id, paper.id);
+      await reloadExams(year.id);
+    } catch (error) {
+      setPaperError(errorText(error, "Could not remove the paper."));
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <DotsLoader block size="lg" label="Loading exams" />
+      </div>
+    );
   }
 
   return (
@@ -252,94 +444,123 @@ export default function AdminExams() {
       {/* Page heading */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">
-            Exam Management
-          </h1>
+          <h1 className="text-2xl font-bold text-gray-900">Exam Management</h1>
           <p className="mt-1 text-sm text-gray-500">
             Schedule examinations and manage exam details.
+            {year && <span className="ml-1 font-medium text-gray-700">Academic year: {year.name}</span>}
           </p>
         </div>
 
         <button
           type="button"
-          onClick={openAddModal}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white "
+          onClick={openAddExam}
+          disabled={!year || yearLocked || activeScales.length === 0}
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1f2a70] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Plus size={18} />
           Create Exam
         </button>
       </div>
 
+      {loadError && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {loadError}
+        </div>
+      )}
+
+      {!loadError && !year && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          No current academic year is set. Set one on the{" "}
+          <Link to="/admin/academic-years" className="font-medium underline">
+            Academic Years
+          </Link>{" "}
+          page first.
+        </div>
+      )}
+
+      {!loadError && year && activeScales.length === 0 && (
+        <div className="flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 sm:flex-row sm:items-center sm:justify-between">
+          <span>
+            No active grading scale exists. Every exam needs one to turn marks into grades.
+          </span>
+          <button
+            type="button"
+            onClick={() => void handleCreateScale()}
+            disabled={creatingScale}
+            className="shrink-0 rounded-lg bg-[#27348b] px-3 py-2 text-xs font-semibold text-white hover:bg-[#1f2a70] disabled:opacity-60"
+          >
+            {creatingScale ? "Creating..." : "Create standard grading scale (A1–E)"}
+          </button>
+        </div>
+      )}
+
+      {notice && (
+        <div
+          role={notice.kind === "error" ? "alert" : "status"}
+          className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm ${
+            notice.kind === "error"
+              ? "border-red-200 bg-red-50 text-red-700"
+              : "border-green-200 bg-green-50 text-green-700"
+          }`}
+        >
+          <span>{notice.text}</span>
+          <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss" className="opacity-70 hover:opacity-100">
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
       {/* Summary cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          title="Total Exams"
-          value={stats.total}
-          icon={<FileText size={22} />}
-          iconClass="bg-blue-100 text-blue-600"
-        />
-        <StatCard
-          title="Upcoming"
-          value={stats.upcoming}
-          icon={<CalendarDays size={22} />}
-          iconClass="bg-purple-100 text-purple-600"
-        />
-        <StatCard
-          title="Ongoing"
-          value={stats.ongoing}
-          icon={<Clock size={22} />}
-          iconClass="bg-amber-100 text-amber-600"
-        />
-        <StatCard
-          title="Completed"
-          value={stats.completed}
-          icon={<CheckCircle2 size={22} />}
-          iconClass="bg-green-100 text-green-600"
-        />
+        <StatCard title="Total Exams" value={stats.total} icon={<FileText size={22} />} iconClass="bg-blue-100 text-blue-600" />
+        <StatCard title="Upcoming" value={stats.upcoming} icon={<CalendarDays size={22} />} iconClass="bg-purple-100 text-purple-600" />
+        <StatCard title="Ongoing" value={stats.ongoing} icon={<Clock size={22} />} iconClass="bg-amber-100 text-amber-600" />
+        <StatCard title="Completed" value={stats.completed} icon={<CheckCircle2 size={22} />} iconClass="bg-green-100 text-green-600" />
       </div>
 
       {/* Search and filters */}
       <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
         <div className="flex flex-col gap-3 md:flex-row">
           <div className="relative flex-1">
-            <Search
-              size={18}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-            />
+            <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
               type="search"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setCurrentPage(1);
+              }}
               placeholder="Search by exam, class, or subject..."
+              aria-label="Search exams"
               className={`${inputClass} pl-10`}
             />
           </div>
-
           <select
             value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
+            onChange={(event) => {
+              setStatusFilter(event.target.value);
+              setCurrentPage(1);
+            }}
             className={`${inputClass} md:w-48`}
             aria-label="Filter exams by status"
           >
-            <option value="All">All status</option>
-            <option value="Upcoming">Upcoming</option>
-            <option value="Ongoing">Ongoing</option>
-            <option value="Completed">Completed</option>
+            <option value="all">All status</option>
+            {Object.entries(STATUS_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </select>
         </div>
       </div>
 
       {/* Exam table */}
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
-          <div>
-            <h2 className="font-semibold text-gray-900">Scheduled Exams</h2>
-            <p className="mt-1 text-sm text-gray-500">
-              {filteredExams.length} exam
-              {filteredExams.length === 1 ? "" : "s"} found
-            </p>
-          </div>
-          <Users size={21} className="text-gray-400" />
+        <div className="border-b border-gray-200 px-5 py-4">
+          <h2 className="font-semibold text-gray-900">Scheduled Exams</h2>
+          <p className="mt-1 text-sm text-gray-500">
+            {filteredExams.length} exam{filteredExams.length === 1 ? "" : "s"} found
+          </p>
         </div>
 
         <div className="overflow-x-auto">
@@ -347,67 +568,74 @@ export default function AdminExams() {
             <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
               <tr>
                 <th className="px-5 py-4 font-semibold">Exam</th>
-                <th className="px-5 py-4 font-semibold">Class</th>
-                <th className="px-5 py-4 font-semibold">Subject</th>
-                <th className="px-5 py-4 font-semibold">Date & Time</th>
-                <th className="px-5 py-4 font-semibold">Duration</th>
-                <th className="px-5 py-4 font-semibold">Total Marks</th>
+                <th className="px-5 py-4 font-semibold">Dates</th>
+                <th className="px-5 py-4 font-semibold">Classes</th>
+                <th className="px-5 py-4 font-semibold">Papers</th>
                 <th className="px-5 py-4 font-semibold">Status</th>
                 <th className="px-5 py-4 text-right font-semibold">Actions</th>
               </tr>
             </thead>
 
             <tbody className="divide-y divide-gray-100">
-              {paginatedExams.map((exam) => (
-                <tr key={exam.id} className="transition hover:bg-gray-50">
-                  <td className="px-5 py-4 font-medium text-gray-900">
-                    {exam.name}
-                  </td>
-                  <td className="px-5 py-4 text-gray-600">
-                    {exam.className}
-                  </td>
-                  <td className="px-5 py-4 text-gray-600">{exam.subject}</td>
-                  <td className="px-5 py-4">
-                    <p className="text-gray-800">{formatDate(exam.examDate)}</p>
-                    <p className="mt-1 text-xs text-gray-500">
-                      {exam.startTime}
-                    </p>
-                  </td>
-                  <td className="px-5 py-4 text-gray-600">
-                    {exam.duration} min
-                  </td>
-                  <td className="px-5 py-4 text-gray-600">
-                    {exam.totalMarks}
-                  </td>
-                  <td className="px-5 py-4">
-                    <StatusBadge status={exam.status} />
-                  </td>
-                  <td className="px-5 py-4">
-                    <div className="flex items-center justify-end gap-2">
-                      <EditButton
-                        title="Edit Exam"
-                        onClick={() => openEditModal(exam)}
-                      />
-
-                      <DeleteButton
-                        title="Delete Exam"
-                        onClick={() => deleteExam(exam.id)}
-                      />
-                    </div>
-                  </td>
-                </tr>
-              ))}
+              {paginatedExams.map((exam) => {
+                const planned = exam.status === "planned";
+                const step = NEXT_STEP[exam.status];
+                const classNames = paperClasses(exam);
+                return (
+                  <tr key={exam.id} className="transition hover:bg-gray-50">
+                    <td className="px-5 py-4">
+                      <p className="font-medium text-gray-900">{exam.name}</p>
+                      {exam.exam_type && <p className="mt-1 text-xs text-gray-500">{exam.exam_type}</p>}
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-4 text-gray-600">
+                      {formatDate(exam.start_date)}
+                      {exam.end_date && exam.end_date !== exam.start_date && <> – {formatDate(exam.end_date)}</>}
+                    </td>
+                    <td className="max-w-[220px] px-5 py-4 text-gray-600">
+                      {classNames.length > 0 ? classNames.join(", ") : <span className="text-gray-400">—</span>}
+                    </td>
+                    <td className="px-5 py-4 text-gray-600">{exam.exam_subjects.length}</td>
+                    <td className="px-5 py-4">
+                      <StatusBadge status={exam.status} />
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="flex items-center justify-end gap-2">
+                        {step && !yearLocked && (
+                          <button
+                            type="button"
+                            onClick={() => void handleNextStep(exam)}
+                            disabled={busyId === exam.id || (planned && exam.exam_subjects.length === 0)}
+                            title={
+                              planned && exam.exam_subjects.length === 0 ? "Add at least one paper first" : step.confirm
+                            }
+                            className="rounded-lg border border-[#27348b] px-3 py-1.5 text-xs font-semibold text-[#27348b] hover:bg-[#27348b]/10 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {busyId === exam.id ? "..." : step.label}
+                          </button>
+                        )}
+                        <ViewButton title="Papers (subjects, dates, marks)" onClick={() => openPapers(exam)} />
+                        <EditButton
+                          title={planned ? "Edit Exam" : "Only planned exams can be edited"}
+                          onClick={planned && !yearLocked ? () => openEditExam(exam) : undefined}
+                        />
+                        <DeleteButton
+                          title={planned ? "Delete Exam" : "Only planned exams can be deleted"}
+                          disabled={busyId === exam.id}
+                          onClick={planned && !yearLocked ? () => void handleDeleteExam(exam) : undefined}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
 
               {filteredExams.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-5 py-12 text-center">
-                    <FileText
-                      size={32}
-                      className="mx-auto mb-3 text-gray-300"
-                    />
+                  <td colSpan={6} className="px-5 py-12 text-center">
+                    <FileText size={32} className="mx-auto mb-3 text-gray-300" />
                     <p className="font-medium text-gray-700">No exams found</p>
                     <p className="mt-1 text-sm text-gray-500">
-                      Change your search or create a new exam.
+                      {exams.length === 0 ? "Click \"Create Exam\" to add the first exam." : "Change your search or filter."}
                     </p>
                   </td>
                 </tr>
@@ -417,11 +645,11 @@ export default function AdminExams() {
         </div>
 
         <Pagination
-          currentPage={currentPage}
+          currentPage={page}
           totalPages={totalPages}
           totalItems={filteredExams.length}
           pageSize={pageSize}
-          onPageChange={(page) => setCurrentPage(page)}
+          onPageChange={setCurrentPage}
           onPageSizeChange={(size) => {
             setPageSize(size);
             setCurrentPage(1);
@@ -430,38 +658,149 @@ export default function AdminExams() {
         />
       </div>
 
-      {/* Add/Edit modal */}
-      {showModal && (
+      {/* Create / Edit exam */}
+      {showExamForm && year && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setShowModal(false);
-            }
+            if (event.target === event.currentTarget) closeExamForm();
           }}
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="exam-modal-title"
-            className="my-6 w-full max-w-2xl rounded-2xl bg-white shadow-xl"
-          >
+          <div role="dialog" aria-modal="true" aria-labelledby="exam-modal-title" className="my-6 w-full max-w-2xl rounded-2xl bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
               <div>
-                <h2
-                  id="exam-modal-title"
-                  className="text-lg font-bold text-gray-900"
-                >
-                  {editingId !== null ? "Edit Exam" : "Create New Exam"}
+                <h2 id="exam-modal-title" className="text-lg font-bold text-gray-900">
+                  {editingId ? "Edit Exam" : "Create New Exam"}
                 </h2>
                 <p className="mt-1 text-sm text-gray-500">
-                  Enter the examination details below.
+                  {year.name}: {formatDate(year.start_date)} to {formatDate(year.end_date)}
                 </p>
               </div>
+              <button type="button" onClick={closeExamForm} aria-label="Close dialog" className="rounded-lg p-2 text-gray-500 hover:bg-gray-100">
+                <X size={20} />
+              </button>
+            </div>
 
+            <form onSubmit={handleExamSubmit} className="space-y-5 p-6">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label className="space-y-1.5">
+                  <span className="text-sm font-medium text-gray-700">Exam Name *</span>
+                  <input
+                    value={examForm.name}
+                    onChange={(e) => setExamForm({ ...examForm, name: e.target.value })}
+                    placeholder="e.g. First Term Examination"
+                    maxLength={160}
+                    className={inputClass}
+                  />
+                </label>
+
+                <label className="space-y-1.5">
+                  <span className="text-sm font-medium text-gray-700">Exam Type *</span>
+                  <input
+                    list="exam-type-options"
+                    value={examForm.exam_type}
+                    onChange={(e) => setExamForm({ ...examForm, exam_type: e.target.value })}
+                    placeholder="e.g. Half Yearly"
+                    maxLength={60}
+                    className={inputClass}
+                  />
+                  <datalist id="exam-type-options">
+                    {EXAM_TYPES.map((t) => (
+                      <option key={t} value={t} />
+                    ))}
+                  </datalist>
+                </label>
+
+                <label className="space-y-1.5">
+                  <span className="text-sm font-medium text-gray-700">Start Date *</span>
+                  <input
+                    type="date"
+                    value={examForm.start_date}
+                    min={year.start_date.slice(0, 10)}
+                    max={year.end_date.slice(0, 10)}
+                    onChange={(e) => setExamForm({ ...examForm, start_date: e.target.value })}
+                    className={inputClass}
+                  />
+                </label>
+
+                <label className="space-y-1.5">
+                  <span className="text-sm font-medium text-gray-700">End Date *</span>
+                  <input
+                    type="date"
+                    value={examForm.end_date}
+                    min={examForm.start_date || year.start_date.slice(0, 10)}
+                    max={year.end_date.slice(0, 10)}
+                    onChange={(e) => setExamForm({ ...examForm, end_date: e.target.value })}
+                    className={inputClass}
+                  />
+                </label>
+
+                <label className="space-y-1.5 sm:col-span-2">
+                  <span className="text-sm font-medium text-gray-700">Grading Scale *</span>
+                  <select
+                    value={examForm.grading_scale_id}
+                    onChange={(e) => setExamForm({ ...examForm, grading_scale_id: e.target.value })}
+                    className={inputClass}
+                  >
+                    <option value="">Select grading scale</option>
+                    {activeScales.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              {examFormError && (
+                <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+                  {examFormError}
+                </p>
+              )}
+
+              <div className="flex justify-end gap-3 border-t border-gray-100 pt-4">
+                <button
+                  type="button"
+                  onClick={closeExamForm}
+                  className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-lg bg-[#27348b] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1f2a70] disabled:opacity-60"
+                >
+                  {saving ? "Saving..." : editingId ? "Save Changes" : "Create Exam"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Papers of an exam */}
+      {papersExam && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !savingPaper) setPapersExamId(null);
+          }}
+        >
+          <div role="dialog" aria-modal="true" aria-labelledby="papers-title" className="my-6 w-full max-w-4xl rounded-2xl bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+              <div>
+                <h2 id="papers-title" className="text-lg font-bold text-gray-900">
+                  {papersExam.name} – Papers
+                </h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  {formatDate(papersExam.start_date)} to {formatDate(papersExam.end_date)} ·{" "}
+                  <StatusBadge status={papersExam.status} />
+                </p>
+              </div>
               <button
                 type="button"
-                onClick={() => setShowModal(false)}
+                onClick={() => setPapersExamId(null)}
                 aria-label="Close dialog"
                 className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
               >
@@ -469,173 +808,206 @@ export default function AdminExams() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-5 p-6">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <label className="space-y-1.5">
-                  <span className="text-sm font-medium text-gray-700">
-                    Exam Name *
-                  </span>
-                  <input
-                    required
-                    value={form.name}
-                    onChange={(event) =>
-                      setForm({ ...form, name: event.target.value })
-                    }
-                    placeholder="e.g. First Term Examination"
-                    className={inputClass}
-                  />
-                </label>
-
-                <label className="space-y-1.5">
-                  <span className="text-sm font-medium text-gray-700">
-                    Class *
-                  </span>
-                  <select
-                    required
-                    value={form.className}
-                    onChange={(event) =>
-                      setForm({ ...form, className: event.target.value })
-                    }
-                    className={inputClass}
-                  >
-                    <option value="">Select class</option>
-                    {([] as string[]).map((className) => (
-                      <option key={className} value={className}>
-                        {className}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="space-y-1.5">
-                  <span className="text-sm font-medium text-gray-700">
-                    Subject *
-                  </span>
-                  <input
-                    required
-                    value={form.subject}
-                    onChange={(event) =>
-                      setForm({ ...form, subject: event.target.value })
-                    }
-                    placeholder="e.g. Mathematics"
-                    className={inputClass}
-                  />
-                </label>
-
-                <label className="space-y-1.5">
-                  <span className="text-sm font-medium text-gray-700">
-                    Exam Date *
-                  </span>
-                  <input
-                    required
-                    type="date"
-                    value={form.examDate}
-                    onChange={(event) =>
-                      setForm({ ...form, examDate: event.target.value })
-                    }
-                    className={inputClass}
-                  />
-                </label>
-
-                <label className="space-y-1.5">
-                  <span className="text-sm font-medium text-gray-700">
-                    Start Time *
-                  </span>
-                  <input
-                    required
-                    type="time"
-                    value={form.startTime}
-                    onChange={(event) =>
-                      setForm({ ...form, startTime: event.target.value })
-                    }
-                    className={inputClass}
-                  />
-                </label>
-
-                <label className="space-y-1.5">
-                  <span className="text-sm font-medium text-gray-700">
-                    Duration (minutes) *
-                  </span>
-                  <input
-                    required
-                    type="number"
-                    min="1"
-                    value={form.duration}
-                    onChange={(event) =>
-                      setForm({
-                        ...form,
-                        duration: Number(event.target.value),
-                      })
-                    }
-                    className={inputClass}
-                  />
-                </label>
-
-                <label className="space-y-1.5">
-                  <span className="text-sm font-medium text-gray-700">
-                    Total Marks *
-                  </span>
-                  <input
-                    required
-                    type="number"
-                    min="1"
-                    value={form.totalMarks}
-                    onChange={(event) =>
-                      setForm({
-                        ...form,
-                        totalMarks: Number(event.target.value),
-                      })
-                    }
-                    className={inputClass}
-                  />
-                </label>
-
-                <label className="space-y-1.5">
-                  <span className="text-sm font-medium text-gray-700">
-                    Status *
-                  </span>
-                  <select
-                    value={form.status}
-                    onChange={(event) =>
-                      setForm({
-                        ...form,
-                        status: event.target.value as ExamStatus,
-                      })
-                    }
-                    className={inputClass}
-                  >
-                    <option value="Upcoming">Upcoming</option>
-                    <option value="Ongoing">Ongoing</option>
-                    <option value="Completed">Completed</option>
-                  </select>
-                </label>
-              </div>
-
-              {error && (
-                <p
-                  role="alert"
-                  className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700"
-                >
-                  {error}
+            <div className="space-y-5 p-6">
+              {paperError && (
+                <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+                  {paperError}
                 </p>
               )}
 
-              <div className="flex justify-end gap-3 border-t border-gray-100 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-[#27348b] px-5 py-2.5 text-sm font-semibold text-white "
-                >
-                  {editingId !== null ? "Save Changes" : "Create Exam"}
-                </button>
+              <div className="overflow-x-auto rounded-lg border border-gray-200">
+                <table className="w-full min-w-[700px] text-left text-sm">
+                  <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                    <tr>
+                      <th className="px-4 py-3 font-semibold">Class</th>
+                      <th className="px-4 py-3 font-semibold">Subject</th>
+                      <th className="px-4 py-3 font-semibold">Date & Time</th>
+                      <th className="px-4 py-3 font-semibold">Marks (Max / Pass)</th>
+                      <th className="px-4 py-3 font-semibold">Room</th>
+                      <th className="px-4 py-3" />
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {papersExam.exam_subjects.map((paper) => (
+                      <tr key={paper.id}>
+                        <td className="px-4 py-3 text-gray-800">
+                          {paper.sections.classes.name}-{paper.sections.name}
+                        </td>
+                        <td className="px-4 py-3 font-medium text-gray-900">{paper.subjects.name}</td>
+                        <td className="px-4 py-3 text-gray-600">
+                          {formatDate(paper.exam_date)}
+                          <p className="text-xs text-gray-500">
+                            {formatTime(paper.start_time)} – {formatTime(paper.end_time)}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3 text-gray-600">
+                          {Number(paper.max_marks)} / {Number(paper.pass_marks)}
+                        </td>
+                        <td className="px-4 py-3 text-gray-600">{paper.room_no || "—"}</td>
+                        <td className="px-4 py-3 text-right">
+                          {papersExam.status === "planned" && !yearLocked && (
+                            <button
+                              type="button"
+                              onClick={() => void handleRemovePaper(paper)}
+                              aria-label={`Remove ${paper.subjects.name}`}
+                              title="Remove paper"
+                              className="rounded-lg p-2 text-red-600 hover:bg-red-50"
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                    {papersExam.exam_subjects.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="px-4 py-8 text-center text-sm text-gray-500">
+                          No papers yet. Add one below.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
               </div>
-            </form>
+
+              {papersExam.status === "planned" && !yearLocked ? (
+                <form onSubmit={handleAddPaper} className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                  <h3 className="mb-3 text-sm font-semibold text-gray-800">Add paper</h3>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <select
+                      value={paperForm.class_id}
+                      onChange={(e) =>
+                        setPaperForm({ ...paperForm, class_id: e.target.value, section_id: "", subject_id: "" })
+                      }
+                      aria-label="Class"
+                      className={inputClass}
+                    >
+                      <option value="">Select class</option>
+                      {classes.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={paperForm.section_id}
+                      onChange={(e) => setPaperForm({ ...paperForm, section_id: e.target.value })}
+                      disabled={!paperClass}
+                      aria-label="Section"
+                      className={inputClass}
+                    >
+                      <option value="">Select section</option>
+                      {paperClass?.sections
+                        .filter((s) => s.status === "active")
+                        .map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name}
+                          </option>
+                        ))}
+                    </select>
+                    <select
+                      value={paperForm.subject_id}
+                      onChange={(e) => setPaperForm({ ...paperForm, subject_id: e.target.value })}
+                      disabled={!paperClass}
+                      aria-label="Subject"
+                      className={inputClass}
+                    >
+                      <option value="">Select subject</option>
+                      {paperClass?.subjects.map((s) => (
+                        <option key={s.subject_id} value={s.subject_id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+
+                    <label className="space-y-1">
+                      <span className="text-xs text-gray-500">Date</span>
+                      <input
+                        type="date"
+                        value={paperForm.exam_date}
+                        min={papersExam.start_date?.slice(0, 10)}
+                        max={papersExam.end_date?.slice(0, 10)}
+                        onChange={(e) => setPaperForm({ ...paperForm, exam_date: e.target.value })}
+                        className={inputClass}
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-xs text-gray-500">Start time</span>
+                      <input
+                        type="time"
+                        value={paperForm.start_time}
+                        onChange={(e) => setPaperForm({ ...paperForm, start_time: e.target.value })}
+                        className={inputClass}
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-xs text-gray-500">End time</span>
+                      <input
+                        type="time"
+                        value={paperForm.end_time}
+                        onChange={(e) => setPaperForm({ ...paperForm, end_time: e.target.value })}
+                        className={inputClass}
+                      />
+                    </label>
+
+                    <label className="space-y-1">
+                      <span className="text-xs text-gray-500">Max marks</span>
+                      <input
+                        type="number"
+                        min="1"
+                        step="0.01"
+                        value={paperForm.max_marks}
+                        onChange={(e) => setPaperForm({ ...paperForm, max_marks: e.target.value })}
+                        className={inputClass}
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-xs text-gray-500">Pass marks</span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={paperForm.pass_marks}
+                        onChange={(e) => setPaperForm({ ...paperForm, pass_marks: e.target.value })}
+                        className={inputClass}
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-xs text-gray-500">Room (optional)</span>
+                      <input
+                        value={paperForm.room_no}
+                        maxLength={60}
+                        onChange={(e) => setPaperForm({ ...paperForm, room_no: e.target.value })}
+                        className={inputClass}
+                      />
+                    </label>
+                  </div>
+                  {paperClass && paperClass.subjects.length === 0 && (
+                    <p className="mt-3 text-xs text-amber-700">
+                      No subjects are assigned to {paperClass.name}. Assign them on the{" "}
+                      <Link to="/admin/class-subject-teacher" className="underline">
+                        Class-Subject-Teacher
+                      </Link>{" "}
+                      page.
+                    </p>
+                  )}
+                  <div className="mt-4 flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={savingPaper}
+                      className="inline-flex items-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1f2a70] disabled:opacity-60"
+                    >
+                      <Plus size={16} />
+                      {savingPaper ? "Adding..." : "Add Paper"}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <p className="rounded-lg bg-gray-50 px-4 py-3 text-sm text-gray-600">
+                  Papers are locked because this exam is {STATUS_LABELS[papersExam.status]?.toLowerCase() ?? papersExam.status}.
+                </p>
+              )}
+            </div>
           </div>
         </div>
       )}
