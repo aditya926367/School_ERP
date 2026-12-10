@@ -131,10 +131,10 @@ function LibrarySetupContent() {
       return setError(`Students: max books must be from 1 to ${BORROW_LIMIT_MAX.student}`);
     if (studentLoanDays === null) return setError("Students: loan days must be from 1 to 365");
     if (staffMaxBooks === null)
-      return setError(`Staff: max books must be from 1 to ${BORROW_LIMIT_MAX.staff}`);
-    if (staffLoanDays === null) return setError("Staff: loan days must be from 1 to 365");
+      return setError(`Teacher Borrowing Limit must be from 1 to ${BORROW_LIMIT_MAX.staff}`);
+    if (staffLoanDays === null) return setError("Teacher Loan Period must be from 1 to 365 days");
     if (studentRenewals === null) return setError("Students: max renewals must be from 0 to 20");
-    if (staffRenewals === null) return setError("Staff: max renewals must be from 0 to 20");
+    if (staffRenewals === null) return setError("Teacher Renewal Limit must be from 0 to 20");
     if (renewalDays === null) return setError("Renewal period must be from 1 to 365 days");
     if (finePerDay === null) return setError("Fine per day must be 0 or more (max 2 decimals)");
     if (graceDays === null) return setError("Grace days must be from 0 to 365");
@@ -178,17 +178,17 @@ function LibrarySetupContent() {
     if (!form) return null;
     return (
       <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-4">
-        <div className="pb-2 text-sm font-semibold text-gray-900">{title}</div>
+        <div className="pb-2 text-sm font-semibold text-gray-900">{title}s</div>
         <div>
-          <label className={labelStyle}>Max books</label>
+          <label className={labelStyle}>{title} Borrowing Limit</label>
           <input type="number" min={1} max={maxBooks} value={form[maxKey]} onChange={(e) => setField(maxKey, e.target.value)} className={inputStyle} />
         </div>
         <div>
-          <label className={labelStyle}>Loan days</label>
+          <label className={labelStyle}>{title} Loan Period (days)</label>
           <input type="number" min={1} value={form[daysKey]} onChange={(e) => setField(daysKey, e.target.value)} className={inputStyle} />
         </div>
         <div>
-          <label className={labelStyle}>Max renewals</label>
+          <label className={labelStyle}>{title} Renewal Limit</label>
           <input type="number" min={0} value={form[renewKey]} onChange={(e) => setField(renewKey, e.target.value)} className={inputStyle} />
         </div>
       </div>
@@ -254,9 +254,9 @@ function LibrarySetupContent() {
                 default limit for new members; existing members keep their own limit.
               </p>
               <div className="space-y-4">
-                {ruleRow("Students", "studentMaxBooks", "studentLoanDays", "studentRenewals", BORROW_LIMIT_MAX.student)}
+                {ruleRow("Student", "studentMaxBooks", "studentLoanDays", "studentRenewals", BORROW_LIMIT_MAX.student)}
                 <div className="border-t border-gray-200" />
-                {ruleRow("Staff", "staffMaxBooks", "staffLoanDays", "staffRenewals", BORROW_LIMIT_MAX.staff)}
+                {ruleRow("Teacher", "staffMaxBooks", "staffLoanDays", "staffRenewals", BORROW_LIMIT_MAX.staff)}
                 <div className="border-t border-gray-200" />
                 <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-4">
                   <div className="pb-2 text-sm font-semibold text-gray-900">Renewal period</div>

@@ -18,6 +18,7 @@ import {
   waiveLibraryFineSchema,
   libraryFineQuerySchema,
   libraryFinePaymentQuerySchema,
+  assessLibraryPenaltySchema,
 } from "../../validations/library-fine.validation";
 
 import * as service
@@ -263,6 +264,35 @@ export async function getLibraryFineSummaryController(
 
   } catch (error) {
 
+    return handleAcademicError(res, error);
+  }
+}
+
+
+// ==========================================
+// DAMAGE / LOSS CHARGE
+// ==========================================
+
+export async function assessLibraryPenaltyController(
+  req: Request,
+  res: Response
+) {
+
+  try {
+
+    const data = await service.assessLibraryPenalty(
+      getLibraryActor(req),
+      assessLibraryPenaltySchema.parse(req.body)
+    );
+
+    return sendSuccess(
+      res,
+      201,
+      "Charge added",
+      data
+    );
+
+  } catch (error) {
     return handleAcademicError(res, error);
   }
 }

@@ -204,21 +204,90 @@ export async function getActorCampusId(
   return rows[0]?.campus_id ?? null;
 }
 
+// Library members are Students and Teachers only. A teacher is a staff
+// row with staff_type 'teaching' (stored as member_type 'staff').
+export const LIBRARY_TEACHER_STAFF_TYPE = "teaching";
+
+// SQL condition: the member row is a student or a teacher. Memberships of
+// non-teaching staff (created before this rule) are hidden everywhere in
+// the library; see scripts/library-non-teaching-cleanup.ts.
+export function eligibleMemberSql(memberAlias: string): Prisma.Sql {
+
+  const m = Prisma.raw(memberAlias);
+
+  return Prisma.sql`(
+    ${m}.member_type = 'student'
+    OR (
+      ${m}.member_type = 'staff'
+      AND EXISTS (
+        SELECT 1
+        FROM school_erp.staff ef
+        WHERE ef.school_id = ${m}.school_id
+        AND ef.id = ${m}.staff_id
+        AND ef.staff_type = ${LIBRARY_TEACHER_STAFF_TYPE}
+      )
+    )
+  )`;
+}
+
+// SQL conditions for totals that read issues, fines or fine payments
+// directly: only rows that belong to a student or teacher member.
+export function eligibleIssueSql(issueAlias: string): Prisma.Sql {
+
+  const i = Prisma.raw(issueAlias);
+
+  return Prisma.sql`EXISTS (
+    SELECT 1
+    FROM school_erp.library_members em
+    WHERE em.school_id = ${i}.school_id
+    AND em.id = ${i}.member_id
+    AND ${eligibleMemberSql("em")}
+  )`;
+}
+
+export function eligibleFineSql(fineAlias: string): Prisma.Sql {
+
+  const f = Prisma.raw(fineAlias);
+
+  return Prisma.sql`EXISTS (
+    SELECT 1
+    FROM school_erp.library_book_issues efi
+    WHERE efi.school_id = ${f}.school_id
+    AND efi.id = ${f}.issue_id
+    AND ${eligibleIssueSql("efi")}
+  )`;
+}
+
+export function eligiblePaymentSql(paymentAlias: string): Prisma.Sql {
+
+  const p = Prisma.raw(paymentAlias);
+
+  return Prisma.sql`EXISTS (
+    SELECT 1
+    FROM school_erp.library_book_fines epf
+    WHERE epf.school_id = ${p}.school_id
+    AND epf.id = ${p}.fine_id
+    AND ${eligibleFineSql("epf")}
+  )`;
+}
+
 // SQL condition: the library member row `memberAlias` is visible to a
-// user of `campusId` (TRUE when campusId is null).
+// user of `campusId`: a student or teacher member (always), on the
+// user's campus (only when campusId is set).
 export function memberCampusSql(
   memberAlias: string,
   campusId: string | null
 ): Prisma.Sql {
 
   if (!campusId) {
-    return Prisma.sql`TRUE`;
+    return eligibleMemberSql(memberAlias);
   }
 
   const m = Prisma.raw(memberAlias);
 
   return Prisma.sql`(
-    NOT EXISTS (
+    ${eligibleMemberSql(memberAlias)}
+    AND NOT EXISTS (
       SELECT 1
       FROM school_erp.students cs
       WHERE cs.school_id = ${m}.school_id
@@ -237,7 +306,8 @@ export function memberCampusSql(
   )`;
 }
 
-// Refuses (403) when the member belongs to another campus than the actor.
+// Refuses a member that is not a student or teacher (404: not part of the
+// library), and (403) one that belongs to another campus than the actor.
 export async function requireMemberInCampus(
   tx: Prisma.TransactionClient,
   actor: LibraryActor,
@@ -250,18 +320,23 @@ export async function requireMemberInCampus(
 
   const campusId = await getActorCampusId(tx, actor);
 
-  if (!campusId) {
-    return;
-  }
-
-  const rows = await tx.$queryRaw<{ allowed: boolean }[]>(
+  const rows = await tx.$queryRaw<{ eligible: boolean; allowed: boolean }[]>(
     Prisma.sql`
-      SELECT ${memberCampusSql("m", campusId)} AS allowed
+      SELECT
+        ${eligibleMemberSql("m")} AS eligible,
+        ${memberCampusSql("m", campusId)} AS allowed
       FROM school_erp.library_members m
       WHERE m.school_id = ${actor.schoolId}::uuid
       AND m.id = ${memberId}::uuid
     `
   );
+
+  if (rows[0] && !rows[0].eligible) {
+    throw new StudentError(
+      404,
+      "Library member not found. Only students and teachers are library members."
+    );
+  }
 
   if (rows[0] && !rows[0].allowed) {
     throw new StudentError(

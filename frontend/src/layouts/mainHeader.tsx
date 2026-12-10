@@ -42,7 +42,9 @@ function useSchoolHeader() {
         if (cancelled) return;
         setSchool(data);
 
-        const blob = data.has_logo ? await fetchSchoolLogo() : null;
+        const file = data.has_logo ? await fetchSchoolLogo() : null;
+        // Only an image reply is used as the logo (not an error page).
+        const blob = file && file.type.startsWith("image/") ? file : null;
         if (cancelled) return;
 
         const nextUrl = blob ? URL.createObjectURL(blob) : null;
@@ -187,7 +189,9 @@ const roleBasedApps: Record<string, string[]> = {
     "Library",
   ],
   teacher: ["Student Management", "Attendance", "Exam & Results"],
-  library: ["Library", "Student Management"],
+  // Librarians have no Student Management access; students and teachers
+  // are found from Library > Members (restricted library lookup).
+  library: ["Library"],
   student: ["Attendance", "Exam & Results", "Library"],
   parent: ["Fee Management", "Attendance", "Exam & Results"],
 };
@@ -202,6 +206,12 @@ function getUserRole(): string {
   }
   return localStorage.getItem("role") || "admin";
 }
+
+// Applications that have a page to open. Items without an entry here are
+// not wired yet and stay as they were.
+const applicationRoutes: Record<string, string> = {
+  Library: "/librarydashboard",
+};
 
 const adminList = ["My Profile", "Change Password", "Settings"];
 
@@ -219,10 +229,18 @@ export default function MainHeader({ onMenuClick }: Props) {
   const roleLabel = userRole.charAt(0).toUpperCase() + userRole.slice(1);
 
   const { school, logoUrl } = useSchoolHeader();
+  // A stored logo that the browser cannot show falls back to the placeholder
+  // instead of a broken-image icon.
+  const [brokenLogoUrl, setBrokenLogoUrl] = useState<string | null>(null);
+  const logoBroken = logoUrl !== null && logoUrl === brokenLogoUrl;
   const schoolName = school?.name || getLoginSchoolName() || "School";
   const schoolAddress = formatAddress(school);
 
   const [campus, setCampus] = useState("");
+  // The campus switcher is not connected to any data yet. Library users
+  // don't see it: books are school-wide and members/circulation follow
+  // the campus assigned to the user on the server.
+  const showCampusSwitcher = userRole !== "library";
   const [openMenu, setOpenMenu] = useState("");
 
   function toggleMenu(name: string) {
@@ -238,6 +256,8 @@ export default function MainHeader({ onMenuClick }: Props) {
       navigate("/myProChangePassword");
     } else if (option === "Settings") {
       navigate("/settings");
+    } else if (applicationRoutes[option]) {
+      navigate(applicationRoutes[option]);
     }
   }
 
@@ -273,9 +293,10 @@ export default function MainHeader({ onMenuClick }: Props) {
             </button>
 
             {/* Logo from School Profile; placeholder until one is uploaded */}
-            {logoUrl ? (
+            {logoUrl && !logoBroken ? (
               <img
                 src={logoUrl}
+                onError={() => setBrokenLogoUrl(logoUrl)}
                 alt={`${schoolName} logo`}
                 className="h-[40px] w-auto max-w-[64px] shrink-0 object-contain sm:h-[44px]"
               />
@@ -307,14 +328,16 @@ export default function MainHeader({ onMenuClick }: Props) {
           {/* RIGHT SIDE */}
           <div className="flex shrink-0 items-center gap-1 sm:gap-3 lg:gap-5">
             {/* Switch Campus: shown in the header on lg screens and bigger */}
-            <div className="hidden items-center gap-2 lg:flex">
-              <label className="text-[14px] text-[#2a2a63]">Switch Campus:</label>
-              <CampusSelect
-                value={campus}
-                onChange={setCampus}
-                className="w-[180px] xl:w-[200px]"
-              />
-            </div>
+            {showCampusSwitcher && (
+              <div className="hidden items-center gap-2 lg:flex">
+                <label className="text-[14px] text-[#2a2a63]">Switch Campus:</label>
+                <CampusSelect
+                  value={campus}
+                  onChange={setCampus}
+                  className="w-[180px] xl:w-[200px]"
+                />
+              </div>
+            )}
 
             {/* APPLICATIONS */}
             <div className="relative">
@@ -359,12 +382,14 @@ export default function MainHeader({ onMenuClick }: Props) {
               {openMenu === "admin" && (
                 <div className="absolute right-0 top-full z-[60] mt-2 w-[220px] rounded-[4px] border border-gray-200 bg-white py-1 shadow-lg">
                   {/* Campus switcher inside this menu: only on screens smaller than lg */}
-                  <div className="border-b border-gray-200 px-4 py-2 lg:hidden">
-                    <label className="mb-1 block text-[11px] font-semibold uppercase text-gray-500">
-                      Campus
-                    </label>
-                    <CampusSelect value={campus} onChange={setCampus} className="w-full" />
-                  </div>
+                  {showCampusSwitcher && (
+                    <div className="border-b border-gray-200 px-4 py-2 lg:hidden">
+                      <label className="mb-1 block text-[11px] font-semibold uppercase text-gray-500">
+                        Campus
+                      </label>
+                      <CampusSelect value={campus} onChange={setCampus} className="w-full" />
+                    </div>
+                  )}
 
                   {adminList.map((item) => (
                     <button

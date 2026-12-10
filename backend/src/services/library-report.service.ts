@@ -5,6 +5,9 @@ import prisma from "../lib/prisma";
 import {
   getActorCampusId,
   lateFineSql,
+  eligibleFineSql,
+  eligibleIssueSql,
+  eligiblePaymentSql,
   memberCampusSql,
   policyJoin,
 } from "./library-policy";
@@ -19,11 +22,20 @@ import type {
 
 import type {
   InventoryReportQuery,
-  DateReportQuery,
   OverdueReportQuery,
   MemberReportQuery,
   StockReportQuery,
+  CirculationReportQuery,
+  FineCollectionReportQuery,
+  ProcurementReportQuery,
+  LostDamagedReportQuery,
 } from "../validations/library-report.validation";
+
+// Date range used by the summary sections of a report.
+type DateRange = {
+  from_date?: string | undefined;
+  to_date?: string | undefined;
+};
 
 // ==========================================
 // COMMON HELPERS
@@ -38,7 +50,7 @@ const today = Prisma.sql`
 
 function dateConditions(
   column: Prisma.Sql,
-  filters: DateReportQuery
+  filters: DateRange
 ) {
 
   const conditions: Prisma.Sql[] = [];
@@ -63,8 +75,36 @@ function dateConditions(
     );
   }
 
-  return Prisma.join(conditions, " ");
+  // Prisma.join throws on an empty list. Reports opened without a date
+  // range (the default) used to fail here with HTTP 500.
+  return conditions.length > 0
+    ? Prisma.join(conditions, " ")
+    : Prisma.empty;
 }
+
+// ILIKE pattern that matches the search text literally (% _ \ escaped).
+function likePattern(value: string) {
+  return `%${value.replace(/[\\%_]/g, "\\$&")}%`;
+}
+
+// Member name / code columns, shared by every report that lists members.
+// Needs aliases m (library_members), st (students), sf (staff).
+const memberNameSql = Prisma.sql`
+  CASE
+    WHEN m.member_type = 'student'
+    THEN CONCAT_WS(' ', st.first_name, st.last_name)
+    ELSE CONCAT_WS(' ', sf.first_name, sf.last_name)
+  END
+`;
+
+const memberPersonJoins = Prisma.sql`
+  LEFT JOIN school_erp.students st
+    ON st.school_id = m.school_id
+    AND st.id = m.student_id
+  LEFT JOIN school_erp.staff sf
+    ON sf.school_id = m.school_id
+    AND sf.id = m.staff_id
+`;
 
 function pagination(
   page: number,
@@ -420,10 +460,65 @@ export async function getCategoryReport(
 
 export async function getCirculationReport(
   actor: LibraryActor,
-  filters: DateReportQuery
+  filters: CirculationReportQuery
 ) {
 
   requireLibraryAccess(actor);
+
+  // The record list shows members: limited to the user's campus.
+  const campusId = await getActorCampusId(prisma, actor);
+
+  const listConditions: Prisma.Sql[] = [
+    Prisma.sql`i.school_id = ${actor.schoolId}::uuid`,
+    memberCampusSql("m", campusId),
+  ];
+
+  if (filters.from_date) {
+    listConditions.push(Prisma.sql`i.issued_on >= ${filters.from_date}::date`);
+  }
+
+  if (filters.to_date) {
+    listConditions.push(Prisma.sql`i.issued_on <= ${filters.to_date}::date`);
+  }
+
+  if (filters.status === "issued") {
+    listConditions.push(Prisma.sql`i.returned_on IS NULL`);
+  } else if (filters.status === "returned") {
+    listConditions.push(Prisma.sql`i.returned_on IS NOT NULL`);
+  } else if (filters.status === "overdue") {
+    listConditions.push(Prisma.sql`i.returned_on IS NULL AND i.due_date < ${today}`);
+  }
+
+  if (filters.member_type) {
+    listConditions.push(Prisma.sql`m.member_type = ${filters.member_type}`);
+  }
+
+  if (filters.search) {
+    const search = likePattern(filters.search);
+    listConditions.push(Prisma.sql`(
+      b.title ILIKE ${search}
+      OR c.barcode ILIKE ${search}
+      OR m.member_code ILIKE ${search}
+      OR ${memberNameSql} ILIKE ${search}
+    )`);
+  }
+
+  const listWhere = Prisma.join(listConditions, " AND ");
+
+  const listFrom = Prisma.sql`
+    FROM school_erp.library_book_issues i
+    JOIN school_erp.library_members m
+      ON m.school_id = i.school_id
+      AND m.id = i.member_id
+    JOIN school_erp.library_book_copies c
+      ON c.school_id = i.school_id
+      AND c.id = i.copy_id
+    JOIN school_erp.library_books b
+      ON b.school_id = c.school_id
+      AND b.id = c.book_id
+    ${memberPersonJoins}
+    WHERE ${listWhere}
+  `;
 
   const issuedDates = dateConditions(
     Prisma.sql`i.issued_on`,
@@ -460,7 +555,8 @@ export async function getCirculationReport(
 
           FROM school_erp.library_book_issues i
 
-          WHERE i.school_id = ${actor.schoolId}::uuid
+          WHERE ${eligibleIssueSql("i")}
+            AND i.school_id = ${actor.schoolId}::uuid
 
           ${issuedDates}
 
@@ -492,7 +588,8 @@ export async function getCirculationReport(
 
           FROM school_erp.library_book_issues i
 
-          WHERE i.school_id = ${actor.schoolId}::uuid
+          WHERE ${eligibleIssueSql("i")}
+            AND i.school_id = ${actor.schoolId}::uuid
 
           AND i.returned_on IS NOT NULL
 
@@ -511,7 +608,8 @@ export async function getCirculationReport(
 
           FROM school_erp.library_book_issues i
 
-          WHERE i.school_id = ${actor.schoolId}::uuid
+          WHERE ${eligibleIssueSql("i")}
+            AND i.school_id = ${actor.schoolId}::uuid
 
           AND i.last_renewed_at IS NOT NULL
 
@@ -546,7 +644,8 @@ export async function getCirculationReport(
 
           FROM school_erp.library_book_issues
 
-          WHERE school_id = ${actor.schoolId}::uuid
+          WHERE ${eligibleIssueSql("library_book_issues")}
+            AND school_id = ${actor.schoolId}::uuid
 
         `
       );
@@ -577,7 +676,8 @@ export async function getCirculationReport(
 
             AND b.id = c.book_id
 
-          WHERE i.school_id = ${actor.schoolId}::uuid
+          WHERE ${eligibleIssueSql("i")}
+            AND i.school_id = ${actor.schoolId}::uuid
 
           ${issuedDates}
 
@@ -605,7 +705,8 @@ export async function getCirculationReport(
 
             FROM school_erp.library_book_issues i
 
-            WHERE i.school_id = ${actor.schoolId}::uuid
+            WHERE ${eligibleIssueSql("i")}
+            AND i.school_id = ${actor.schoolId}::uuid
 
             ${issuedDates}
 
@@ -621,7 +722,8 @@ export async function getCirculationReport(
 
             FROM school_erp.library_book_issues i
 
-            WHERE i.school_id = ${actor.schoolId}::uuid
+            WHERE ${eligibleIssueSql("i")}
+            AND i.school_id = ${actor.schoolId}::uuid
 
             AND i.returned_on IS NOT NULL
 
@@ -645,6 +747,41 @@ export async function getCirculationReport(
         `
       );
 
+      // One page of issue records for the period
+      const records = await tx.$queryRaw(
+        Prisma.sql`
+          SELECT
+            i.id AS issue_id,
+            m.member_code,
+            m.member_type,
+            sf.staff_type,
+            ${memberNameSql} AS member_name,
+            b.title AS book_title,
+            c.barcode,
+            i.issued_on,
+            i.due_date,
+            i.returned_on,
+            i.renewal_count,
+            i.return_condition,
+            CASE
+              WHEN i.returned_on IS NOT NULL THEN 'returned'
+              WHEN i.due_date < ${today} THEN 'overdue'
+              ELSE 'issued'
+            END AS issue_status
+          ${listFrom}
+          ORDER BY i.issued_on DESC, i.created_at DESC, i.id
+          LIMIT ${filters.limit}
+          OFFSET ${(filters.page - 1) * filters.limit}
+        `
+      );
+
+      const listCount = await tx.$queryRaw<{ total: number }[]>(
+        Prisma.sql`
+          SELECT COUNT(*)::integer AS total
+          ${listFrom}
+        `
+      );
+
       return {
 
         period: {
@@ -665,6 +802,14 @@ export async function getCirculationReport(
         most_borrowed_books: mostBorrowed,
 
         daily_activity: dailyActivity,
+
+        records,
+
+        pagination: pagination(
+          filters.page,
+          filters.limit,
+          listCount[0]?.total ?? 0
+        ),
       };
     },
 
@@ -724,6 +869,16 @@ export async function getOverdueReport(
     );
   }
 
+  if (filters.search) {
+    const search = likePattern(filters.search);
+    conditions.push(Prisma.sql`(
+      b.title ILIKE ${search}
+      OR c.barcode ILIKE ${search}
+      OR m.member_code ILIKE ${search}
+      OR ${memberNameSql} ILIKE ${search}
+    )`);
+  }
+
   const where = Prisma.join(
     conditions,
     " AND "
@@ -742,6 +897,7 @@ export async function getOverdueReport(
         m.member_code,
 
         m.member_type,
+            sf.staff_type,
 
         CASE
 
@@ -937,6 +1093,16 @@ export async function getMemberReport(
     );
   }
 
+  if (filters.search) {
+    const search = likePattern(filters.search);
+    conditions.push(Prisma.sql`(
+      m.member_code ILIKE ${search}
+      OR st.admission_no ILIKE ${search}
+      OR sf.staff_code ILIKE ${search}
+      OR ${memberNameSql} ILIKE ${search}
+    )`);
+  }
+
   const where = Prisma.join(
     conditions,
     " AND "
@@ -953,6 +1119,7 @@ export async function getMemberReport(
         m.member_code,
 
         m.member_type,
+            sf.staff_type,
 
         m.status,
 
@@ -979,6 +1146,11 @@ export async function getMemberReport(
         END AS member_name,
 
         sf.staff_type,
+
+        CASE
+          WHEN m.member_type = 'student' THEN st.admission_no
+          ELSE sf.staff_code
+        END AS person_code,
 
         (
           SELECT COUNT(*)::integer
@@ -1139,10 +1311,64 @@ export async function getMemberReport(
 
 export async function getFineCollectionReport(
   actor: LibraryActor,
-  filters: DateReportQuery
+  filters: FineCollectionReportQuery
 ) {
 
   requireLibraryAccess(actor);
+
+  // The payment list shows members: limited to the user's campus.
+  const campusId = await getActorCampusId(prisma, actor);
+
+  const listConditions: Prisma.Sql[] = [
+    Prisma.sql`p.school_id = ${actor.schoolId}::uuid`,
+    memberCampusSql("m", campusId),
+  ];
+
+  if (filters.from_date) {
+    listConditions.push(Prisma.sql`p.payment_date >= ${filters.from_date}::date`);
+  }
+
+  if (filters.to_date) {
+    listConditions.push(Prisma.sql`p.payment_date <= ${filters.to_date}::date`);
+  }
+
+  if (filters.payment_mode) {
+    listConditions.push(Prisma.sql`p.payment_mode = ${filters.payment_mode}`);
+  }
+
+  if (filters.search) {
+    const search = likePattern(filters.search);
+    listConditions.push(Prisma.sql`(
+      p.receipt_no ILIKE ${search}
+      OR b.title ILIKE ${search}
+      OR m.member_code ILIKE ${search}
+      OR ${memberNameSql} ILIKE ${search}
+    )`);
+  }
+
+  const listFrom = Prisma.sql`
+    FROM school_erp.library_fine_payments p
+    JOIN school_erp.library_book_fines f
+      ON f.school_id = p.school_id
+      AND f.id = p.fine_id
+    JOIN school_erp.library_book_issues i
+      ON i.school_id = f.school_id
+      AND i.id = f.issue_id
+    JOIN school_erp.library_members m
+      ON m.school_id = i.school_id
+      AND m.id = i.member_id
+    JOIN school_erp.library_book_copies c
+      ON c.school_id = i.school_id
+      AND c.id = i.copy_id
+    JOIN school_erp.library_books b
+      ON b.school_id = c.school_id
+      AND b.id = c.book_id
+    ${memberPersonJoins}
+    LEFT JOIN school_erp.users u
+      ON u.school_id = p.school_id
+      AND u.id = p.collected_by_user_id
+    WHERE ${Prisma.join(listConditions, " AND ")}
+  `;
 
   const assessedDates = dateConditions(
 
@@ -1190,7 +1416,8 @@ export async function getFineCollectionReport(
 
           FROM school_erp.library_book_fines f
 
-          WHERE f.school_id = ${actor.schoolId}::uuid
+          WHERE ${eligibleFineSql("f")}
+            AND f.school_id = ${actor.schoolId}::uuid
 
           ${assessedDates}
 
@@ -1210,7 +1437,8 @@ export async function getFineCollectionReport(
 
           FROM school_erp.library_fine_payments p
 
-          WHERE p.school_id = ${actor.schoolId}::uuid
+          WHERE ${eligiblePaymentSql("p")}
+            AND p.school_id = ${actor.schoolId}::uuid
 
           ${paymentDates}
 
@@ -1230,7 +1458,8 @@ export async function getFineCollectionReport(
 
           FROM school_erp.library_book_fines f
 
-          WHERE f.school_id = ${actor.schoolId}::uuid
+          WHERE ${eligibleFineSql("f")}
+            AND f.school_id = ${actor.schoolId}::uuid
 
           AND f.waived_at IS NOT NULL
 
@@ -1266,7 +1495,8 @@ export async function getFineCollectionReport(
 
           FROM school_erp.library_book_fines
 
-          WHERE school_id = ${actor.schoolId}::uuid
+          WHERE ${eligibleFineSql("library_book_fines")}
+            AND school_id = ${actor.schoolId}::uuid
 
         `
       );
@@ -1286,7 +1516,8 @@ export async function getFineCollectionReport(
 
           FROM school_erp.library_fine_payments p
 
-          WHERE p.school_id = ${actor.schoolId}::uuid
+          WHERE ${eligiblePaymentSql("p")}
+            AND p.school_id = ${actor.schoolId}::uuid
 
           ${paymentDates}
 
@@ -1294,6 +1525,37 @@ export async function getFineCollectionReport(
 
           ORDER BY SUM(amount) DESC
 
+        `
+      );
+
+      // One page of fine payments for the period
+      const records = await tx.$queryRaw(
+        Prisma.sql`
+          SELECT
+            p.id AS payment_id,
+            p.receipt_no,
+            p.payment_date,
+            p.amount::text AS amount,
+            p.payment_mode,
+            p.transaction_reference,
+            m.member_code,
+            m.member_type,
+            sf.staff_type,
+            ${memberNameSql} AS member_name,
+            b.title AS book_title,
+            c.barcode,
+            u.full_name AS collected_by
+          ${listFrom}
+          ORDER BY p.payment_date DESC, p.created_at DESC, p.id
+          LIMIT ${filters.limit}
+          OFFSET ${(filters.page - 1) * filters.limit}
+        `
+      );
+
+      const listCount = await tx.$queryRaw<{ total: number }[]>(
+        Prisma.sql`
+          SELECT COUNT(*)::integer AS total
+          ${listFrom}
         `
       );
 
@@ -1310,7 +1572,8 @@ export async function getFineCollectionReport(
 
           FROM school_erp.library_fine_payments p
 
-          WHERE p.school_id = ${actor.schoolId}::uuid
+          WHERE ${eligiblePaymentSql("p")}
+            AND p.school_id = ${actor.schoolId}::uuid
 
           ${paymentDates}
 
@@ -1329,6 +1592,14 @@ export async function getFineCollectionReport(
 
           to_date: filters.to_date ?? null,
         },
+
+        records,
+
+        pagination: pagination(
+          filters.page,
+          filters.limit,
+          listCount[0]?.total ?? 0
+        ),
 
         assessed,
 
@@ -1356,10 +1627,45 @@ export async function getFineCollectionReport(
 
 export async function getProcurementReport(
   actor: LibraryActor,
-  filters: DateReportQuery
+  filters: ProcurementReportQuery
 ) {
 
   requireLibraryAccess(actor);
+
+  // Book orders are school-wide (no member data), like inventory.
+  const listConditions: Prisma.Sql[] = [
+    Prisma.sql`o.school_id = ${actor.schoolId}::uuid`,
+  ];
+
+  if (filters.from_date) {
+    listConditions.push(Prisma.sql`o.order_date >= ${filters.from_date}::date`);
+  }
+
+  if (filters.to_date) {
+    listConditions.push(Prisma.sql`o.order_date <= ${filters.to_date}::date`);
+  }
+
+  if (filters.status) {
+    listConditions.push(Prisma.sql`o.status = ${filters.status}`);
+  }
+
+  if (filters.search) {
+    const search = likePattern(filters.search);
+    listConditions.push(Prisma.sql`(
+      o.order_code ILIKE ${search}
+      OR o.title ILIKE ${search}
+      OR o.supplier_name ILIKE ${search}
+      OR o.author_name ILIKE ${search}
+    )`);
+  }
+
+  const listFrom = Prisma.sql`
+    FROM school_erp.library_book_orders o
+    LEFT JOIN school_erp.library_books b
+      ON b.school_id = o.school_id
+      AND b.id = o.book_id
+    WHERE ${Prisma.join(listConditions, " AND ")}
+  `;
 
   const orderDates = dateConditions(
     Prisma.sql`o.order_date`,
@@ -1534,7 +1840,48 @@ export async function getProcurementReport(
         `
       );
 
+      // One page of orders for the period
+      const records = await tx.$queryRaw(
+        Prisma.sql`
+          SELECT
+            o.id AS order_id,
+            o.order_code,
+            o.title,
+            o.author_name,
+            o.supplier_name,
+            o.quantity,
+            o.received_quantity,
+            GREATEST(o.quantity - o.received_quantity, 0)::integer
+              AS pending_quantity,
+            o.unit_price::text AS unit_price,
+            (o.quantity * o.unit_price)::text AS order_value,
+            o.order_date,
+            o.received_date,
+            o.status,
+            b.accession_code AS book_code
+          ${listFrom}
+          ORDER BY o.order_date DESC, o.created_at DESC, o.id
+          LIMIT ${filters.limit}
+          OFFSET ${(filters.page - 1) * filters.limit}
+        `
+      );
+
+      const listCount = await tx.$queryRaw<{ total: number }[]>(
+        Prisma.sql`
+          SELECT COUNT(*)::integer AS total
+          ${listFrom}
+        `
+      );
+
       return {
+
+        records,
+
+        pagination: pagination(
+          filters.page,
+          filters.limit,
+          listCount[0]?.total ?? 0
+        ),
 
         period: {
 
@@ -1781,6 +2128,127 @@ export async function getStockVerificationReport(
 
           summary.total
         ),
+      };
+    },
+
+    {
+      isolationLevel: "RepeatableRead",
+    }
+  );
+}
+
+// ==========================================
+// 9. LOST AND DAMAGED BOOKS REPORT
+// ==========================================
+// Copies that are not in circulation because they are damaged, lost or
+// withdrawn. Inventory is school-wide, so no campus filter applies.
+// The latest issue of each copy is shown when the copy was returned
+// damaged / closed as lost, so the library can follow up.
+
+export async function getLostDamagedReport(
+  actor: LibraryActor,
+  filters: LostDamagedReportQuery
+) {
+
+  requireLibraryAccess(actor);
+
+  const conditions: Prisma.Sql[] = [
+    Prisma.sql`c.school_id = ${actor.schoolId}::uuid`,
+    filters.copy_status
+      ? Prisma.sql`c.copy_status = ${filters.copy_status}`
+      : Prisma.sql`c.copy_status IN ('damaged', 'lost', 'withdrawn')`,
+  ];
+
+  if (filters.category_id) {
+    conditions.push(Prisma.sql`b.category_id = ${filters.category_id}::uuid`);
+  }
+
+  if (filters.search) {
+    const search = likePattern(filters.search);
+    conditions.push(Prisma.sql`(
+      b.title ILIKE ${search}
+      OR b.accession_code ILIKE ${search}
+      OR c.barcode ILIKE ${search}
+    )`);
+  }
+
+  const joins = Prisma.sql`
+    FROM school_erp.library_book_copies c
+    JOIN school_erp.library_books b
+      ON b.school_id = c.school_id
+      AND b.id = c.book_id
+    LEFT JOIN school_erp.library_categories cat
+      ON cat.school_id = b.school_id
+      AND cat.id = b.category_id
+  `;
+  const where = Prisma.sql`WHERE ${Prisma.join(conditions, " AND ")}`;
+
+  return prisma.$transaction(
+
+    async (tx) => {
+
+      const records = await tx.$queryRaw(
+        Prisma.sql`
+          SELECT
+            c.id AS copy_id,
+            c.barcode,
+            c.copy_status,
+            c.condition_notes,
+            c.purchase_price::text AS purchase_price,
+            c.updated_at AS status_changed_at,
+            b.id AS book_id,
+            b.title AS book_title,
+            b.accession_code AS book_code,
+            cat.name AS category_name,
+            last_issue.returned_on AS last_returned_on,
+            last_issue.return_condition AS last_return_condition
+          ${joins}
+          LEFT JOIN LATERAL (
+            SELECT i.returned_on, i.return_condition
+            FROM school_erp.library_book_issues i
+            WHERE i.school_id = c.school_id
+            AND i.copy_id = c.id
+            ORDER BY i.issued_on DESC, i.created_at DESC, i.id
+            LIMIT 1
+          ) last_issue ON TRUE
+          ${where}
+          ORDER BY c.updated_at DESC, c.id
+          LIMIT ${filters.limit}
+          OFFSET ${(filters.page - 1) * filters.limit}
+        `
+      );
+
+      const summaries = await tx.$queryRaw<{
+        total: number;
+        damaged_copies: number;
+        lost_copies: number;
+        withdrawn_copies: number;
+        affected_value: string;
+        unknown_price_copies: number;
+      }[]>(
+        Prisma.sql`
+          SELECT
+            COUNT(*)::integer AS total,
+            COUNT(*) FILTER (WHERE c.copy_status = 'damaged')::integer
+              AS damaged_copies,
+            COUNT(*) FILTER (WHERE c.copy_status = 'lost')::integer
+              AS lost_copies,
+            COUNT(*) FILTER (WHERE c.copy_status = 'withdrawn')::integer
+              AS withdrawn_copies,
+            COALESCE(SUM(c.purchase_price), 0)::text AS affected_value,
+            COUNT(*) FILTER (WHERE c.purchase_price IS NULL)::integer
+              AS unknown_price_copies
+          ${joins}
+          ${where}
+        `
+      );
+
+      const summary = summaries[0]!;
+
+      return {
+        records,
+        summary,
+        pagination: pagination(filters.page, filters.limit, summary.total),
       };
     },
 

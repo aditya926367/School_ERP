@@ -1,7 +1,13 @@
 import { Prisma } from "@prisma/client";
-import { randomUUID } from "node:crypto";
 
 import prisma from "../lib/prisma";
+
+import {
+  lockLibraryCodes,
+  nextBookCode,
+  nextBookCodes,
+  nextCopyCodes,
+} from "./library-codes";
 
 import { StudentError } from "./student.service";
 
@@ -467,12 +473,17 @@ async function insertBook(
   tx: Prisma.TransactionClient,
   schoolId: string,
   data: Omit<CreateBookInput, "copies">
-) {
+): Promise<{ id: string; accession_code: string }> {
+
   await validateCatalog(
     tx,
     schoolId,
     data
   );
+
+  // Book code: as typed, or the next automatic code (BK0001, ...).
+  const accessionCode =
+    data.accession_code || await nextBookCode(tx, schoolId);
 
   const rows = await tx.$queryRaw<
     BookRecord[]
@@ -498,9 +509,7 @@ async function insertBook(
       VALUES (
 
         ${schoolId}::uuid,
-
-        ${data.accession_code},
-
+        ${accessionCode},
         ${data.title},
 
         ${data.isbn ?? null},
@@ -532,7 +541,7 @@ async function insertBook(
   if (!rows[0]) {
     throw new StudentError(
       409,
-      "Book accession code already exists"
+      "Book code already exists"
     );
   }
 
@@ -543,7 +552,48 @@ async function insertBook(
     data.author_ids
   );
 
-  return rows[0].id;
+  return {
+    id: rows[0].id,
+    accession_code: rows[0].accession_code,
+  };
+}
+
+// Creates `count` available copies of a book with the next copy codes
+// (BK0001-001, ...). The code is stored as the copy barcode.
+async function insertGeneratedCopies(
+  tx: Prisma.TransactionClient,
+  schoolId: string,
+  book: { id: string; accession_code: string },
+  count: number,
+  details: Omit<CreateBookCopyInput, "barcode"> = {}
+) {
+
+  const codes = await nextCopyCodes(
+    tx,
+    schoolId,
+    book.accession_code,
+    count
+  );
+
+  const copies: CopyRecord[] = [];
+
+  for (const barcode of codes) {
+    copies.push(
+      await insertCopy(
+        tx,
+        schoolId,
+        book.id,
+        {
+          barcode,
+          acquired_on: details.acquired_on ?? null,
+          purchase_price: details.purchase_price ?? null,
+          condition_notes: details.condition_notes ?? null,
+        }
+      )
+    );
+  }
+
+  return copies;
 }
 
 export async function createBook(
@@ -556,29 +606,26 @@ export async function createBook(
   return prisma.$transaction(
     async (tx) => {
 
+      // Lock order: library code lock first (see library-codes.ts).
+      await lockLibraryCodes(tx, actor.schoolId);
+
       const { copies = 0, ...bookData } = data;
 
-      const bookId = await insertBook(tx, actor.schoolId, bookData);
+      const book = await insertBook(tx, actor.schoolId, bookData);
 
       // Book and its first copies are saved together or not at all.
-      for (let i = 0; i < copies; i++) {
-        await insertCopy(tx, actor.schoolId, bookId, {
-          barcode: `BC-${randomUUID().replace(/-/g, "").toUpperCase()}`,
-          acquired_on: null,
-          purchase_price: null,
-          condition_notes: null,
-        });
-      }
+      await insertGeneratedCopies(tx, actor.schoolId, book, copies);
 
       return readBookDetails(
         tx,
         actor.schoolId,
-        bookId
+        book.id
       );
     },
 
     {
-      isolationLevel: "Serializable",
+      // READ COMMITTED + the library code lock: see library-codes.ts.
+      isolationLevel: "ReadCommitted",
       timeout: 60000,
     }
   );
@@ -1182,7 +1229,7 @@ async function insertCopy(
 
     throw new StudentError(
       409,
-      "Book copy barcode already exists"
+      "Copy code already exists"
     );
   }
 
@@ -1206,6 +1253,10 @@ export async function createBookCopy(
   return prisma.$transaction(
     async (tx) => {
 
+      // Lock order: library code lock first, then the book row lock
+      // (see library-codes.ts). Typed and generated codes alike.
+      await lockLibraryCodes(tx, actor.schoolId);
+
       const book = await requireBook(
         tx,
         actor.schoolId,
@@ -1220,16 +1271,28 @@ export async function createBookCopy(
         );
       }
 
+      // No copy code given: use the next generated one.
+      if (!data.barcode) {
+        const [copy] = await insertGeneratedCopies(
+          tx,
+          actor.schoolId,
+          book,
+          1,
+          data
+        );
+        return copy;
+      }
+
       return insertCopy(
         tx,
         actor.schoolId,
         bookId,
-        data
+        { ...data, barcode: data.barcode }
       );
     },
-
     {
-      isolationLevel: "Serializable",
+      // READ COMMITTED + the library code lock: see library-codes.ts.
+      isolationLevel: "ReadCommitted",
     }
   );
 }
@@ -1251,6 +1314,10 @@ export async function createBookCopiesBulk(
   return prisma.$transaction(
     async (tx) => {
 
+      // Lock order: library code lock first, then the book row lock
+      // (see library-codes.ts). Typed and generated codes alike.
+      await lockLibraryCodes(tx, actor.schoolId);
+
       const book = await requireBook(
         tx,
         actor.schoolId,
@@ -1265,41 +1332,22 @@ export async function createBookCopiesBulk(
         );
       }
 
-      const copies: CopyRecord[] = [];
-
-      for (let i = 0; i < data.quantity; i++) {
-
-        const barcode = `BC-${
-          randomUUID()
-            .replace(/-/g, "")
-            .toUpperCase()
-        }`;
-
-        const copy = await insertCopy(
-          tx,
-          actor.schoolId,
-          bookId,
-          {
-            barcode,
-            acquired_on: data.acquired_on,
-            purchase_price: data.purchase_price,
-            condition_notes: data.condition_notes,
-          }
-        );
-
-        copies.push(copy);
-      }
+      const copies = await insertGeneratedCopies(
+        tx,
+        actor.schoolId,
+        book,
+        data.quantity,
+        data
+      );
 
       return {
-
         total_created: copies.length,
-
         copies,
       };
     },
-
     {
-      isolationLevel: "Serializable",
+      // READ COMMITTED + the library code lock: see library-codes.ts.
+      isolationLevel: "ReadCommitted",
       timeout: 60000,
     }
   );
@@ -1656,6 +1704,10 @@ export async function importBooks(
 
   return prisma.$transaction(
     async (tx) => {
+      // Lock order: library code lock first (see library-codes.ts), so the
+      // existing-code check below and the codes saved stay consistent.
+      await lockLibraryCodes(tx, schoolId);
+
       const [categories, publishers, authors, existing] = await Promise.all([
         tx.library_categories.findMany({
           where: { school_id: schoolId, status: "active" },
@@ -1669,13 +1721,15 @@ export async function importBooks(
           where: { school_id: schoolId },
           select: { id: true, name: true },
         }),
-        tx.library_books.findMany({
-          where: {
-            school_id: schoolId,
-            accession_code: { in: data.books.map((b) => b.accession_code) },
-          },
-          select: { accession_code: true },
-        }),
+        // Case-insensitive, like the unique index on LOWER(accession_code).
+        tx.$queryRaw<{ accession_code: string }[]>(Prisma.sql`
+          SELECT accession_code
+          FROM school_erp.library_books
+          WHERE school_id = ${schoolId}::uuid
+          AND LOWER(accession_code) = ANY(${data.books
+            .map((b) => b.accession_code.toLowerCase())
+            .filter((code) => !!code)}::text[])
+        `),
       ]);
 
       // Names must be unambiguous to be used
@@ -1687,11 +1741,11 @@ export async function importBooks(
       const categoryIds = index(categories);
       const publisherIds = index(publishers);
       const authorIds = index(authors);
-      const taken = new Set(existing.map((b) => b.accession_code));
+      const taken = new Set(existing.map((b) => b.accession_code.toLowerCase()));
       const seen = new Set<string>();
 
       const errors: { row: number; accession_code: string; errors: string[] }[] = [];
-      const ready: { input: Omit<CreateBookInput, "copies">; copies: number }[] = [];
+      const ready: { row: number; input: Omit<CreateBookInput, "copies">; copies: number }[] = [];
 
       const lookup = (map: Map<string, string | null>, name: string, label: string, rowErrors: string[]) => {
         const id = map.get(key(name));
@@ -1703,9 +1757,12 @@ export async function importBooks(
       data.books.forEach((book, i) => {
         const rowErrors: string[] = [];
 
-        if (taken.has(book.accession_code)) rowErrors.push("Accession code already exists");
-        if (seen.has(book.accession_code)) rowErrors.push("Accession code repeated in this file");
-        seen.add(book.accession_code);
+        // An empty accession code gets the next automatic code when saved.
+        if (book.accession_code) {
+          if (taken.has(book.accession_code.toLowerCase())) rowErrors.push("Book code already exists");
+          if (seen.has(book.accession_code)) rowErrors.push("Book code repeated in this file");
+          seen.add(book.accession_code);
+        }
 
         const category_id = book.category ? lookup(categoryIds, book.category, "Category", rowErrors) : null;
         const publisher_id = book.publisher ? lookup(publisherIds, book.publisher, "Publisher", rowErrors) : null;
@@ -1716,11 +1773,12 @@ export async function importBooks(
         )];
 
         if (rowErrors.length) {
-          errors.push({ row: i + 1, accession_code: book.accession_code, errors: rowErrors });
+          errors.push({ row: i + 1, accession_code: book.accession_code || "(automatic)", errors: rowErrors });
           return;
         }
 
         ready.push({
+          row: i + 1,
           input: {
             title: book.title,
             accession_code: book.accession_code,
@@ -1738,6 +1796,32 @@ export async function importBooks(
         });
       });
 
+      // Automatic book codes: every code typed anywhere in the file is
+      // reserved first, so an empty code followed by a typed BK0001 can
+      // never collide. Dry run and save plan the codes the same way; dry-run
+      // codes are only an estimate (another transaction may take codes
+      // before the save), the save returns the codes actually assigned.
+      let automaticCodes: { row: number; accession_code: string }[] = [];
+
+      if (!errors.length) {
+        const automaticRows = ready.filter((r) => !r.input.accession_code);
+        const codes = await nextBookCodes(
+          tx,
+          schoolId,
+          automaticRows.length,
+          data.books
+            .map((b) => b.accession_code)
+            .filter((code): code is string => !!code)
+        );
+        automaticRows.forEach((r, i) => {
+          r.input.accession_code = codes[i];
+        });
+        automaticCodes = automaticRows.map((r) => ({
+          row: r.row,
+          accession_code: r.input.accession_code as string,
+        }));
+      }
+
       if (errors.length || data.dry_run) {
         return {
           saved: false,
@@ -1746,23 +1830,16 @@ export async function importBooks(
           errors,
           imported: 0,
           copies_created: 0,
+          automatic_codes: automaticCodes,
         };
       }
 
       let copiesCreated = 0;
 
       for (const row of ready) {
-        const bookId = await insertBook(tx, schoolId, row.input);
-
-        for (let c = 0; c < row.copies; c++) {
-          await insertCopy(tx, schoolId, bookId, {
-            barcode: `BC-${randomUUID().replace(/-/g, "").toUpperCase()}`,
-            acquired_on: null,
-            purchase_price: null,
-            condition_notes: null,
-          });
-          copiesCreated++;
-        }
+        const book = await insertBook(tx, schoolId, row.input);
+        const copies = await insertGeneratedCopies(tx, schoolId, book, row.copies);
+        copiesCreated += copies.length;
       }
 
       return {
@@ -1772,10 +1849,13 @@ export async function importBooks(
         errors,
         imported: ready.length,
         copies_created: copiesCreated,
+        automatic_codes: automaticCodes,
       };
     },
     {
-      isolationLevel: "Serializable",
+      // READ COMMITTED + the library code lock: see library-codes.ts.
+      // Duplicate accession codes are still refused by the unique index.
+      isolationLevel: "ReadCommitted",
       timeout: 120000,
       maxWait: 10000,
     }

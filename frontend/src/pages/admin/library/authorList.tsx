@@ -2,7 +2,8 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import Pagination from "../../../components/common/Pagination";
-import { createAuthor, getAuthors } from "../../../../api/libraryApi";
+import { createAuthor, getAuthors, updateAuthor } from "../../../../api/libraryApi";
+import type { LibraryAuthor } from "../../../../api/libraryApi";
 import {
   PAGE_SIZES,
   errorText,
@@ -22,6 +23,8 @@ function AuthorListContent() {
   const [pageSize, setPageSize] = useState(5);
 
   const [showForm, setShowForm] = useState(false);
+  // Author being edited; null when adding a new author.
+  const [editing, setEditing] = useState<LibraryAuthor | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -36,7 +39,15 @@ function AuthorListContent() {
   const totalPages = Math.max(1, data?.pagination.totalPages ?? 1);
 
   function openForm() {
+    setEditing(null);
     setForm(emptyForm);
+    setError("");
+    setShowForm(true);
+  }
+
+  function openEdit(author: LibraryAuthor) {
+    setEditing(author);
+    setForm({ name: author.name, country: author.country ?? "" });
     setError("");
     setShowForm(true);
   }
@@ -56,13 +67,26 @@ function AuthorListContent() {
     setSaving(true);
     setError("");
     try {
-      await createAuthor({
-        name: form.name.trim(),
-        country: form.country.trim() || null,
-      });
-      setShowForm(false);
-      if (page === 1) await reload();
-      else setPage(1);
+      if (editing) {
+        // Only changed fields are sent (the backend checks duplicate names,
+        // ignoring letter case). Book Master shows the new name everywhere.
+        const name = form.name.trim();
+        const country = form.country.trim() || null;
+        const changes: { name?: string; country?: string | null } = {};
+        if (name !== editing.name) changes.name = name;
+        if (country !== (editing.country ?? null)) changes.country = country;
+        if (Object.keys(changes).length > 0) await updateAuthor(editing.id, changes);
+        setShowForm(false);
+        await reload();
+      } else {
+        await createAuthor({
+          name: form.name.trim(),
+          country: form.country.trim() || null,
+        });
+        setShowForm(false);
+        if (page === 1) await reload();
+        else setPage(1);
+      }
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -106,6 +130,7 @@ function AuthorListContent() {
                 <th className="px-4 py-3">Author</th>
                 <th className="px-4 py-3">Country</th>
                 <th className="px-4 py-3">Books in Library</th>
+                <th className="px-4 py-3">Actions</th>
               </tr>
             </thead>
 
@@ -126,11 +151,19 @@ function AuthorListContent() {
 
                   <td className="px-4 py-3">{a.country || "-"}</td>
                   <td className="px-4 py-3">{a.book_count}</td>
+                  <td className="px-4 py-3">
+                    <button
+                      onClick={() => openEdit(a)}
+                      className="rounded-lg border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                    >
+                      Edit
+                    </button>
+                  </td>
                 </tr>
               ))}
 
               <TableState
-                colSpan={3}
+                colSpan={4}
                 loading={loading}
                 error={loadError}
                 empty={authors.length === 0}
@@ -169,7 +202,7 @@ function AuthorListContent() {
           >
             <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
               <h2 className="text-lg font-bold text-gray-900">
-                Add Author
+                {editing ? "Edit Author" : "Add Author"}
               </h2>
 
               <button

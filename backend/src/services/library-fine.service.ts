@@ -30,6 +30,7 @@ import {
 } from "./library-policy";
 
 import type {
+  AssessLibraryPenaltyInput,
   CollectLibraryFineInput,
   WaiveLibraryFineInput,
   LibraryFineQueryInput,
@@ -68,16 +69,14 @@ const today = Prisma.sql`
 // CAMPUS SCOPE (rules in library-policy.ts)
 // ==========================================
 
-// SQL condition: the fine row `fineAlias` belongs to a member visible to
-// a user of `campusId` (TRUE when campusId is null).
+// SQL condition: the fine row `fineAlias` belongs to a student or teacher
+// member visible to a user of `campusId`.
 function fineCampusSql(
   fineAlias: string,
   campusId: string | null
 ): Prisma.Sql {
-
-  if (!campusId) {
-    return Prisma.sql`TRUE`;
-  }
+  // Always applied: hides fines of members who are not students or
+  // teachers, and (with a campus) fines of other campuses.
 
   const f = Prisma.raw(fineAlias);
 
@@ -307,7 +306,9 @@ const fineDetailsQuery = Prisma.sql`
     )::text AS outstanding_amount,
 
     f.status,
-
+    f.fine_type,
+    f.remarks AS fine_remarks,
+    f.assessed_by_user_id,
     f.waiver_reason,
 
     f.waived_at,
@@ -625,6 +626,12 @@ export async function getLibraryFines(
         f.issue_id =
           ${filters.issue_id}::uuid
       `
+    );
+  }
+
+  if (filters.fine_type) {
+    conditions.push(
+      Prisma.sql`f.fine_type = ${filters.fine_type}`
     );
   }
 
@@ -1663,6 +1670,135 @@ export async function getLibraryFineSummary(
 
     {
       isolationLevel: "RepeatableRead",
+    }
+  );
+}
+
+
+// ==========================================
+// ASSESS DAMAGE / LOSS CHARGE
+// ==========================================
+// For a book returned "damaged" (damage charge) or "lost" (loss /
+// replacement charge). Kept separate from the automatic overdue fine on
+// the same issue; it is paid or waived like any other fine. One charge of
+// each type per issue (unique index), so a repeated request is refused.
+// Library staff (admin, librarian) only; same campus rules as fines.
+
+export async function assessLibraryPenalty(
+  actor: LibraryActor,
+  data: AssessLibraryPenaltyInput
+) {
+
+  requireLibraryAccess(actor);
+
+  return prisma.$transaction(
+
+    async (tx) => {
+
+      const issues = await tx.$queryRaw<
+        {
+          id: string;
+          member_id: string;
+          returned_on: Date | null;
+          return_condition: string | null;
+        }[]
+      >(
+        Prisma.sql`
+          SELECT id, member_id, returned_on, return_condition
+          FROM school_erp.library_book_issues
+          WHERE school_id = ${actor.schoolId}::uuid
+          AND id = ${data.issue_id}::uuid
+          FOR UPDATE
+        `
+      );
+
+      const issue = issues[0];
+
+      if (!issue) {
+        throw new StudentError(
+          404,
+          "Book issue not found"
+        );
+      }
+
+      // Students and teachers only; the member's campus.
+      await requireMemberInCampus(
+        tx,
+        actor,
+        issue.member_id
+      );
+
+      if (!issue.returned_on) {
+        throw new StudentError(
+          409,
+          "Return the book as Damaged or Lost before adding a charge"
+        );
+      }
+
+      const fineType =
+        issue.return_condition === "damaged"
+          ? "damage"
+          : issue.return_condition === "lost"
+            ? "loss"
+            : null;
+
+      if (!fineType) {
+        throw new StudentError(
+          409,
+          "A damage or loss charge needs a book returned as Damaged or Lost"
+        );
+      }
+
+      const inserted = await tx.$queryRaw<{ id: string }[]>(
+        Prisma.sql`
+          INSERT INTO school_erp.library_book_fines (
+            school_id,
+            issue_id,
+            amount,
+            paid_amount,
+            status,
+            fine_type,
+            remarks,
+            assessed_by_user_id
+          )
+          VALUES (
+            ${actor.schoolId}::uuid,
+            ${issue.id}::uuid,
+            ${data.amount}::numeric,
+            0,
+            'unpaid',
+            ${fineType},
+            ${data.remarks},
+            ${actor.userId}::uuid
+          )
+          ON CONFLICT (
+            school_id,
+            issue_id,
+            fine_type
+          )
+          DO NOTHING
+          RETURNING id
+        `
+      );
+
+      if (!inserted[0]) {
+        throw new StudentError(
+          409,
+          fineType === "damage"
+            ? "A damage charge already exists for this issue"
+            : "A loss charge already exists for this issue"
+        );
+      }
+
+      return readFineDetails(
+        tx,
+        actor.schoolId,
+        inserted[0].id
+      );
+    },
+
+    {
+      isolationLevel: "Serializable",
     }
   );
 }

@@ -368,7 +368,7 @@ function OrderBookContent() {
                           >
                             Mark Received
                           </button>
-                          {isAdmin && o.received_quantity === 0 && (
+                          {isAdmin && o.status === "ordered" && o.received_quantity === 0 && (
                             <button
                               onClick={() => {
                                 setAction({ kind: "cancel", order: o });
@@ -514,6 +514,11 @@ function OrderBookContent() {
               <p className="mt-1 text-sm text-gray-500">
                 {action.order.title} · {action.order.pending_quantity} pending
               </p>
+              {action.kind === "cancel" && (
+                <p className="mt-2 text-sm text-amber-700">
+                  Order {action.order.order_code} will be cancelled and cannot receive books afterwards. This cannot be undone.
+                </p>
+              )}
             </div>
             {action.kind === "receive" && (
               <div>

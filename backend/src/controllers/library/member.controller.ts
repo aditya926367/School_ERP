@@ -21,6 +21,7 @@ import {
   updateMemberStatusSchema,
   libraryMemberQuerySchema,
   memberCandidateQuerySchema,
+  memberCandidateSearchSchema,
 } from "../../validations/library-member.validation";
 
 import * as service
@@ -264,6 +265,37 @@ export async function findMemberCandidateController(
       res,
       200,
       "Person found",
+      data
+    );
+
+  } catch (error) {
+
+    return handleAcademicError(res, error);
+  }
+}
+
+
+// ==========================================
+// SEARCH STUDENTS / TEACHERS TO REGISTER
+// ==========================================
+
+export async function searchMemberCandidatesController(
+  req: Request,
+  res: Response
+) {
+
+  try {
+
+    const data =
+      await service.searchMemberCandidates(
+        getLibraryActor(req),
+        memberCandidateSearchSchema.parse(req.query)
+      );
+
+    return sendSuccess(
+      res,
+      200,
+      "People fetched",
       data
     );
 

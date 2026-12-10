@@ -8,6 +8,7 @@ import {
   getLibraryFinePaymentsController,
   getLibraryFineReceiptController,
   getLibraryFineSummaryController,
+  assessLibraryPenaltyController,
 } from "../controllers/library/fine.controller";
 
 const router = Router();
@@ -38,6 +39,15 @@ router.get(
 router.get(
   "/payments/:paymentId/receipt",
   getLibraryFineReceiptController
+);
+
+// ==========================================
+// DAMAGE / LOSS CHARGE (book returned Damaged or Lost)
+// ==========================================
+
+router.post(
+  "/penalties",
+  assessLibraryPenaltyController
 );
 
 // ==========================================

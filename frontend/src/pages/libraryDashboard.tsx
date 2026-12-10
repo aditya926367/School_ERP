@@ -1,7 +1,7 @@
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  Barcode,
+  Tag,
   BookMarked,
   BookOpen,
   BookPlus,
@@ -360,9 +360,9 @@ function LibraryDashboardContent() {
             onClick={() => navigate("/barcodeGenerator")}
             className="flex items-center gap-3 rounded-lg border border-gray-200 p-3 text-left transition-colors hover:bg-gray-50"
           >
-            <Barcode className="h-5 w-5 shrink-0 text-blue-600" />
+            <Tag className="h-5 w-5 shrink-0 text-blue-600" />
             <span className="text-sm font-medium text-gray-700">
-              Barcode Generator
+              Book Labels
             </span>
           </button>
           <button
