@@ -14,7 +14,10 @@ import {
 
 import {
   inventoryReportQuerySchema,
-  dateReportQuerySchema,
+  circulationReportQuerySchema,
+  fineCollectionReportQuerySchema,
+  procurementReportQuerySchema,
+  lostDamagedReportQuerySchema,
   overdueReportQuerySchema,
   memberReportQuerySchema,
   stockReportQuerySchema,
@@ -102,7 +105,7 @@ export async function getCirculationReportController(
 
         getLibraryActor(req),
 
-        dateReportQuerySchema.parse(
+        circulationReportQuerySchema.parse(
           req.query
         )
       );
@@ -204,7 +207,7 @@ export async function getFineCollectionReportController(
 
         getLibraryActor(req),
 
-        dateReportQuerySchema.parse(
+        fineCollectionReportQuerySchema.parse(
           req.query
         )
       );
@@ -238,7 +241,7 @@ export async function getProcurementReportController(
 
         getLibraryActor(req),
 
-        dateReportQuerySchema.parse(
+        procurementReportQuerySchema.parse(
           req.query
         )
       );
@@ -281,6 +284,40 @@ export async function getStockVerificationReportController(
       res,
       200,
       "Stock verification report retrieved",
+      data
+    );
+
+  } catch (error) {
+
+    return handleAcademicError(res, error);
+  }
+}
+
+// ==========================================
+// 9. LOST AND DAMAGED BOOKS REPORT
+// ==========================================
+
+export async function getLostDamagedReportController(
+  req: Request,
+  res: Response
+) {
+
+  try {
+
+    const data =
+      await service.getLostDamagedReport(
+
+        getLibraryActor(req),
+
+        lostDamagedReportQuerySchema.parse(
+          req.query
+        )
+      );
+
+    return sendSuccess(
+      res,
+      200,
+      "Lost and damaged books report retrieved",
       data
     );
 

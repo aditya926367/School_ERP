@@ -48,6 +48,7 @@ function FinesContent() {
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounced(search);
   const [statusFilter, setStatusFilter] = useState("All");
+  const [typeFilter, setTypeFilter] = useState("All");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -65,10 +66,11 @@ function FinesContent() {
       getFines({
         search: debouncedSearch.trim(),
         status: statusFilter === "All" ? undefined : statusFilter,
+        fine_type: typeFilter === "All" ? undefined : typeFilter,
         page,
         limit: pageSize,
       }),
-    [debouncedSearch, statusFilter, page, pageSize]
+    [debouncedSearch, statusFilter, typeFilter, page, pageSize]
   );
 
   const fines = data?.records ?? [];
@@ -271,7 +273,7 @@ function FinesContent() {
               setSearch(e.target.value);
               setPage(1);
             }}
-            placeholder="Search member, book or barcode..."
+            placeholder="Search member, book or copy code..."
             className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-[#27348b] sm:w-[320px]"
           />
           <select
@@ -289,6 +291,20 @@ function FinesContent() {
               </option>
             ))}
           </select>
+          <select
+            value={typeFilter}
+            onChange={(e) => {
+              setTypeFilter(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Charge type"
+            className="h-10 rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-[#27348b]"
+          >
+            <option value="All">All charges</option>
+            <option value="overdue">Overdue fine</option>
+            <option value="damage">Damage charge</option>
+            <option value="loss">Loss charge</option>
+          </select>
         </div>
 
         <div className="overflow-x-auto">
@@ -297,8 +313,9 @@ function FinesContent() {
               <tr>
                 <th className="px-4 py-3">Member</th>
                 <th className="px-4 py-3">Book</th>
+                <th className="px-4 py-3">Type</th>
                 <th className="px-4 py-3">Days Late</th>
-                <th className="px-4 py-3">Fine</th>
+                <th className="px-4 py-3">Amount</th>
                 <th className="px-4 py-3">Outstanding</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Action</th>
@@ -314,7 +331,13 @@ function FinesContent() {
                       <p className="text-xs text-gray-500">{fine.member_code}</p>
                     </td>
                     <td className="px-4 py-3">{fine.book_title}</td>
-                    <td className="px-4 py-3">{fine.overdue_days}</td>
+                    <td className="px-4 py-3">
+                      <p className="whitespace-nowrap">{fineTypeLabel(fine.fine_type)}</p>
+                      {fine.fine_type !== "overdue" && fine.fine_remarks && (
+                        <p className="max-w-[220px] text-xs text-gray-500">{fine.fine_remarks}</p>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">{fine.fine_type === "overdue" ? fine.overdue_days : "-"}</td>
                     <td className="px-4 py-3">{money(fine.amount)}</td>
                     <td className="px-4 py-3 font-semibold">{money(fine.outstanding_amount)}</td>
                     <td className="px-4 py-3">
@@ -341,7 +364,7 @@ function FinesContent() {
                   </tr>
                 ))}
               <TableState
-                colSpan={7}
+                colSpan={8}
                 loading={loading}
                 error={error}
                 empty={fines.length === 0}
@@ -456,6 +479,12 @@ function FinesContent() {
       )}
     </div>
   );
+}
+
+function fineTypeLabel(type: string | undefined) {
+  if (type === "damage") return "Damage charge";
+  if (type === "loss") return "Loss charge";
+  return "Overdue fine";
 }
 
 export default function Fines() {

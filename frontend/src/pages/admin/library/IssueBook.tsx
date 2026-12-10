@@ -1,12 +1,15 @@
 // src/pages/admin/library/IssueBook.tsx
 // Issue / return / renew. Data: GET/POST /api/library/book-issues,
-// GET /book-issues/barcode/:barcode, GET /members/code/:code,
+// GET /book-issues/barcode/:barcode (copy code typed by hand),
+// GET /book-issues/:id, GET /members/code/:code,
 // PATCH /book-issues/:id/return, PATCH /book-issues/:id/renew.
 // The due date comes from the library settings (loan days), not from this page.
 import { useState } from "react";
 import { ArrowLeftRight, BookOpenCheck, CheckCircle2, Clock, Plus } from "lucide-react";
 
 import {
+  assessPenalty,
+  getIssue,
   getIssues,
   getMemberByCode,
   issueBook,
@@ -34,6 +37,7 @@ import {
   secondaryBtn,
   shortDate,
   smallBtn,
+  memberTypeLabel,
   titleCase,
   useDebounced,
   useRemote,
@@ -56,14 +60,31 @@ function IssueBookContent() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
+  // Each card shows its own errors: Issue card (formError), Return/Renew
+  // by copy code card (codeError), Issue History table (listError).
   const [formError, setFormError] = useState("");
+  const [listError, setListError] = useState("");
   const [notice, setNotice] = useState("");
   const [busyId, setBusyId] = useState("");
+
+  // Return / renew by copy code (typed by hand).
+  const [returnCode, setReturnCode] = useState("");
+  const [codeIssue, setCodeIssue] = useState<BookIssue | null>(null);
+  const [codeError, setCodeError] = useState("");
+  const [findingIssue, setFindingIssue] = useState(false);
 
   const [returning, setReturning] = useState<BookIssue | null>(null);
   const [condition, setCondition] = useState<ReturnCondition>("available");
   const [returnRemarks, setReturnRemarks] = useState("");
   const [returnError, setReturnError] = useState("");
+
+  // Damage / loss charge for a book returned Damaged or Lost. Separate from
+  // the overdue fine; one per issue (the backend refuses a second one).
+  const [charging, setCharging] = useState<BookIssue | null>(null);
+  const [chargeAmount, setChargeAmount] = useState("");
+  const [chargeRemarks, setChargeRemarks] = useState("");
+  const [chargeError, setChargeError] = useState("");
+  const [chargeSaving, setChargeSaving] = useState(false);
 
   const { data, loading, error, reload } = useRemote(
     () =>
@@ -137,18 +158,79 @@ function IssueBookContent() {
     }
   }
 
-  async function handleRenew(issue: BookIssue) {
+  async function findIssueByCode() {
+    const code = returnCode.trim();
+    setCodeIssue(null);
+    setCodeError("");
+    if (!code) return;
+    setFindingIssue(true);
+    try {
+      const found = await lookupBarcode(code);
+      if (!found.active_issue_id) {
+        setCodeError(`${found.barcode} (${found.title}) is not issued right now.`);
+        return;
+      }
+      setCodeIssue(await getIssue(found.active_issue_id));
+    } catch (err) {
+      setCodeError(errorText(err));
+    } finally {
+      setFindingIssue(false);
+    }
+  }
+
+  async function handleRenew(issue: BookIssue, from: "code" | "list") {
+    const showError = from === "code" ? setCodeError : setListError;
     setNotice("");
-    setFormError("");
+    setCodeError("");
+    setListError("");
+    if (issue.renewal_count >= issue.max_renewals) {
+      showError(`Renewal limit reached (${issue.renewal_count}/${issue.max_renewals}). Return the book instead.`);
+      return;
+    }
     setBusyId(issue.id);
     try {
       const renewed = await renewBook(issue.id, issue.renewal_count);
       setNotice(`Renewed. New due date: ${shortDate(renewed.due_date)}.`);
+      if (codeIssue?.id === issue.id) setCodeIssue(renewed);
       void reload();
     } catch (err) {
-      setFormError(errorText(err));
+      showError(errorText(err));
     } finally {
       setBusyId("");
+    }
+  }
+
+  function openCharge(issue: BookIssue) {
+    setCharging(issue);
+    setChargeAmount("");
+    setChargeRemarks(issue.return_condition === "lost" ? "Replacement cost of lost book" : "");
+    setChargeError("");
+  }
+
+  async function saveCharge() {
+    if (!charging) return;
+    const amount = chargeAmount.trim();
+    if (!/^\d{1,6}(\.\d{1,2})?$/.test(amount) || Number(amount) <= 0) {
+      setChargeError("Enter an amount greater than zero (up to 2 decimals).");
+      return;
+    }
+    if (chargeRemarks.trim().length < 3) {
+      setChargeError("Remarks are required (at least 3 letters).");
+      return;
+    }
+    setChargeSaving(true);
+    setChargeError("");
+    try {
+      const fine = await assessPenalty({ issue_id: charging.id, amount, remarks: chargeRemarks.trim() });
+      setNotice(
+        `${charging.return_condition === "lost" ? "Loss" : "Damage"} charge of ${money(fine.amount)} added for "${charging.book_title}". Collect it from Fines.`
+      );
+      setCharging(null);
+      void reload();
+    } catch (err) {
+      setChargeError(errorText(err));
+    } finally {
+      setChargeSaving(false);
     }
   }
 
@@ -171,8 +253,16 @@ function IssueBookContent() {
           ? `Book returned. A fine of ${money(fine)} was added.`
           : "Book returned successfully."
       );
+      if (codeIssue?.id === returning.id) {
+        setCodeIssue(null);
+        setReturnCode("");
+      }
       setReturning(null);
       void reload();
+      // Damaged or lost: offer the damage / loss charge right away.
+      if (condition === "damaged" || condition === "lost") {
+        openCharge({ ...returning, ...result, return_condition: condition });
+      }
     } catch (err) {
       setReturnError(errorText(err));
     } finally {
@@ -227,10 +317,27 @@ function IssueBookContent() {
     {
       key: "action",
       header: "Action",
-      className: "w-[200px] whitespace-nowrap text-right px-3",
+      className: "w-[260px] whitespace-nowrap text-right px-3",
       render: (issue: BookIssue) =>
         issue.returned_on ? (
-          <span className="text-xs text-gray-400">Returned {shortDate(issue.returned_on)}</span>
+          <div className="flex items-center justify-end gap-2">
+            <span className="text-xs text-gray-400">
+              Returned {shortDate(issue.returned_on)}
+              {issue.return_condition === "damaged" || issue.return_condition === "lost"
+                ? ` · ${titleCase(issue.return_condition)}`
+                : ""}
+            </span>
+            {(issue.return_condition === "damaged" || issue.return_condition === "lost") &&
+              (issue.penalty_fine_id ? (
+                <span className="text-xs text-gray-600">
+                  {issue.penalty_type === "loss" ? "Loss" : "Damage"} charge {money(issue.penalty_amount ?? "0")}
+                </span>
+              ) : (
+                <button type="button" className={smallBtn} onClick={() => openCharge(issue)}>
+                  Add Charge
+                </button>
+              ))}
+          </div>
         ) : (
           <div className="flex justify-end gap-2">
             <button
@@ -240,7 +347,7 @@ function IssueBookContent() {
               title={
                 issue.renewal_count >= issue.max_renewals ? "Renewal limit reached" : "Renew"
               }
-              onClick={() => void handleRenew(issue)}
+              onClick={() => void handleRenew(issue, "list")}
             >
               Renew
             </button>
@@ -314,7 +421,8 @@ function IssueBookContent() {
           <div>
             <h2 className="font-semibold text-gray-900">Issue a Book</h2>
             <p className="mt-0.5 text-sm text-gray-500">
-              Enter the membership code and scan the copy barcode. The due date follows the library settings.
+              Enter the membership code, student admission number or teacher code, and type the copy code (e.g. BK0001-001). The due date follows the
+              library settings.
             </p>
           </div>
         </div>
@@ -322,7 +430,7 @@ function IssueBookContent() {
         <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div className="min-w-0">
             <label htmlFor="memberCode" className="mb-1 block text-sm font-medium text-gray-700">
-              Membership Code
+              Member (membership code, admission no. or teacher code)
             </label>
             <input
               id="memberCode"
@@ -330,6 +438,7 @@ function IssueBookContent() {
               onChange={(event) => {
                 setMemberCode(event.target.value);
                 setMember(null);
+                setFormError("");
               }}
               onBlur={() => void findMember()}
               onKeyDown={(event) => event.key === "Enter" && void findMember()}
@@ -340,8 +449,8 @@ function IssueBookContent() {
                 <span className="text-gray-500">Checking...</span>
               ) : member ? (
                 <span className={member.status === "active" ? "text-green-700" : "text-red-600"}>
-                  {member.member_name} · {titleCase(member.status)} · borrowed{" "}
-                  {member.currently_borrowed ?? 0}/{member.borrowing_limit}
+                  {member.member_name} ({memberTypeLabel(member.member_type)}) ·{" "}
+                  {titleCase(member.status)} · borrowed {member.currently_borrowed ?? 0}/{member.borrowing_limit}
                 </span>
               ) : null}
             </p>
@@ -349,7 +458,7 @@ function IssueBookContent() {
 
           <div className="min-w-0">
             <label htmlFor="barcode" className="mb-1 block text-sm font-medium text-gray-700">
-              Copy Barcode
+              Copy Code
             </label>
             <input
               id="barcode"
@@ -357,9 +466,11 @@ function IssueBookContent() {
               onChange={(event) => {
                 setBarcode(event.target.value);
                 setCopy(null);
+                setFormError("");
               }}
               onBlur={() => void findCopy()}
               onKeyDown={(event) => event.key === "Enter" && void findCopy()}
+              placeholder="e.g. BK0001-001"
               className={inputStyle}
             />
             <p className="mt-1 min-h-[1rem] text-xs">
@@ -394,6 +505,89 @@ function IssueBookContent() {
         )}
       </section>
 
+      <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="mb-4 flex items-center gap-3">
+          <span className="rounded-lg bg-indigo-50 p-2 text-indigo-700">
+            <ArrowLeftRight size={20} />
+          </span>
+          <div>
+            <h2 className="font-semibold text-gray-900">Return or Renew by Copy Code</h2>
+            <p className="mt-0.5 text-sm text-gray-500">Type the copy code to find its current issue.</p>
+          </div>
+        </div>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <input
+            value={returnCode}
+            onChange={(event) => {
+              setReturnCode(event.target.value);
+              setCodeIssue(null);
+              setCodeError("");
+            }}
+            onKeyDown={(event) => event.key === "Enter" && void findIssueByCode()}
+            placeholder="Copy code, e.g. BK0001-001"
+            aria-label="Copy code to return or renew"
+            className={`${inputStyle} sm:max-w-[320px]`}
+          />
+          <button
+            type="button"
+            onClick={() => void findIssueByCode()}
+            disabled={findingIssue}
+            className={secondaryBtn}
+          >
+            {findingIssue ? "Finding..." : "Find"}
+          </button>
+        </div>
+        {codeError && (
+          <p role="alert" className="mt-3 text-sm text-red-600">
+            {codeError}
+          </p>
+        )}
+        {codeIssue && (
+          <div className="mt-3 flex flex-col gap-3 rounded-lg border border-gray-200 p-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="text-sm">
+              <p className="font-semibold text-gray-900">
+                {codeIssue.book_title} <span className="font-mono text-xs text-gray-500">{codeIssue.barcode}</span>
+              </p>
+              <p className="text-gray-600">
+                {codeIssue.member_name} ({codeIssue.member_code}) · due {shortDate(codeIssue.due_date)} · renewed{" "}
+                {codeIssue.renewal_count}/{codeIssue.max_renewals}
+                {codeIssue.renewal_count >= codeIssue.max_renewals && (
+                  <span className="ml-1 text-amber-700">(renewal limit reached)</span>
+                )}
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className={smallBtn}
+                disabled={busyId === codeIssue.id || codeIssue.renewal_count >= codeIssue.max_renewals}
+                title={
+                  codeIssue.renewal_count >= codeIssue.max_renewals
+                    ? `Renewal limit reached (${codeIssue.renewal_count}/${codeIssue.max_renewals})`
+                    : "Renew"
+                }
+                onClick={() => void handleRenew(codeIssue, "code")}
+              >
+                Renew
+              </button>
+              <button
+                type="button"
+                className={smallBtn}
+                disabled={busyId === codeIssue.id}
+                onClick={() => {
+                  setReturning(codeIssue);
+                  setCondition("available");
+                  setReturnRemarks("");
+                  setReturnError("");
+                }}
+              >
+                Return
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+
       {notice && (
         <div role="status" className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
           {notice}
@@ -418,7 +612,7 @@ function IssueBookContent() {
                   setSearch(value);
                   setPage(1);
                 }}
-                placeholder="Search member, book or barcode..."
+                placeholder="Search member, book or copy code..."
               />
             </div>
             <div className="min-w-0">
@@ -442,6 +636,11 @@ function IssueBookContent() {
           </div>
         </div>
 
+        {listError && (
+          <p role="alert" className="border-b border-gray-200 bg-red-50 px-4 py-2 text-sm text-red-700">
+            {listError}
+          </p>
+        )}
         <DataTable<BookIssue>
           data={loading || error ? [] : records}
           columns={columns}
@@ -466,6 +665,68 @@ function IssueBookContent() {
           />
         </div>
       </section>
+
+      {charging && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setCharging(null)}
+        >
+          <div
+            className="w-full max-w-[440px] space-y-4 rounded-xl bg-white p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <h2 className="text-lg font-bold text-gray-900">
+                {charging.return_condition === "lost" ? "Loss (Replacement) Charge" : "Damage Charge"}
+              </h2>
+              <p className="mt-1 text-sm text-gray-500">
+                {charging.book_title} · {charging.barcode} · {charging.member_name}
+              </p>
+              <p className="mt-1 text-xs text-gray-500">
+                Separate from the overdue fine. Paid or waived from Fines. Only one charge per issue.
+              </p>
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Amount</label>
+              <input
+                value={chargeAmount}
+                inputMode="decimal"
+                onChange={(e) => {
+                  setChargeAmount(e.target.value);
+                  setChargeError("");
+                }}
+                placeholder="e.g. 250"
+                className={inputStyle}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Remarks</label>
+              <input
+                value={chargeRemarks}
+                maxLength={1000}
+                onChange={(e) => {
+                  setChargeRemarks(e.target.value);
+                  setChargeError("");
+                }}
+                className={inputStyle}
+              />
+            </div>
+            {chargeError && (
+              <p role="alert" className="text-sm text-red-600">
+                {chargeError}
+              </p>
+            )}
+            <div className="flex justify-end gap-3">
+              <button type="button" onClick={() => setCharging(null)} className={secondaryBtn}>
+                Not now
+              </button>
+              <button type="button" onClick={() => void saveCharge()} disabled={chargeSaving} className={primaryBtn}>
+                {chargeSaving ? "Saving..." : "Add Charge"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {returning && (
         <div

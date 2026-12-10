@@ -685,18 +685,36 @@ export async function verifyStockItem(
           AND LOWER(barcode) =
             LOWER(${data.barcode})
 
+          ORDER BY barcode, id
+
           FOR UPDATE
 
         `
       );
 
-      const item = rows[0];
+      // Exact match first; a case-insensitive match only when it is the
+      // only one (same rule as the copy-code lookup in book-issue.service.ts).
+      const exact = rows.filter((r) => r.barcode === data.barcode);
+
+      const item = exact.length === 1
+        ? exact[0]
+        : rows.length === 1
+          ? rows[0]
+          : undefined;
+
+      if (!item && rows.length > 1) {
+
+        throw new StudentError(
+          409,
+          "More than one copy matches this copy code with different letter case. Type the copy code exactly."
+        );
+      }
 
       if (!item) {
 
         throw new StudentError(
           404,
-          "Barcode does not belong to this verification"
+          "Copy code does not belong to this verification"
         );
       }
 
@@ -819,11 +837,17 @@ export async function verifyStockItem(
         `
       );
 
+      // One row per copy: scanning a copy again only replaces its status,
+      // so it is never counted twice. Tell the user it was done before.
       return {
 
         item: updated,
 
         summary,
+
+        already_verified: item.observed_status !== "pending",
+
+        previous_status: item.observed_status,
       };
     },
 

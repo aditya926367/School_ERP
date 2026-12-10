@@ -14,7 +14,7 @@ import {
 
 import {
   bookIdSchema,
-  createBookSchema,
+  createBookRequestSchema,
   importBooksSchema,
   updateBookSchema,
   updateBookStatusSchema,
@@ -39,9 +39,13 @@ export async function createBookController(
 ) {
   try {
 
+    // catalog_only only decides whether zero copies are allowed.
+    const { catalog_only: _catalogOnly, ...input } =
+      createBookRequestSchema.parse(req.body);
+
     const data = await service.createBook(
       getLibraryActor(req),
-      createBookSchema.parse(req.body)
+      input
     );
 
     return sendSuccess(

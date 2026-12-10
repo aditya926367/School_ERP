@@ -59,6 +59,113 @@ export const dateReportQuerySchema =
   );
 
 // ==========================================
+// DATE RANGE REPORTS WITH A RECORD LIST
+// ==========================================
+// Circulation, fine collection and book order reports return their
+// summary plus one page of records for the same date range.
+
+const dateRangeFields = {
+
+  from_date: z.iso.date().optional(),
+
+  to_date: z.iso.date().optional(),
+};
+
+const searchField = z.string()
+  .trim()
+  .max(120)
+  .optional();
+
+function validDateRange(data: {
+  from_date?: string | undefined;
+  to_date?: string | undefined;
+}) {
+  return (
+    !data.from_date ||
+    !data.to_date ||
+    data.from_date <= data.to_date
+  );
+}
+
+export const circulationReportQuerySchema =
+  z.object({
+
+    ...dateRangeFields,
+
+    // issued = still out, returned = closed, overdue = out and past due
+    status: z.enum([
+      "issued",
+      "returned",
+      "overdue",
+    ]).optional(),
+
+    member_type: z.enum([
+      "student",
+      "staff",
+    ]).optional(),
+
+    search: searchField,
+
+    ...paginationFields,
+
+  }).strict().refine(validDateRange, "Invalid date range");
+
+export const fineCollectionReportQuerySchema =
+  z.object({
+
+    ...dateRangeFields,
+
+    payment_mode: z.string()
+      .trim()
+      .max(30)
+      .optional(),
+
+    search: searchField,
+
+    ...paginationFields,
+
+  }).strict().refine(validDateRange, "Invalid date range");
+
+export const procurementReportQuerySchema =
+  z.object({
+
+    ...dateRangeFields,
+
+    status: z.enum([
+      "ordered",
+      "partially_received",
+      "received",
+      "cancelled",
+    ]).optional(),
+
+    search: searchField,
+
+    ...paginationFields,
+
+  }).strict().refine(validDateRange, "Invalid date range");
+
+// ==========================================
+// LOST AND DAMAGED BOOKS REPORT
+// ==========================================
+
+export const lostDamagedReportQuerySchema =
+  z.object({
+
+    copy_status: z.enum([
+      "damaged",
+      "lost",
+      "withdrawn",
+    ]).optional(),
+
+    category_id: z.uuid().optional(),
+
+    search: searchField,
+
+    ...paginationFields,
+
+  }).strict();
+
+// ==========================================
 // OVERDUE REPORT
 // ==========================================
 
@@ -71,6 +178,8 @@ export const overdueReportQuerySchema =
     ]).optional(),
 
     member_id: z.uuid().optional(),
+
+    search: searchField,
 
     ...paginationFields,
 
@@ -93,6 +202,8 @@ export const memberReportQuerySchema =
       "inactive",
       "suspended",
     ]).optional(),
+
+    search: searchField,
 
     ...paginationFields,
 
@@ -132,6 +243,18 @@ export type InventoryReportQuery =
 
 export type DateReportQuery =
   z.infer<typeof dateReportQuerySchema>;
+
+export type CirculationReportQuery =
+  z.infer<typeof circulationReportQuerySchema>;
+
+export type FineCollectionReportQuery =
+  z.infer<typeof fineCollectionReportQuerySchema>;
+
+export type ProcurementReportQuery =
+  z.infer<typeof procurementReportQuerySchema>;
+
+export type LostDamagedReportQuery =
+  z.infer<typeof lostDamagedReportQuerySchema>;
 
 export type OverdueReportQuery =
   z.infer<typeof overdueReportQuerySchema>;

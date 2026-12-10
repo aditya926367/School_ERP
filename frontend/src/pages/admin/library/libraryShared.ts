@@ -21,6 +21,13 @@ export const smallBtn =
 // (BORROW_LIMIT_MAX in backend/src/services/library-policy.ts).
 export const BORROW_LIMIT_MAX = { student: 50, staff: 100 } as const;
 
+// New book/copy codes typed by users. Same rule as the backend
+// (NEW_CODE_PATTERN in backend/src/validations/book.validation.ts).
+// Existing codes are never re-checked; lookups accept any stored code.
+export const NEW_CODE_PATTERN = /^[A-Z0-9](?:[A-Z0-9./-]*[A-Z0-9])?$/;
+export const NEW_CODE_MESSAGE =
+  "Book code: use capital letters, digits and - . / only, starting and ending with a letter or digit.";
+
 export function errorText(error: unknown): string {
   return error instanceof Error ? error.message : "Something went wrong. Please try again.";
 }
@@ -60,7 +67,7 @@ function isAccessDenied(error: unknown): boolean {
 // Loaded data is tied to this value, so data from one session or school
 // is never shown in another.
 
-type StoredUser = { id?: string; schoolId?: string; roles?: string[] };
+type StoredUser = { id?: string; schoolId?: string; schoolName?: string; roles?: string[] };
 
 function readStoredUser(): StoredUser {
   try {
@@ -98,6 +105,12 @@ export function useSessionScope(): string {
 
 // Roles of the signed-in user (backend role codes, e.g. "admin", "librarian").
 // Used only to hide buttons the backend would refuse; the backend still checks.
+// Name of the signed-in user's school (printed on library labels).
+export function useSchoolName(): string {
+  const scope = useSessionScope();
+  return scope ? readStoredUser().schoolName ?? "" : "";
+}
+
 export function useIsAdmin(): boolean {
   const scope = useSessionScope();
   return scope !== "" && (readStoredUser().roles ?? []).includes("admin");
@@ -249,6 +262,15 @@ export function shortDate(value: string | null | undefined): string {
   const d = new Date(value.length === 10 ? `${value}T00:00:00` : value);
   if (Number.isNaN(d.getTime())) return value;
   return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+// Library members are Students and Teachers only. Teachers are stored
+// with member_type "staff" (teaching staff); the backend never returns
+// non-teaching staff memberships.
+export function memberTypeLabel(memberType: unknown): string {
+  if (memberType === "student") return "Student";
+  if (memberType === "staff") return "Teacher";
+  return "-";
 }
 
 export function titleCase(value: string | null | undefined): string {

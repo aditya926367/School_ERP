@@ -31,6 +31,7 @@ import type {
   UpdateMemberStatusInput,
   LibraryMemberQueryInput,
   MemberCandidateQueryInput,
+  MemberCandidateSearchInput,
 } from "../validations/library-member.validation";
 
 // ==========================================
@@ -81,6 +82,18 @@ function generateMemberCode(
       .toUpperCase()
   }`;
 }
+
+// ==========================================
+// ELIGIBILITY
+// ==========================================
+// The library lends to students and teachers only. Teachers are stored
+// as staff (member_type 'staff', staff.staff_type 'teaching'); the
+// member_type value is kept for existing records and reports.
+
+export const TEACHER_STAFF_TYPE = "teaching";
+
+export const NON_TEACHER_MEMBER_MESSAGE =
+  "Only students and teachers can be library members. Non-teaching staff are not eligible.";
 
 // ==========================================
 // REQUIRE MEMBER
@@ -214,6 +227,8 @@ async function validateMemberPerson(
 
   if (memberType === "staff") {
 
+    // Library membership is for students and teachers only.
+    // Teachers are staff rows with staff_type = 'teaching'.
     const staff = await tx.staff.findFirst({
 
       where: {
@@ -225,6 +240,7 @@ async function validateMemberPerson(
       select: {
         id: true,
         campus_id: true,
+        staff_type: true,
       },
     });
 
@@ -232,11 +248,19 @@ async function validateMemberPerson(
 
       throw new StudentError(
         400,
-        "Active staff member not found"
+        "Active teacher not found"
       );
     }
 
-    requireSameCampus(actorCampusId, staff.campus_id, "staff member");
+    if (staff.staff_type !== TEACHER_STAFF_TYPE) {
+
+      throw new StudentError(
+        400,
+        NON_TEACHER_MEMBER_MESSAGE
+      );
+    }
+
+    requireSameCampus(actorCampusId, staff.campus_id, "teacher");
 
     return;
   }
@@ -1174,20 +1198,76 @@ export async function getLibraryMemberByCode(
         );
       }
 
-      if (!match) {
+      // Not a membership code: try a student admission number or a
+      // teacher code (teaching staff only), linked to a membership.
+      let personMatchId: string | undefined;
+
+      if (!match && rows.length === 0) {
+
+        const people = await tx.$queryRaw<
+          { id: string; code: string }[]
+        >(
+          Prisma.sql`
+
+            SELECT m.id, st.admission_no AS code
+            FROM school_erp.library_members m
+            JOIN school_erp.students st
+              ON st.school_id = m.school_id
+              AND st.id = m.student_id
+            WHERE m.school_id = ${actor.schoolId}::uuid
+            AND m.member_type = 'student'
+            AND LOWER(st.admission_no) = LOWER(${memberCode})
+
+            UNION ALL
+
+            SELECT m.id, sf.staff_code AS code
+            FROM school_erp.library_members m
+            JOIN school_erp.staff sf
+              ON sf.school_id = m.school_id
+              AND sf.id = m.staff_id
+            WHERE m.school_id = ${actor.schoolId}::uuid
+            AND m.member_type = 'staff'
+            AND sf.staff_type = ${TEACHER_STAFF_TYPE}
+            AND LOWER(sf.staff_code) = LOWER(${memberCode})
+
+            LIMIT 20
+          `
+        );
+
+        const exactPeople = people.filter((p) => p.code === memberCode);
+        const person = exactPeople.length === 1
+          ? exactPeople[0]
+          : people.length === 1
+            ? people[0]
+            : undefined;
+
+        if (!person && people.length > 1) {
+
+          throw new StudentError(
+            409,
+            "More than one member matches this admission number / teacher code. Use the membership code."
+          );
+        }
+
+        personMatchId = person?.id;
+      }
+
+      const memberId = match?.id ?? personMatchId;
+
+      if (!memberId) {
 
         throw new StudentError(
           404,
-          "Library membership code not found"
+          "No library member found with this membership code, admission number or teacher code"
         );
       }
 
-      await requireMemberInCampus(tx, actor, match.id);
+      await requireMemberInCampus(tx, actor, memberId);
 
       return readMemberDetails(
         tx,
         actor.schoolId,
-        match.id
+        memberId
       );
     },
 
@@ -1197,7 +1277,7 @@ export async function getLibraryMemberByCode(
   );
 }
 // ==========================================
-// 7. FIND STUDENT / STAFF FOR NEW MEMBERSHIP
+// 7. FIND STUDENT / TEACHER FOR NEW MEMBERSHIP
 // ==========================================
 
 // Lets library staff find a student (by admission number) or a staff
@@ -1353,6 +1433,7 @@ export async function findMemberCandidate(
             AND m.staff_id = sf.id
 
           WHERE sf.school_id = ${actor.schoolId}::uuid
+          AND sf.staff_type = ${TEACHER_STAFF_TYPE}
           AND LOWER(sf.staff_code) = LOWER(${query.code})
           ${campusFilter(Prisma.sql`sf.campus_id`)}
 
@@ -1362,17 +1443,194 @@ export async function findMemberCandidate(
         `
       );
 
-      const row = pickCandidate(rows, query.code, "staff member");
+      const row = pickCandidate(rows, query.code, "teacher");
 
       if (!row) {
         throw new StudentError(
           404,
-          "No staff member found with this staff code"
+          "No teacher found with this teacher code"
         );
       }
 
       const { campus_id: _campus, ...person } = row;
       return { member_type: "staff" as const, ...person };
+    },
+
+    {
+      isolationLevel: "RepeatableRead",
+    }
+  );
+}
+
+
+// ==========================================
+// SEARCH STUDENTS / TEACHERS TO REGISTER
+// ==========================================
+// Restricted lookup for the Add Member form: librarians search by name
+// or admission number / teacher code without access to Student or
+// Teacher Management. Returns only what the form needs. Active people
+// only; teachers only (no non-teaching staff); the librarian's campus
+// only (people without a campus are included); one school only.
+
+export async function searchMemberCandidates(
+  actor: LibraryActor,
+  query: MemberCandidateSearchInput
+) {
+
+  requireLibraryAccess(actor);
+
+  return prisma.$transaction(
+
+    async (tx) => {
+
+      const actorCampusId = await getActorCampusId(tx, actor);
+
+      const campusFilter = (column: Prisma.Sql) =>
+        actorCampusId
+          ? Prisma.sql`AND (${column} IS NULL OR ${column} = ${actorCampusId}::uuid)`
+          : Prisma.empty;
+
+      const search = query.search
+        ? `%${query.search.replace(/[\\%_]/g, "\\$&")}%`
+        : null;
+
+      const offset = (query.page - 1) * query.limit;
+
+      if (query.member_type === "student") {
+
+        const searchSql = search
+          ? Prisma.sql`AND (
+              st.admission_no ILIKE ${search}
+              OR CONCAT_WS(' ', st.first_name, st.last_name) ILIKE ${search}
+            )`
+          : Prisma.empty;
+
+        const from = Prisma.sql`
+          FROM school_erp.students st
+          WHERE st.school_id = ${actor.schoolId}::uuid
+          AND st.status = 'active'
+          ${searchSql}
+          ${campusFilter(Prisma.sql`st.campus_id`)}
+        `;
+
+        const records = await tx.$queryRaw(
+          Prisma.sql`
+            SELECT
+              st.id AS person_id,
+              st.admission_no AS person_code,
+              CONCAT_WS(' ', st.first_name, st.last_name) AS person_name,
+              enr.class_name,
+              enr.section_name,
+              m.id AS member_id,
+              m.member_code,
+              m.status AS member_status
+            FROM school_erp.students st
+            LEFT JOIN LATERAL (
+              SELECT c.name AS class_name, s.name AS section_name
+              FROM school_erp.student_enrollments e
+              INNER JOIN school_erp.academic_years y
+                ON y.school_id = e.school_id
+                AND y.id = e.academic_year_id
+              INNER JOIN school_erp.classes c
+                ON c.school_id = e.school_id
+                AND c.id = e.class_id
+              LEFT JOIN school_erp.sections s
+                ON s.school_id = e.school_id
+                AND s.id = e.section_id
+              WHERE e.school_id = st.school_id
+              AND e.student_id = st.id
+              ORDER BY y.is_current DESC, y.start_date DESC
+              LIMIT 1
+            ) enr ON TRUE
+            LEFT JOIN school_erp.library_members m
+              ON m.school_id = st.school_id
+              AND m.student_id = st.id
+            WHERE st.school_id = ${actor.schoolId}::uuid
+            AND st.status = 'active'
+            ${searchSql}
+            ${campusFilter(Prisma.sql`st.campus_id`)}
+            ORDER BY st.first_name, st.last_name, st.admission_no, st.id
+            LIMIT ${query.limit}
+            OFFSET ${offset}
+          `
+        );
+
+        const counts = await tx.$queryRaw<{ total: number }[]>(
+          Prisma.sql`SELECT COUNT(*)::integer AS total ${from}`
+        );
+
+        const total = counts[0]?.total ?? 0;
+
+        return {
+          member_type: "student" as const,
+          records,
+          pagination: {
+            page: query.page,
+            limit: query.limit,
+            total,
+            totalPages: Math.ceil(total / query.limit),
+          },
+        };
+      }
+
+      const searchSql = search
+        ? Prisma.sql`AND (
+            sf.staff_code ILIKE ${search}
+            OR CONCAT_WS(' ', sf.first_name, sf.last_name) ILIKE ${search}
+          )`
+        : Prisma.empty;
+
+      const from = Prisma.sql`
+        FROM school_erp.staff sf
+        WHERE sf.school_id = ${actor.schoolId}::uuid
+        AND sf.status = 'active'
+        AND sf.staff_type = ${TEACHER_STAFF_TYPE}
+        ${searchSql}
+        ${campusFilter(Prisma.sql`sf.campus_id`)}
+      `;
+
+      const records = await tx.$queryRaw(
+        Prisma.sql`
+          SELECT
+            sf.id AS person_id,
+            sf.staff_code AS person_code,
+            CONCAT_WS(' ', sf.first_name, sf.last_name) AS person_name,
+            sf.designation,
+            sf.department,
+            m.id AS member_id,
+            m.member_code,
+            m.status AS member_status
+          FROM school_erp.staff sf
+          LEFT JOIN school_erp.library_members m
+            ON m.school_id = sf.school_id
+            AND m.staff_id = sf.id
+          WHERE sf.school_id = ${actor.schoolId}::uuid
+          AND sf.status = 'active'
+          AND sf.staff_type = ${TEACHER_STAFF_TYPE}
+          ${searchSql}
+          ${campusFilter(Prisma.sql`sf.campus_id`)}
+          ORDER BY sf.first_name, sf.last_name, sf.staff_code, sf.id
+          LIMIT ${query.limit}
+          OFFSET ${offset}
+        `
+      );
+
+      const counts = await tx.$queryRaw<{ total: number }[]>(
+        Prisma.sql`SELECT COUNT(*)::integer AS total ${from}`
+      );
+
+      const total = counts[0]?.total ?? 0;
+
+      return {
+        member_type: "staff" as const,
+        records,
+        pagination: {
+          page: query.page,
+          limit: query.limit,
+          total,
+          totalPages: Math.ceil(total / query.limit),
+        },
+      };
     },
 
     {

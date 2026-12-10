@@ -70,6 +70,34 @@ export const collectLibraryFineSchema = z.object({
 );
 
 // ==========================================
+// DAMAGE / LOSS CHARGE (separate from the overdue fine)
+// ==========================================
+// The type follows the return condition of the issue: "damaged" gives a
+// damage charge, "lost" a loss (replacement) charge. One per issue.
+export const fineTypeSchema = z.enum([
+  "overdue",
+  "damage",
+  "loss",
+]);
+
+export const assessLibraryPenaltySchema = z.object({
+  issue_id: z.uuid(),
+  amount: z.string()
+    .regex(
+      /^\d{1,6}(\.\d{1,2})?$/,
+      "Invalid charge amount"
+    )
+    .refine(
+      (value) => Number(value) > 0,
+      "Charge amount must be greater than zero"
+    ),
+  remarks: z.string()
+    .trim()
+    .min(3)
+    .max(1000),
+}).strict();
+
+// ==========================================
 // WAIVE OUTSTANDING FINE
 // ==========================================
 
@@ -112,6 +140,8 @@ export const libraryFineQuerySchema = z.object({
   issue_id: z.uuid().optional(),
 
   status: fineStatusSchema.optional(),
+
+  fine_type: fineTypeSchema.optional(),
 
   outstanding_only: z.enum([
     "true",
@@ -179,3 +209,5 @@ export type LibraryFineQueryInput =
 
 export type LibraryFinePaymentQueryInput =
   z.infer<typeof libraryFinePaymentQuerySchema>;
+export type AssessLibraryPenaltyInput =
+  z.infer<typeof assessLibraryPenaltySchema>;

@@ -38,7 +38,7 @@ const statusColor: Record<CopyStatus, string> = {
 
 function ChangeBookStatusContent() {
   const [book, setBook] = useState<LibraryBook | null>(null);
-  // Find a copy by its barcode (like the old "search by copy ID").
+  // Find a copy by its copy code, typed by hand or scanned (stored as the barcode).
   const [barcode, setBarcode] = useState("");
   const [foundBarcode, setFoundBarcode] = useState("");
   const [findError, setFindError] = useState("");
@@ -135,7 +135,7 @@ function ChangeBookStatusContent() {
               onKeyDown={(e) => {
                 if (e.key === "Enter") void findByBarcode();
               }}
-              placeholder="Or find by copy barcode..."
+              placeholder="Or type a copy code, e.g. BK0001-001"
               className={inputStyle}
             />
             <button type="button" onClick={() => void findByBarcode()} className={secondaryBtn}>
@@ -176,7 +176,7 @@ function ChangeBookStatusContent() {
           <table className="w-full text-left text-sm text-gray-800">
             <thead className="bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500">
               <tr>
-                <th className="px-4 py-3">Barcode</th>
+                <th className="px-4 py-3">Copy Code</th>
                 <th className="px-4 py-3">Title</th>
                 <th className="px-4 py-3">Current Status</th>
                 <th className="px-4 py-3">Notes</th>

@@ -6,11 +6,11 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import MainHeader from "./mainHeader";
 import SuperAdminHeader from "./superAdminHeader";
 import { schoolLogout } from "../utils/schoolAuth";
-import {
+import { Tag,
   ShoppingCart,
   Upload,
   RefreshCw,
-  Barcode,
+
   LayoutDashboard,
   School,
   GraduationCap,
@@ -355,6 +355,8 @@ const roleMenus: Record<UserRole, MenuGroup[]> = {
         { label: "Library Setup", path: "/librarySetup", icon: Pencil },
         { label: "Category Master", path: "/categoryMaster", icon: NotebookTabs },
         { label: "Issue and Return", path: "/issueBooks", icon: BookMarked },
+        { label: "Library Members", path: "/members", icon: IdCard },
+        { label: "Fines", path: "/fines", icon: WalletCards },
         { label: "Stock Verification", path: "/stockVerification", icon: ClipboardCheck },
         { label: "Reports", path: "/libraryReports", icon: BarChart3 },
       ],
@@ -366,7 +368,7 @@ const roleMenus: Record<UserRole, MenuGroup[]> = {
         { label: "Order Book", path: "/orderBooks", icon: ShoppingCart },
         { label: "Import BookMaster", path: "/importBookMaster", icon: Upload },
         { label: "Change Book Status", path: "/changeBookStatus", icon: RefreshCw },
-        { label: "Barcode Generator", path: "/barcodeGenerator", icon: Barcode },
+        { label: "Book Labels", path: "/barcodeGenerator", icon: Tag },
         { label: "Author List", path: "/authorList", icon: Users },
       ],
     },
@@ -406,7 +408,7 @@ const roleMenus: Record<UserRole, MenuGroup[]> = {
     },
   ],
 
-  
+
 };
 
 const roleInfo: Record<UserRole, { name: string; title: string; initials: string }> = {
@@ -421,7 +423,7 @@ const roleInfo: Record<UserRole, { name: string; title: string; initials: string
   student: { name: "Student", title: "Student", initials: "S" },
   parent: { name: "Parent", title: "Parent", initials: "P" },
   library: { name: "Librarian", title: "Library Management", initials: "L" },
- 
+
 };
 
 const dashboardPaths: Record<UserRole, string> = {
@@ -430,7 +432,7 @@ const dashboardPaths: Record<UserRole, string> = {
   student: "/studentdashboard",
   parent: "/parentdashboard",
   library: "/librarydashboard",
- 
+
   accountant: "/accountantDashboard",
    "super-admin": "/super-admin/dashboard",
 };
@@ -461,6 +463,13 @@ const libraryPaths = [
   "/changeBookStatus",
   "/barcodeGenerator",
   "/acquireBook",
+  // Library pages opened from the Library menu.
+  "/members",
+  "/fines",
+  "/bookMaster",
+  "/issueBooks",
+  "/orderBooks",
+  "/OrderBooks",
 ];
 
 // Pages that only the accountant uses (the admin menu does not have these).

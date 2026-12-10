@@ -30,6 +30,8 @@ import {
 import {
   requireLibraryMember,
   countOpenBookIssues,
+  TEACHER_STAFF_TYPE,
+  NON_TEACHER_MEMBER_MESSAGE,
 } from "./library-member.service";
 
 import type {
@@ -204,6 +206,7 @@ async function validateActiveMember(
 
       select: {
         id: true,
+        staff_type: true,
       },
     });
 
@@ -211,7 +214,17 @@ async function validateActiveMember(
 
       throw new StudentError(
         409,
-        "Staff member is not active"
+        "Teacher is not active"
+      );
+    }
+
+    // Issue and renewal are for teachers only. Existing loans of a
+    // non-teaching staff membership can still be returned and fined.
+    if (staff.staff_type !== TEACHER_STAFF_TYPE) {
+
+      throw new StudentError(
+        409,
+        NON_TEACHER_MEMBER_MESSAGE
       );
     }
 
@@ -437,8 +450,11 @@ const issueDetailsQuery = Prisma.sql`
 
     END AS fine_balance,
 
-    f.status AS fine_status
-
+    f.status AS fine_status,
+    pf.id AS penalty_fine_id,
+    pf.fine_type AS penalty_type,
+    pf.amount::text AS penalty_amount,
+    pf.status AS penalty_status
   FROM school_erp.library_book_issues i
 
   JOIN school_erp.library_book_copies c
@@ -471,11 +487,18 @@ const issueDetailsQuery = Prisma.sql`
 
     AND sf.id = m.staff_id
 
+  -- Overdue fine of the issue (one per issue).
   LEFT JOIN school_erp.library_book_fines f
-
     ON f.school_id = i.school_id
-
     AND f.issue_id = i.id
+    AND f.fine_type = 'overdue'
+
+  -- Damage or loss charge of the issue (at most one: it follows the
+  -- return condition).
+  LEFT JOIN school_erp.library_book_fines pf
+    ON pf.school_id = i.school_id
+    AND pf.issue_id = i.id
+    AND pf.fine_type IN ('damage', 'loss')
 
   ${policyJoin(Prisma.sql`i.school_id`)}
 
@@ -919,26 +942,22 @@ export async function returnBook(
               amount,
 
               paid_amount,
-
-              status
+              status,
+              fine_type
             )
-
             VALUES (
-
               ${actor.schoolId}::uuid,
-
               ${issueId}::uuid,
-
               ${fine.toFixed(2)}::numeric,
-
               0,
-
-              'unpaid'
+              'unpaid',
+              'overdue'
             )
 
             ON CONFLICT (
               school_id,
-              issue_id
+              issue_id,
+              fine_type
             )
 
             DO NOTHING
@@ -1519,14 +1538,14 @@ export async function getCopyByBarcode(
   if (!match && rows.length > 1) {
     throw new StudentError(
       409,
-      "More than one copy matches this barcode with different letter case. Type the barcode exactly."
+      "More than one copy matches this copy code with different letter case. Type the copy code exactly."
     );
   }
 
   if (!match) {
     throw new StudentError(
       404,
-      "Barcode not found"
+      "Copy code not found"
     );
   }
 

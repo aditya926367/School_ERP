@@ -9,6 +9,7 @@ import {
   getFineCollectionReportController,
   getProcurementReportController,
   getStockVerificationReportController,
+  getLostDamagedReportController,
 } from "../controllers/library/library-report.controller";
 
 const router = Router();
@@ -67,6 +68,13 @@ router.get(
 router.get(
   "/stock-verification",
   getStockVerificationReportController
+);
+
+// Lost and damaged books report
+
+router.get(
+  "/lost-damaged",
+  getLostDamagedReportController
 );
 
 export default router;

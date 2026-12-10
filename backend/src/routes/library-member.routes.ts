@@ -8,6 +8,7 @@ import {
   updateLibraryMemberStatusController,
   getLibraryMemberByCodeController,
   findMemberCandidateController,
+  searchMemberCandidatesController,
 } from "../controllers/library/member.controller";
 
 const router = Router();
@@ -32,6 +33,15 @@ router.post(
 router.get(
   "/lookup",
   findMemberCandidateController
+);
+
+// Search students / teachers to register, by name or code
+// (?member_type=student|staff&search=...&page=&limit=). Teachers only,
+// minimal fields, librarian's campus only.
+
+router.get(
+  "/candidates",
+  searchMemberCandidatesController
 );
 
 // Get member by membership code
@@ -62,4 +72,4 @@ router.patch(
   updateLibraryMemberStatusController
 );
 
-export default router;
+export default router;

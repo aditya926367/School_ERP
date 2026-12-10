@@ -4,6 +4,10 @@ import prisma from "../lib/prisma";
 
 import {
   getActorCampusId,
+  eligibleFineSql,
+  eligibleIssueSql,
+  eligibleMemberSql,
+  eligiblePaymentSql,
   lateFineSql,
   memberCampusSql,
   policyJoin,
@@ -423,6 +427,9 @@ export async function getLibraryDashboard(
 
             WHERE m.school_id = ${schoolId}::uuid
 
+            -- Students and teachers only.
+            AND ${eligibleMemberSql("m")}
+
           `
         );
 
@@ -514,7 +521,8 @@ export async function getLibraryDashboard(
 
             FROM school_erp.library_book_issues
 
-            WHERE school_id = ${schoolId}::uuid
+            WHERE ${eligibleIssueSql("library_book_issues")}
+            AND school_id = ${schoolId}::uuid
 
           `
         );
@@ -565,7 +573,8 @@ export async function getLibraryDashboard(
 
             ${policyJoin(Prisma.sql`i.school_id`)}
 
-            WHERE i.school_id = ${schoolId}::uuid
+            WHERE ${eligibleIssueSql("i")}
+            AND i.school_id = ${schoolId}::uuid
 
             AND i.returned_on IS NULL
 
@@ -650,7 +659,8 @@ export async function getLibraryDashboard(
 
             FROM school_erp.library_book_fines
 
-            WHERE school_id = ${schoolId}::uuid
+            WHERE ${eligibleFineSql("library_book_fines")}
+            AND school_id = ${schoolId}::uuid
 
           `
         );
@@ -698,7 +708,8 @@ export async function getLibraryDashboard(
 
             FROM school_erp.library_fine_payments
 
-            WHERE school_id = ${schoolId}::uuid
+            WHERE ${eligiblePaymentSql("library_fine_payments")}
+            AND school_id = ${schoolId}::uuid
 
           `
         );
@@ -951,7 +962,8 @@ export async function getLibraryDashboard(
 
               FROM school_erp.library_book_issues
 
-              WHERE school_id = ${schoolId}::uuid
+              WHERE ${eligibleIssueSql("library_book_issues")}
+            AND school_id = ${schoolId}::uuid
 
               AND issued_on >=
                 ${monthStart}
@@ -975,7 +987,8 @@ export async function getLibraryDashboard(
 
               FROM school_erp.library_book_issues
 
-              WHERE school_id = ${schoolId}::uuid
+              WHERE ${eligibleIssueSql("library_book_issues")}
+            AND school_id = ${schoolId}::uuid
 
               AND returned_on >=
                 ${monthStart}
@@ -1049,7 +1062,8 @@ export async function getLibraryDashboard(
 
               FROM school_erp.library_fine_payments
 
-              WHERE school_id = ${schoolId}::uuid
+              WHERE ${eligiblePaymentSql("library_fine_payments")}
+            AND school_id = ${schoolId}::uuid
 
               AND payment_date >=
                 ${monthStart}
@@ -1164,7 +1178,8 @@ export async function getLibraryDashboard(
 
               AND b.id = c.book_id
 
-            WHERE i.school_id = ${schoolId}::uuid
+            WHERE ${eligibleIssueSql("i")}
+            AND i.school_id = ${schoolId}::uuid
 
             AND i.issued_on >= ${monthStart}
 

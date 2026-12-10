@@ -1,5 +1,23 @@
 import { z } from "zod";
 
+// New book and copy codes typed by users: capital letters, digits and
+// - . / inside, starting and ending with a letter or digit. Easy to type,
+// read and print in Code 128. Input is upper-cased first. Empty = automatic.
+// Only new codes are checked: existing (legacy) codes are never re-validated,
+// and code lookups (issue, return, stock check...) accept any stored value.
+export const NEW_CODE_PATTERN = /^[A-Z0-9](?:[A-Z0-9./-]*[A-Z0-9])?$/;
+export const NEW_CODE_MESSAGE =
+  "Use capital letters, digits and - . / only, starting and ending with a letter or digit";
+
+const newCodeSchema = (max: number) => z.string()
+  .trim()
+  .toUpperCase()
+  .max(max)
+  .refine(
+    (value) => value === "" || NEW_CODE_PATTERN.test(value),
+    NEW_CODE_MESSAGE
+  );
+
 export const bookIdSchema = z.uuid();
 
 export const bookStatusSchema = z.enum([
@@ -49,11 +67,9 @@ export const createBookSchema = z.object({
     .min(2)
     .max(240),
 
-  accession_code: z.string()
-    .trim()
-    .min(1)
-    .max(60)
-    .transform((value) => value.toUpperCase()),
+  // Optional: left empty, the next automatic book code (BK0001, ...) is used.
+  accession_code: newCodeSchema(60)
+    .optional(),
 
   isbn: z.string()
     .trim()
@@ -115,10 +131,43 @@ export const createBookSchema = z.object({
 
 // Accession code remains immutable.
 // Copies are added through the copies endpoints, not by editing a book.
+// POST /books (Book Master "Add Book"). A normal book needs at least one
+// physical copy. A title to be bought later (Book Orders) is created with
+// catalog_only = true and no copies ("Catalog only / purchase pending");
+// its copies are added when the order is received.
+export const createBookRequestSchema =
+  createBookSchema.extend({
+    catalog_only: z.boolean().default(false),
+  }).superRefine((data, ctx) => {
+
+    if (!data.catalog_only && data.copies < 1) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["copies"],
+        message:
+          "Add at least one physical copy, or choose Catalog only (purchase pending)",
+      });
+    }
+
+    if (data.catalog_only && data.copies > 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["copies"],
+        message: "A Catalog only book is created without copies",
+      });
+    }
+  });
+
+// Book and copy codes cannot be changed here. author_ids has no default
+// in an update: left out, the book keeps its authors (with the create
+// default it was always [], which removed the authors on every edit).
 export const updateBookSchema =
   createBookSchema.omit({
     accession_code: true,
     copies: true,
+    author_ids: true,
+  }).extend({
+    author_ids: authorIdsSchema,
   }).partial().refine(
 
     (data) => Object.keys(data).length > 0,
@@ -138,11 +187,9 @@ export const updateBookStatusSchema = z.object({
 
 export const createBookCopySchema = z.object({
 
-  barcode: z.string()
-    .trim()
-    .min(1)
-    .max(80)
-    .transform((value) => value.toUpperCase()),
+  // Optional: left empty, the next copy code (BK0001-001, ...) is used.
+  barcode: newCodeSchema(80)
+    .optional(),
 
   acquired_on: z.iso.date()
     .nullable()
@@ -196,8 +243,9 @@ export const bulkBookCopiesSchema = z.object({
 export const importBookRowSchema = z.object({
   title: z.string().trim().min(2).max(240),
 
-  accession_code: z.string().trim().min(1).max(60)
-    .transform((value) => value.toUpperCase()),
+  // Empty = next automatic book code.
+  accession_code: newCodeSchema(60)
+    .default(""),
 
   isbn: z.string().trim().min(1).max(30).nullable().optional(),
 
