@@ -360,6 +360,15 @@ function toInput(f: FormState): StudentRecordInput {
   };
 }
 
+// Red asterisk for required fields (same style as the Add Staff / Add Teacher forms)
+function RequiredMark() {
+  return (
+    <span className="ml-0.5 text-red-500" aria-hidden="true">
+      *
+    </span>
+  );
+}
+
 function StudentForm({
   initial,
   options,
@@ -408,7 +417,7 @@ function StudentForm({
   }
 
   // Required-field marker: only when adding a new student
-  const star = isEdit ? "" : " *";
+  const star = isEdit ? null : <RequiredMark />;
 
   // Admission no. is made on the server from the admission date's year (ADM2026001...)
   const admissionYear = (form.admissionDate || todayIso()).slice(0, 4);
@@ -433,9 +442,6 @@ function StudentForm({
       const rest = { ...prev };
       delete rest[key === "phone" ? `${which}Phone` : which];
       delete rest.form;
-      // "at least one" messages are shown under father: typing either parent clears them
-      if (rest.father?.includes("at least one")) delete rest.father;
-      if (rest.fatherPhone?.includes("at least one")) delete rest.fatherPhone;
       return rest;
     });
   }
@@ -465,7 +471,8 @@ function StudentForm({
     }
 
     // Father / mother: a parent that is started needs a name; a phone, when typed, must be 10 digits.
-    // New student: at least one parent, and at least one of their phones.
+    // New student: father's name, mother's name and father's phone are required;
+    // mother's phone is optional.
     for (const which of ["father", "mother"] as const) {
       const p = form[which];
       if (!parentStarted(p)) continue;
@@ -473,11 +480,9 @@ function StudentForm({
       if (p.phone && !/^\d{10}$/.test(p.phone)) e[`${which}Phone`] = "Phone must be 10 digits";
     }
     if (!isEdit) {
-      if (!parentStarted(form.father) && !parentStarted(form.mother)) {
-        e.father = "Add father's or mother's details (at least one)";
-      } else if (!form.father.phone && !form.mother.phone) {
-        e.fatherPhone = "Add father's or mother's phone (at least one)";
-      }
+      if (!form.father.name.trim()) e.father = "Father's name is required";
+      if (!form.mother.name.trim()) e.mother = "Mother's name is required";
+      if (!form.father.phone) e.fatherPhone = "Father's phone is required";
     }
     if (form.guardianEmail && !parentInput(form.father) && !parentInput(form.mother))
       e.guardianEmail = "Add father or mother details first";
@@ -534,7 +539,7 @@ function StudentForm({
           <div>
             <h3 className="mb-3 font-semibold text-gray-900">Personal & Admission Details</h3>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <label className="text-sm font-medium text-gray-700">First Name *
+              <label className="text-sm font-medium text-gray-700">First Name<RequiredMark />
                 <input value={form.firstName} onChange={(e) => set("firstName", e.target.value)} className={inputClass} />
                 {err("firstName")}
               </label>
@@ -556,16 +561,13 @@ function StudentForm({
                       tabIndex={-1}
                       className={`${inputClass} cursor-not-allowed bg-gray-100 text-gray-600`}
                     />
-                    <span className="mt-1 block text-xs font-normal text-gray-500">
-                      Generated automatically, never repeated in the school
-                    </span>
                   </>
                 )}
               </label>
 
               {/* Class (classes table) */}
               <div className="text-sm font-medium text-gray-700">
-                <label htmlFor="student-class">Class *</label>
+                <label htmlFor="student-class">Class<RequiredMark /></label>
                 <select
                   id="student-class"
                   value={form.classId}
@@ -605,7 +607,7 @@ function StudentForm({
 
               {/* Section (sections table) */}
               <div className="text-sm font-medium text-gray-700">
-                <label htmlFor="student-section">Section *</label>
+                <label htmlFor="student-section">Section<RequiredMark /></label>
                 <select
                   id="student-section"
                   value={form.sectionId}
@@ -665,7 +667,7 @@ function StudentForm({
                 <input type="date" max={todayIso()} value={form.dateOfBirth} onChange={(e) => set("dateOfBirth", e.target.value)} className={inputClass} />
                 {err("dateOfBirth")}
               </label>
-              <label className="text-sm font-medium text-gray-700">Gender *
+              <label className="text-sm font-medium text-gray-700">Gender<RequiredMark />
                 <select value={form.gender} onChange={(e) => set("gender", e.target.value as StudentGender)} className={inputClass}>
                   {options.genders.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
                 </select>
@@ -705,21 +707,11 @@ function StudentForm({
                 {err("guardianEmail")}
               </label>
 
-              {!isEdit && (
-                <p className="text-xs text-gray-500 sm:col-span-2 lg:col-span-3">
-                  At least one parent is required. Only one phone number is needed: father's or mother's
-                  (both is fine).
-                </p>
-              )}
-
               {(["father", "mother"] as const).map((which) => {
                 const title = which === "father" ? "Father" : "Mother";
-                const other = form[which === "father" ? "mother" : "father"];
-                const noParentYet = !parentStarted(form.father) && !parentStarted(form.mother);
-                // Name: needed for a parent you start (or both, until one is started)
-                const nameStar = !isEdit && (parentStarted(form[which]) || noParentYet) ? " *" : "";
-                // Phone: needed only while the other parent has no phone
-                const phoneStar = !isEdit && !/^\d{10}$/.test(other.phone) ? " *" : "";
+                // Both names are required; only the father's phone is required
+                const nameStar = !isEdit ? <RequiredMark /> : null;
+                const phoneStar = !isEdit && which === "father" ? <RequiredMark /> : null;
                 return (
                   <div key={which} className="contents">
                     <label className="text-sm font-medium text-gray-700">{title}'s Name{nameStar}
@@ -755,10 +747,6 @@ function StudentForm({
                 {err("previousPercentage")}
               </label>
             </div>
-            <p className="mt-3 text-xs text-gray-500">
-              Attendance and fees are not typed here. They come from the Attendance and Fees modules
-              and show on the student's profile.
-            </p>
           </div>
 
           <div className="flex flex-col-reverse justify-end gap-3 border-t border-gray-100 pt-4 sm:flex-row">

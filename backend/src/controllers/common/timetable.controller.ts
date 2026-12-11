@@ -241,3 +241,23 @@ export async function getChildTimetableController(
     return handleAcademicError(res, error);
   }
 }
+// ==========================================
+// 8. STUDENT: MY TIMETABLE (student from the login session)
+// ==========================================
+
+export async function getMyStudentTimetableController(
+  req: Request,
+  res: Response
+) {
+  try {
+    const data = await service.getMyStudentTimetable(
+      getSchoolId(req),
+      getUserId(req),
+      personalTimetableQuerySchema.parse(req.query)
+    );
+
+    return sendSuccess(res, 200, "Student timetable retrieved", data);
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}

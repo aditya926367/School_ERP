@@ -1,5 +1,4 @@
-
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CalendarDays,
   CheckCircle2,
@@ -11,120 +10,198 @@ import {
   Clock3,
   CalendarCheck,
   Filter,
+  AlertCircle,
+  RefreshCw,
 } from "lucide-react";
 
-type AttendanceStatus = "Present" | "Absent" | "Late" | "Leave";
+import DotsLoader from "../../components/common/DotsLoader";
+import {
+  getAttendanceHistory,
+  type AttendanceHistoryData,
+  type AttendanceHistorySection,
+} from "../../../api/teacherPortalApi";
 
-type AttendanceRecord = {
-  id: number;
-  date: string;
-  className: string;
-  rollNo: number;
-  admissionNo: string;
-  studentName: string;
-  status: AttendanceStatus;
+const MAX_DAYS = 92;
+
+const STATUS_OPTIONS = [
+  { value: "present", label: "Present" },
+  { value: "absent", label: "Absent" },
+  { value: "late", label: "Late" },
+  { value: "leave", label: "Leave" },
+];
+
+const statusStyles: Record<string, string> = {
+  present: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  absent: "bg-red-50 text-red-700 border-red-200",
+  late: "bg-amber-50 text-amber-700 border-amber-200",
+  leave: "bg-blue-50 text-blue-700 border-blue-200",
 };
 
-const initialRecords: AttendanceRecord[] = [];
+function statusLabel(status: string) {
+  return STATUS_OPTIONS.find((s) => s.value === status)?.label ?? status;
+}
 
-const statusStyles: Record<AttendanceStatus, string> = {
-  Present: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  Absent: "bg-red-50 text-red-700 border-red-200",
-  Late: "bg-amber-50 text-amber-700 border-amber-200",
-  Leave: "bg-blue-50 text-blue-700 border-blue-200",
+// Local date as "YYYY-MM-DD"
+function toDay(date: Date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function daysAgo(days: number) {
+  const date = new Date();
+  date.setDate(date.getDate() - days);
+  return toDay(date);
+}
+
+function rangeDays(from: string, to: string) {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
+}
+
+// "1" + "B" -> "Class 1-B"
+function sectionLabel(item: { class_name: string; section_name: string }) {
+  const name = /^class\b/i.test(item.class_name) ? item.class_name : `Class ${item.class_name}`;
+  return `${name}-${item.section_name}`;
+}
+
+function formatDate(day: string) {
+  return new Date(`${day}T00:00:00`).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+type Loaded = {
+  key: string;
+  data: AttendanceHistoryData | null;
+  error: string | null;
 };
 
 export default function TeacherAttendanceHistory() {
-  const [records] = useState<AttendanceRecord[]>(initialRecords);
-  const [selectedClass, setSelectedClass] = useState("All Classes");
-  const [statusFilter, setStatusFilter] = useState("All Statuses");
-  const [startDate, setStartDate] = useState("2026-10-09");
-  const [endDate, setEndDate] = useState("2026-10-12");
+  const [selectedClass, setSelectedClass] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  // Default: last 30 days (the dates are sent to the backend)
+  const [startDate, setStartDate] = useState(() => daysAgo(29));
+  const [endDate, setEndDate] = useState(() => toDay(new Date()));
   const [search, setSearch] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+
+  const rangeError = !startDate || !endDate
+    ? "Choose both From and To dates."
+    : startDate > endDate
+      ? "From date must be on or before To date."
+      : rangeDays(startDate, endDate) > MAX_DAYS
+        ? `Choose a range of ${MAX_DAYS} days or less.`
+        : null;
+
+  const requestKey = rangeError ? null : `${startDate}|${endDate}|${reloadKey}`;
+
+  useEffect(() => {
+    if (!requestKey) return;
+    let cancelled = false;
+    const [from, to] = requestKey.split("|");
+
+    getAttendanceHistory({ from, to })
+      .then((data) => {
+        if (!cancelled) setLoaded({ key: requestKey, data, error: null });
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setLoaded({
+            key: requestKey,
+            data: null,
+            error: err instanceof Error ? err.message : "Could not load attendance history",
+          });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [requestKey]);
+
+  const loading = requestKey !== null && loaded?.key !== requestKey;
+  const data = loaded?.data ?? null;
+  const records = useMemo(() => data?.records ?? [], [data]);
+
+  // While new dates load, the previous result stays in `loaded`, so the class list stays
+  const sections: AttendanceHistorySection[] = data?.sections ?? [];
 
   const filteredRecords = useMemo(() => {
+    const query = search.toLowerCase().trim();
     return records.filter((record) => {
-      const matchesClass =
-        selectedClass === "All Classes" ||
-        record.className === selectedClass;
-
-      const matchesStatus =
-        statusFilter === "All Statuses" ||
-        record.status === statusFilter;
-
-      const matchesDate =
-        (!startDate || record.date >= startDate) &&
-        (!endDate || record.date <= endDate);
-
-      const query = search.toLowerCase().trim();
+      const matchesClass = selectedClass === "all" || record.section_id === selectedClass;
+      const matchesStatus = statusFilter === "all" || record.status === statusFilter;
       const matchesSearch =
         !query ||
-        `${record.studentName} ${record.admissionNo} ${record.rollNo} ${record.className}`
+        `${record.student_name} ${record.admission_no} ${record.roll_no ?? ""} ${sectionLabel(record)}`
           .toLowerCase()
           .includes(query);
-
-      return matchesClass && matchesStatus && matchesDate && matchesSearch;
+      return matchesClass && matchesStatus && matchesSearch;
     });
-  }, [records, selectedClass, statusFilter, startDate, endDate, search]);
+  }, [records, selectedClass, statusFilter, search]);
 
   const stats = useMemo(() => ({
     total: filteredRecords.length,
-    present: filteredRecords.filter((r) => r.status === "Present").length,
-    absent: filteredRecords.filter((r) => r.status === "Absent").length,
-    late: filteredRecords.filter((r) => r.status === "Late").length,
-    leave: filteredRecords.filter((r) => r.status === "Leave").length,
+    present: filteredRecords.filter((r) => r.status === "present").length,
+    absent: filteredRecords.filter((r) => r.status === "absent").length,
+    late: filteredRecords.filter((r) => r.status === "late").length,
+    leave: filteredRecords.filter((r) => r.status === "leave").length,
   }), [filteredRecords]);
 
+  // Same rule as everywhere else in the ERP: late still counts as attended
   const attendancePercentage = stats.total
-    ? Math.round((stats.present / stats.total) * 100)
-    : 0;
+    ? Math.round(((stats.present + stats.late) / stats.total) * 1000) / 10
+    : null;
 
   const resetFilters = () => {
-    setSelectedClass("All Classes");
-    setStatusFilter("All Statuses");
-    setStartDate("");
-    setEndDate("");
+    setSelectedClass("all");
+    setStatusFilter("all");
+    setStartDate(daysAgo(29));
+    setEndDate(toDay(new Date()));
     setSearch("");
   };
 
   const exportCSV = () => {
-    const header = [
-      "Date",
-      "Class",
-      "Roll No",
-      "Admission No",
-      "Student Name",
-      "Status",
-    ];
+    const header = ["Date", "Class", "Roll No", "Admission No", "Student Name", "Status", "Remarks"];
 
     const rows = filteredRecords.map((record) => [
       record.date,
-      record.className,
-      record.rollNo,
-      record.admissionNo,
-      record.studentName,
-      record.status,
+      sectionLabel(record),
+      record.roll_no ?? "",
+      record.admission_no,
+      record.student_name,
+      statusLabel(record.status),
+      record.remarks ?? "",
     ]);
 
     const csv = [header, ...rows]
-      .map((row) =>
-        row
-          .map((value) => `"${String(value).replace(/"/g, '""')}"`)
-          .join(",")
-      )
+      .map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(","))
       .join("\n");
 
-    const blob = new Blob([csv], {
-      type: "text/csv;charset=utf-8;",
-    });
-
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "teacher-attendance-history.csv";
+    link.download = `attendance-history-${startDate}-to-${endDate}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
+
+  // Full-page loader (same as the dashboard) on the first load only
+  if (!loaded && loading) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center bg-slate-50 p-6">
+        <DotsLoader block size="lg" label="Loading attendance history" />
+      </div>
+    );
+  }
+
+  const inputClass =
+    "w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
 
   return (
     <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
@@ -139,14 +216,15 @@ export default function TeacherAttendanceHistory() {
               Attendance History
             </h1>
             <p className="mt-1 text-sm text-slate-500">
-              Review student attendance records and export reports.
+              Review student attendance records of your classes and export reports
+              {data?.academic_year ? ` (${data.academic_year.name})` : ""}.
             </p>
           </div>
 
           <button
             onClick={exportCSV}
-            disabled={filteredRecords.length === 0}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#27348b] px-4 py-3 text-sm font-semibold text-white shadow-sm "
+            disabled={filteredRecords.length === 0 || loading}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#27348b] px-4 py-3 text-sm font-semibold text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Download size={17} />
             Export CSV
@@ -158,15 +236,18 @@ export default function TeacherAttendanceHistory() {
           <StatCard title="Present" value={stats.present} icon={<CheckCircle2 size={20} />} tone="green" />
           <StatCard title="Absent" value={stats.absent} icon={<XCircle size={20} />} tone="red" />
           <StatCard title="Late" value={stats.late} icon={<Clock3 size={20} />} tone="amber" />
-          <StatCard title="Attendance Rate" value={`${attendancePercentage}%`} icon={<Users size={20} />} tone="blue" />
+          <StatCard
+            title="Attendance Rate"
+            value={attendancePercentage === null ? "--" : `${attendancePercentage}%`}
+            icon={<Users size={20} />}
+            tone="blue"
+          />
         </div>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
           <div className="mb-5 flex items-center gap-2">
             <Filter size={19} className="text-indigo-600" />
-            <h2 className="text-lg font-bold text-slate-900">
-              Filter Records
-            </h2>
+            <h2 className="text-lg font-bold text-slate-900">Filter Records</h2>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -178,9 +259,14 @@ export default function TeacherAttendanceHistory() {
                 id="history-class"
                 value={selectedClass}
                 onChange={(event) => setSelectedClass(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                className={inputClass}
               >
-                <option>All Classes</option>
+                <option value="all">All Classes</option>
+                {sections.map((section) => (
+                  <option key={section.section_id} value={section.section_id}>
+                    {sectionLabel(section)}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -192,13 +278,14 @@ export default function TeacherAttendanceHistory() {
                 id="history-status"
                 value={statusFilter}
                 onChange={(event) => setStatusFilter(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                className={inputClass}
               >
-                <option>All Statuses</option>
-                <option>Present</option>
-                <option>Absent</option>
-                <option>Late</option>
-                <option>Leave</option>
+                <option value="all">All Statuses</option>
+                {STATUS_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -212,7 +299,7 @@ export default function TeacherAttendanceHistory() {
                 value={startDate}
                 max={endDate || undefined}
                 onChange={(event) => setStartDate(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                className={inputClass}
               />
             </div>
 
@@ -226,7 +313,7 @@ export default function TeacherAttendanceHistory() {
                 value={endDate}
                 min={startDate || undefined}
                 onChange={(event) => setEndDate(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                className={inputClass}
               />
             </div>
 
@@ -241,12 +328,19 @@ export default function TeacherAttendanceHistory() {
                   type="text"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Name or admission no."
+                  placeholder="Name, roll or admission no."
                   className="w-full rounded-xl border border-slate-200 py-3 pl-9 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
                 />
               </div>
             </div>
           </div>
+
+          {rangeError && (
+            <p className="mt-3 flex items-center gap-2 text-sm font-medium text-amber-700">
+              <AlertCircle size={16} />
+              {rangeError}
+            </p>
+          )}
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-slate-500">
@@ -254,7 +348,7 @@ export default function TeacherAttendanceHistory() {
             </p>
             <button
               onClick={resetFilters}
-              className="rounded-lg px-3 py-2 bg-[#27348b] text-sm font-semibold text-white "
+              className="rounded-lg bg-[#27348b] px-3 py-2 text-sm font-semibold text-white"
             >
               Reset Filters
             </button>
@@ -263,9 +357,7 @@ export default function TeacherAttendanceHistory() {
 
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="border-b border-slate-100 p-4 sm:p-6">
-            <h2 className="text-lg font-bold text-slate-900">
-              Attendance Records
-            </h2>
+            <h2 className="text-lg font-bold text-slate-900">Attendance Records</h2>
             <p className="mt-1 text-sm text-slate-500">
               Student-wise attendance history based on the selected filters.
             </p>
@@ -284,57 +376,81 @@ export default function TeacherAttendanceHistory() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredRecords.map((record) => (
-                  <tr key={record.id} className="transition hover:bg-slate-50/70">
-                    <td className="whitespace-nowrap px-6 py-4 text-slate-600">
-                      {new Date(`${record.date}T00:00:00`).toLocaleDateString("en-IN", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      })}
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-bold text-indigo-700">
-                          {record.studentName
-                            .split(" ")
-                            .map((part) => part[0])
-                            .slice(0, 2)
-                            .join("")}
-                        </div>
-                        <span className="font-semibold text-slate-900">
-                          {record.studentName}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 text-slate-600">{record.admissionNo}</td>
-                    <td className="px-6 py-4 text-slate-600">{record.className}</td>
-                    <td className="px-6 py-4 text-slate-600">{record.rollNo}</td>
-                    <td className="px-6 py-4">
-                      <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${statusStyles[record.status]}`}>
-                        {record.status}
-                      </span>
+                {loading ? (
+                  <tr>
+                    <td colSpan={6} className="px-6 py-10">
+                      <DotsLoader block label="Loading records" />
                     </td>
                   </tr>
-                ))}
-
-                {filteredRecords.length === 0 && (
+                ) : loaded?.error ? (
+                  <tr>
+                    <td colSpan={6} className="px-6 py-14 text-center">
+                      <AlertCircle size={32} className="mx-auto mb-3 text-red-300" />
+                      <p className="font-semibold text-red-700">Could not load attendance history</p>
+                      <p className="mt-1 text-sm text-red-600">{loaded.error}</p>
+                      <button
+                        onClick={() => setReloadKey((k) => k + 1)}
+                        className="mt-4 inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
+                      >
+                        <RefreshCw size={16} />
+                        Try again
+                      </button>
+                    </td>
+                  </tr>
+                ) : filteredRecords.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-6 py-14 text-center">
                       <CalendarDays size={32} className="mx-auto mb-3 text-slate-300" />
                       <p className="font-semibold text-slate-700">No attendance records found</p>
                       <p className="mt-1 text-sm text-slate-500">
-                        Adjust your filters or reset them to see more records.
+                        {sections.length === 0 && records.length === 0
+                          ? "No class is assigned to you yet (see My Classes)."
+                          : "Attendance appears here after it is saved on Mark Attendance. Try other dates or filters."}
                       </p>
                     </td>
                   </tr>
+                ) : (
+                  filteredRecords.map((record) => (
+                    <tr key={record.id} className="transition hover:bg-slate-50/70">
+                      <td className="whitespace-nowrap px-6 py-4 text-slate-600">{formatDate(record.date)}</td>
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-bold uppercase text-indigo-700">
+                            {record.student_name
+                              .split(" ")
+                              .map((part) => part[0])
+                              .slice(0, 2)
+                              .join("")}
+                          </div>
+                          <span className="font-semibold capitalize text-slate-900">{record.student_name}</span>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 text-slate-600">{record.admission_no}</td>
+                      <td className="px-6 py-4 text-slate-600">{sectionLabel(record)}</td>
+                      <td className="px-6 py-4 text-slate-600">{record.roll_no ?? "--"}</td>
+                      <td className="px-6 py-4">
+                        <span
+                          className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${
+                            statusStyles[record.status] ?? "border-slate-200 bg-slate-50 text-slate-700"
+                          }`}
+                        >
+                          {statusLabel(record.status)}
+                        </span>
+                        {record.remarks && (
+                          <p className="mt-1 max-w-[200px] truncate text-xs text-slate-400" title={record.remarks}>
+                            {record.remarks}
+                          </p>
+                        )}
+                      </td>
+                    </tr>
+                  ))
                 )}
               </tbody>
             </table>
           </div>
 
           <div className="border-t border-slate-100 bg-slate-50 px-4 py-3 text-xs text-slate-500 sm:px-6">
-            Demo records only. Connect this page to your attendance API to display actual school records.
+            Records of your classes for the current academic year. Up to {MAX_DAYS} days at a time; the attendance rate counts present + late.
           </div>
         </section>
       </div>

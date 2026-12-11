@@ -9,6 +9,7 @@ import {
   deleteTimetableController,
   getMyTeacherTimetableController,
   getChildTimetableController,
+  getMyStudentTimetableController,
 } from "../controllers/common/timetable.controller";
 
 // ==========================================
@@ -51,5 +52,13 @@ parentTimetableRoutes.get(
   "/children/:studentId",
   getChildTimetableController
 );
+
+// ==========================================
+// STUDENT ROUTES (student comes from the login session)
+// ==========================================
+
+export const studentTimetableRoutes = Router();
+
+studentTimetableRoutes.get("/", getMyStudentTimetableController);
 
 export default router;

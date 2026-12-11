@@ -9,10 +9,10 @@ import {
   GraduationCap,
   CheckCircle2,
   CalendarClock,
-  Loader2,
 } from "lucide-react";
 import { DAY_NAMES, getMyTeacherTimetable } from "../../../api/timetableApi";
 import type { TimetableEntry } from "../../../api/timetableApi";
+import DotsLoader from "../../components/common/DotsLoader";
 
 type ClassStatus = "Completed" | "In Progress" | "Upcoming";
 
@@ -43,10 +43,6 @@ function formatTime(value: string | null) {
   const hour = h % 12 === 0 ? 12 : h % 12;
   return `${String(hour).padStart(2, "0")}:${String(m).padStart(2, "0")} ${suffix}`;
 }
-const timetable: TimetableEntry[] = [];
-
-const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
-
 export default function MyTimetable() {
   const today = todayDayOfWeek();
   const [timetable, setTimetable] = useState<TimetableEntry[]>([]);
@@ -94,6 +90,15 @@ export default function MyTimetable() {
     (item) => getStatus(item, today, now) === "Completed"
   ).length;
   const upcomingCount = dayEntries.length - completedCount;
+
+  // Full-page loader (same as the dashboard) until the timetable is loaded
+  if (loading) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center bg-slate-50 p-6">
+        <DotsLoader block size="lg" label="Loading your timetable" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
@@ -198,12 +203,7 @@ export default function MyTimetable() {
         </div>
       </div>
 
-      {loading ? (
-        <div className="rounded-2xl border border-gray-200 bg-white p-10 text-center text-sm text-gray-500 shadow-sm">
-          <Loader2 className="mx-auto mb-2 animate-spin" size={22} />
-          Loading your timetable...
-        </div>
-      ) : (
+      {!loading && (
         <>
           {/* Day view */}
           {view === "Day" && (

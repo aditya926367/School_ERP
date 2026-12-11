@@ -8,6 +8,7 @@ import {
   addExamSubjectController,
   removeExamSubjectController,
   updateExamStatusController,
+  deleteExamController,
   getPersonalExamScheduleController,
   getChildExamScheduleController,
 } from "../controllers/common/exam.controller";
@@ -21,6 +22,8 @@ router.post("/", createExamController);
 router.get("/:id", getExamByIdController);
 
 router.patch("/:id", updateExamController);
+
+router.delete("/:id", deleteExamController);
 
 router.post(
   "/:id/subjects",

@@ -49,7 +49,7 @@ export const updateAcademicYear = (
   id: string,
   data: unknown
 ) =>
-  apiClient.put<ApiResponse<unknown>>(
+  apiClient.patch<ApiResponse<unknown>>(
     `/admin/academic-years/${id}`,
     data
   );

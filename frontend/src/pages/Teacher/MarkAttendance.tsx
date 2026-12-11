@@ -29,6 +29,7 @@ import {
   type SectionAttendanceRow,
   type StudentAttendanceStatus,
 } from "../../../api/attendanceApi";
+import DotsLoader from "../../components/common/DotsLoader";
 
 const STATUSES: { value: StudentAttendanceStatus; label: string }[] = [
   { value: "present", label: "Present" },
@@ -250,6 +251,17 @@ export default function TeacherMarkAttendance() {
       ? Math.round(((counts.present + counts.late) / (counts.present + counts.late + counts.absent)) * 100)
       : null;
 
+  // One full-page loader (same as the dashboard) until the data is in:
+  // first the teacher's classes, then the register of the first class
+  const firstLoad = !blocked && (!setup || (day === null && !loadError));
+  if (firstLoad) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center bg-slate-50 p-6">
+        <DotsLoader block size="lg" label="Loading attendance" />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
@@ -279,10 +291,6 @@ export default function TeacherMarkAttendance() {
         {blocked ? (
           <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-800">
             {blocked}
-          </div>
-        ) : !setup ? (
-          <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white p-10 text-sm text-slate-500">
-            <Loader2 size={18} className="animate-spin" /> Loading your classes...
           </div>
         ) : (
           <>
@@ -432,9 +440,8 @@ export default function TeacherMarkAttendance() {
                     <tbody className="divide-y divide-slate-100">
                       {loading && rows.length === 0 && (
                         <tr>
-                          <td colSpan={6} className="px-6 py-12 text-center text-slate-500">
-                            <Loader2 className="mx-auto mb-2 animate-spin" size={22} />
-                            Loading students...
+                          <td colSpan={6}>
+                            <DotsLoader block label="Loading students" />
                           </td>
                         </tr>
                       )}

@@ -102,8 +102,8 @@ const studentFields = z.object({
 
 // A new student: everything is required except last name, guardian email,
 // previous academics and roll no. (the next one in the section is given when empty).
-// At least one parent (father or mother), and at least one of them with a phone.
-// The other parent may have only a name; occupation is always optional.
+// Father's name, mother's name and father's phone are required; mother's phone
+// and occupations are optional.
 export const createStudentRecordSchema = studentFields
   .extend({
     status: z.enum(["active", "inactive"]).default("active"),
@@ -122,13 +122,17 @@ export const createStudentRecordSchema = studentFields
     address: z.string("Address is required").trim().min(1, "Address is required").max(2000),
   })
   .strict()
-  .refine((data) => Boolean(data.father || data.mother), {
-    message: "Add father's or mother's details (at least one)",
-    path: ["father"],
+  .refine((data) => Boolean(data.father?.name), {
+    message: "Father's name is required",
+    path: ["father", "name"],
   })
-  .refine((data) => Boolean(data.father?.phone || data.mother?.phone), {
-    message: "Add father's or mother's phone number (at least one)",
-    path: ["father"],
+  .refine((data) => Boolean(data.mother?.name), {
+    message: "Mother's name is required",
+    path: ["mother", "name"],
+  })
+  .refine((data) => Boolean(data.father?.phone), {
+    message: "Father's phone number is required",
+    path: ["father", "phone"],
   });
 
 export const updateStudentRecordSchema = studentFields

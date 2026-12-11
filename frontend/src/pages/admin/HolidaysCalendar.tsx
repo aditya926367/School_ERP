@@ -6,7 +6,10 @@
 import DotsLoader from "../../components/common/DotsLoader";
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { CalendarCheck, CalendarDays, CalendarRange, Plus, X } from "lucide-react";
+import { CalendarCheck, CalendarDays, CalendarRange, LayoutGrid, List, Plus, X } from "lucide-react";
+
+import HolidayMonthGrid from "./HolidayMonthGrid";
+import type { CalendarHoliday } from "./HolidayMonthGrid";
 
 import Pagination from "../../components/common/Pagination";
 import DataTable from "../../components/common/DataTable";
@@ -23,14 +26,8 @@ import {
 } from "../../../api/holidayApi";
 import type { ApiHoliday, CalendarOptions, HolidayInput } from "../../../api/holidayApi";
 
-type Holiday = {
-  id: string;
-  title: string;
-  start: string; // YYYY-MM-DD
-  end: string | null; // YYYY-MM-DD, only for more than one day
-  type: string;
-  description: string;
-};
+// end is set only for more than one day
+type Holiday = CalendarHoliday;
 
 type HolidayForm = {
   title: string;
@@ -89,6 +86,15 @@ function monthLabel(month: string) {
   return new Date(2000, Number(month) - 1, 1).toLocaleDateString("en-IN", { month: "long" });
 }
 
+// Month the grid opens on: this month if it is inside the year, else the year's first month
+function defaultMonth(year: { start_date: string; end_date: string } | undefined) {
+  const now = todayIso().slice(0, 7);
+  if (!year) return now;
+  const first = year.start_date.slice(0, 7);
+  const last = year.end_date.slice(0, 7);
+  return now >= first && now <= last ? now : first;
+}
+
 function errorText(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong";
 }
@@ -109,6 +115,8 @@ export default function HolidaysCalendar() {
   const [typeFilter, setTypeFilter] = useState("");
   const [monthFilter, setMonthFilter] = useState("");
   const [page, setPage] = useState(1);
+  const [view, setView] = useState<"calendar" | "list">("calendar");
+  const [calendarMonth, setCalendarMonth] = useState(() => todayIso().slice(0, 7));
   const [pageSize, setPageSize] = useState(10);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -127,6 +135,7 @@ export default function HolidaysCalendar() {
         setOptions(data);
         const current = data.academic_years.find((y) => y.is_current) ?? data.academic_years[0];
         setYearId(current?.id ?? "");
+        setCalendarMonth(defaultMonth(current));
       })
       .catch((err) => {
         if (!cancelled) setOptionsError(errorText(err));
@@ -187,19 +196,30 @@ export default function HolidaysCalendar() {
     return result;
   }, [year]);
 
-  const filtered = useMemo(() => {
+  // Search + type apply to both views; the month filter only to the list
+  const searched = useMemo(() => {
     const query = search.trim().toLowerCase();
     return holidays.filter((h) => {
       if (typeFilter && h.type !== typeFilter) return false;
-      if (monthFilter) {
-        const from = `${monthFilter}-01`;
-        const to = `${monthFilter}-31`;
-        if ((h.end ?? h.start) < from || h.start > to) return false;
-      }
       if (!query) return true;
       return [h.title, h.description, typeLabel(h.type), h.start].join(" ").toLowerCase().includes(query);
     });
-  }, [holidays, search, typeFilter, monthFilter, typeLabel]);
+  }, [holidays, search, typeFilter, typeLabel]);
+
+  const filtered = useMemo(() => {
+    if (!monthFilter) return searched;
+    const from = `${monthFilter}-01`;
+    const to = `${monthFilter}-31`;
+    return searched.filter((h) => (h.end ?? h.start) >= from && h.start <= to);
+  }, [searched, monthFilter]);
+
+  // Count in the section header: records in the list, or in the month shown
+  const visibleCount = useMemo(() => {
+    if (view === "list") return filtered.length;
+    const from = `${calendarMonth}-01`;
+    const to = `${calendarMonth}-31`;
+    return searched.filter((h) => (h.end ?? h.start) >= from && h.start <= to).length;
+  }, [view, filtered, searched, calendarMonth]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -216,11 +236,11 @@ export default function HolidaysCalendar() {
     };
   }, [holidays, today]);
 
-  function openAddForm() {
+  function openAddForm(date = "") {
     setEditingId(null);
     setForm({
       title: "",
-      start: "",
+      start: date,
       end: "",
       type: options?.holiday_types[0]?.value ?? "",
       description: "",
@@ -391,6 +411,7 @@ export default function HolidaysCalendar() {
               value={yearId}
               onChange={(e) => {
                 setYearId(e.target.value);
+                setCalendarMonth(defaultMonth(options.academic_years.find((y) => y.id === e.target.value)));
                 setMonthFilter("");
                 setPage(1);
               }}
@@ -407,7 +428,7 @@ export default function HolidaysCalendar() {
           )}
           <button
             type="button"
-            onClick={openAddForm}
+            onClick={() => openAddForm()}
             disabled={!year || yearClosed}
             title={yearClosed ? "This academic year is completed" : undefined}
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#1f2a70] disabled:opacity-60"
@@ -482,11 +503,38 @@ export default function HolidaysCalendar() {
               {year ? `Calendar ${year.name}` : "Calendar"}
             </h2>
             <p className="mt-1 text-sm text-gray-500">
-              {pageLoading ? "" : `${filtered.length} ${filtered.length === 1 ? "record" : "records"}`}
+              {pageLoading
+                ? ""
+                : `${visibleCount} ${visibleCount === 1 ? "record" : "records"}${view === "calendar" ? " this month" : ""}`}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div
+            className={`grid grid-cols-1 gap-3 ${
+              view === "list" ? "sm:grid-cols-[auto_1fr_1fr_1fr]" : "sm:grid-cols-[auto_1fr_1fr]"
+            }`}
+          >
+            <div className="inline-flex rounded-lg border border-gray-300 p-0.5" role="group" aria-label="View">
+              {(
+                [
+                  ["calendar", "Calendar", LayoutGrid],
+                  ["list", "List", List],
+                ] as const
+              ).map(([value, label, Icon]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setView(value)}
+                  aria-pressed={view === value}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition ${
+                    view === value ? "bg-[#27348b] text-white" : "text-gray-600 hover:bg-gray-50"
+                  }`}
+                >
+                  <Icon size={16} />
+                  {label}
+                </button>
+              ))}
+            </div>
             <input
               type="search"
               value={search}
@@ -498,6 +546,7 @@ export default function HolidaysCalendar() {
               aria-label="Search holidays"
               className={inputClass}
             />
+            {view === "list" && (
             <select
               value={monthFilter}
               onChange={(e) => {
@@ -514,6 +563,7 @@ export default function HolidaysCalendar() {
                 </option>
               ))}
             </select>
+            )}
             <select
               value={typeFilter}
               onChange={(e) => {
@@ -537,7 +587,28 @@ export default function HolidaysCalendar() {
           <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
             {loaded.error}
           </p>
+        ) : view === "calendar" && year ? (
+          pageLoading ? (
+            <DotsLoader block label="Loading calendar" />
+          ) : (
+            <HolidayMonthGrid
+              month={calendarMonth}
+              holidays={searched}
+              today={today}
+              minDate={year.start_date.slice(0, 10)}
+              maxDate={year.end_date.slice(0, 10)}
+              readOnly={yearClosed}
+              typeStyle={typeStyle}
+              typeLabel={typeLabel}
+              onMonthChange={setCalendarMonth}
+              onDayClick={(date) => openAddForm(date)}
+              onHolidayClick={(h) => {
+                if (!yearClosed) openEditForm(h);
+              }}
+            />
+          )
         ) : (
+          <>
           <DataTable
             data={pageRows}
             columns={columns}
@@ -554,7 +625,6 @@ export default function HolidaysCalendar() {
               )
             }
           />
-        )}
 
         <Pagination
           currentPage={currentPage}
@@ -568,6 +638,8 @@ export default function HolidaysCalendar() {
           }}
           pageSizes={PAGE_SIZES}
         />
+          </>
+        )}
       </section>
 
       {isFormOpen && year && (
