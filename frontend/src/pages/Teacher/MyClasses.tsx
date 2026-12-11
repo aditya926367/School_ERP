@@ -40,7 +40,7 @@ function dayShort(day: number) {
   return WEEK_DAYS.find((d) => d.value === day)?.short ?? `Day ${day}`;
 }
 
-// "Mon P2, Wed P1" (short line for the card)
+// "Mon P2, Wed P1" (short line for the table)
 function scheduleSummary(schedule: MyClassPeriod[]) {
   if (schedule.length === 0) return "Not in the timetable yet";
   return schedule.map((p) => `${dayShort(p.day_of_week)} P${p.period_no}`).join(", ");
@@ -48,10 +48,6 @@ function scheduleSummary(schedule: MyClassPeriod[]) {
 
 function roomLabel(item: MyClass) {
   return item.rooms.length > 0 ? `Room ${item.rooms.join(", ")}` : "Room not set";
-}
-
-function attendanceLabel(item: MyClass) {
-  return item.attendance_rate === null ? "--" : `${item.attendance_rate}%`;
 }
 
 function description(item: MyClass) {
@@ -224,34 +220,34 @@ export default function MyClasses() {
             />
           </div>
 
-          {/* Search and filters */}
-          <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-            <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          {/* Assigned classes table */}
+          <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+            <div className="flex flex-col gap-3 border-b border-gray-100 p-4 md:flex-row md:items-center md:justify-between">
               <div>
                 <h2 className="font-semibold text-gray-900">Assigned Classes</h2>
-                <p className="mt-1 text-sm text-gray-500">
-                  Search and view your teaching assignments.
+                <p className="mt-0.5 text-sm text-gray-500">
+                  One row per class and subject you teach. Click a row for details.
                 </p>
               </div>
 
-              <div className="flex flex-col gap-3 sm:flex-row">
+              <div className="flex flex-col gap-2 sm:flex-row">
                 <div className="relative">
                   <Search
-                    size={17}
+                    size={16}
                     className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
                   />
                   <input
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Search classes..."
-                    className="w-full rounded-xl border border-gray-200 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-indigo-500 sm:w-60"
+                    placeholder="Search class, subject, room..."
+                    className="w-full rounded-lg border border-gray-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-indigo-500 sm:w-64"
                   />
                 </div>
 
                 <select
                   value={subjectFilter}
                   onChange={(event) => setSubjectFilter(event.target.value)}
-                  className="rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-indigo-500"
+                  className="rounded-lg border border-gray-200 px-3 py-2 text-sm capitalize outline-none focus:border-indigo-500"
                 >
                   <option value="All">All Subjects</option>
                   {filterOptions.map((subject) => (
@@ -262,12 +258,9 @@ export default function MyClasses() {
                 </select>
               </div>
             </div>
-          </div>
 
-          {/* Class cards */}
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             {classes.length === 0 ? (
-              <div className="col-span-full rounded-2xl border border-gray-200 bg-white px-5 py-12 text-center">
+              <div className="px-5 py-12 text-center">
                 <BookOpen className="mx-auto mb-3 text-gray-300" size={30} />
                 <h3 className="font-semibold text-gray-900">No classes assigned yet</h3>
                 <p className="mx-auto mt-1 max-w-md text-sm text-gray-500">
@@ -276,75 +269,8 @@ export default function MyClasses() {
                     : "No current academic year is set. Ask the admin to set one."}
                 </p>
               </div>
-            ) : filteredClasses.length > 0 ? (
-              filteredClasses.map((item) => (
-                <div
-                  key={item.key}
-                  className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-                >
-                  <div className="border-b border-gray-100 bg-gradient-to-r from-indigo-50 to-white p-5">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
-                        <BookOpen size={23} />
-                      </div>
-
-                      {item.is_class_teacher && (
-                        <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
-                          Class Teacher
-                        </span>
-                      )}
-                    </div>
-
-                    <h3 className="mt-4 text-lg font-bold text-gray-900">{classLabel(item)}</h3>
-
-                    <p className="mt-1 text-sm font-medium capitalize text-indigo-600">
-                      {subjectLabel(item)}
-                    </p>
-                  </div>
-
-                  <div className="space-y-4 p-5">
-                    <p className="line-clamp-2 min-h-10 text-sm leading-5 text-gray-500">
-                      {description(item)}
-                    </p>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <InfoBox
-                        icon={<Users size={16} />}
-                        label="Students"
-                        value={String(item.total_students)}
-                      />
-
-                      <InfoBox
-                        icon={<ClipboardCheck size={16} />}
-                        label={`Attendance (${windowDays}d)`}
-                        value={attendanceLabel(item)}
-                      />
-                    </div>
-
-                    <div className="space-y-3 border-t border-gray-100 pt-4">
-                      <div className="flex items-center gap-2 text-sm text-gray-600">
-                        <MapPin size={16} className="shrink-0 text-gray-400" />
-                        {roomLabel(item)}
-                      </div>
-
-                      <div className="flex items-start gap-2 text-sm text-gray-600">
-                        <CalendarDays size={16} className="mt-0.5 shrink-0 text-gray-400" />
-                        <span>{scheduleSummary(item.schedule)}</span>
-                      </div>
-                    </div>
-
-                    <button
-                      onClick={() => setSelectedClass(item)}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-indigo-200 px-4 py-2.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50"
-                    >
-                      <Eye size={17} />
-                      View Class Details
-                    </button>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="col-span-full rounded-2xl border border-gray-200 bg-white px-5 py-12 text-center">
+            ) : filteredClasses.length === 0 ? (
+              <div className="px-5 py-12 text-center">
                 <Search className="mx-auto mb-3 text-gray-300" size={30} />
                 <h3 className="font-semibold text-gray-900">No classes found</h3>
                 <p className="mt-1 text-sm text-gray-500">
@@ -359,6 +285,90 @@ export default function MyClasses() {
                 >
                   Clear filters
                 </button>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px] text-sm">
+                  <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+                    <tr>
+                      <th className="px-4 py-3 font-semibold">Class</th>
+                      <th className="px-4 py-3 font-semibold">Subject</th>
+                      <th className="px-4 py-3 font-semibold">Your Role</th>
+                      <th className="px-4 py-3 text-center font-semibold">Students</th>
+                      <th className="px-4 py-3 text-center font-semibold">
+                        Attendance ({windowDays}d)
+                      </th>
+                      <th className="px-4 py-3 font-semibold">Weekly Periods</th>
+                      <th className="px-4 py-3 font-semibold">Room</th>
+                      <th className="px-4 py-3 text-right font-semibold">
+                        <span className="sr-only">Actions</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {filteredClasses.map((item) => (
+                      <tr
+                        key={item.key}
+                        onClick={() => setSelectedClass(item)}
+                        className="cursor-pointer transition hover:bg-indigo-50/50"
+                      >
+                        <td className="whitespace-nowrap px-4 py-3 font-semibold text-gray-900">
+                          {classLabel(item)}
+                        </td>
+                        <td className="px-4 py-3 font-medium capitalize text-indigo-600">
+                          {item.subject_name ?? <span className="text-gray-400">—</span>}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap gap-1">
+                            {item.subject_name && (
+                              <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">
+                                Subject Teacher
+                              </span>
+                            )}
+                            {item.is_class_teacher && (
+                              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
+                                Class Teacher
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-center font-semibold text-gray-900">
+                          {item.total_students}
+                        </td>
+                        <td className="px-4 py-3 text-center">
+                          <AttendanceBadge rate={item.attendance_rate} />
+                        </td>
+                        <td className="px-4 py-3 text-gray-600">
+                          {item.schedule.length === 0 ? (
+                            <span className="text-gray-400">Not scheduled</span>
+                          ) : (
+                            scheduleSummary(item.schedule)
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-gray-600">
+                          {item.rooms.length > 0 ? (
+                            item.rooms.join(", ")
+                          ) : (
+                            <span className="text-gray-400">Not set</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <button
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setSelectedClass(item);
+                            }}
+                            aria-label={`View details of ${classLabel(item)} ${subjectLabel(item)}`}
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-indigo-600 hover:bg-indigo-100"
+                          >
+                            <Eye size={15} />
+                            View
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>
@@ -517,6 +527,22 @@ function SummaryCard({
         <div className={`rounded-xl p-3 ${color}`}>{icon}</div>
       </div>
     </div>
+  );
+}
+
+// Green 90%+, amber 75%+, red below; grey when nothing is marked
+function AttendanceBadge({ rate }: { rate: number | null }) {
+  if (rate === null) {
+    return <span className="text-xs text-gray-400">Not marked</span>;
+  }
+  const color =
+    rate >= 90
+      ? "bg-emerald-50 text-emerald-700"
+      : rate >= 75
+        ? "bg-amber-50 text-amber-700"
+        : "bg-red-50 text-red-700";
+  return (
+    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${color}`}>{rate}%</span>
   );
 }
 
