@@ -103,8 +103,9 @@ export const examTransitionSchema = z.object({
   ]),
 }).strict();
 
+// Omit academic_year_id to use the school's current academic year
 export const personalExamQuerySchema = z.object({
-  academic_year_id: z.uuid(),
+  academic_year_id: z.uuid().optional(),
 }).strict();
 
 export type CreateExamInput =

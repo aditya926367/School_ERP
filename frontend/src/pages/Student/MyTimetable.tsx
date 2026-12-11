@@ -1,219 +1,120 @@
-import { useMemo, useState } from "react";
+// Student > My Timetable
+// The logged-in student's class timetable for the current academic year.
+// Loaded from GET /api/student/timetable: the backend finds the student and
+// their class/section from the login session, so nothing is kept in the browser.
+
+import { useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
+import { BookOpen, CalendarDays, Clock, GraduationCap } from "lucide-react";
+
+import DotsLoader from "../../components/common/DotsLoader";
+import TimetableDayList from "../../components/common/TimetableDayList";
+import { getMyStudentTimetable } from "../../../api/timetableApi";
+import type { TimetableEntry } from "../../../api/timetableApi";
 import {
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  MapPin,
-  UserRound,
-  BookOpen,
-} from "lucide-react";
-
-type Period = {
-  time: string;
-  subject: string;
-  teacher: string;
-  room: string;
-  color: string;
-};
-
-type DaySchedule = {
-  day: string;
-  date: Date;
-  periods: Period[];
-};
-
-const weekdays = [
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-];
-
-const samplePeriods: Record<string, Period[]> = {};
-
-function getMonday(date: Date) {
-  const result = new Date(date);
-  result.setHours(0, 0, 0, 0);
-
-  const day = result.getDay();
-  result.setDate(result.getDate() + (day === 0 ? -6 : 1 - day));
-
-  return result;
-}
-
-function addDays(date: Date, amount: number) {
-  const result = new Date(date);
-  result.setDate(result.getDate() + amount);
-  return result;
-}
-
-function formatDate(date: Date, options?: Intl.DateTimeFormatOptions) {
-  return date.toLocaleDateString("en-IN", options ?? {
-    day: "numeric",
-    month: "short",
-  });
-}
+  entriesForDay,
+  errorText,
+  isTeachingPeriod,
+  schoolHours,
+  todayDayOfWeek,
+  visibleDays,
+} from "../../utils/timetable";
 
 export default function MyTimetable() {
-  const [weekStart, setWeekStart] = useState(() =>
-    getMonday(new Date())
-  );
+  const [entries, setEntries] = useState<TimetableEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [selectedDay, setSelectedDay] = useState(() => todayDayOfWeek());
 
-  const [selectedDate, setSelectedDate] = useState(() => {
-    const today = new Date();
-    return today;
-  });
+  useEffect(() => {
+    let cancelled = false;
+    getMyStudentTimetable()
+      .then((data) => {
+        if (!cancelled) setEntries(data);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(errorText(err, "Could not load your timetable."));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  const schedule: DaySchedule[] = useMemo(
-    () =>
-      weekdays.map((day, index) => ({
-        day,
-        date: addDays(weekStart, index),
-        periods: samplePeriods[day] ?? [],
-      })),
-    [weekStart]
-  );
+  const days = useMemo(() => visibleDays(entries), [entries]);
+  const today = todayDayOfWeek();
+  const dayEntries = useMemo(() => entriesForDay(entries, selectedDay), [entries, selectedDay]);
 
-  const selectedDay = weekdays[selectedDate.getDay() === 0 ? 6 : selectedDate.getDay() - 1];
+  const section = entries[0]?.sections ?? null;
+  const daysScheduled = new Set(entries.map((e) => e.day_of_week)).size;
+  const teachingPerWeek = entries.filter(isTeachingPeriod).length;
+  const selectedLabel = days.find((d) => d.value === selectedDay)?.label ?? "Sunday";
 
-  const selectedPeriods = samplePeriods[selectedDay] ?? [];
-
-  const isCurrentWeek = (date: Date) => {
-    const monday = getMonday(date);
-    return monday.getTime() === weekStart.getTime();
-  };
-
-  const goToWeek = (direction: number) => {
-    setWeekStart((current) => addDays(current, direction * 7));
-    setSelectedDate((current) => addDays(current, direction * 7));
-  };
-
-  const goToToday = () => {
-    const today = new Date();
-    setWeekStart(getMonday(today));
-    setSelectedDate(today);
-  };
-
-  const totalPeriods = schedule.reduce(
-    (total, day) => total + day.periods.length,
-    0
-  );
+  if (loading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <DotsLoader block size="lg" label="Loading your timetable" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
-        {/* Heading */}
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">
-            My Timetable
-          </h1>
+          <h1 className="text-2xl font-bold text-gray-900">My Timetable</h1>
           <p className="mt-1 text-sm text-gray-500">
-            View your weekly classes, period timings, teachers, and classrooms.
+            Your weekly classes, period timings, teachers, and rooms.
+            {section && (
+              <span className="ml-1 font-medium text-gray-700">
+                Class {section.classes.name} – {section.name}
+              </span>
+            )}
           </p>
         </div>
 
-        {/* Summary */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Summary
-            icon={<CalendarDays size={22} />}
-            label="Days Scheduled"
-            value={String(schedule.filter((day) => day.periods.length > 0).length)}
-          />
-          <Summary
-            icon={<BookOpen size={22} />}
-            label="Periods This Week"
-            value={String(totalPeriods)}
-          />
-          <Summary
-            icon={<Clock size={22} />}
-            label="Period Duration"
-            value="—"
-          />
-        </div>
-
-        {/* Week navigation */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4">
-          <div>
-            <h2 className="font-semibold text-gray-900">
-              Weekly Schedule
-            </h2>
-            <p className="mt-1 text-sm text-gray-500">
-              {formatDate(weekStart, {
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-              })}
-              {" - "}
-              {formatDate(addDays(weekStart, 5), {
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-              })}
-            </p>
+        {error && (
+          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
           </div>
+        )}
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => goToWeek(-1)}
-              aria-label="Previous week"
-              className="rounded-lg border border-gray-200 p-2 hover:bg-gray-100"
-            >
-              <ChevronLeft size={20} />
-            </button>
-            <button
-              type="button"
-              onClick={goToToday}
-              className="rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100"
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              onClick={() => goToWeek(1)}
-              aria-label="Next week"
-              className="rounded-lg border border-gray-200 p-2 hover:bg-gray-100"
-            >
-              <ChevronRight size={20} />
-            </button>
-          </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+          <Summary icon={<GraduationCap size={22} />} label="Class" value={section ? `${section.classes.name} – ${section.name}` : "—"} />
+          <Summary icon={<CalendarDays size={22} />} label="Days Scheduled" value={String(daysScheduled)} />
+          <Summary icon={<BookOpen size={22} />} label="Classes per Week" value={String(teachingPerWeek)} />
+          <Summary icon={<Clock size={22} />} label="School Hours" value={schoolHours(entries)} />
         </div>
 
         {/* Day selector */}
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-          {schedule.map((day) => {
-            const selected =
-              selectedDate.toDateString() === day.date.toDateString();
-            const today =
-              new Date().toDateString() === day.date.toDateString();
-
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-6 lg:grid-cols-7">
+          {days.map((day) => {
+            const selected = day.value === selectedDay;
+            const count = entriesForDay(entries, day.value).length;
             return (
               <button
-                key={day.day}
+                key={day.value}
                 type="button"
-                onClick={() => setSelectedDate(day.date)}
+                onClick={() => setSelectedDay(day.value)}
+                aria-pressed={selected}
                 className={`rounded-xl border p-3 text-left transition ${
                   selected
-                    ? "border-blue-600 bg-blue-600 text-white"
-                    : "border-gray-200 bg-white text-gray-700 hover:border-blue-300"
+                    ? "border-[#27348b] bg-[#27348b] text-white"
+                    : "border-gray-200 bg-white text-gray-700 hover:border-[#27348b]/40"
                 }`}
               >
-                <p className="text-xs font-medium">{day.day.slice(0, 3)}</p>
-                <p className="mt-1 text-xl font-bold">
-                  {day.date.getDate()}
+                <p className="text-sm font-semibold">{day.short}</p>
+                <p className={`mt-1 text-xs ${selected ? "text-white/80" : "text-gray-500"}`}>
+                  {count} {count === 1 ? "period" : "periods"}
                 </p>
-                <p
-                  className={`mt-1 text-xs ${
-                    selected ? "text-blue-100" : "text-gray-500"
-                  }`}
-                >
-                  {day.periods.length} periods
-                </p>
-                {today && (
-                  <span className="mt-2 inline-block rounded-full bg-white/20 px-2 py-0.5 text-[10px]">
+                {day.value === today && (
+                  <span
+                    className={`mt-2 inline-block rounded-full px-2 py-0.5 text-[10px] ${
+                      selected ? "bg-white/20" : "bg-[#27348b]/10 text-[#27348b]"
+                    }`}
+                  >
                     Today
                   </span>
                 )}
@@ -222,103 +123,33 @@ export default function MyTimetable() {
           })}
         </div>
 
-        {/* Selected day heading */}
         <div>
-          <h2 className="text-lg font-semibold text-gray-900">
-            {selectedDay}{" "}
-            <span className="font-normal text-gray-500">
-              · {formatDate(selectedDate, {
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-              })}
-            </span>
-          </h2>
-          <p className="mt-1 text-sm text-gray-500">
-            Your classes for the selected day.
-          </p>
+          <h2 className="text-lg font-semibold text-gray-900">{selectedLabel}</h2>
+          <p className="mt-1 text-sm text-gray-500">Your classes for the selected day.</p>
         </div>
 
-        {/* Selected day's periods */}
-        {selectedPeriods.length > 0 ? (
-          <div className="space-y-3">
-            {selectedPeriods.map((period, index) => (
-              <div
-                key={`${period.time}-${period.subject}`}
-                className={`rounded-xl border-l-4 border border-gray-200 bg-white p-4 shadow-sm sm:p-5 ${period.color}`}
-              >
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                  <div className="min-w-36">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-gray-800">
-                      <Clock size={16} />
-                      {period.time}
-                    </div>
-                    <p className="mt-1 text-xs text-gray-500">
-                      Period {index + 1}
-                    </p>
-                  </div>
-
-                  <div className="flex-1">
-                    <h3 className="text-base font-bold text-gray-900">
-                      {period.subject}
-                    </h3>
-                    <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-600">
-                      <span className="flex items-center gap-2">
-                        <UserRound size={15} />
-                        {period.teacher}
-                      </span>
-                      <span className="flex items-center gap-2">
-                        <MapPin size={15} />
-                        {period.room}
-                      </span>
-                    </div>
-                  </div>
-
-                  <span className="w-fit rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-gray-600">
-                    Period {index + 1}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="rounded-xl border border-dashed border-gray-300 bg-white p-10 text-center">
-            <CalendarDays
-              className="mx-auto text-gray-400"
-              size={36}
-            />
-            <h3 className="mt-3 font-semibold text-gray-900">
-              No classes scheduled
-            </h3>
-            <p className="mt-1 text-sm text-gray-500">
-              There are no classes for this day in the sample timetable.
-            </p>
-          </div>
+        {!error && (
+          <TimetableDayList
+            entries={dayEntries}
+            emptyText={
+              entries.length === 0
+                ? "Your class timetable hasn't been published yet."
+                : `Nothing is scheduled on ${selectedLabel}.`
+            }
+          />
         )}
-
-       
       </div>
     </div>
   );
 }
 
-function Summary({
-  icon,
-  label,
-  value,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-}) {
+function Summary({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return (
     <div className="flex items-center gap-4 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-      <div className="rounded-lg bg-blue-50 p-3 text-blue-600">
-        {icon}
-      </div>
-      <div>
+      <div className="rounded-lg bg-[#27348b]/10 p-3 text-[#27348b]">{icon}</div>
+      <div className="min-w-0">
         <p className="text-sm text-gray-500">{label}</p>
-        <p className="mt-1 text-2xl font-bold text-gray-900">{value}</p>
+        <p className="mt-1 truncate text-lg font-bold text-gray-900">{value}</p>
       </div>
     </div>
   );

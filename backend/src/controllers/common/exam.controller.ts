@@ -134,6 +134,22 @@ export async function removeExamSubjectController(
   }
 }
 
+export async function deleteExamController(
+  req: Request,
+  res: Response
+) {
+  try {
+    await service.deleteExam(
+      getSchoolId(req),
+      examIdSchema.parse(req.params.id)
+    );
+
+    return sendSuccess(res, 200, "Exam deleted");
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
+
 export async function updateExamStatusController(
   req: Request,
   res: Response

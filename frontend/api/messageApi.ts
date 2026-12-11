@@ -1,0 +1,76 @@
+// api/messageApi.ts
+// Messages between users of the school. Mounted per portal, e.g.
+// /api/teacher/messages. Who a teacher may message (backend rule):
+// admins, other teachers, and the students / parents of a section where
+// they are class teacher. Messages cannot be deleted.
+
+import apiClient from "./apiClient";
+
+type ApiResponse<T> = {
+  success: boolean;
+  message?: string;
+  data: T;
+};
+
+type Pagination = { page: number; limit: number; total: number; totalPages: number };
+
+export type MessagePortal = "teacher" | "admin" | "student" | "parent";
+
+export type Message = {
+  id: string;
+  sender_user_id: string;
+  receiver_user_id: string;
+  subject: string | null;
+  body: string;
+  is_read: boolean;
+  read_at: string | null;
+  reply_to_message_id: string | null;
+  sent_at: string;
+  sender_name: string;
+  receiver_name: string;
+};
+
+export type MessageContact = {
+  id: string; // user id
+  full_name: string;
+  roles: string[];
+};
+
+export type SendMessageInput = {
+  receiver_user_id: string;
+  subject?: string;
+  body: string;
+  reply_to_message_id?: string;
+};
+
+export async function getMessages(portal: MessagePortal, folder: "inbox" | "sent") {
+  const res = await apiClient.get<ApiResponse<{ records: Message[]; pagination: Pagination }>>(
+    `/${portal}/messages?folder=${folder}&limit=100`
+  );
+  return res.data;
+}
+
+export async function getUnreadCount(portal: MessagePortal) {
+  const res = await apiClient.get<ApiResponse<{ unread_count: number }>>(`/${portal}/messages/unread-count`);
+  return res.data.unread_count;
+}
+
+export async function getMessageContacts(portal: MessagePortal) {
+  const res = await apiClient.get<ApiResponse<{ records: MessageContact[]; pagination: Pagination }>>(
+    `/${portal}/messages/contacts?limit=100`
+  );
+  return res.data;
+}
+
+export async function sendMessage(portal: MessagePortal, input: SendMessageInput) {
+  const res = await apiClient.post<ApiResponse<Message>>(`/${portal}/messages`, input);
+  return res.data;
+}
+
+export async function markMessageRead(portal: MessagePortal, id: string) {
+  await apiClient.patch(`/${portal}/messages/${id}/read`, {});
+}
+
+export async function markAllMessagesRead(portal: MessagePortal) {
+  await apiClient.patch(`/${portal}/messages/read-all`, {});
+}

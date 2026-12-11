@@ -962,6 +962,95 @@ export async function getMyTeacherTimetable(
 }
 
 // ==========================================
+// 6b. TEACHER: SCHOOL PERIOD STRUCTURE
+// ==========================================
+
+export type PeriodSlot = {
+  day_of_week: number;
+  period_no: number;
+  start_time: string | null; // "HH:mm"
+  end_time: string | null;
+  is_break: boolean;
+};
+
+// The school has no separate bell schedule: periods exist only on timetable rows.
+// For each day and period number, take the time most sections use, so a teacher
+// sees every period of the day (their own classes, free periods and breaks).
+export async function getSchoolPeriodSlots(
+  schoolId: string,
+  filters: PersonalTimetableQueryInput
+): Promise<PeriodSlot[]> {
+  return prisma.$transaction(
+    async (tx) => {
+      const year = await resolveYear(tx, schoolId, filters.academic_year_id);
+      if (!year) return [];
+
+      const groups = await tx.timetable_entries.groupBy({
+        by: ["day_of_week", "period_no", "start_time", "end_time", "period_type"],
+        where: {
+          school_id: schoolId,
+          academic_year_id: year.id,
+          day_of_week: filters.day_of_week,
+        },
+        _count: { _all: true },
+      });
+
+      type Slot = {
+        slot: PeriodSlot;
+        timeCounts: Map<string, number>;
+        breakRows: number;
+        totalRows: number;
+      };
+      const slots = new Map<string, Slot>();
+
+      for (const g of groups) {
+        const key = `${g.day_of_week}:${g.period_no}`;
+        let s = slots.get(key);
+        if (!s) {
+          s = {
+            slot: {
+              day_of_week: g.day_of_week,
+              period_no: g.period_no,
+              start_time: null,
+              end_time: null,
+              is_break: false,
+            },
+            timeCounts: new Map(),
+            breakRows: 0,
+            totalRows: 0,
+          };
+          slots.set(key, s);
+        }
+
+        const rows = g._count._all;
+        s.totalRows += rows;
+        if (g.period_type === "break") s.breakRows += rows;
+
+        const time = `${formatTime(g.start_time) ?? ""}|${formatTime(g.end_time) ?? ""}`;
+        s.timeCounts.set(time, (s.timeCounts.get(time) ?? 0) + rows);
+      }
+
+      return [...slots.values()]
+        .map(({ slot, timeCounts, breakRows, totalRows }) => {
+          // Most common time; ties go to the earlier start
+          const [best] = [...timeCounts.entries()].sort(
+            (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
+          );
+          const [start, end] = best[0].split("|");
+          return {
+            ...slot,
+            start_time: start || null,
+            end_time: end || null,
+            is_break: breakRows * 2 > totalRows,
+          };
+        })
+        .sort((a, b) => a.day_of_week - b.day_of_week || a.period_no - b.period_no);
+    },
+    READ_TX
+  );
+}
+
+// ==========================================
 // 7. PARENT: CHILD TIMETABLE
 // ==========================================
 
@@ -1061,6 +1150,69 @@ export async function getChildTimetable(
         schoolId,
         entries
       );
+    },
+    READ_TX
+  );
+}
+// ==========================================
+// 8. STUDENT: MY TIMETABLE
+// The student is found from the login session (users.id -> students.user_id),
+// never from an id sent by the browser.
+// ==========================================
+
+export async function getMyStudentTimetable(
+  schoolId: string,
+  userId: string,
+  filters: PersonalTimetableQueryInput
+) {
+  return prisma.$transaction(
+    async (tx) => {
+      const student = await tx.students.findFirst({
+        where: {
+          school_id: schoolId,
+          user_id: userId,
+          status: "active",
+          users: { status: "active" },
+        },
+        select: { id: true },
+      });
+
+      if (!student) {
+        throw new StudentError(403, "Active student profile not found");
+      }
+
+      const year = await resolveYear(tx, schoolId, filters.academic_year_id);
+      if (!year) return [];
+
+      const enrollment = await tx.student_enrollments.findFirst({
+        where: {
+          school_id: schoolId,
+          student_id: student.id,
+          academic_year_id: year.id,
+          status: "active",
+        },
+        select: { section_id: true },
+      });
+
+      // Not placed in a section yet: nothing scheduled
+      if (!enrollment?.section_id) return [];
+
+      const entries = await tx.timetable_entries.findMany({
+        where: {
+          school_id: schoolId,
+          academic_year_id: year.id,
+          section_id: enrollment.section_id,
+          day_of_week: filters.day_of_week,
+        },
+        include: timetableInclude,
+        orderBy: [
+          { day_of_week: "asc" },
+          { start_time: "asc" },
+          { period_no: "asc" },
+        ],
+      });
+
+      return formatEntries(tx, schoolId, entries);
     },
     READ_TX
   );

@@ -279,6 +279,14 @@ export default function AdminTimetable() {
     }
   };
 
+  if (loading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <DotsLoader block size="lg" label="Loading timetable" />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
@@ -429,14 +437,6 @@ export default function AdminTimetable() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {loading && (
-                  <tr>
-                    <td colSpan={7} className="px-5 py-4">
-                      <DotsLoader block label="Loading timetable" />
-                    </td>
-                  </tr>
-                )}
-
                 {!loading &&
                   visibleEntries.map((entry) => (
                     <tr key={entry.id} className="hover:bg-slate-50">

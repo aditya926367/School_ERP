@@ -102,3 +102,77 @@ export async function getMyTeacherTimetable() {
   const res = await apiClient.get<ApiResponse<TimetableEntry[]>>("/teacher/timetable");
   return res.data;
 }
+
+// One school period (from the whole school's timetable), e.g. Monday P1 08:00–08:40
+export type PeriodSlot = {
+  day_of_week: number;
+  period_no: number;
+  start_time: string | null; // "HH:mm"
+  end_time: string | null;
+  is_break: boolean;
+};
+
+// Every period of the school day, so the teacher also sees free periods and breaks
+export async function getSchoolPeriods() {
+  const res = await apiClient.get<ApiResponse<PeriodSlot[]>>("/teacher/timetable/periods");
+  return res.data;
+}
+
+// ---------- Student ----------
+
+// The logged-in student's class timetable for the current year.
+// The backend finds the student from the login session, so no id is sent.
+export async function getMyStudentTimetable() {
+  const res = await apiClient.get<ApiResponse<TimetableEntry[]>>("/student/timetable");
+  return res.data;
+}
+
+// ---------- Parent ----------
+
+export type ParentChild = {
+  id: string;
+  name: string;
+  admission_no: string | null;
+  class_name: string | null;
+  section_name: string | null;
+};
+
+type ApiParentChild = {
+  is_primary: boolean;
+  students: {
+    id: string;
+    admission_no: string | null;
+    first_name: string;
+    last_name: string | null;
+    status: string;
+    student_enrollments: {
+      classes: { id: string; name: string } | null;
+      sections: { id: string; name: string } | null;
+    }[];
+  };
+};
+
+// Children linked to the logged-in parent (from the login session), primary first
+export async function getMyChildren(): Promise<ParentChild[]> {
+  const res = await apiClient.get<ApiResponse<ApiParentChild[]>>("/parent/children");
+  return [...res.data]
+    .sort((a, b) => Number(b.is_primary) - Number(a.is_primary))
+    .map(({ students: s }) => {
+      const enrollment = s.student_enrollments[0];
+      return {
+        id: s.id,
+        name: `${s.first_name} ${s.last_name ?? ""}`.trim(),
+        admission_no: s.admission_no,
+        class_name: enrollment?.classes?.name ?? null,
+        section_name: enrollment?.sections?.name ?? null,
+      };
+    });
+}
+
+// One child's class timetable. The backend checks the child belongs to this parent.
+export async function getChildTimetable(studentId: string) {
+  const res = await apiClient.get<ApiResponse<TimetableEntry[]>>(
+    `/parent/timetable/children/${encodeURIComponent(studentId)}`
+  );
+  return res.data;
+}

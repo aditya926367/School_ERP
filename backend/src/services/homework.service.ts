@@ -454,8 +454,62 @@ export async function getHomework(
         where,
       });
 
+      // Submission progress per homework: class strength (active
+      // enrollments of the section) and submissions by status
+      const homeworkIds = homework.map((item) => item.id);
+      const sectionIds = [
+        ...new Set(homework.map((item) => item.section_id)),
+      ];
+
+      const submissionCounts = homeworkIds.length
+        ? await tx.homework_submissions.groupBy({
+          by: ["homework_id", "status"],
+          where: {
+            school_id: actor.schoolId,
+            homework_id: { in: homeworkIds },
+          },
+          _count: { _all: true },
+        })
+        : [];
+
+      const strengthCounts = sectionIds.length
+        ? await tx.student_enrollments.groupBy({
+          by: ["section_id"],
+          where: {
+            school_id: actor.schoolId,
+            academic_year_id: filters.academic_year_id,
+            section_id: { in: sectionIds },
+            status: "active",
+          },
+          _count: { _all: true },
+        })
+        : [];
+
+      const strengthBySection = new Map(
+        strengthCounts.map((row) => [row.section_id, row._count._all])
+      );
+
+      const countFor = (homeworkId: string, status: string) =>
+        submissionCounts.find(
+          (row) => row.homework_id === homeworkId && row.status === status
+        )?._count._all ?? 0;
+
       return {
-        homework,
+        homework: homework.map((item) => {
+          const evaluated = countFor(item.id, "evaluated");
+
+          return {
+            ...item,
+
+            submission_stats: {
+              total_students:
+                strengthBySection.get(item.section_id) ?? 0,
+              // evaluated work was submitted first, so it counts here too
+              submitted: countFor(item.id, "submitted") + evaluated,
+              evaluated,
+            },
+          };
+        }),
 
         pagination: {
           page: filters.page,

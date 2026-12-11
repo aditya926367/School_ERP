@@ -1,733 +1,569 @@
-import { useMemo, useState, useEffect } from "react";
-import type { FormEvent, ReactNode } from "react";
-import {
-  Plus,
-  Search,
-  X,
-  GraduationCap,
-  Users,
-  BookOpen,
-  Award,
-} from "lucide-react";
-import { EditButton, DeleteButton} from "../../components/common/ActionButtons";
-import Pagination from "../../components/common/Pagination";
+// Admin > Marks & Grades
+// Enter marks for one exam paper (class section + subject) at a time.
+// Loaded from and saved to the backend: exams from /api/admin/exams, the
+// student list + marks from /api/admin/marks/exam-subjects/:paperId
+// (table exam_results). The backend works out each grade from the exam's
+// grading scale. Nothing is kept in the browser.
+//
+// Flow: an exam's student list exists once it is Scheduled; marks can be
+// saved only while it is Ongoing; when no student is Pending, the exam can be
+// Completed on the Exams page.
 
-// Persist component state in localStorage while safely handling unavailable storage
-// or invalid JSON. The state initializer also supports functional updates.
-function usePersistentState<T>(
-  storageKey: string,
-  initialValue: T
-): [T, React.Dispatch<React.SetStateAction<T>>] {
-  const [value, setValue] = useState<T>(() => {
-    try {
-      const storedValue = localStorage.getItem(storageKey);
+import { useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { Award, CheckCircle2, Clock, GraduationCap, Save, Search, Users, X } from "lucide-react";
 
-      return storedValue !== null
-        ? (JSON.parse(storedValue) as T)
-        : initialValue;
-    } catch {
-      return initialValue;
-    }
-  });
+import DotsLoader from "../../components/common/DotsLoader";
+import { getAcademicYears } from "../../../api/academicYearApi";
+import { getExams } from "../../../api/examApi";
+import type { Exam } from "../../../api/examApi";
+import { getMarksRoster, saveMarks } from "../../../api/marksApi";
+import type { MarksInput, MarksRecord, MarksRoster } from "../../../api/marksApi";
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(value));
-    } catch {
-      console.error("Unable to save data to localStorage.");
-    }
-  }, [storageKey, value]);
-
-  return [value, setValue];
-}
-
-type MarkStatus = "Draft" | "Published";
-
-type MarkRecord = {
-  id: number;
-  studentId: string;
-  studentName: string;
-  className: string;
-  subject: string;
-  exam: string;
-  marksObtained: number;
-  totalMarks: number;
-  status: MarkStatus;
+type Draft = {
+  status: "pending" | "present" | "absent";
+  marks: string;
+  remarks: string;
 };
 
-const initialRecords: MarkRecord[] = [];
-
-const emptyRecord: Omit<MarkRecord, "id"> = {
-  studentId: "",
-  studentName: "",
-  className: "",
-  subject: "",
-  exam: "",
-  marksObtained: 0,
-  totalMarks: 100,
-  status: "Draft",
+const STATUS_LABELS: Record<string, string> = {
+  scheduled: "Scheduled",
+  ongoing: "Ongoing",
+  completed: "Completed",
+  published: "Published",
 };
 
 const inputClass =
-  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
+  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none transition focus:border-[#27348b] focus:ring-2 focus:ring-[#27348b]/10 disabled:bg-gray-100";
 
-function getPercentage(record: MarkRecord) {
-  return record.totalMarks > 0
-    ? (record.marksObtained / record.totalMarks) * 100
-    : 0;
+function errorText(error: unknown, fallback: string) {
+  return error instanceof Error && error.message ? error.message : fallback;
 }
 
-// Example grading scale. Adjust it to your school's official policy.
-function getGrade(percentage: number) {
-  if (percentage >= 90) return "A+";
-  if (percentage >= 80) return "A";
-  if (percentage >= 70) return "B+";
-  if (percentage >= 60) return "B";
-  if (percentage >= 50) return "C";
-  if (percentage >= 40) return "D";
-  return "F";
+function studentName(record: MarksRecord) {
+  return `${record.students.first_name} ${record.students.last_name ?? ""}`.trim();
 }
 
-function getGradeStyle(grade: string) {
-  if (grade === "A+" || grade === "A") {
-    return "bg-green-100 text-green-700";
-  }
-  if (grade === "B+" || grade === "B") {
-    return "bg-blue-100 text-blue-700";
-  }
-  if (grade === "C" || grade === "D") {
-    return "bg-amber-100 text-amber-700";
-  }
-  return "bg-red-100 text-red-700";
+function formatDate(value: string | null) {
+  if (!value) return "";
+  return new Date(`${value.slice(0, 10)}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
 }
 
-function StatCard({
-  title,
-  value,
-  icon,
-  color,
-}: {
-  title: string;
-  value: string | number;
-  icon: ReactNode;
-  color: string;
-}) {
+// What is saved in the database for a student, as a form row
+function savedDraft(record: MarksRecord): Draft {
+  return {
+    status: (record.attendance_status as Draft["status"]) ?? "pending",
+    marks: record.marks_obtained === null ? "" : String(Number(record.marks_obtained)),
+    remarks: record.remarks ?? "",
+  };
+}
+
+function sameDraft(a: Draft, b: Draft) {
+  return a.status === b.status && a.marks === b.marks && a.remarks.trim() === b.remarks.trim();
+}
+
+function StatCard({ title, value, icon, iconClass }: { title: string; value: string; icon: ReactNode; iconClass: string }) {
   return (
     <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
       <div>
         <p className="text-sm text-gray-500">{title}</p>
         <p className="mt-2 text-2xl font-bold text-gray-900">{value}</p>
       </div>
-      <div className={`rounded-xl p-3 ${color}`}>{icon}</div>
+      <div className={`rounded-xl p-3 ${iconClass}`}>{icon}</div>
     </div>
   );
 }
 
 export default function AdminMarksGrades() {
-  const [records, setRecords] = usePersistentState<MarkRecord[]>('schoolerp:pages_admin_adminmarksgrades_tsx:records', []);
+  const [exams, setExams] = useState<Exam[]>([]);
+  const [yearName, setYearName] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+
+  const [examId, setExamId] = useState("");
+  const [paperId, setPaperId] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+
+  // Student list + marks of the selected paper, tagged with the request it answers
+  const [loaded, setLoaded] = useState<{ key: string; roster: MarksRoster | null; error: string }>({
+    key: "",
+    roster: null,
+    error: "",
+  });
+
+  // Unsaved changes, by student id
+  const [edits, setEdits] = useState<Record<string, Draft>>({});
   const [search, setSearch] = useState("");
-  const [classFilter, setClassFilter] = useState("All");
-  const [statusFilter, setStatusFilter] = useState("All");
-  const [showModal, setShowModal] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [form, setForm] = useState<Omit<MarkRecord, "id">>(emptyRecord);
-  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
-  // Pagination states
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  // Exams of the current academic year that have a student list (scheduled or later)
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const years = await getAcademicYears();
+        const current = years.find((y) => y.is_current);
+        if (!current) {
+          if (!cancelled) setLoadError("No current academic year is set.");
+          return;
+        }
+        const all = await getExams(current.id);
+        if (cancelled) return;
+        const withRoster = all.filter((e) => e.status !== "planned");
+        setYearName(current.name);
+        setExams(withRoster);
+        const first = withRoster.find((e) => e.status === "ongoing") ?? withRoster[0];
+        if (first) {
+          setExamId(first.id);
+          setPaperId(first.exam_subjects[0]?.id ?? "");
+        }
+      } catch (error) {
+        if (!cancelled) setLoadError(errorText(error, "Could not load exams."));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  const filteredRecords = useMemo(() => {
+  const requestKey = `${paperId}:${reloadKey}`;
+  useEffect(() => {
+    if (!paperId) return;
+    let cancelled = false;
+    getMarksRoster(paperId)
+      .then((roster) => {
+        if (!cancelled) setLoaded({ key: requestKey, roster, error: "" });
+      })
+      .catch((error) => {
+        if (!cancelled) setLoaded({ key: requestKey, roster: null, error: errorText(error, "Could not load marks.") });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [paperId, requestKey]);
+
+  const exam = exams.find((e) => e.id === examId) ?? null;
+  const papers = exam?.exam_subjects ?? [];
+  const rosterLoading = Boolean(paperId) && loaded.key !== requestKey;
+  const roster = loaded.key.startsWith(`${paperId}:`) ? loaded.roster : null;
+  const rosterError = loaded.key === requestKey ? loaded.error : "";
+
+  const maxMarks = Number(roster?.exam_subject.max_marks ?? 0);
+  const passMarks = Number(roster?.exam_subject.pass_marks ?? 0);
+  const examStatus = roster?.exam_subject.exams.status ?? exam?.status ?? "";
+  const editable = examStatus === "ongoing";
+
+  const rows = useMemo(() => {
+    const records = roster?.records ?? [];
     const query = search.trim().toLowerCase();
+    return records
+      .filter(
+        (r) => !query || `${studentName(r)} ${r.students.admission_no ?? ""}`.toLowerCase().includes(query)
+      )
+      .map((r) => ({ record: r, draft: edits[r.student_id] ?? savedDraft(r) }));
+  }, [roster, edits, search]);
 
-    return records.filter((record) => {
-      const matchesSearch = [
-        record.studentId,
-        record.studentName,
-        record.className,
-        record.subject,
-        record.exam,
-      ].some((value) => value.toLowerCase().includes(query));
+  const dirtyIds = useMemo(
+    () =>
+      (roster?.records ?? [])
+        .filter((r) => edits[r.student_id] && !sameDraft(edits[r.student_id], savedDraft(r)))
+        .map((r) => r.student_id),
+    [roster, edits]
+  );
 
-      const matchesClass =
-        classFilter === "All" || record.className === classFilter;
+  // Summary from what is saved in the database
+  const stats = useMemo(() => {
+    const records = roster?.records ?? [];
+    const present = records.filter((r) => r.attendance_status === "present" && r.marks_obtained !== null);
+    const marks = present.map((r) => Number(r.marks_obtained));
+    const average = marks.length && maxMarks ? (marks.reduce((a, b) => a + b, 0) / marks.length / maxMarks) * 100 : 0;
+    const passed = marks.filter((m) => m >= passMarks).length;
+    return {
+      total: records.length,
+      pending: records.filter((r) => r.attendance_status === "pending").length,
+      average: marks.length ? `${average.toFixed(1)}%` : "—",
+      passRate: marks.length ? `${((passed / marks.length) * 100).toFixed(1)}%` : "—",
+    };
+  }, [roster, maxMarks, passMarks]);
 
-      const matchesStatus =
-        statusFilter === "All" || record.status === statusFilter;
+  function confirmDiscard() {
+    return dirtyIds.length === 0 || window.confirm("You have unsaved marks. Discard them?");
+  }
 
-      return matchesSearch && matchesClass && matchesStatus;
+  function selectExam(id: string) {
+    if (!confirmDiscard()) return;
+    const next = exams.find((e) => e.id === id);
+    setExamId(id);
+    setPaperId(next?.exam_subjects[0]?.id ?? "");
+    setEdits({});
+    setNotice(null);
+  }
+
+  function selectPaper(id: string) {
+    if (!confirmDiscard()) return;
+    setPaperId(id);
+    setEdits({});
+    setNotice(null);
+  }
+
+  function updateDraft(record: MarksRecord, change: Partial<Draft>) {
+    setEdits((current) => {
+      const base = current[record.student_id] ?? savedDraft(record);
+      const next = { ...base, ...change };
+      if (next.status === "absent") next.marks = "";
+      return { ...current, [record.student_id]: next };
     });
-  }, [records, search, classFilter, statusFilter]);
-
-  // Reset page to 1 when search or filters change
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [search, classFilter, statusFilter]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
-
-  const paginatedRecords = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return filteredRecords.slice(start, start + pageSize);
-  }, [filteredRecords, currentPage, pageSize]);
-
-  useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
-    }
-  }, [currentPage, totalPages]);
-
-  const averagePercentage =
-    records.length > 0
-      ? records.reduce((sum, record) => sum + getPercentage(record), 0) /
-        records.length
-      : 0;
-
-  const publishedCount = records.filter(
-    (record) => record.status === "Published",
-  ).length;
-
-  const passCount = records.filter(
-    (record) => getPercentage(record) >= 40,
-  ).length;
-
-  function openAddModal() {
-    setEditingId(null);
-    setForm({ ...emptyRecord });
-    setError("");
-    setShowModal(true);
   }
 
-  function openEditModal(record: MarkRecord) {
-    setEditingId(record.id);
-    setForm({
-      studentId: record.studentId,
-      studentName: record.studentName,
-      className: record.className,
-      subject: record.subject,
-      exam: record.exam,
-      marksObtained: record.marksObtained,
-      totalMarks: record.totalMarks,
-      status: record.status,
+  // Quick fill: every student still Pending becomes Present (marks still to type)
+  function markPendingPresent() {
+    setEdits((current) => {
+      const next = { ...current };
+      for (const r of roster?.records ?? []) {
+        const draft = next[r.student_id] ?? savedDraft(r);
+        if (draft.status === "pending" && !r.published_at) next[r.student_id] = { ...draft, status: "present" };
+      }
+      return next;
     });
-    setError("");
-    setShowModal(true);
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function handleSave() {
+    if (!roster || dirtyIds.length === 0) return;
 
-    if (
-      !form.studentId.trim() ||
-      !form.studentName.trim() ||
-      !form.className ||
-      !form.subject.trim() ||
-      !form.exam.trim()
-    ) {
-      setError("Please complete all required fields.");
-      return;
+    const records: MarksInput[] = [];
+    for (const id of dirtyIds) {
+      const record = roster.records.find((r) => r.student_id === id);
+      const draft = edits[id];
+      if (!record || !draft) continue;
+      const name = studentName(record);
+
+      if (draft.status === "pending") {
+        setNotice({ kind: "error", text: `Choose Present or Absent for ${name}.` });
+        return;
+      }
+      let marks: number | null = null;
+      if (draft.status === "present") {
+        marks = Number(draft.marks);
+        if (draft.marks.trim() === "" || Number.isNaN(marks)) {
+          setNotice({ kind: "error", text: `Enter marks for ${name} (or mark Absent).` });
+          return;
+        }
+        if (marks < 0 || marks > maxMarks) {
+          setNotice({ kind: "error", text: `${name}: marks must be between 0 and ${maxMarks}.` });
+          return;
+        }
+        marks = Math.round(marks * 100) / 100;
+      }
+      records.push({
+        student_id: id,
+        attendance_status: draft.status,
+        marks_obtained: marks,
+        remarks: draft.remarks.trim() || null,
+      });
     }
 
-    if (
-      !Number.isFinite(form.totalMarks) ||
-      form.totalMarks <= 0 ||
-      !Number.isFinite(form.marksObtained) ||
-      form.marksObtained < 0 ||
-      form.marksObtained > form.totalMarks
-    ) {
-      setError("Marks obtained must be between 0 and total marks.");
-      return;
-    }
-
-    if (editingId !== null) {
-      setRecords((current) =>
-        current.map((record) =>
-          record.id === editingId ? { ...form, id: editingId } : record,
-        ),
-      );
-    } else {
-      setRecords((current) => [
-        ...current,
-        { ...form, id: Date.now() },
-      ]);
-    }
-
-    setShowModal(false);
-    setEditingId(null);
-    setForm({ ...emptyRecord });
-    setError("");
-  }
-
-  function deleteRecord(id: number) {
-    if (window.confirm("Delete this student's marks record?")) {
-      setRecords((current) =>
-        current.filter((record) => record.id !== id),
-      );
+    setSaving(true);
+    setNotice(null);
+    try {
+      const result = await saveMarks(roster.exam_subject.id, records);
+      setEdits({});
+      setReloadKey((k) => k + 1);
+      setNotice({ kind: "success", text: `Saved marks for ${result.saved_count} student(s).` });
+    } catch (error) {
+      setNotice({ kind: "error", text: errorText(error, "Could not save marks.") });
+    } finally {
+      setSaving(false);
     }
   }
 
-  function togglePublish(id: number) {
-    setRecords((current) =>
-      current.map((record) =>
-        record.id === id
-          ? {
-              ...record,
-              status:
-                record.status === "Published" ? "Draft" : "Published",
-            }
-          : record,
-      ),
+  if (loading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <DotsLoader block size="lg" label="Loading marks" />
+      </div>
     );
   }
 
   return (
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
+      {/* Heading */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">
-            Marks & Grades
-          </h1>
+          <h1 className="text-2xl font-bold text-gray-900">Marks &amp; Grades</h1>
           <p className="mt-1 text-sm text-gray-500">
-            Manage student marks, calculate grades, and publish results.
+            Enter student marks for each exam paper. Grades are worked out from the exam's grading scale.
+            {yearName && <span className="ml-1 font-medium text-gray-700">Academic year: {yearName}</span>}
           </p>
         </div>
+        {editable && (
+          <button
+            type="button"
+            onClick={() => void handleSave()}
+            disabled={saving || dirtyIds.length === 0}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1f2a70] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Save size={18} />
+            {saving ? "Saving..." : dirtyIds.length ? `Save Marks (${dirtyIds.length})` : "Save Marks"}
+          </button>
+        )}
+      </div>
 
-        <button
-          type="button"
-          onClick={openAddModal}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white"
+      {loadError && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {loadError}
+        </div>
+      )}
+
+      {!loadError && exams.length === 0 && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          No exam is ready for marks yet. On the{" "}
+          <Link to="/admin/exams" className="font-medium underline">
+            Exams
+          </Link>{" "}
+          page, add papers to an exam, then click <b>Schedule</b> and <b>Start</b>.
+        </div>
+      )}
+
+      {notice && (
+        <div
+          role={notice.kind === "error" ? "alert" : "status"}
+          className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm ${
+            notice.kind === "error"
+              ? "border-red-200 bg-red-50 text-red-700"
+              : "border-green-200 bg-green-50 text-green-700"
+          }`}
         >
-          <Plus size={18} />
-          Add Marks
-        </button>
-      </div>
+          <span>{notice.text}</span>
+          <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss" className="opacity-70 hover:opacity-100">
+            <X size={16} />
+          </button>
+        </div>
+      )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          title="Marks Records"
-          value={records.length}
-          icon={<GraduationCap size={22} />}
-          color="bg-blue-100 text-blue-600"
-        />
-        <StatCard
-          title="Average Percentage"
-          value={`${averagePercentage.toFixed(1)}%`}
-          icon={<Award size={22} />}
-          color="bg-purple-100 text-purple-600"
-        />
-        <StatCard
-          title="Published Records"
-          value={publishedCount}
-          icon={<BookOpen size={22} />}
-          color="bg-green-100 text-green-600"
-        />
-        <StatCard
-          title="Pass Rate"
-          value={`${records.length ? ((passCount / records.length) * 100).toFixed(1) : "0.0"}%`}
-          icon={<Users size={22} />}
-          color="bg-amber-100 text-amber-600"
-        />
-      </div>
-
-      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-col gap-3 md:flex-row">
-          <div className="relative flex-1">
-            <Search
-              size={18}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-            />
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search student, subject, exam..."
-              className={`${inputClass} pl-10`}
-            />
+      {exams.length > 0 && (
+        <>
+          {/* Exam + paper selection */}
+          <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <label className="space-y-1.5">
+                <span className="text-sm font-medium text-gray-700">Exam</span>
+                <select value={examId} onChange={(e) => selectExam(e.target.value)} className={inputClass}>
+                  {exams.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.name} ({STATUS_LABELS[e.status] ?? e.status})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1.5">
+                <span className="text-sm font-medium text-gray-700">Paper (class + subject)</span>
+                <select value={paperId} onChange={(e) => selectPaper(e.target.value)} className={inputClass}>
+                  {papers.length === 0 && <option value="">No papers</option>}
+                  {papers.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.sections.classes.name}-{p.sections.name} · {p.subjects.name}
+                      {p.exam_date ? ` (${formatDate(p.exam_date)})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1.5">
+                <span className="text-sm font-medium text-gray-700">Search student</span>
+                <div className="relative">
+                  <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Name or admission no..."
+                    className={`${inputClass} pl-10`}
+                  />
+                </div>
+              </label>
+            </div>
           </div>
 
-          <select
-            value={classFilter}
-            onChange={(event) => setClassFilter(event.target.value)}
-            className={`${inputClass} md:w-44`}
-            aria-label="Filter by class"
-          >
-            <option value="All">All classes</option>
-            {([] as string[]).map((className) => (
-              <option key={className} value={className}>
-                {className}
-              </option>
-            ))}
-          </select>
+          {/* Summary of the selected paper (saved data) */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard title="Students" value={String(stats.total)} icon={<Users size={22} />} iconClass="bg-blue-100 text-blue-600" />
+            <StatCard title="Pending" value={String(stats.pending)} icon={<Clock size={22} />} iconClass="bg-amber-100 text-amber-600" />
+            <StatCard title="Average Percentage" value={stats.average} icon={<Award size={22} />} iconClass="bg-purple-100 text-purple-600" />
+            <StatCard title="Pass Rate" value={stats.passRate} icon={<CheckCircle2 size={22} />} iconClass="bg-green-100 text-green-600" />
+          </div>
 
-          <select
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
-            className={`${inputClass} md:w-44`}
-            aria-label="Filter by publication status"
-          >
-            <option value="All">All statuses</option>
-            <option value="Draft">Draft</option>
-            <option value="Published">Published</option>
-          </select>
-        </div>
-      </div>
-
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="border-b border-gray-200 px-5 py-4">
-          <h2 className="font-semibold text-gray-900">Student Marks</h2>
-          <p className="mt-1 text-sm text-gray-500">
-            {filteredRecords.length} record(s) found
-          </p>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1050px] text-left text-sm">
-            <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-              <tr>
-                <th className="px-5 py-4 font-semibold">Student</th>
-                <th className="px-5 py-4 font-semibold">Class</th>
-                <th className="px-5 py-4 font-semibold">Subject / Exam</th>
-                <th className="px-5 py-4 font-semibold">Marks</th>
-                <th className="px-5 py-4 font-semibold">Percentage</th>
-                <th className="px-5 py-4 font-semibold">Grade</th>
-                <th className="px-5 py-4 font-semibold">Status</th>
-                <th className="px-5 py-4 text-right font-semibold">Actions</th>
-              </tr>
-            </thead>
-
-            <tbody className="divide-y divide-gray-100">
-              {paginatedRecords.map((record) => {
-                const percentage = getPercentage(record);
-                const grade = getGrade(percentage);
-
-                return (
-                  <tr key={record.id} className="hover:bg-gray-50">
-                    <td className="px-5 py-4">
-                      <p className="font-semibold text-gray-900">
-                        {record.studentName}
-                      </p>
-                      <p className="mt-1 text-xs text-gray-500">
-                        {record.studentId}
-                      </p>
-                    </td>
-                    <td className="px-5 py-4 text-gray-600">
-                      {record.className}
-                    </td>
-                    <td className="px-5 py-4">
-                      <p className="font-medium text-gray-800">
-                        {record.subject}
-                      </p>
-                      <p className="mt-1 text-xs text-gray-500">
-                        {record.exam}
-                      </p>
-                    </td>
-                    <td className="px-5 py-4 font-medium text-gray-800">
-                      {record.marksObtained} / {record.totalMarks}
-                    </td>
-                    <td className="px-5 py-4 text-gray-700">
-                      {percentage.toFixed(1)}%
-                    </td>
-                    <td className="px-5 py-4">
-                      <span
-                        className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ${getGradeStyle(grade)}`}
-                      >
-                        {grade}
-                      </span>
-                    </td>
-                    <td className="px-5 py-4">
-                      <button
-                        type="button"
-                        onClick={() => togglePublish(record.id)}
-                        title="Click to change publication status"
-                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                          record.status === "Published"
-                            ? "bg-green-100 text-green-700"
-                            : "bg-gray-100 text-gray-700"
-                        }`}
-                      >
-                        {record.status}
-                      </button>
-                    </td>
-                  <td className="px-5 py-4">
-  <div className="flex items-center justify-end gap-2">
-    <EditButton
-      title={`Edit marks for ${record.studentName}`}
-      onClick={() => openEditModal(record)}
-    />
-
-    <DeleteButton
-      title={`Delete marks for ${record.studentName}`}
-      onClick={() => deleteRecord(record.id)}
-    />
-  </div>
-</td>
-                  </tr>
-                );
-              })}
-
-              {filteredRecords.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="px-5 py-12 text-center">
-                    <GraduationCap
-                      size={32}
-                      className="mx-auto mb-3 text-gray-300"
-                    />
-                    <p className="font-medium text-gray-700">
-                      No marks records found
-                    </p>
-                    <p className="mt-1 text-sm text-gray-500">
-                      Adjust your filters or add a marks record.
-                    </p>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <Pagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          totalItems={filteredRecords.length}
-          pageSize={pageSize}
-          onPageChange={(page) => setCurrentPage(page)}
-          onPageSizeChange={(size) => {
-            setPageSize(size);
-            setCurrentPage(1);
-          }}
-          pageSizes={[5, 10, 20, 50]}
-        />
-      </div>
-
-      {showModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setShowModal(false);
-            }
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="marks-modal-title"
-            className="my-6 w-full max-w-2xl rounded-2xl bg-white shadow-xl"
-          >
-            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+          {/* Marks sheet */}
+          <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+            <div className="flex flex-col gap-3 border-b border-gray-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h2
-                  id="marks-modal-title"
-                  className="text-lg font-bold text-gray-900"
-                >
-                  {editingId !== null ? "Edit Marks" : "Add Student Marks"}
+                <h2 className="font-semibold text-gray-900">
+                  {roster
+                    ? `${roster.exam_subject.sections.classes.name}-${roster.exam_subject.sections.name} · ${roster.exam_subject.subjects.name}`
+                    : "Student Marks"}
                 </h2>
-                <p className="mt-1 text-sm text-gray-500">
-                  Grade and percentage are calculated automatically.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowModal(false)}
-                aria-label="Close dialog"
-                className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-5 p-6">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <label className="space-y-1.5">
-                  <span className="text-sm font-medium text-gray-700">
-                    Student ID *
-                  </span>
-                  <input
-                    required
-                    value={form.studentId}
-                    onChange={(event) =>
-                      setForm({ ...form, studentId: event.target.value })
-                    }
-                    placeholder="e.g. STU1001"
-                    className={inputClass}
-                  />
-                </label>
-
-                <label className="space-y-1.5">
-                  <span className="text-sm font-medium text-gray-700">
-                    Student Name *
-                  </span>
-                  <input
-                    required
-                    value={form.studentName}
-                    onChange={(event) =>
-                      setForm({ ...form, studentName: event.target.value })
-                    }
-                    placeholder="Enter student name"
-                    className={inputClass}
-                  />
-                </label>
-
-                <label className="space-y-1.5">
-                  <span className="text-sm font-medium text-gray-700">
-                    Class *
-                  </span>
-                  <select
-                    required
-                    value={form.className}
-                    onChange={(event) =>
-                      setForm({ ...form, className: event.target.value })
-                    }
-                    className={inputClass}
-                  >
-                    <option value="">Select class</option>
-                    {([] as string[]).map(
-                      (className) => (
-                        <option key={className} value={className}>
-                          {className}
-                        </option>
-                      ),
-                    )}
-                  </select>
-                </label>
-
-                <label className="space-y-1.5">
-                  <span className="text-sm font-medium text-gray-700">
-                    Subject *
-                  </span>
-                  <input
-                    required
-                    value={form.subject}
-                    onChange={(event) =>
-                      setForm({ ...form, subject: event.target.value })
-                    }
-                    placeholder="e.g. Mathematics"
-                    className={inputClass}
-                  />
-                </label>
-
-                <label className="space-y-1.5 sm:col-span-2">
-                  <span className="text-sm font-medium text-gray-700">
-                    Examination *
-                  </span>
-                  <input
-                    required
-                    value={form.exam}
-                    onChange={(event) =>
-                      setForm({ ...form, exam: event.target.value })
-                    }
-                    placeholder="Enter examination name"
-                    className={inputClass}
-                  />
-                </label>
-
-                <label className="space-y-1.5">
-                  <span className="text-sm font-medium text-gray-700">
-                    Marks Obtained *
-                  </span>
-                  <input
-                    required
-                    type="number"
-                    min="0"
-                    max={form.totalMarks}
-                    value={form.marksObtained}
-                    onChange={(event) =>
-                      setForm({
-                        ...form,
-                        marksObtained: Number(event.target.value),
-                      })
-                    }
-                    className={inputClass}
-                  />
-                </label>
-
-                <label className="space-y-1.5">
-                  <span className="text-sm font-medium text-gray-700">
-                    Total Marks *
-                  </span>
-                  <input
-                    required
-                    type="number"
-                    min="1"
-                    value={form.totalMarks}
-                    onChange={(event) =>
-                      setForm({
-                        ...form,
-                        totalMarks: Number(event.target.value),
-                      })
-                    }
-                    className={inputClass}
-                  />
-                </label>
-
-                <label className="space-y-1.5">
-                  <span className="text-sm font-medium text-gray-700">
-                    Publication Status *
-                  </span>
-                  <select
-                    value={form.status}
-                    onChange={(event) =>
-                      setForm({
-                        ...form,
-                        status: event.target.value as MarkStatus,
-                      })
-                    }
-                    className={inputClass}
-                  >
-                    <option value="Draft">Draft</option>
-                    <option value="Published">Published</option>
-                  </select>
-                </label>
-              </div>
-
-              {form.totalMarks > 0 && (
-                <div className="rounded-lg bg-blue-50 p-4">
-                  <p className="text-sm text-blue-800">
-                    Percentage:{" "}
-                    <strong>
-                      {(
-                        (form.marksObtained / form.totalMarks) *
-                        100
-                      ).toFixed(1)}
-                      %
-                    </strong>
-                    {" · "}Grade:{" "}
-                    <strong>
-                      {getGrade(
-                        (form.marksObtained / form.totalMarks) * 100,
-                      )}
-                    </strong>
+                {roster && (
+                  <p className="mt-1 text-sm text-gray-500">
+                    Max marks {maxMarks} · Pass marks {passMarks} · {roster.exam_subject.exams.name}
                   </p>
-                </div>
-              )}
-
-              {error && (
-                <p
-                  role="alert"
-                  className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700"
-                >
-                  {error}
-                </p>
-              )}
-
-              <div className="flex justify-end gap-3 border-t border-gray-100 pt-4">
+                )}
+              </div>
+              {editable && roster && stats.pending > 0 && (
                 <button
                   type="button"
-                  onClick={() => setShowModal(false)}
-                  className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                  onClick={markPendingPresent}
+                  className="rounded-lg border border-[#27348b] px-3 py-1.5 text-xs font-semibold text-[#27348b] hover:bg-[#27348b]/10"
                 >
-                  Cancel
+                  Mark all pending as Present
                 </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-[#27348b] px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
-                >
-                  {editingId !== null ? "Save Changes" : "Save Marks"}
-                </button>
+              )}
+            </div>
+
+            {roster && !editable && (
+              <p className="border-b border-gray-100 bg-gray-50 px-5 py-3 text-sm text-gray-600">
+                {examStatus === "scheduled"
+                  ? "This exam is scheduled. Click Start on the Exams page to begin entering marks."
+                  : `This exam is ${STATUS_LABELS[examStatus]?.toLowerCase() ?? examStatus}, so marks are read-only.`}
+              </p>
+            )}
+
+            {rosterLoading ? (
+              <DotsLoader block label="Loading students" />
+            ) : rosterError ? (
+              <p role="alert" className="m-5 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+                {rosterError}
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[820px] text-left text-sm">
+                  <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                    <tr>
+                      <th className="px-5 py-3 font-semibold">Student</th>
+                      <th className="px-5 py-3 font-semibold">Attendance</th>
+                      <th className="px-5 py-3 font-semibold">Marks</th>
+                      <th className="px-5 py-3 font-semibold">Percentage</th>
+                      <th className="px-5 py-3 font-semibold">Grade</th>
+                      <th className="px-5 py-3 font-semibold">Remarks</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {rows.map(({ record, draft }) => {
+                      const locked = !editable || Boolean(record.published_at);
+                      const changed = dirtyIds.includes(record.student_id);
+                      const marksNum = draft.status === "present" && draft.marks !== "" ? Number(draft.marks) : null;
+                      const percent = marksNum !== null && maxMarks ? (marksNum / maxMarks) * 100 : null;
+                      return (
+                        <tr key={record.id} className={changed ? "bg-amber-50/60" : "hover:bg-gray-50"}>
+                          <td className="px-5 py-3">
+                            <p className="font-medium text-gray-900">{studentName(record)}</p>
+                            <p className="text-xs text-gray-500">{record.students.admission_no ?? "—"}</p>
+                          </td>
+                          <td className="px-5 py-3">
+                            <div className="inline-flex rounded-lg border border-gray-300 p-0.5" role="group" aria-label="Attendance">
+                              {(["present", "absent"] as const).map((value) => (
+                                <button
+                                  key={value}
+                                  type="button"
+                                  disabled={locked}
+                                  onClick={() => updateDraft(record, { status: value })}
+                                  aria-pressed={draft.status === value}
+                                  className={`rounded-md px-2.5 py-1 text-xs font-semibold capitalize transition disabled:cursor-not-allowed ${
+                                    draft.status === value
+                                      ? value === "present"
+                                        ? "bg-green-600 text-white"
+                                        : "bg-red-600 text-white"
+                                      : "text-gray-600 hover:bg-gray-100"
+                                  }`}
+                                >
+                                  {value}
+                                </button>
+                              ))}
+                            </div>
+                            {draft.status === "pending" && <p className="mt-1 text-xs text-amber-600">Pending</p>}
+                          </td>
+                          <td className="px-5 py-3">
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="number"
+                                min={0}
+                                max={maxMarks}
+                                step="0.01"
+                                value={draft.marks}
+                                disabled={locked || draft.status !== "present"}
+                                onChange={(e) => updateDraft(record, { marks: e.target.value })}
+                                aria-label={`Marks for ${studentName(record)}`}
+                                className={`${inputClass} w-24 py-1.5`}
+                              />
+                              <span className="text-xs text-gray-500">/ {maxMarks}</span>
+                            </div>
+                          </td>
+                          <td className="px-5 py-3 text-gray-700">
+                            {percent === null ? "—" : `${percent.toFixed(1)}%`}
+                            {marksNum !== null && marksNum < passMarks && (
+                              <span className="ml-2 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-600">Fail</span>
+                            )}
+                          </td>
+                          <td className="px-5 py-3">
+                            {changed ? (
+                              <span className="text-xs text-gray-400" title="Grade is worked out when saved">
+                                after save
+                              </span>
+                            ) : record.grade ? (
+                              <span className="rounded-full bg-[#27348b]/10 px-2.5 py-1 text-xs font-bold text-[#27348b]">
+                                {record.grade}
+                              </span>
+                            ) : (
+                              <span className="text-gray-400">—</span>
+                            )}
+                          </td>
+                          <td className="px-5 py-3">
+                            <input
+                              value={draft.remarks}
+                              disabled={locked}
+                              maxLength={2000}
+                              onChange={(e) => updateDraft(record, { remarks: e.target.value })}
+                              placeholder="Optional"
+                              aria-label={`Remarks for ${studentName(record)}`}
+                              className={`${inputClass} py-1.5`}
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })}
+
+                    {rows.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="px-5 py-12 text-center">
+                          <GraduationCap size={32} className="mx-auto mb-3 text-gray-300" />
+                          <p className="text-sm text-gray-500">
+                            {!paperId
+                              ? "This exam has no papers."
+                              : (roster?.records.length ?? 0) === 0
+                                ? "No students in this paper."
+                                : "No student matches your search."}
+                          </p>
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
               </div>
-            </form>
+            )}
           </div>
-        </div>
+
+          {editable && roster && stats.pending === 0 && roster.records.length > 0 && dirtyIds.length === 0 && (
+            <p className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+              All marks for this paper are entered. When every paper of {roster.exam_subject.exams.name} is done,
+              click <b>Complete</b> on the{" "}
+              <Link to="/admin/exams" className="font-medium underline">
+                Exams
+              </Link>{" "}
+              page.
+            </p>
+          )}
+        </>
       )}
     </div>
   );

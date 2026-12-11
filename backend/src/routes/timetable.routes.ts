@@ -8,7 +8,9 @@ import {
   updateTimetableController,
   deleteTimetableController,
   getMyTeacherTimetableController,
+  getSchoolPeriodSlotsController,
   getChildTimetableController,
+  getMyStudentTimetableController,
 } from "../controllers/common/timetable.controller";
 
 // ==========================================
@@ -41,6 +43,12 @@ teacherTimetableRoutes.get(
   getMyTeacherTimetableController
 );
 
+// The school's periods (1..N with times) so the teacher sees free periods too
+teacherTimetableRoutes.get(
+  "/periods",
+  getSchoolPeriodSlotsController
+);
+
 // ==========================================
 // PARENT ROUTES
 // ==========================================
@@ -51,5 +59,13 @@ parentTimetableRoutes.get(
   "/children/:studentId",
   getChildTimetableController
 );
+
+// ==========================================
+// STUDENT ROUTES (student comes from the login session)
+// ==========================================
+
+export const studentTimetableRoutes = Router();
+
+studentTimetableRoutes.get("/", getMyStudentTimetableController);
 
 export default router;

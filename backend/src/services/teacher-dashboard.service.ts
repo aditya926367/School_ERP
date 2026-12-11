@@ -34,7 +34,7 @@ const today = Prisma.sql`
   (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
 `;
 
-async function requireTeacher(
+export async function requireTeacher(
   tx: Prisma.TransactionClient,
   actor: CommunicationActor
 ) {

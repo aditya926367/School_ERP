@@ -9,6 +9,12 @@ import {
   deleteAcademicYearController,
 } from "../controllers/admin/academic-year.controller";
 
+import {
+  createAcademicTermController,
+  updateAcademicTermController,
+  deleteAcademicTermController,
+} from "../controllers/admin/academic-term.controller";
+
 const router = Router();
 
 // Get all academic years
@@ -28,5 +34,10 @@ router.patch("/:id/set-current", setCurrentAcademicYearController);
 
 // Delete academic year
 router.delete("/:id", deleteAcademicYearController);
+
+// Terms of an academic year (listed inside GET "/")
+router.post("/:id/terms", createAcademicTermController);
+router.patch("/:id/terms/:termId", updateAcademicTermController);
+router.delete("/:id/terms/:termId", deleteAcademicTermController);
 
 export default router;

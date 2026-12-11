@@ -5,11 +5,16 @@ import type {
   UpdateAcademicYearInput,
 } from "../validations/academic-year.validation";
 
-// 1. Get all academic years
+// 1. Get all academic years (with their terms)
 export async function getAcademicYears(schoolId: string) {
   return prisma.academic_years.findMany({
     where: {
       school_id: schoolId,
+    },
+    include: {
+      academic_terms: {
+        orderBy: { start_date: "asc" },
+      },
     },
     orderBy: {
       start_date: "desc",
