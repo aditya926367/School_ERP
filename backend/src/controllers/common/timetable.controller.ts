@@ -208,6 +208,23 @@ export async function getMyTeacherTimetableController(
   }
 }
 
+// Period 1..N with times, built from the whole school's timetable
+export async function getSchoolPeriodSlotsController(
+  req: Request,
+  res: Response
+) {
+  try {
+    const data = await service.getSchoolPeriodSlots(
+      getSchoolId(req),
+      personalTimetableQuerySchema.parse(req.query)
+    );
+
+    return sendSuccess(res, 200, "School periods retrieved", data);
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
+
 // ==========================================
 // 7. PARENT: CHILD TIMETABLE
 // ==========================================

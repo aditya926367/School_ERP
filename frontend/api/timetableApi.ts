@@ -103,6 +103,21 @@ export async function getMyTeacherTimetable() {
   return res.data;
 }
 
+// One school period (from the whole school's timetable), e.g. Monday P1 08:00–08:40
+export type PeriodSlot = {
+  day_of_week: number;
+  period_no: number;
+  start_time: string | null; // "HH:mm"
+  end_time: string | null;
+  is_break: boolean;
+};
+
+// Every period of the school day, so the teacher also sees free periods and breaks
+export async function getSchoolPeriods() {
+  const res = await apiClient.get<ApiResponse<PeriodSlot[]>>("/teacher/timetable/periods");
+  return res.data;
+}
+
 // ---------- Student ----------
 
 // The logged-in student's class timetable for the current year.
