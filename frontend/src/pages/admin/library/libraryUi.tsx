@@ -73,7 +73,7 @@ export function Notice({ kind, text }: { kind: "error" | "success"; text: string
   );
 }
 
-// Search box that finds books by title, author, ISBN or accession no.
+// Search box that finds books by title, author, ISBN or book code.
 export function BookPicker({
   value,
   onChange,
@@ -122,7 +122,7 @@ export function BookPicker({
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
-        placeholder="Type title, author or accession no..."
+        placeholder="Type title, author or book code..."
         className={inputStyle}
       />
       {open && query.length >= 2 && (

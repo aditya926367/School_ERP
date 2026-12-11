@@ -301,6 +301,8 @@ function App() {
           {/* Library pages () */}
           <Route path="/bookMaster" element={<BookMaster />} />
           <Route path="/members" element={<Members />} />
+          {/* Old link name: send it to Library Members. */}
+          <Route path="/libraryMembers" element={<Navigate to="/members" replace />} />
           <Route path="/issueBooks" element={<IssueBook />} />
           <Route path="/fines" element={<Fines />} />
           <Route path="/accountantDashboard" element={<AccountDashbaord />} />

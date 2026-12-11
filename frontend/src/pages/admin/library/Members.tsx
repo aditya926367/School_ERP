@@ -8,6 +8,7 @@ import { AlertCircle, BookUser, CheckCircle2, Plus, Users, X } from "lucide-reac
 import {
   createMember,
   findMemberCandidate,
+  searchMemberCandidates,
   getMembers,
   updateMemberStatus,
   type LibraryMember,
@@ -31,6 +32,7 @@ import {
   primaryBtn,
   secondaryBtn,
   smallBtn,
+  memberTypeLabel,
   titleCase,
   useDebounced,
   useRemote,
@@ -56,6 +58,11 @@ function MembersContent() {
   const [candidate, setCandidate] = useState<MemberCandidate | null>(null);
   const [lookupError, setLookupError] = useState("");
   const [checking, setChecking] = useState(false);
+  // Search-as-you-type suggestions (name or code), 10 per page.
+  type Suggestion = Omit<MemberCandidate, "member_type" | "person_status">;
+  const [suggestPage, setSuggestPage] = useState(1);
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const debouncedCode = useDebounced(form.code.trim());
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -86,6 +93,24 @@ function MembersContent() {
     setFormError("");
   }
 
+  const suggestActive = showForm && suggestOpen && !candidate && debouncedCode.length >= 2;
+  const suggest = useRemote(
+    () =>
+      suggestActive
+        ? searchMemberCandidates(form.type, { search: debouncedCode, page: suggestPage, limit: 10 })
+        : Promise.resolve(null),
+    [suggestActive, debouncedCode, form.type, suggestPage]
+  );
+  const suggestions: Suggestion[] = suggest.data?.records ?? [];
+  const suggestTotalPages = suggest.data?.pagination.totalPages ?? 0;
+
+  function pickSuggestion(item: Suggestion) {
+    setCandidate({ ...item, member_type: form.type, person_status: "active" });
+    setForm((prev) => ({ ...prev, code: item.person_code }));
+    setSuggestOpen(false);
+    setLookupError("");
+  }
+
   async function verify() {
     const code = form.code.trim();
     setCandidate(null);
@@ -108,8 +133,8 @@ function MembersContent() {
     if (!candidate) {
       setFormError(
         form.type === "student"
-          ? "Enter the admission number and click Verify."
-          : "Enter the staff code and click Verify."
+          ? "Search the student by name or admission number and select one."
+          : "Search the teacher by name or teacher code and select one."
       );
       return;
     }
@@ -118,7 +143,7 @@ function MembersContent() {
       return;
     }
     if (candidate.person_status !== "active") {
-      setFormError("Only active students and staff can become members.");
+      setFormError("Only active students and teachers can become members.");
       return;
     }
     const limit = form.borrowingLimit.trim() ? Number(form.borrowingLimit) : undefined;
@@ -178,7 +203,7 @@ function MembersContent() {
             <p className="mt-0.5 text-xs text-gray-500">{member.member_code}</p>
             {member.person_code && (
               <p className="mt-0.5 text-xs text-gray-400">
-                {member.member_type === "student" ? "Admission No" : "Staff Code"}: {member.person_code}
+                {member.member_type === "student" ? "Admission No" : "Teacher Code"}: {member.person_code}
               </p>
             )}
           </div>
@@ -191,7 +216,7 @@ function MembersContent() {
       render: (member: LibraryMember) => (
         <span className="inline-flex items-center gap-1.5 text-gray-700">
           <BookUser size={15} className="text-gray-400" />
-          {titleCase(member.member_type)}
+          {memberTypeLabel(member.member_type)}
         </span>
       ),
     },
@@ -270,7 +295,7 @@ function MembersContent() {
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
       <PageHeader
         title="Library Members"
-        description="Manage students and staff who are allowed to borrow library books."
+        description="Manage students and teachers who are allowed to borrow library books."
         actions={
           <button
             type="button"
@@ -286,7 +311,7 @@ function MembersContent() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <SummaryCard
           label="Total Members"
           value={summary?.total ?? (loading ? "..." : "—")}
@@ -300,6 +325,13 @@ function MembersContent() {
           icon={<BookUser size={21} />}
           iconClassName="text-blue-700"
           iconBackgroundClassName="bg-blue-50"
+        />
+        <SummaryCard
+          label="Teacher Members"
+          value={summary?.staff_count ?? (loading ? "..." : "—")}
+          icon={<BookUser size={21} />}
+          iconClassName="text-purple-700"
+          iconBackgroundClassName="bg-purple-50"
         />
         <SummaryCard
           label="Active Members"
@@ -331,7 +363,7 @@ function MembersContent() {
               }}
               options={[
                 { label: "Student", value: "student" },
-                { label: "Staff", value: "staff" },
+                { label: "Teacher", value: "staff" },
               ]}
               placeholder="All member types"
             />
@@ -387,7 +419,7 @@ function MembersContent() {
             <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
               <div>
                 <h2 className="text-lg font-bold text-gray-900">Add Member</h2>
-                <p className="mt-1 text-sm text-gray-500">Register an existing student or staff member.</p>
+                <p className="mt-1 text-sm text-gray-500">Register an existing student or teacher.</p>
               </div>
               <button
                 type="button"
@@ -413,33 +445,112 @@ function MembersContent() {
                   className={inputStyle}
                 >
                   <option value="student">Student</option>
-                  <option value="staff">Staff</option>
+                  <option value="staff">Teacher</option>
                 </select>
               </div>
 
               <div>
                 <label className="mb-1 block text-sm font-medium text-gray-700">
-                  {form.type === "student" ? "Student Admission Number" : "Staff Code"}
+                  {form.type === "student" ? "Student (name or admission number)" : "Teacher (name or teacher code)"}
                 </label>
-                <div className="flex gap-2">
+                <div className="relative flex gap-2">
                   <input
                     value={form.code}
+                    autoComplete="off"
+                    placeholder={form.type === "student" ? "Type at least 2 letters" : "Type at least 2 letters"}
+                    onFocus={() => setSuggestOpen(true)}
                     onChange={(event) => {
                       setForm({ ...form, code: event.target.value });
                       setCandidate(null);
                       setLookupError("");
+                      setSuggestOpen(true);
+                      setSuggestPage(1);
                     }}
                     onKeyDown={(event) => {
                       if (event.key === "Enter") {
                         event.preventDefault();
+                        setSuggestOpen(false);
                         void verify();
+                      } else if (event.key === "Escape") {
+                        setSuggestOpen(false);
                       }
                     }}
                     className={inputStyle}
                   />
-                  <button type="button" onClick={() => void verify()} disabled={checking} className={secondaryBtn}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSuggestOpen(false);
+                      void verify();
+                    }}
+                    disabled={checking}
+                    className={secondaryBtn}
+                    title="Look up the exact admission number / teacher code"
+                  >
                     {checking ? "..." : "Verify"}
                   </button>
+                  {suggestOpen && !candidate && debouncedCode.length >= 2 && (
+                    <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg">
+                      {suggestions.map((item) => (
+                        <button
+                          key={item.person_id}
+                          type="button"
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => pickSuggestion(item)}
+                          className="flex w-full items-start justify-between gap-3 border-b border-gray-100 px-3 py-2 text-left text-sm hover:bg-gray-50"
+                        >
+                          <span>
+                            <span className="font-medium text-gray-800">{item.person_name}</span>
+                            <span className="ml-2 text-xs text-gray-500">{item.person_code}</span>
+                            <span className="block text-xs text-gray-500">
+                              {form.type === "student"
+                                ? `${item.class_name ?? "-"}${item.section_name ? `-${item.section_name}` : ""}`
+                                : item.designation ?? "Teacher"}
+                            </span>
+                          </span>
+                          {item.member_id && (
+                            <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-700">
+                              Member {item.member_code}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                      {suggest.loading && <p className="px-3 py-2 text-sm text-gray-500">Searching...</p>}
+                      {!suggest.loading && suggest.error && (
+                        <p className="px-3 py-2 text-sm text-red-600">{suggest.error}</p>
+                      )}
+                      {!suggest.loading && !suggest.error && suggestions.length === 0 && (
+                        <p className="px-3 py-2 text-sm text-gray-500">
+                          {form.type === "student" ? "No active student found." : "No active teacher found."}
+                        </p>
+                      )}
+                      {!suggest.loading && suggestTotalPages > 1 && (
+                        <div className="flex items-center justify-between px-3 py-2 text-xs text-gray-600">
+                          <button
+                            type="button"
+                            disabled={suggestPage <= 1}
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => setSuggestPage((p) => p - 1)}
+                            className="font-semibold text-[#27348b] disabled:text-gray-300"
+                          >
+                            Previous
+                          </button>
+                          <span>
+                            Page {suggestPage} of {suggestTotalPages}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={suggestPage >= suggestTotalPages}
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => setSuggestPage((p) => p + 1)}
+                            className="font-semibold text-[#27348b] disabled:text-gray-300"
+                          >
+                            Next
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -467,7 +578,7 @@ function MembersContent() {
                       <AlertCircle size={19} className="mt-0.5 shrink-0" />
                       <div>
                         <p className="text-sm font-semibold">{candidate.person_name} is {titleCase(candidate.person_status)}</p>
-                        <p className="mt-1 text-xs">Only active students and staff can become members.</p>
+                        <p className="mt-1 text-xs">Only active students and teachers can become members.</p>
                       </div>
                     </div>
                   ) : (
@@ -483,7 +594,7 @@ function MembersContent() {
                         </div>
                         <div>
                           <p className="text-xs text-gray-500">
-                            {candidate.member_type === "student" ? "Admission Number" : "Staff Code"}
+                            {candidate.member_type === "student" ? "Admission Number" : "Teacher Code"}
                           </p>
                           <p className="font-medium text-gray-800">{candidate.person_code}</p>
                         </div>

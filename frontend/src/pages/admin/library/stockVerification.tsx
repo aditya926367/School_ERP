@@ -1,6 +1,6 @@
 // src/pages/admin/library/stockVerification.tsx
-// Stock verification, one book at a time: every copy is checked by barcode,
-// then submitted and approved. Data: /api/library/stock-verifications/*.
+// Stock verification, one book at a time: every copy is checked by its copy
+// code (typed by hand), then submitted and approved. Data: /api/library/stock-verifications/*.
 import { useState } from "react";
 import Pagination from "../../../components/common/Pagination";
 import {
@@ -59,6 +59,7 @@ function VerificationDetail({ verification, onBack }: { verification: Verificati
   const [failure, setFailure] = useState("");
   const [status, setStatus] = useState(verification.status);
   const [reason, setReason] = useState("");
+  const [scanCode, setScanCode] = useState("");
 
   // Approve, reject and cancel are admin-only in the backend.
   const isAdmin = useIsAdmin();
@@ -89,6 +90,51 @@ function VerificationDetail({ verification, onBack }: { verification: Verificati
         delete next[item.id];
         return next;
       });
+      void reload();
+    } catch (err) {
+      setFailure(errorText(err));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  // A copy found on the shelf: type its code to mark it Found.
+  async function markFoundByCode() {
+    const code = scanCode.trim();
+    if (!code) return;
+    setFailure("");
+    setMessage("");
+    const exact = items.filter((i) => i.barcode === code);
+    const loose = items.filter((i) => i.barcode.toUpperCase() === code.toUpperCase());
+    const item = exact.length === 1 ? exact[0] : loose.length === 1 ? loose[0] : undefined;
+    if (!item) {
+      setFailure(
+        loose.length > 1
+          ? `More than one copy matches "${code}" with different letter case. Type the code exactly.`
+          : `"${code}" is not a copy of this book.`
+      );
+      return;
+    }
+    // Each copy is one row, counted once. Scanning it again changes nothing.
+    if (item.observed_status === "found") {
+      setMessage(`${item.barcode} was already verified as Found. It is counted once; nothing changed.`);
+      setScanCode("");
+      return;
+    }
+    setBusy(item.id);
+    try {
+      const result = await verifyStockItem(verification.id, { barcode: item.barcode, observed_status: "found", remarks: null });
+      setEdits((e) => {
+        const next = { ...e };
+        delete next[item.id];
+        return next;
+      });
+      setMessage(
+        result.already_verified
+          ? `${item.barcode} was already verified as ${titleCase(result.previous_status ?? "")}; now marked Found (counted once).`
+          : `${item.barcode} marked Found.`
+      );
+      setScanCode("");
       void reload();
     } catch (err) {
       setFailure(errorText(err));
@@ -156,6 +202,12 @@ function VerificationDetail({ verification, onBack }: { verification: Verificati
               {verification.verification_code ?? ""} ·{" "}
               <span className={`rounded-full px-2 py-0.5 ${statusStyle[status] ?? ""}`}>{titleCase(status)}</span>
             </p>
+            {/* A rejected verification goes back to Draft with the admin's reason. */}
+            {status === "draft" && verification.rejection_reason && (
+              <p className="mt-1 text-xs text-red-600">
+                Returned by admin for re-checking: {verification.rejection_reason}
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {managed && isAdmin && (status === "draft" || status === "submitted") && (
@@ -202,6 +254,22 @@ function VerificationDetail({ verification, onBack }: { verification: Verificati
           </div>
         </div>
 
+        {editable && (
+          <div className="flex flex-col gap-2 border-b border-gray-200 p-4 sm:flex-row sm:items-center">
+            <input
+              value={scanCode}
+              onChange={(e) => setScanCode(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && void markFoundByCode()}
+              placeholder="Type a copy code to mark it Found"
+              aria-label="Copy code found on the shelf"
+              className="h-10 rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-[#27348b] sm:w-80"
+            />
+            <button className={secondaryBtn} disabled={!!busy} onClick={() => void markFoundByCode()}>
+              Mark Found
+            </button>
+          </div>
+        )}
+
         {message && <p className="border-b border-gray-200 px-4 py-3 text-sm font-semibold text-green-700">{message}</p>}
         {failure && <p className="border-b border-gray-200 px-4 py-3 text-sm font-semibold text-red-600">{failure}</p>}
 
@@ -209,7 +277,7 @@ function VerificationDetail({ verification, onBack }: { verification: Verificati
           <table className="w-full text-left text-sm text-gray-800">
             <thead className="bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500">
               <tr>
-                <th className="px-4 py-3">Barcode</th>
+                <th className="px-4 py-3">Copy Code</th>
                 <th className="px-4 py-3">System Status</th>
                 <th className="px-4 py-3">Found As</th>
                 <th className="px-4 py-3">Remarks</th>
@@ -373,7 +441,7 @@ function StockVerificationContent() {
                   setSearch(e.target.value);
                   setPage(1);
                 }}
-                placeholder="Search by title or accession no..."
+                placeholder="Search by title or book code..."
                 className={`${inputStyle} sm:w-[320px]`}
               />
               <select

@@ -160,6 +160,30 @@ export const memberCandidateQuerySchema =
 
   }).strict();
 
+// Search students / teachers by name or code (Add Member form).
+export const memberCandidateSearchSchema =
+  z.object({
+
+    member_type: memberTypeSchema,
+
+    search: z.string()
+      .trim()
+      .max(100)
+      .optional(),
+
+    page: z.coerce.number()
+      .int()
+      .min(1)
+      .default(1),
+
+    limit: z.coerce.number()
+      .int()
+      .min(1)
+      .max(50)
+      .default(10),
+
+  }).strict();
+
 // ==========================================
 // TYPES
 // ==========================================
@@ -177,3 +201,6 @@ export type LibraryMemberQueryInput =
   z.infer<typeof libraryMemberQuerySchema>;
 export type MemberCandidateQueryInput =
   z.infer<typeof memberCandidateQuerySchema>;
+
+export type MemberCandidateSearchInput =
+  z.infer<typeof memberCandidateSearchSchema>;

@@ -152,7 +152,8 @@ export type BookSummary = {
 
 export type BookInput = {
   title: string;
-  accession_code: string;
+  // Book code. Leave out to get the next automatic code (BK0001, ...).
+  accession_code?: string;
   isbn?: string | null;
   category_id?: string | null;
   publisher_id?: string | null;
@@ -162,15 +163,18 @@ export type BookInput = {
   shelf_location?: string | null;
   description?: string | null;
   author_ids?: string[];
-  // Copies created with the book in the same transaction (0-100).
+  // Copies created with the book in the same transaction (1-100).
   copies?: number;
+  // true: "Catalog only / purchase pending" title with 0 copies (for
+  // Book Orders). Without it at least one copy is required.
+  catalog_only?: boolean;
 };
 
 export const getBooks = (params?: Query) =>
   get<{ books: LibraryBook[]; summary: BookSummary; pagination: Pagination }>("/books", params);
 export const getBook = (id: string) => get<LibraryBook>(`/books/${id}`);
 export const createBook = (body: BookInput) => post<LibraryBook>("/books", body);
-export const updateBook = (id: string, body: Partial<Omit<BookInput, "accession_code" | "copies">>) =>
+export const updateBook = (id: string, body: Partial<Omit<BookInput, "accession_code" | "copies" | "catalog_only">>) =>
   patch<LibraryBook>(`/books/${id}`, body);
 export const updateBookStatus = (id: string, status: BookStatus) =>
   patch<LibraryBook>(`/books/${id}/status`, { status });
@@ -201,6 +205,7 @@ export const updateCopyStatus = (
 
 export type ImportBookRow = {
   title: string;
+  // Empty = next automatic book code.
   accession_code: string;
   isbn?: string | null;
   category?: string | null;
@@ -216,6 +221,9 @@ export type ImportResult = {
   errors: { row: number; accession_code: string; errors: string[] }[];
   imported: number;
   copies_created: number;
+  // Rows without a typed code. Dry run: ESTIMATED codes (another user may
+  // add books before the import). Save: the codes actually assigned.
+  automatic_codes?: { row: number; accession_code: string }[];
 };
 
 export const importBooks = (books: ImportBookRow[], dryRun: boolean) =>
@@ -223,6 +231,8 @@ export const importBooks = (books: ImportBookRow[], dryRun: boolean) =>
 
 // ================= MEMBERS =================
 
+// Library member types: "student" and "staff" = Teacher (teaching staff
+// only; the value "staff" is kept from the existing database).
 export type MemberType = "student" | "staff";
 export type MemberStatus = "active" | "inactive" | "suspended";
 
@@ -254,6 +264,7 @@ export type MemberSummary = {
   inactive_count: number;
   suspended_count: number;
   student_count: number;
+  // Teacher members (member_type "staff", teaching staff only).
   staff_count: number;
 };
 
@@ -280,7 +291,18 @@ export type MemberCandidate = {
   member_status: string | null;
 };
 
-// Finds a student (admission no.) or staff member (staff code) to register.
+// Searches active students (name / admission no.) or teachers (name /
+// teacher code) to register. Teachers are member_type "staff".
+export const searchMemberCandidates = (
+  memberType: MemberType,
+  params: { search?: string; page?: number; limit?: number }
+) =>
+  get<{ member_type: MemberType; records: Omit<MemberCandidate, "member_type" | "person_status">[]; pagination: Pagination }>(
+    "/members/candidates",
+    { member_type: memberType, ...params }
+  );
+
+// Finds a student (admission no.) or teacher (teacher code) to register.
 export const findMemberCandidate = (memberType: MemberType, code: string) =>
   get<MemberCandidate>("/members/lookup", { member_type: memberType, code });
 export const updateMember = (id: string, body: { borrowing_limit?: number; remarks?: string | null }) =>
@@ -315,6 +337,13 @@ export type BookIssue = {
   fine_id?: string | null;
   fine_amount?: string | null;
   fine_status?: string | null;
+  // Return condition chosen at return (available / damaged / lost).
+  return_condition?: string | null;
+  // Damage or loss charge of this issue, if one was added.
+  penalty_fine_id?: string | null;
+  penalty_type?: "damage" | "loss" | null;
+  penalty_amount?: string | null;
+  penalty_status?: string | null;
 };
 
 export type IssueSummary = {
@@ -344,6 +373,8 @@ export type CopyLookup = {
 
 export const getIssues = (params?: Query) =>
   get<{ records: BookIssue[]; summary: IssueSummary; pagination: Pagination }>("/book-issues", params);
+export const getIssue = (id: string) => get<BookIssue>(`/book-issues/${id}`);
+// Finds a copy by its copy code / barcode (typed by hand or scanned).
 export const lookupBarcode = (barcode: string) =>
   get<CopyLookup>(`/book-issues/barcode/${encodeURIComponent(barcode)}`);
 export const issueBook = (body: { member_id: string; copy_id: string; remarks?: string | null }) =>
@@ -360,9 +391,14 @@ export const renewBook = (id: string, expectedRenewalCount: number) =>
 export type FineStatus = "unpaid" | "partially_paid" | "paid" | "waived";
 export type FinePaymentMode = "cash" | "upi" | "bank_transfer" | "card" | "cheque" | "dd";
 
+// overdue = automatic late fine; damage / loss = charge entered by staff.
+export type FineType = "overdue" | "damage" | "loss";
+
 export type LibraryFine = {
   id: string;
   issue_id: string;
+  fine_type: FineType;
+  fine_remarks: string | null;
   amount: string;
   paid_amount: string;
   waived_amount: string;
@@ -402,6 +438,10 @@ export const collectFine = (
     remarks?: string | null;
   }
 ) => post<{ replayed: boolean; fine: LibraryFine }>(`/fines/${id}/payments`, body);
+// Damage / loss charge for a book returned Damaged or Lost (one per issue).
+export const assessPenalty = (body: { issue_id: string; amount: string; remarks: string }) =>
+  post<LibraryFine>("/fines/penalties", body);
+
 export const waiveFine = (id: string, reason: string) =>
   patch<LibraryFine>(`/fines/${id}/waive`, { reason });
 
@@ -562,7 +602,9 @@ export const getStockItems = (id: string) =>
 export const verifyStockItem = (
   id: string,
   body: { barcode: string; observed_status: ObservedStatus; remarks?: string | null }
-) => patch<Row>(`/stock-verifications/${id}/items`, body);
+) =>
+  // already_verified: the copy had a status before (it is still counted once).
+  patch<Row & { already_verified?: boolean; previous_status?: string }>(`/stock-verifications/${id}/items`, body);
 export const submitStockVerification = (id: string) =>
   patch<Row>(`/stock-verifications/${id}/submit`, {});
 export const approveStockVerification = (id: string) =>
@@ -613,6 +655,28 @@ export const getInventoryReport = (params?: Query) =>
     "/reports/inventory",
     params
   );
+
+// Every list report: one page of records, a summary and pagination.
+// Summary keys differ per report (see backend library-report.service.ts).
+export type ReportPage = {
+  records: Row[];
+  pagination: Pagination;
+  summary?: Row;
+  [key: string]: unknown;
+};
+
+export const getReportPage = (
+  report:
+    | "inventory"
+    | "circulation"
+    | "overdue"
+    | "fine-collection"
+    | "members"
+    | "lost-damaged"
+    | "procurement"
+    | "stock-verification",
+  params?: Query
+) => get<ReportPage>(`/reports/${report}`, params);
 // ================= DASHBOARD =================
 
 export type LibraryDashboard = {

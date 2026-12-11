@@ -7,6 +7,8 @@ import {
 
 import prisma from "../lib/prisma";
 
+import { lockLibraryCodes, nextCopyCodes } from "./library-codes";
+
 import {
   StudentError,
 } from "./student.service";
@@ -770,6 +772,11 @@ export async function receiveBookOrder(
 
     async (tx) => {
 
+      // Lock order (see library-codes.ts): 1. library code lock, as the
+      // first statement, like every other book/copy code writer;
+      // 2. book row; 3. order row.
+      await lockLibraryCodes(tx, actor.schoolId);
+
       const existingOrder =
         await requireBookOrder(
           tx,
@@ -966,8 +973,14 @@ export async function receiveBookOrder(
 
       const receiptId = receipts[0].id;
 
-      // Automatically create physical copies.
-      // PostgreSQL generates one barcode per copy.
+      // Automatically create physical copies with the next copy codes
+      // (BK0001-001, ...), stored as each copy's barcode.
+      const copyCodes = await nextCopyCodes(
+        tx,
+        actor.schoolId,
+        book.accession_code,
+        data.received_quantity
+      );
 
       const inserted = await tx.$executeRaw(
         Prisma.sql`
@@ -998,14 +1011,7 @@ export async function receiveBookOrder(
 
             ${book.id}::uuid,
 
-            'BC-' || UPPER(
-              REPLACE(
-                gen_random_uuid()::text,
-                '-',
-                ''
-              )
-            ),
-
+            code,
             'available',
 
             ${today},
@@ -1016,13 +1022,7 @@ export async function receiveBookOrder(
 
             ${receiptId}::uuid
 
-          FROM generate_series(
-
-            1,
-
-            ${data.received_quantity}::integer
-
-          )
+          FROM UNNEST(${copyCodes}::text[]) AS code
 
         `
       );
@@ -1105,7 +1105,10 @@ export async function receiveBookOrder(
     },
 
     {
-      isolationLevel: "Serializable",
+      // READ COMMITTED + the library code lock + row locks (book, order):
+      // see library-codes.ts. The idempotency check runs after the locks,
+      // so a repeated receipt sees the first one and replays it.
+      isolationLevel: "ReadCommitted",
 
       timeout: 60000,
     }
@@ -1145,6 +1148,16 @@ export async function cancelBookOrder(
         true
       );
 
+      if (order.status === "cancelled") {
+
+        throw new StudentError(
+          409,
+          "Order is already cancelled"
+        );
+      }
+
+      // Only orders with nothing received can be cancelled, so received
+      // copies and their receipts are never touched.
       if (
         order.status !== "ordered" ||
         order.received_quantity > 0
