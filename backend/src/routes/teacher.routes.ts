@@ -21,6 +21,13 @@ import {
 import messageRoutes from "./message.routes";
 import notificationRoutes from "./notification.routes";
 
+import {
+  getMyClassesController,
+  getMyStudentsController,
+  getAttendanceHistoryController,
+  getMyResultsController,
+} from "../controllers/teacher/teacher-portal.controller";
+
 const router = Router();
 
 // teacher routes will be added here later
@@ -45,6 +52,20 @@ router.use("/notices", requireFeature("NOTICE"), teacherNoticeRoutes);
 
 router.use("/messages", requireFeature("MESSAGING"), messageRoutes);
 router.use("/notifications", requireFeature("NOTIFICATION"), notificationRoutes);
+
+// My Classes (attendance and timetable parts are feature-filtered in the service)
+router.get("/my-classes", getMyClassesController);
+router.get("/my-students", getMyStudentsController);
+router.get(
+  "/attendance-history",
+  requireFeature("ATTENDANCE"),
+  getAttendanceHistoryController
+);
+router.get(
+  "/my-results",
+  requireFeature("EXAMINATION"),
+  getMyResultsController
+);
 
 // Teacher dashboard (each section is feature-filtered in the service)
 router.use("/dashboard", teacherDashboardRoutes);
