@@ -6,6 +6,7 @@
 // library_book_orders, library_stock_verifications, library_settings.
 
 import apiClient from "./apiClient";
+import { invalidateLibraryCache } from "./libraryCache";
 
 type ApiResponse<T> = {
   success: boolean;
@@ -37,13 +38,23 @@ async function get<T>(path: string, params?: Query): Promise<T> {
   const res = await apiClient.get<ApiResponse<T>>(`/library${path}${toQuery(params)}`);
   return res.data;
 }
+// Every Library change empties the screen cache (also when the reply is
+// unclear), so no page shows data from before the change.
 async function post<T>(path: string, body: unknown): Promise<T> {
-  const res = await apiClient.post<ApiResponse<T>>(`/library${path}`, body);
-  return res.data;
+  try {
+    const res = await apiClient.post<ApiResponse<T>>(`/library${path}`, body);
+    return res.data;
+  } finally {
+    invalidateLibraryCache();
+  }
 }
 async function patch<T>(path: string, body: unknown): Promise<T> {
-  const res = await apiClient.patch<ApiResponse<T>>(`/library${path}`, body);
-  return res.data;
+  try {
+    const res = await apiClient.patch<ApiResponse<T>>(`/library${path}`, body);
+    return res.data;
+  } finally {
+    invalidateLibraryCache();
+  }
 }
 
 // ================= CATALOG (categories, authors, publishers) =================
@@ -685,7 +696,13 @@ export type LibraryDashboard = {
     total_copies: number;
     available_copies: number;
     issued_copies: number;
+    damaged_copies: number;
+    lost_copies: number;
+    withdrawn_copies: number;
   };
+  membership: { total_members: number; active_members: number };
+  fines: { outstanding_amount: string; unpaid_fines: number; partially_paid_fines: number };
+  procurement: { pending_orders: number };
   circulation: { currently_issued: number; today_issued: number; today_returned: number; due_today: number };
   overdue: { overdue_books: number; overdue_members: number; estimated_overdue_fine: string };
   overdue_books: {

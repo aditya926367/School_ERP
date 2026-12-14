@@ -32,6 +32,12 @@ import {
 } from "./libraryShared";
 import { BookPicker, TableState, SessionBoundary } from "./libraryUi";
 
+
+// "1 copy", "2 copies" (display wording only).
+function copyCount(count: number): string {
+  return `${count} ${count === 1 ? "copy" : "copies"}`;
+}
+
 const emptyForm = { supplier: "", phone: "", quantity: "1", price: "", remarks: "" };
 
 const statusStyle: Record<OrderStatus, string> = {
@@ -188,8 +194,8 @@ function OrderBookContent() {
       pending.clear(orderId);
       setNotice(
         result.replayed
-          ? `The earlier receipt of ${body.received_quantity} copies of "${label}" was already saved. Nothing was added twice.`
-          : `${body.received_quantity} copies of "${label}" received and added to the catalogue.`
+          ? `The earlier receipt of ${copyCount(body.received_quantity)} of "${label}" was already saved. Nothing was added twice.`
+          : `${copyCount(body.received_quantity)} of "${label}" received and added to the catalogue.`
       );
       return { problem: "", kept: false };
     } catch (err) {
@@ -281,7 +287,7 @@ function OrderBookContent() {
           {pendingIds.map((id) => (
             <div key={id} className="flex flex-wrap items-center justify-between gap-2">
               <span>
-                {pending.entries[id].label} · {pending.entries[id].payload.received_quantity} copies
+                {pending.entries[id].label} · {copyCount(pending.entries[id].payload.received_quantity)}
               </span>
               <button type="button" disabled={saving} onClick={() => void resendPending(id)} className={smallBtn}>
                 Send again

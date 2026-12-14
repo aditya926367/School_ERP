@@ -116,8 +116,8 @@ function BookMasterContent() {
   // Dropdown lists (all pages; an error is shown with Retry, never a short list).
   // One category list: Add Book offers only active ones, while the search
   // filter offers every category so books in an inactive one can be found.
-  const categoriesReq = useRemote(() => getAll(getCategories), []);
-  const authorsReq = useRemote(() => getAll(getAuthors), []);
+  const categoriesReq = useRemote(() => getAll(getCategories), [], { cache: "library:all-categories" });
+  const authorsReq = useRemote(() => getAll(getAuthors), [], { cache: "library:all-authors" });
 
   // Record just created from the Add Book form. It is added to its list at
   // once, so the new selection shows correctly even before the list reloads.
