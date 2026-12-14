@@ -3,6 +3,11 @@
 // Shared components are in libraryUi.tsx.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ApiError } from "../../../../api/apiClient";
+import {
+  dropLibraryCacheEntry,
+  loadThroughLibraryCache,
+  readLibraryCache,
+} from "../../../../api/libraryCache";
 import { SCHOOL_SESSION_CHANGED, SCHOOL_SESSION_EXPIRED } from "../../../utils/schoolAuth";
 
 export const PAGE_SIZES = [5, 10, 25, 50];
@@ -122,54 +127,121 @@ export function useIsAdmin(): boolean {
 // `reload()` loads again. Replies to out-of-date requests are ignored, and
 // data loaded for another session is never returned. A 401/403 reply
 // clears the data instead of leaving old records on screen.
-export function useRemote<T>(load: () => Promise<T>, deps: readonly unknown[]) {
+//
+// Optional `options.cache` (a name such as "library:fines"): the reply is
+// kept in the in-memory Library cache (see api/libraryCache.ts) so going
+// back to the page shows it at once instead of waiting again.
+// - Within `freshMs` of loading, the cached data is shown with no request.
+// - After that (or always, with freshMs 0, used for money screens) it is
+//   shown while fresh data loads in the background (`refreshing` = true),
+//   then replaced by the server's answer.
+// - `reload()` and any Library change always load from the server.
+// - A failed refresh keeps the last data and shows the error; it is never
+//   replaced by empty or zero values.
+export type RemoteOptions = { cache?: string; freshMs?: number };
+
+export function useRemote<T>(
+  load: () => Promise<T>,
+  deps: readonly unknown[],
+  options: RemoteOptions = {}
+) {
   const scope = useSessionScope();
   const [nonce, setNonce] = useState(0);
   const key = JSON.stringify([scope, ...deps, nonce]);
-  const [state, setState] = useState<{ key: string; scope: string; data: T | null; error: string }>({
+  const cacheKey = options.cache ? JSON.stringify([options.cache, scope, ...deps]) : "";
+  const freshMs = Math.max(0, options.freshMs ?? 30_000);
+  const [state, setState] = useState<{
+    key: string;
+    scope: string;
+    data: T | null;
+    error: string;
+    refreshing: boolean;
+  }>({
     key: "",
     scope: "",
     data: null,
     error: "",
+    refreshing: false,
   });
 
   const loadRef = useRef(load);
   useEffect(() => {
     loadRef.current = load;
   });
+  // A reload() (nonce change) must go to the server, not to the cache.
+  const lastNonce = useRef(nonce);
 
   useEffect(() => {
     if (!scope) return;
     let current = true;
-    loadRef.current().then(
+    const forced = lastNonce.current !== nonce;
+    lastNonce.current = nonce;
+
+    if (cacheKey && !forced) {
+      const hit = readLibraryCache<T>(cacheKey);
+      if (hit && sessionScope() === scope) {
+        const fresh = hit.ageMs < freshMs;
+        // Shown from a callback (not during the effect run itself).
+        void Promise.resolve().then(() => {
+          if (current && sessionScope() === scope) {
+            setState((prev) =>
+              prev.key === key ? prev : { key, scope, data: hit.data, error: "", refreshing: !fresh }
+            );
+          }
+        });
+        if (fresh) {
+          return () => {
+            current = false;
+          };
+        }
+      }
+    }
+
+    const request = cacheKey
+      ? loadThroughLibraryCache(cacheKey, () => loadRef.current())
+      : loadRef.current();
+    request.then(
       (data) => {
         // Drop a reply that arrives after the user or school changed.
-        if (current && sessionScope() === scope) setState({ key, scope, data, error: "" });
+        if (current && sessionScope() === scope) {
+          setState({ key, scope, data, error: "", refreshing: false });
+        }
       },
       (err: unknown) => {
+        if (cacheKey && isAccessDenied(err)) dropLibraryCacheEntry(cacheKey);
         if (!current || sessionScope() !== scope) return;
         setState((prev) => ({
           key,
           scope,
           data: isAccessDenied(err) || prev.scope !== scope ? null : prev.data,
           error: errorText(err),
+          refreshing: false,
         }));
       }
     );
     return () => {
       current = false;
     };
+    // cacheKey and freshMs follow from deps/options; key covers deps.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, scope]);
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
 
   if (!scope) {
-    return { data: null, loading: false, error: "Your session has ended. Please sign in again.", reload };
+    return {
+      data: null,
+      loading: false,
+      refreshing: false,
+      error: "Your session has ended. Please sign in again.",
+      reload,
+    };
   }
 
   return {
     data: state.scope === scope ? state.data : null,
     loading: state.key !== key,
+    refreshing: state.key === key && state.refreshing,
     error: state.key === key ? state.error : "",
     reload,
   };

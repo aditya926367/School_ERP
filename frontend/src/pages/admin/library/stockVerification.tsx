@@ -363,7 +363,8 @@ function StockVerificationContent() {
         page,
         limit: pageSize,
       }),
-    [debouncedSearch, statusFilter, page, pageSize]
+    [debouncedSearch, statusFilter, page, pageSize],
+    { cache: "library:stock-verifications" }
   );
 
   const records = data?.records ?? [];

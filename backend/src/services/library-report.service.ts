@@ -546,149 +546,195 @@ export async function getCirculationReport(
 
     async (tx) => {
 
-      const issued = await tx.$queryRaw(
+      // Independent summary queries run as one statement (one round
+      // trip) inside the same transaction. Each original query is kept
+      // unchanged as a subquery and returned in its original shape.
+      const summaryRows = await tx.$queryRaw<{
+        issued: unknown[];
+        returned: unknown[];
+        renewals: unknown[];
+        current: unknown[];
+        mostBorrowed: unknown[];
+        list_total: number;
+      }[]>(
         Prisma.sql`
-
           SELECT
+            (
+              SELECT COALESCE(
+                JSON_AGG(TO_JSON(x)),
+                '[]'::json
+              )
+              FROM (
+                SELECT
 
-            COUNT(*)::integer AS total_issued
+                COUNT(*)::integer AS total_issued
 
-          FROM school_erp.library_book_issues i
+                FROM school_erp.library_book_issues i
 
-          WHERE ${eligibleIssueSql("i")}
-            AND i.school_id = ${actor.schoolId}::uuid
+                WHERE ${eligibleIssueSql("i")}
+                AND i.school_id = ${actor.schoolId}::uuid
 
-          ${issuedDates}
+                ${issuedDates}
 
+
+              ) x
+            ) AS "issued",
+            (
+              SELECT COALESCE(
+                JSON_AGG(TO_JSON(x)),
+                '[]'::json
+              )
+              FROM (
+                SELECT
+
+                COUNT(*)::integer AS total_returned,
+
+                COUNT(*) FILTER (
+                WHERE returned_on <= due_date
+                )::integer AS returned_on_time,
+
+                COUNT(*) FILTER (
+                WHERE returned_on > due_date
+                )::integer AS returned_late,
+
+                COUNT(*) FILTER (
+                WHERE return_condition = 'damaged'
+                )::integer AS damaged_returns,
+
+                COUNT(*) FILTER (
+                WHERE return_condition = 'lost'
+                )::integer AS lost_closures
+
+                FROM school_erp.library_book_issues i
+
+                WHERE ${eligibleIssueSql("i")}
+                AND i.school_id = ${actor.schoolId}::uuid
+
+                AND i.returned_on IS NOT NULL
+
+                ${returnedDates}
+
+
+              ) x
+            ) AS "returned",
+            (
+              SELECT COALESCE(
+                JSON_AGG(TO_JSON(x)),
+                '[]'::json
+              )
+              FROM (
+                SELECT
+
+                COUNT(*)::integer
+                AS issues_last_renewed_in_period
+
+                FROM school_erp.library_book_issues i
+
+                WHERE ${eligibleIssueSql("i")}
+                AND i.school_id = ${actor.schoolId}::uuid
+
+                AND i.last_renewed_at IS NOT NULL
+
+                ${renewedDates}
+
+
+              ) x
+            ) AS "renewals",
+            (
+              SELECT COALESCE(
+                JSON_AGG(TO_JSON(x)),
+                '[]'::json
+              )
+              FROM (
+                SELECT
+
+                COUNT(*) FILTER (
+
+                WHERE returned_on IS NULL
+
+                )::integer AS currently_issued,
+
+                COUNT(*) FILTER (
+
+                WHERE returned_on IS NULL
+
+                AND due_date < ${today}
+
+                )::integer AS currently_overdue,
+
+                COALESCE(
+                SUM(renewal_count),
+                0
+                )::integer AS lifetime_renewal_count
+
+                FROM school_erp.library_book_issues
+
+                WHERE ${eligibleIssueSql("library_book_issues")}
+                AND school_id = ${actor.schoolId}::uuid
+
+
+              ) x
+            ) AS "current",
+            (
+              SELECT COALESCE(
+                JSON_AGG(TO_JSON(x) ORDER BY x.issue_count DESC, x.book_id),
+                '[]'::json
+              )
+              FROM (
+                SELECT
+
+                b.id AS book_id,
+
+                b.title,
+
+                COUNT(i.id)::integer
+                AS issue_count
+
+                FROM school_erp.library_book_issues i
+
+                JOIN school_erp.library_book_copies c
+
+                ON c.school_id = i.school_id
+
+                AND c.id = i.copy_id
+
+                JOIN school_erp.library_books b
+
+                ON b.school_id = c.school_id
+
+                AND b.id = c.book_id
+
+                WHERE ${eligibleIssueSql("i")}
+                AND i.school_id = ${actor.schoolId}::uuid
+
+                ${issuedDates}
+
+                GROUP BY b.id, b.title
+
+                ORDER BY issue_count DESC, b.id
+
+                LIMIT 10
+
+
+              ) x
+            ) AS "mostBorrowed",
+            (
+              SELECT COUNT(*)::integer AS total
+              ${listFrom}
+            ) AS list_total
         `
       );
+      const summary = summaryRows[0]!;
+      const issued = summary.issued;
+      const returned = summary.returned;
+      const renewals = summary.renewals;
+      const current = summary.current;
+      const mostBorrowed = summary.mostBorrowed;
+      const listCount = [{ total: summary.list_total }];
 
-      const returned = await tx.$queryRaw(
-        Prisma.sql`
 
-          SELECT
 
-            COUNT(*)::integer AS total_returned,
 
-            COUNT(*) FILTER (
-              WHERE returned_on <= due_date
-            )::integer AS returned_on_time,
-
-            COUNT(*) FILTER (
-              WHERE returned_on > due_date
-            )::integer AS returned_late,
-
-            COUNT(*) FILTER (
-              WHERE return_condition = 'damaged'
-            )::integer AS damaged_returns,
-
-            COUNT(*) FILTER (
-              WHERE return_condition = 'lost'
-            )::integer AS lost_closures
-
-          FROM school_erp.library_book_issues i
-
-          WHERE ${eligibleIssueSql("i")}
-            AND i.school_id = ${actor.schoolId}::uuid
-
-          AND i.returned_on IS NOT NULL
-
-          ${returnedDates}
-
-        `
-      );
-
-      const renewals = await tx.$queryRaw(
-        Prisma.sql`
-
-          SELECT
-
-            COUNT(*)::integer
-              AS issues_last_renewed_in_period
-
-          FROM school_erp.library_book_issues i
-
-          WHERE ${eligibleIssueSql("i")}
-            AND i.school_id = ${actor.schoolId}::uuid
-
-          AND i.last_renewed_at IS NOT NULL
-
-          ${renewedDates}
-
-        `
-      );
-
-      const current = await tx.$queryRaw(
-        Prisma.sql`
-
-          SELECT
-
-            COUNT(*) FILTER (
-
-              WHERE returned_on IS NULL
-
-            )::integer AS currently_issued,
-
-            COUNT(*) FILTER (
-
-              WHERE returned_on IS NULL
-
-              AND due_date < ${today}
-
-            )::integer AS currently_overdue,
-
-            COALESCE(
-              SUM(renewal_count),
-              0
-            )::integer AS lifetime_renewal_count
-
-          FROM school_erp.library_book_issues
-
-          WHERE ${eligibleIssueSql("library_book_issues")}
-            AND school_id = ${actor.schoolId}::uuid
-
-        `
-      );
-
-      const mostBorrowed = await tx.$queryRaw(
-        Prisma.sql`
-
-          SELECT
-
-            b.id AS book_id,
-
-            b.title,
-
-            COUNT(i.id)::integer
-              AS issue_count
-
-          FROM school_erp.library_book_issues i
-
-          JOIN school_erp.library_book_copies c
-
-            ON c.school_id = i.school_id
-
-            AND c.id = i.copy_id
-
-          JOIN school_erp.library_books b
-
-            ON b.school_id = c.school_id
-
-            AND b.id = c.book_id
-
-          WHERE ${eligibleIssueSql("i")}
-            AND i.school_id = ${actor.schoolId}::uuid
-
-          ${issuedDates}
-
-          GROUP BY b.id, b.title
-
-          ORDER BY issue_count DESC, b.id
-
-          LIMIT 10
-
-        `
-      );
 
       const dailyActivity = await tx.$queryRaw(
         Prisma.sql`
@@ -775,12 +821,6 @@ export async function getCirculationReport(
         `
       );
 
-      const listCount = await tx.$queryRaw<{ total: number }[]>(
-        Prisma.sql`
-          SELECT COUNT(*)::integer AS total
-          ${listFrom}
-        `
-      );
 
       return {
 
@@ -1403,130 +1443,176 @@ export async function getFineCollectionReport(
 
     async (tx) => {
 
-      const assessed = await tx.$queryRaw(
+      // Independent summary queries run as one statement (one round
+      // trip) inside the same transaction. Each original query is kept
+      // unchanged as a subquery and returned in its original shape.
+      const summaryRows = await tx.$queryRaw<{
+        assessed: unknown[];
+        collected: unknown[];
+        waived: unknown[];
+        outstanding: unknown[];
+        paymentModes: unknown[];
+        list_total: number;
+      }[]>(
         Prisma.sql`
-
           SELECT
+            (
+              SELECT COALESCE(
+                JSON_AGG(TO_JSON(x)),
+                '[]'::json
+              )
+              FROM (
+                SELECT
 
-            COUNT(*)::integer AS fine_count,
+                COUNT(*)::integer AS fine_count,
 
-            COALESCE(
-              SUM(amount), 0
-            )::text AS assessed_amount
+                COALESCE(
+                SUM(amount), 0
+                )::text AS assessed_amount
 
-          FROM school_erp.library_book_fines f
+                FROM school_erp.library_book_fines f
 
-          WHERE ${eligibleFineSql("f")}
-            AND f.school_id = ${actor.schoolId}::uuid
+                WHERE ${eligibleFineSql("f")}
+                AND f.school_id = ${actor.schoolId}::uuid
 
-          ${assessedDates}
+                ${assessedDates}
 
-        `
-      );
 
-      const collected = await tx.$queryRaw(
-        Prisma.sql`
+              ) x
+            ) AS "assessed",
+            (
+              SELECT COALESCE(
+                JSON_AGG(TO_JSON(x)),
+                '[]'::json
+              )
+              FROM (
+                SELECT
 
-          SELECT
+                COUNT(*)::integer AS payment_count,
 
-            COUNT(*)::integer AS payment_count,
+                COALESCE(
+                SUM(amount), 0
+                )::text AS collected_amount
 
-            COALESCE(
-              SUM(amount), 0
-            )::text AS collected_amount
+                FROM school_erp.library_fine_payments p
 
-          FROM school_erp.library_fine_payments p
+                WHERE ${eligiblePaymentSql("p")}
+                AND p.school_id = ${actor.schoolId}::uuid
 
-          WHERE ${eligiblePaymentSql("p")}
-            AND p.school_id = ${actor.schoolId}::uuid
+                ${paymentDates}
 
-          ${paymentDates}
 
-        `
-      );
+              ) x
+            ) AS "collected",
+            (
+              SELECT COALESCE(
+                JSON_AGG(TO_JSON(x)),
+                '[]'::json
+              )
+              FROM (
+                SELECT
 
-      const waived = await tx.$queryRaw(
-        Prisma.sql`
+                COUNT(*)::integer AS waived_count,
 
-          SELECT
+                COALESCE(
+                SUM(waived_amount), 0
+                )::text AS waived_amount
 
-            COUNT(*)::integer AS waived_count,
+                FROM school_erp.library_book_fines f
 
-            COALESCE(
-              SUM(waived_amount), 0
-            )::text AS waived_amount
+                WHERE ${eligibleFineSql("f")}
+                AND f.school_id = ${actor.schoolId}::uuid
 
-          FROM school_erp.library_book_fines f
+                AND f.waived_at IS NOT NULL
 
-          WHERE ${eligibleFineSql("f")}
-            AND f.school_id = ${actor.schoolId}::uuid
+                ${waivedDates}
 
-          AND f.waived_at IS NOT NULL
 
-          ${waivedDates}
+              ) x
+            ) AS "waived",
+            (
+              SELECT COALESCE(
+                JSON_AGG(TO_JSON(x)),
+                '[]'::json
+              )
+              FROM (
+                SELECT
 
-        `
-      );
+                COUNT(*) FILTER (
 
-      const outstanding = await tx.$queryRaw(
-        Prisma.sql`
-
-          SELECT
-
-            COUNT(*) FILTER (
-
-              WHERE amount
+                WHERE amount
                 - paid_amount
                 - waived_amount > 0
 
-            )::integer AS outstanding_count,
+                )::integer AS outstanding_count,
 
-            COALESCE(
+                COALESCE(
 
-              SUM(
+                SUM(
                 amount
-                  - paid_amount
-                  - waived_amount
-              ),
+                - paid_amount
+                - waived_amount
+                ),
 
-              0
+                0
 
-            )::text AS outstanding_amount
+                )::text AS outstanding_amount
 
-          FROM school_erp.library_book_fines
+                FROM school_erp.library_book_fines
 
-          WHERE ${eligibleFineSql("library_book_fines")}
-            AND school_id = ${actor.schoolId}::uuid
+                WHERE ${eligibleFineSql("library_book_fines")}
+                AND school_id = ${actor.schoolId}::uuid
 
+
+              ) x
+            ) AS "outstanding",
+            (
+              SELECT COALESCE(
+                JSON_AGG(TO_JSON(x) ORDER BY x.amount::numeric DESC),
+                '[]'::json
+              )
+              FROM (
+                SELECT
+
+                payment_mode,
+
+                COUNT(*)::integer AS payment_count,
+
+                COALESCE(
+                SUM(amount), 0
+                )::text AS amount
+
+                FROM school_erp.library_fine_payments p
+
+                WHERE ${eligiblePaymentSql("p")}
+                AND p.school_id = ${actor.schoolId}::uuid
+
+                ${paymentDates}
+
+                GROUP BY payment_mode
+
+                ORDER BY SUM(amount) DESC
+
+
+              ) x
+            ) AS "paymentModes",
+            (
+              SELECT COUNT(*)::integer AS total
+              ${listFrom}
+            ) AS list_total
         `
       );
+      const summary = summaryRows[0]!;
+      const assessed = summary.assessed;
+      const collected = summary.collected;
+      const waived = summary.waived;
+      const outstanding = summary.outstanding;
+      const paymentModes = summary.paymentModes;
+      const listCount = [{ total: summary.list_total }];
 
-      const paymentModes = await tx.$queryRaw(
-        Prisma.sql`
 
-          SELECT
 
-            payment_mode,
 
-            COUNT(*)::integer AS payment_count,
-
-            COALESCE(
-              SUM(amount), 0
-            )::text AS amount
-
-          FROM school_erp.library_fine_payments p
-
-          WHERE ${eligiblePaymentSql("p")}
-            AND p.school_id = ${actor.schoolId}::uuid
-
-          ${paymentDates}
-
-          GROUP BY payment_mode
-
-          ORDER BY SUM(amount) DESC
-
-        `
-      );
 
       // One page of fine payments for the period
       const records = await tx.$queryRaw(
@@ -1552,12 +1638,6 @@ export async function getFineCollectionReport(
         `
       );
 
-      const listCount = await tx.$queryRaw<{ total: number }[]>(
-        Prisma.sql`
-          SELECT COUNT(*)::integer AS total
-          ${listFrom}
-        `
-      );
 
       const dailyCollections = await tx.$queryRaw(
         Prisma.sql`
@@ -1681,164 +1761,204 @@ export async function getProcurementReport(
 
     async (tx) => {
 
-      const orders = await tx.$queryRaw(
+      // Independent summary queries run as one statement (one round
+      // trip) inside the same transaction. Each original query is kept
+      // unchanged as a subquery and returned in its original shape.
+      const summaryRows = await tx.$queryRaw<{
+        orders: unknown[];
+        receipts: unknown[];
+        pending: unknown[];
+        suppliers: unknown[];
+        list_total: number;
+      }[]>(
         Prisma.sql`
-
           SELECT
+            (
+              SELECT COALESCE(
+                JSON_AGG(TO_JSON(x)),
+                '[]'::json
+              )
+              FROM (
+                SELECT
 
-            COUNT(*)::integer AS total_orders,
+                COUNT(*)::integer AS total_orders,
 
-            COUNT(*) FILTER (
-              WHERE status = 'ordered'
-            )::integer AS ordered_count,
+                COUNT(*) FILTER (
+                WHERE status = 'ordered'
+                )::integer AS ordered_count,
 
-            COUNT(*) FILTER (
-              WHERE status = 'partially_received'
-            )::integer AS partial_count,
+                COUNT(*) FILTER (
+                WHERE status = 'partially_received'
+                )::integer AS partial_count,
 
-            COUNT(*) FILTER (
-              WHERE status = 'received'
-            )::integer AS received_count,
+                COUNT(*) FILTER (
+                WHERE status = 'received'
+                )::integer AS received_count,
 
-            COUNT(*) FILTER (
-              WHERE status = 'cancelled'
-            )::integer AS cancelled_count,
+                COUNT(*) FILTER (
+                WHERE status = 'cancelled'
+                )::integer AS cancelled_count,
 
-            COALESCE(
+                COALESCE(
 
-              SUM(quantity) FILTER (
+                SUM(quantity) FILTER (
                 WHERE status <> 'cancelled'
-              ),
+                ),
 
-              0
+                0
 
-            )::integer AS ordered_quantity,
+                )::integer AS ordered_quantity,
 
-            COALESCE(
+                COALESCE(
 
-              SUM(quantity * unit_price) FILTER (
+                SUM(quantity * unit_price) FILTER (
                 WHERE status <> 'cancelled'
-              ),
+                ),
 
-              0
+                0
 
-            )::text AS total_order_value
+                )::text AS total_order_value
 
-          FROM school_erp.library_book_orders o
+                FROM school_erp.library_book_orders o
 
-          WHERE o.school_id = ${actor.schoolId}::uuid
+                WHERE o.school_id = ${actor.schoolId}::uuid
 
-          ${orderDates}
+                ${orderDates}
 
-        `
-      );
 
-      const receipts = await tx.$queryRaw(
-        Prisma.sql`
+              ) x
+            ) AS "orders",
+            (
+              SELECT COALESCE(
+                JSON_AGG(TO_JSON(x)),
+                '[]'::json
+              )
+              FROM (
+                SELECT
 
-          SELECT
+                COUNT(*)::integer AS delivery_count,
 
-            COUNT(*)::integer AS delivery_count,
+                COALESCE(
+                SUM(received_quantity), 0
+                )::integer AS received_quantity,
 
-            COALESCE(
-              SUM(received_quantity), 0
-            )::integer AS received_quantity,
+                COALESCE(
 
-            COALESCE(
-
-              SUM(
+                SUM(
                 received_quantity * unit_price
-              ),
+                ),
 
-              0
+                0
 
-            )::text AS received_value
+                )::text AS received_value
 
-          FROM school_erp.library_order_receipts r
+                FROM school_erp.library_order_receipts r
 
-          WHERE r.school_id = ${actor.schoolId}::uuid
+                WHERE r.school_id = ${actor.schoolId}::uuid
 
-          ${receiptDates}
+                ${receiptDates}
 
-        `
-      );
 
-      const pending = await tx.$queryRaw(
-        Prisma.sql`
+              ) x
+            ) AS "receipts",
+            (
+              SELECT COALESCE(
+                JSON_AGG(TO_JSON(x)),
+                '[]'::json
+              )
+              FROM (
+                SELECT
 
-          SELECT
+                COUNT(*)::integer AS pending_orders,
 
-            COUNT(*)::integer AS pending_orders,
+                COALESCE(
 
-            COALESCE(
-
-              SUM(
+                SUM(
                 quantity - received_quantity
-              ),
+                ),
 
-              0
+                0
 
-            )::integer AS pending_quantity,
+                )::integer AS pending_quantity,
 
-            COALESCE(
+                COALESCE(
 
-              SUM(
+                SUM(
                 (quantity - received_quantity)
                 * unit_price
-              ),
+                ),
 
-              0
+                0
 
-            )::text AS pending_value
+                )::text AS pending_value
 
-          FROM school_erp.library_book_orders
+                FROM school_erp.library_book_orders
 
-          WHERE school_id = ${actor.schoolId}::uuid
+                WHERE school_id = ${actor.schoolId}::uuid
 
-          AND status IN (
-            'ordered',
-            'partially_received'
-          )
+                AND status IN (
+                'ordered',
+                'partially_received'
+                )
 
+
+              ) x
+            ) AS "pending",
+            (
+              SELECT COALESCE(
+                JSON_AGG(TO_JSON(x) ORDER BY x.received_value::numeric DESC),
+                '[]'::json
+              )
+              FROM (
+                SELECT
+
+                o.supplier_name,
+
+                COUNT(r.id)::integer AS deliveries,
+
+                SUM(r.received_quantity)::integer
+                AS received_quantity,
+
+                SUM(
+                r.received_quantity * r.unit_price
+                )::text AS received_value
+
+                FROM school_erp.library_order_receipts r
+
+                JOIN school_erp.library_book_orders o
+
+                ON o.school_id = r.school_id
+
+                AND o.id = r.order_id
+
+                WHERE r.school_id = ${actor.schoolId}::uuid
+
+                ${receiptDates}
+
+                GROUP BY o.supplier_name
+
+                ORDER BY SUM(
+                r.received_quantity * r.unit_price
+                ) DESC
+
+
+              ) x
+            ) AS "suppliers",
+            (
+              SELECT COUNT(*)::integer AS total
+              ${listFrom}
+            ) AS list_total
         `
       );
+      const summary = summaryRows[0]!;
+      const orders = summary.orders;
+      const receipts = summary.receipts;
+      const pending = summary.pending;
+      const suppliers = summary.suppliers;
+      const listCount = [{ total: summary.list_total }];
 
-      const suppliers = await tx.$queryRaw(
-        Prisma.sql`
 
-          SELECT
 
-            o.supplier_name,
-
-            COUNT(r.id)::integer AS deliveries,
-
-            SUM(r.received_quantity)::integer
-              AS received_quantity,
-
-            SUM(
-              r.received_quantity * r.unit_price
-            )::text AS received_value
-
-          FROM school_erp.library_order_receipts r
-
-          JOIN school_erp.library_book_orders o
-
-            ON o.school_id = r.school_id
-
-            AND o.id = r.order_id
-
-          WHERE r.school_id = ${actor.schoolId}::uuid
-
-          ${receiptDates}
-
-          GROUP BY o.supplier_name
-
-          ORDER BY SUM(
-            r.received_quantity * r.unit_price
-          ) DESC
-
-        `
-      );
 
       // One page of orders for the period
       const records = await tx.$queryRaw(
@@ -1866,12 +1986,6 @@ export async function getProcurementReport(
         `
       );
 
-      const listCount = await tx.$queryRaw<{ total: number }[]>(
-        Prisma.sql`
-          SELECT COUNT(*)::integer AS total
-          ${listFrom}
-        `
-      );
 
       return {
 

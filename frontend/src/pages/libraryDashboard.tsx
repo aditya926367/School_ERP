@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { getLibraryDashboard, type LibraryDashboard as DashboardData } from "../../api/libraryApi";
-import { useRemote } from "./admin/library/libraryShared";
+import { money, useRemote } from "./admin/library/libraryShared";
 import { SessionBoundary } from "./admin/library/libraryUi";
 
 // Library dashboard. Data: GET /api/library/dashboard (counts, overdue list,
@@ -40,6 +40,10 @@ const activityLabel: Record<DashboardData["recent_activities"][number]["activity
   book_delivery: "Books received",
   stock_verified: "Stock verified",
 };
+
+function countText(value: number | null | undefined): string | null {
+  return typeof value === "number" ? value.toLocaleString() : null;
+}
 
 // -------------------- Quick Actions --------------------
 
@@ -83,9 +87,12 @@ function SectionHeading({
 function LibraryDashboardContent() {
   const navigate = useNavigate();
 
-  const { data, loading, error, reload } = useRemote(
+  // Cached for quick return visits, but always re-checked in the
+  // background because it includes fine balances.
+  const { data, loading, refreshing, error, reload } = useRemote(
     () => getLibraryDashboard({ recent_limit: 5 }),
     [],
+    { cache: "library:dashboard", freshMs: 0 },
   );
 
   const recentActivity = data?.recent_activities ?? [];
@@ -118,6 +125,62 @@ function LibraryDashboardContent() {
     },
   ];
 
+  // Further counts from the same reply (no extra request). Values are shown
+  // only from a successful reply; otherwise "—", never a made-up zero.
+  const outstanding = data?.fines?.outstanding_amount;
+  const finesWithBalance =
+    data?.fines ? data.fines.unpaid_fines + data.fines.partially_paid_fines : null;
+  const detailCards: { label: string; value: string | null; note: string; icon: typeof LibraryBig }[] = [
+    {
+      label: "Outstanding fines",
+      value: outstanding === undefined || outstanding === null ? null : money(outstanding),
+      note:
+        finesWithBalance === null
+          ? "Unpaid fine balance"
+          : `${finesWithBalance.toLocaleString()} ${finesWithBalance === 1 ? "fine" : "fines"} with a balance`,
+      icon: ReceiptText,
+    },
+    {
+      label: "Book titles",
+      value: countText(data?.inventory.total_books),
+      note: "Titles in the catalogue",
+      icon: BookOpen,
+    },
+    {
+      label: "Library members",
+      value: countText(data?.membership?.total_members),
+      note:
+        data?.membership?.active_members === undefined
+          ? "Students and teachers"
+          : `${data.membership.active_members.toLocaleString()} active`,
+      icon: Users,
+    },
+    {
+      label: "Pending purchase orders",
+      value: countText(data?.procurement?.pending_orders),
+      note: "Ordered, not fully received",
+      icon: PackageCheck,
+    },
+    {
+      label: "Damaged copies",
+      value: countText(data?.inventory.damaged_copies),
+      note: "Marked damaged",
+      icon: CircleAlert,
+    },
+    {
+      label: "Lost copies",
+      value: countText(data?.inventory.lost_copies),
+      note: "Marked lost",
+      icon: CircleAlert,
+    },
+    {
+      label: "Withdrawn copies",
+      value: countText(data?.inventory.withdrawn_copies),
+      note: "Removed from circulation",
+      icon: Tag,
+    },
+  ];
+
   return (
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
       {/* Page Header */}
@@ -125,6 +188,7 @@ function LibraryDashboardContent() {
         <h1 className="text-2xl font-bold text-gray-900">Library Dashboard</h1>
         <p className="mt-1 text-sm text-gray-500">
           Overview of library inventory and daily circulation.
+          {refreshing && <span className="ml-2 text-xs text-gray-400">Updating…</span>}
         </p>
       </div>
 
@@ -153,6 +217,34 @@ function LibraryDashboardContent() {
                   </p>
                   <p className="mt-2 text-2xl font-bold text-gray-900">
                     {loading ? "..." : card.value === null ? "—" : card.value.toLocaleString()}
+                  </p>
+                  <p className="mt-1 text-xs text-gray-500">{card.note}</p>
+                </div>
+                <div className="shrink-0 rounded-lg bg-blue-50 p-3">
+                  <Icon className="h-6 w-6 text-blue-600" />
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* More library figures (same reply as the cards above) */}
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        {detailCards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <div
+              key={card.label}
+              className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-gray-500">
+                    {card.label}
+                  </p>
+                  <p className="mt-2 text-2xl font-bold text-gray-900">
+                    {loading ? "..." : card.value ?? "—"}
                   </p>
                   <p className="mt-1 text-xs text-gray-500">{card.note}</p>
                 </div>
