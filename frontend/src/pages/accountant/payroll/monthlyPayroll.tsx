@@ -8,8 +8,14 @@ import { money, todayISO } from "../feeFormat";
 import { AccountantPageLoader, btn, card, Head, inputCls, RecordsTable, RequestStatus, Stat } from "../feesShared";
 import { errorMessage, useAccountantData } from "../useAccountantData";
 
+function previousMonth() {
+  const [year, month] = todayISO().split("-").map(Number);
+  return month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, "0")}`;
+}
+
 export default function MonthlyPayroll() {
-  const [month, setMonth] = useState(() => todayISO().slice(0, 7));
+  // Payroll can only be generated for a completed month, so start on last month
+  const [month, setMonth] = useState(previousMonth);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [edit, setEdit] = useState<PayrollItem>();
@@ -41,7 +47,7 @@ export default function MonthlyPayroll() {
 
   return <div className="space-y-6 bg-slate-50 p-6">
     <Head title="Monthly Payroll" sub="Generate payroll, review attendance and submit for approval." />
-    <label>Payroll month <input className={inputCls} type="month" value={month} disabled={busy} onChange={event => {
+    <label>Payroll month <input className={inputCls} type="month" value={month} max={previousMonth()} disabled={busy} onChange={event => {
       if (event.target.value) { setMonth(event.target.value); setPage(1); setEdit(undefined); setError(""); }
     }} /></label>
     <RequestStatus {...runs} />

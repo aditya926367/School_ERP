@@ -3,6 +3,7 @@ import { Router } from "express";
 
 import {
   getEditRequestsController,
+  getEditRequestSummaryController,
   createEditRequestController,
   cancelEditRequestController,
   decideEditRequestController,
@@ -13,6 +14,7 @@ import {
 export const feeEditRequestRoutes = Router();
 
 feeEditRequestRoutes.get("/fee-edit-requests", getEditRequestsController);
+feeEditRequestRoutes.get("/fee-edit-requests/summary", getEditRequestSummaryController);
 feeEditRequestRoutes.post("/fee-structures/:id/edit-requests", createEditRequestController);
 feeEditRequestRoutes.patch("/fee-edit-requests/:id/cancel", cancelEditRequestController);
 feeEditRequestRoutes.patch("/fee-structures/:id/amounts", updateAmountsController);

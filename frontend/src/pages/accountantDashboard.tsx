@@ -16,6 +16,7 @@ import {
 } from "react-icons/fa";
 
 import { AccountantPageLoader } from "./accountant/feesShared";
+import { modeLabel, PAYMENT_MODES } from "../../api/accountantApi";
 import {
   getAccountantDashboard,
   DashboardApiError,
@@ -284,6 +285,15 @@ export default function AccountantDashboard() {
   // ---------- Panels ----------
   const defaulters = data.top_pending_students;
   const recent = data.recent_fee_payments;
+
+  // Every payment method, including ones not used this month
+  const modeRows = data.charts?.payment_modes ?? [];
+  const methods = PAYMENT_MODES.map(({ value, label }) => {
+    const row = modeRows.find((item) => item.payment_mode === value);
+    return { value, label, amount: Number(row?.amount) || 0, count: row?.payment_count ?? 0 };
+  });
+  const methodsTotal = methods.reduce((sum, method) => sum + method.amount, 0);
+
   const classes = data.class_collection.map((row) => {
     const total = Number(row.total_billed) || 0;
     const paid = Number(row.total_collected) || 0;
@@ -691,7 +701,7 @@ export default function AccountantDashboard() {
 
                         {payment.payment_mode && (
                           <p className="mt-1 text-xs text-slate-400">
-                            {titleCase(payment.payment_mode)}
+                            {modeLabel(payment.payment_mode)}
                           </p>
                         )}
                       </div>
@@ -703,6 +713,59 @@ export default function AccountantDashboard() {
                   </li>
                 ))}
               </ul>
+            )}
+          </Panel>
+
+          {/* Collection by payment method (reporting month) */}
+          <Panel
+            title={`Payment Methods · ${monthLabel}`}
+            to={feesOn ? `/receipts?from=${monthStart}&to=${monthEnd}` : undefined}
+            linkText="View Receipts"
+          >
+            {!feesOn ? (
+              <ModuleDisabled module="Fees" />
+            ) : (
+              <>
+                <div className="mb-5 rounded-lg bg-emerald-50 p-4">
+                  <p className="text-sm text-slate-500">Collected this month</p>
+                  <p className="mt-1 text-2xl font-bold text-emerald-700">{money(methodsTotal)}</p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {methods.reduce((sum, method) => sum + method.count, 0)} payment(s)
+                  </p>
+                </div>
+
+                <ul className="space-y-4">
+                  {methods.map((method) => {
+                    const share = methodsTotal ? Math.round((method.amount / methodsTotal) * 100) : 0;
+                    return (
+                      <li key={method.value}>
+                        <div className="mb-1.5 flex items-center justify-between gap-3">
+                          <p className="text-sm font-semibold text-slate-800">
+                            {method.label}
+                            <span className="ml-2 text-xs font-normal text-slate-400">
+                              {method.count} payment(s)
+                            </span>
+                          </p>
+                          <p className="text-sm font-bold text-slate-700">
+                            {money(method.amount)}
+                            <span className="ml-2 text-xs font-normal text-slate-400">{share}%</span>
+                          </p>
+                        </div>
+                        <div
+                          className="h-2 overflow-hidden rounded-full bg-slate-100"
+                          role="progressbar"
+                          aria-label={`${method.label} share of collection`}
+                          aria-valuenow={share}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                        >
+                          <div className="h-full rounded-full bg-emerald-500" style={{ width: `${share}%` }} />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
             )}
           </Panel>
 

@@ -22,6 +22,16 @@ export async function getEditRequestsController(req: Request, res: Response) {
   }
 }
 
+// GET /api/accountant/fee-edit-requests/summary  (admin + accountant)
+export async function getEditRequestSummaryController(req: Request, res: Response) {
+  try {
+    const data = await service.getEditRequestSummary(getInvoiceActor(req));
+    return sendSuccess(res, 200, "Fee amount change request counts retrieved", data);
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
+
 // POST /api/accountant/fee-structures/:id/edit-requests  (accountant)
 export async function createEditRequestController(req: Request, res: Response) {
   try {

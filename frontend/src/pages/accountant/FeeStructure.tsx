@@ -42,6 +42,8 @@ import {
   updateFeeStructure,
   setFeeStructureStatus,
   getFeeEditRequests,
+  getFeeEditRequestSummary,
+  FEE_REQUESTS_CHANGED,
   requestFeeAmountChange,
   cancelFeeEditRequest,
   decideFeeEditRequest,
@@ -54,6 +56,7 @@ import type {
   FeeStructure as FeeStructureRow,
   FeeFrequency,
   FeeEditRequest,
+  EditRequestCounts,
 } from "../../../api/feeApi";
 
 
@@ -77,9 +80,55 @@ const monthsPerInstallment = {
   one_time: null,
 } satisfies Record<FeeFrequency, number | null>;
 
+const billingAmountLabels: Record<FeeFrequency, string> = {
+  monthly: "Per month",
+  quarterly: "Per quarter",
+  half_yearly: "Per half-year",
+  yearly: "Per year",
+  one_time: "One-time charge",
+};
+
 function monthlyEquivalent(amount: string, frequency: FeeFrequency) {
   const months = monthsPerInstallment[frequency];
   return months ? money(Number(amount) / months) : null;
+}
+
+function FeeBreakdown({ structure }: { structure: FeeStructureRow }) {
+  const { frequency } = structure;
+  const showMonthlyAverage = (monthsPerInstallment[frequency] ?? 0) > 1;
+
+  return (
+    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+      <table className="w-full text-xs tabular-nums" aria-label={`Fee breakdown for ${structure.name}`}>
+        <thead className="bg-slate-50 text-slate-600">
+          <tr>
+            <th scope="col" className="px-3 py-2 text-left font-semibold">Fee head</th>
+            <th scope="col" className="whitespace-nowrap px-3 py-2 text-right font-semibold">{billingAmountLabels[frequency]}</th>
+            {showMonthlyAverage && <th scope="col" className="whitespace-nowrap bg-indigo-50 px-3 py-2 text-right font-semibold text-indigo-800">Monthly average</th>}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {structure.fee_structure_items.map(item => (
+            <tr key={item.id}>
+              <th scope="row" className="px-3 py-2 text-left font-medium text-slate-700">
+                {item.fee_heads.name}
+                {item.fee_heads.is_optional && <span className="block text-slate-500">Optional</span>}
+              </th>
+              <td className="whitespace-nowrap px-3 py-2 text-right text-slate-700">{money(item.amount)}</td>
+              {showMonthlyAverage && <td className="whitespace-nowrap bg-indigo-50/50 px-3 py-2 text-right font-medium text-indigo-800">{monthlyEquivalent(item.amount, frequency)}</td>}
+            </tr>
+          ))}
+        </tbody>
+        <tfoot className="border-t border-slate-200 bg-slate-50 font-semibold text-slate-900">
+          <tr>
+            <th scope="row" className="px-3 py-2 text-left">Total</th>
+            <td className="whitespace-nowrap px-3 py-2 text-right">{money(structure.total_amount)}</td>
+            {showMonthlyAverage && <td className="whitespace-nowrap bg-indigo-50 px-3 py-2 text-right text-indigo-800">{monthlyEquivalent(structure.total_amount, frequency)}</td>}
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  );
 }
 
 const errorText = (err: unknown, fallback: string) =>
@@ -136,6 +185,10 @@ export default function FeeStructure() {
   const isAdmin = financeUser.data?.roles.includes("admin") ?? false;
   const [requests, setRequests] = useState<FeeEditRequest[]>([]);
   const [requestsLoaded, setRequestsLoaded] = useState(false);
+  const [requestCounts, setRequestCounts] = useState<{ today: EditRequestCounts; month: EditRequestCounts }>();
+  // Bumped when a request is decided elsewhere (header bell) or the tab is focused again
+  const [requestsKey, setRequestsKey] = useState(0);
+  const [showHistory, setShowHistory] = useState(false);
   const [deciding, setDeciding] = useState<{ request: FeeEditRequest; decision: "approve" | "reject" } | null>(null);
   const [decisionNote, setDecisionNote] = useState("");
   const [headsOpen, setHeadsOpen] = useState(false);
@@ -177,10 +230,25 @@ export default function FeeStructure() {
       .finally(() => {
         if (active) setRequestsLoaded(true);
       });
+    getFeeEditRequestSummary().then(
+      (counts) => { if (active) setRequestCounts(counts); },
+      () => { /* counts are optional */ },
+    );
     return () => {
       active = false;
     };
-  }, [reloadKey]);
+  }, [reloadKey, requestsKey]);
+
+  // Decided from the header bell, or in another tab: refresh the requests
+  useEffect(() => {
+    const refresh = () => setRequestsKey((key) => key + 1);
+    window.addEventListener(FEE_REQUESTS_CHANGED, refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.removeEventListener(FEE_REQUESTS_CHANGED, refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
 
   // Structures for the chosen year / class
   // "Loading" = the list for the current filters has not arrived yet
@@ -321,6 +389,8 @@ export default function FeeStructure() {
   }, [requests]);
 
   const pendingRequests = requests.filter((r) => r.status === "pending");
+  // Latest 100 requests that are no longer waiting, newest first
+  const decidedRequests = requests.filter((r) => r.status !== "pending");
 
   // ---------- Edit: name / description; amounts need approval (admin: direct) ----------
   function openEdit(row: FeeStructureRow) {
@@ -452,7 +522,10 @@ export default function FeeStructure() {
     setSaving(true);
     setFormError("");
     try {
-      await decideFeeEditRequest(deciding.request.id, deciding.decision, decisionNote);
+      const decided = await decideFeeEditRequest(deciding.request.id, deciding.decision, decisionNote);
+      // Off the "waiting for you" list straight away (the reload below confirms it)
+      setRequests((list) => list.map((r) => (r.id === decided.id ? decided : r)));
+      window.dispatchEvent(new Event(FEE_REQUESTS_CHANGED));
       setNotice({
         kind: "success",
         text:
@@ -579,7 +652,8 @@ export default function FeeStructure() {
 
       {/* ---------- Amount change requests ---------- */}
       {isAdmin ? (
-        pendingRequests.length > 0 && (
+        <>
+        {pendingRequests.length > 0 && (
           <section className="rounded-xl border border-amber-200 bg-amber-50 p-4">
             <h2 className="flex items-center gap-2 text-sm font-bold text-amber-900">
               <Clock size={16} /> Amount change requests waiting for you ({pendingRequests.length})
@@ -622,7 +696,54 @@ export default function FeeStructure() {
               ))}
             </ul>
           </section>
-        )
+        )}
+
+        {/* Records: how many requests came in today / this month, and what was decided */}
+        {(requestCounts?.month.received ?? 0) + requests.length > 0 && (
+          <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-gray-900">Amount change requests</h2>
+              {decidedRequests.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowHistory((v) => !v)}
+                  className="text-xs font-semibold text-[#27348b] hover:underline"
+                  aria-expanded={showHistory}
+                >
+                  {showHistory ? "Hide history" : `Show history (${decidedRequests.length})`}
+                </button>
+              )}
+            </div>
+
+            {requestCounts && (
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <RequestCountsCard label="Today" counts={requestCounts.today} />
+                <RequestCountsCard label="This month" counts={requestCounts.month} />
+              </div>
+            )}
+
+            {showHistory && (
+              <ul className="mt-4 divide-y divide-gray-100 border-t border-gray-100">
+                {decidedRequests.map((r) => (
+                  <li key={r.id} className="flex flex-wrap items-start justify-between gap-2 py-2.5 text-sm">
+                    <span className="min-w-0 text-gray-700">
+                      <b>{personName(r.requested_by)}</b> · {r.fee_structure.name} (Class {r.fee_structure.classes.name},{" "}
+                      {r.fee_structure.academic_years.name})
+                      <span className="block text-xs text-gray-500">Reason: {r.reason}</span>
+                      <span className="block text-xs text-gray-400">
+                        Asked {shortDateTime(r.requested_at)}
+                        {r.decided_at && ` · ${r.status === "cancelled" ? "Cancelled" : `Decided by ${personName(r.decided_by)}`} ${shortDateTime(r.decided_at)}`}
+                      </span>
+                      {r.decision_note && <span className="block text-xs text-gray-500">Note: {r.decision_note}</span>}
+                    </span>
+                    <RequestBadge request={r} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+        </>
       ) : (
         requests.length > 0 && (
           <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -720,9 +841,7 @@ export default function FeeStructure() {
                 <th className="px-4 py-3">Class</th>
                 <th className="px-4 py-3">Academic Year</th>
                 <th className="px-4 py-3">Name</th>
-                <th className="px-4 py-3">Fee Heads</th>
-                <th className="px-4 py-3">Amount per instalment</th>
-                <th className="px-4 py-3">Monthly equivalent</th>
+                <th className="min-w-[360px] px-4 py-3">Fee breakdown</th>
                 <th className="px-4 py-3">Frequency</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-right">Actions</th>
@@ -732,7 +851,7 @@ export default function FeeStructure() {
             <tbody className="divide-y divide-gray-100">
               {loading ? (
                 <tr>
-                  <td colSpan={9}>
+                  <td colSpan={7}>
                     <DotsLoader block label="Loading" />
                   </td>
                 </tr>
@@ -750,29 +869,8 @@ export default function FeeStructure() {
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-4 text-gray-600">
-                      <ul className="space-y-0.5">
-                        {row.fee_structure_items.map((item) => (
-                          <li key={item.id} className="flex justify-between gap-4 text-xs">
-                            <span>
-                              {item.fee_heads.name}
-                              {item.fee_heads.is_optional && <span className="ml-1 text-gray-400">(optional)</span>}
-                            </span>
-                            <span className="shrink-0 text-right font-medium text-gray-700">
-                              {money(item.amount)}
-                              {row.frequency !== "monthly" && row.frequency !== "one_time" && (
-                                <span className="block font-normal text-gray-500">
-                                  {monthlyEquivalent(item.amount, row.frequency)} / month
-                                </span>
-                              )}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </td>
-                    <td className="px-4 py-4 font-semibold text-gray-900">{money(row.total_amount)}</td>
-                    <td className="px-4 py-4 font-semibold text-gray-900">
-                      {monthlyEquivalent(row.total_amount, row.frequency) ?? "—"}
+                    <td className="px-4 py-4">
+                      <FeeBreakdown structure={row} />
                     </td>
                     <td className="px-4 py-4 text-gray-600">
                       {FREQUENCY_LABEL[row.frequency] ?? row.frequency}
@@ -816,7 +914,7 @@ export default function FeeStructure() {
 
               {!loading && filtered.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-4 py-12 text-center text-gray-500">
+                  <td colSpan={7} className="px-4 py-12 text-center text-gray-500">
                     No fee structures found.
                   </td>
                 </tr>
@@ -825,8 +923,8 @@ export default function FeeStructure() {
           </table>
         </div>
         {!loading && filtered.length > 0 && (
-          <p className="text-xs text-gray-500">
-            Monthly equivalents spread each instalment over its billing period. One-time fees show a dash.
+          <p className="mt-3 text-xs text-gray-500">
+            Monthly averages show the cost spread over the billing period. Bills follow the listed frequency.
           </p>
         )}
       </div>
@@ -1369,6 +1467,30 @@ function FeeHeadsDialog({
 // =====================================================================
 // Small layout helpers
 // =====================================================================
+function RequestCountsCard({ label, counts }: { label: string; counts: EditRequestCounts }) {
+  const parts = [
+    { text: "Approved", value: counts.approved, tone: "text-green-700" },
+    { text: "Rejected", value: counts.rejected, tone: "text-rose-700" },
+    { text: "Waiting", value: counts.pending, tone: "text-amber-700" },
+    { text: "Cancelled", value: counts.cancelled, tone: "text-gray-500" },
+  ];
+  return (
+    <div className="rounded-lg border border-gray-100 bg-slate-50 p-3">
+      <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{label}</p>
+      <p className="mt-1 text-xl font-bold text-gray-900">
+        {counts.received} <span className="text-sm font-medium text-gray-500">request(s) received</span>
+      </p>
+      <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+        {parts.map((p) => (
+          <span key={p.text} className={p.tone}>
+            {p.text} <b>{p.value}</b>
+          </span>
+        ))}
+      </p>
+    </div>
+  );
+}
+
 function RequestBadge({ request }: { request: FeeEditRequest }) {
   const styles: Record<string, [string, string]> = {
     pending: ["bg-amber-100 text-amber-800", "Waiting for admin"],

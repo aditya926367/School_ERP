@@ -157,6 +157,42 @@ export async function getEditRequests(actor: CommunicationActor, filters: EditRe
 }
 
 // ==========================================
+// 1b. COUNTS: requests received today / this month (India time), by current status
+// ==========================================
+
+export async function getEditRequestSummary(actor: CommunicationActor) {
+  await prisma.$transaction((tx) => expireOldApprovals(tx, actor.schoolId));
+
+  const rows = await prisma.$queryRaw<{ period: "today" | "month"; status: string; count: number }[]>(
+    Prisma.sql`
+      WITH local AS (
+        SELECT status, (created_at AT TIME ZONE 'Asia/Kolkata')::date AS day,
+               (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date AS today
+        FROM school_erp.fee_structure_edit_requests
+        WHERE school_id = ${actor.schoolId}::uuid
+          AND created_at >= date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'
+      )
+      SELECT 'month' AS period, status, COUNT(*)::integer AS count FROM local GROUP BY status
+      UNION ALL
+      SELECT 'today' AS period, status, COUNT(*)::integer AS count FROM local WHERE day = today GROUP BY status
+    `
+  );
+
+  const empty = () => ({ received: 0, pending: 0, approved: 0, rejected: 0, cancelled: 0 });
+  const summary = { today: empty(), month: empty() };
+  for (const row of rows) {
+    const bucket = summary[row.period];
+    bucket.received += row.count;
+    // "used" and "expired" were approved first
+    const key = row.status === "used" || row.status === "expired" ? "approved" : row.status;
+    if (key === "pending" || key === "approved" || key === "rejected" || key === "cancelled") {
+      bucket[key] += row.count;
+    }
+  }
+  return summary;
+}
+
+// ==========================================
 // 2. ACCOUNTANT: ASK TO CHANGE AMOUNTS
 // ==========================================
 

@@ -227,6 +227,19 @@ export async function getFeeEditRequests(params: { status?: EditRequestStatus; f
   return res.data;
 }
 
+export type EditRequestCounts = { received: number; pending: number; approved: number; rejected: number; cancelled: number };
+
+// Requests received today / this month (India time), by what happened to them
+export async function getFeeEditRequestSummary() {
+  const res = await apiClient.get<ApiResponse<{ today: EditRequestCounts; month: EditRequestCounts }>>(
+    `${BASE}/fee-edit-requests/summary`
+  );
+  return res.data;
+}
+
+// Fired after a request is approved / rejected elsewhere (e.g. the header bell)
+export const FEE_REQUESTS_CHANGED = "fee-edit-requests-changed";
+
 // Accountant: ask the admin for permission to change the amounts
 export async function requestFeeAmountChange(structureId: string, reason: string) {
   const res = await apiClient.post<ApiResponse<FeeEditRequest>>(

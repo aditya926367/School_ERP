@@ -74,6 +74,15 @@ export interface AccountantDashboardData {
     collections_less_outflow: string;
   };
 
+  charts?: {
+    // Fee collections of the reporting month, one row per payment mode used
+    payment_modes: {
+      payment_mode: string;
+      amount: string;
+      payment_count: number;
+    }[];
+  };
+
   daily_collection: {
     date: string;
     collection: string;
