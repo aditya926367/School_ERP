@@ -19,6 +19,7 @@ import {
   useRemote,
 } from "./libraryShared";
 import { PageState, SessionBoundary } from "./libraryUi";
+import DotsLoader from "../../../components/common/DotsLoader";
 
 const ALL_DAYS: WeekDay[] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -326,7 +327,7 @@ function LibrarySetupContent() {
               disabled={saving}
               className="h-10 rounded-lg bg-[#27348b] px-4 text-sm font-semibold text-white transition hover:bg-[#1f2a70] disabled:opacity-60"
             >
-              {saving ? "Saving..." : "Save Settings"}
+              {saving ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : "Save Settings"}
             </button>
           </div>
         </div>

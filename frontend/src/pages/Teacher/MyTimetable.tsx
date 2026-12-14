@@ -26,6 +26,8 @@ type DayRow = {
   start_time: string | null;
   end_time: string | null;
   is_break: boolean;
+  // Other periods at an overlapping time in the school's timetables
+  overlaps: number[];
   entries: TimetableEntry[]; // empty = free period (or break)
 };
 
@@ -98,6 +100,7 @@ function buildDayRows(
       start_time: s.start_time,
       end_time: s.end_time,
       is_break: s.is_break,
+      overlaps: s.overlaps_period_nos ?? [],
       entries: [],
     });
   }
@@ -108,6 +111,7 @@ function buildDayRows(
       start_time: e.start_time,
       end_time: e.end_time,
       is_break: false,
+      overlaps: [],
       entries: [],
     };
     // The teacher's own row is the truth for their class time
@@ -371,6 +375,11 @@ export default function MyTimetable() {
                         </td>
                         <td colSpan={4} className="px-4 py-3 italic text-gray-400">
                           Free period
+                          {row.overlaps.length > 0 && (
+                            <span className="ml-2 not-italic text-xs text-amber-700">
+                              Same time as {row.overlaps.map((no) => `P${no}`).join(", ")} in the school timetable · ask the admin to check the period setup
+                            </span>
+                          )}
                         </td>
                       </tr>
                     );

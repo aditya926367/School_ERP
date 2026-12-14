@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Plus, BookOpen, Search, X, Loader2, ArrowRight } from "lucide-react";
+import { Plus, BookOpen, Search, X,  ArrowRight } from "lucide-react";
 import { EditButton, DeleteButton } from "../../components/common/ActionButtons";
 import DotsLoader from "../../components/common/DotsLoader";
 import {
@@ -384,7 +384,7 @@ function Subjects() {
 
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-2">
-                      {busyId === subject.id && <Loader2 size={14} className="animate-spin text-gray-400" />}
+                      {busyId === subject.id && <DotsLoader size="sm" tone="inherit" />}
                       <EditButton title="Edit Subject" onClick={() => handleEditSubject(subject)} />
                       <DeleteButton
                         title={
@@ -554,7 +554,7 @@ function Subjects() {
                   disabled={saving}
                   className="inline-flex items-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1f2a70] disabled:opacity-60"
                 >
-                  {saving && <Loader2 size={16} className="animate-spin" />}
+                  {saving && <DotsLoader size="sm" tone="inherit" decorative />}
                   {editingSubjectId ? "Update Subject" : "Add Subject"}
                 </button>
               </div>

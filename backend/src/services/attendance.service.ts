@@ -23,21 +23,80 @@ export type AttendanceActor = {
 // HELPER: VALIDATE ATTENDANCE DATE
 // ==========================================
 
-export function validateAttendanceDate(
-  value: string
+// Used when a school has no valid timezone stored (previous fixed value).
+export const DEFAULT_SCHOOL_TIMEZONE = "Asia/Kolkata";
+
+export function isValidTimeZone(value: string | null | undefined) {
+  if (!value) return false;
+
+  try {
+    new Intl.DateTimeFormat("en-CA", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Today's calendar date (YYYY-MM-DD) in the given timezone. Uses the
+// timezone's own calendar, not UTC: 00:30 in Kolkata is already the next day.
+export function schoolDateString(
+  timeZone: string,
+  now: Date = new Date()
 ) {
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: isValidTimeZone(timeZone)
+      ? timeZone
+      : DEFAULT_SCHOOL_TIMEZONE,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).formatToParts(new Date());
+  }).formatToParts(now);
 
   const getPart = (type: string) =>
-    today.find((part) => part.type === type)?.value;
+    parts.find((part) => part.type === type)?.value;
 
-  const todayString =
-    `${getPart("year")}-${getPart("month")}-${getPart("day")}`;
+  return `${getPart("year")}-${getPart("month")}-${getPart("day")}`;
+}
+
+// The school's configured timezone (schools.timezone).
+export async function loadSchoolTimeZone(
+  tx: Prisma.TransactionClient,
+  schoolId: string
+) {
+  const rows = await tx.$queryRaw<{ timezone: string | null }[]>(
+    Prisma.sql`
+      SELECT timezone
+      FROM school_erp.schools
+      WHERE id = ${schoolId}::uuid
+    `
+  );
+
+  const value = rows[0]?.timezone ?? null;
+
+  return isValidTimeZone(value)
+    ? (value as string)
+    : DEFAULT_SCHOOL_TIMEZONE;
+}
+
+export function validateAttendanceDate(
+  value: string,
+  timeZone: string = DEFAULT_SCHOOL_TIMEZONE,
+  now: Date = new Date()
+) {
+  // Schema already requires YYYY-MM-DD; also reject impossible dates
+  // such as 2026-02-30 (they would roll over to another day).
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+    Number.isNaN(Date.parse(`${value}T00:00:00Z`)) ||
+    new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) !== value
+  ) {
+    throw new StudentError(
+      400,
+      "Invalid attendance date"
+    );
+  }
+
+  const todayString = schoolDateString(timeZone, now);
 
   if (value > todayString) {
     throw new StudentError(
@@ -347,6 +406,10 @@ export async function getSectionAttendance(
 
   return prisma.$transaction(
     async (tx) => {
+      // School "today" so the page can lock marking for future dates
+      const timeZone = await loadSchoolTimeZone(tx, actor.schoolId);
+      const schoolToday = schoolDateString(timeZone);
+
       const section = await requireSectionAccess(
         tx,
         actor,
@@ -460,6 +523,11 @@ export async function getSectionAttendance(
         academic_year_id: filters.academic_year_id,
         attendance_date: filters.attendance_date,
 
+        // Marking is refused for dates after the school's today
+        school_today: schoolToday,
+        school_timezone: timeZone,
+        is_future_date: filters.attendance_date > schoolToday,
+
         total_students: roster.length,
 
         marked: roster.filter(
@@ -492,12 +560,17 @@ export async function markAttendance(
   actor: AttendanceActor,
   data: MarkAttendanceInput
 ) {
-  const date = validateAttendanceDate(
-    data.attendance_date
-  );
-
   return prisma.$transaction(
     async (tx) => {
+      // Future dates are refused in the school's own timezone, before any
+      // read or write (nothing is changed when this fails).
+      const timeZone = await loadSchoolTimeZone(tx, actor.schoolId);
+
+      const date = validateAttendanceDate(
+        data.attendance_date,
+        timeZone
+      );
+
       const section = await requireSectionAccess(
         tx,
         actor,

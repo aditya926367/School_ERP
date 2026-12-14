@@ -13,7 +13,6 @@ import {
   Send,
   Archive,
   FileEdit,
-  Loader2,
   AlertCircle,
   RefreshCw,
   School,
@@ -457,7 +456,7 @@ export default function TeacherAnnouncements() {
               ))}
             </div>
             <div className="flex items-center gap-2 text-sm text-slate-500">
-              {loading && <Loader2 size={16} className="animate-spin text-indigo-500" aria-label="Refreshing" />}
+              {loading && <DotsLoader size="sm" label="Refreshing…" />}
               {list.length} announcement(s) found
             </div>
           </div>
@@ -564,7 +563,7 @@ export default function TeacherAnnouncements() {
                                 disabled={busy}
                                 className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
                               >
-                                {busy ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
+                                {busy ? <DotsLoader size="sm" tone="inherit" decorative /> : <Send size={15} />}
                                 Publish
                               </button>
                             </>
@@ -711,11 +710,11 @@ export default function TeacherAnnouncements() {
                     Cancel
                   </button>
                   <button type="submit" value="draft" disabled={saving} className="inline-flex items-center justify-center gap-2 rounded-xl border border-indigo-200 px-5 py-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-60">
-                    {saving && <Loader2 size={16} className="animate-spin" />}
+                    {saving && <DotsLoader size="sm" tone="inherit" decorative />}
                     {editing ? "Save Draft" : "Save as Draft"}
                   </button>
                   <button type="submit" value="publish" disabled={saving} className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60">
-                    {saving && <Loader2 size={16} className="animate-spin" />}
+                    {saving && <DotsLoader size="sm" tone="inherit" decorative />}
                     Publish
                   </button>
                 </div>

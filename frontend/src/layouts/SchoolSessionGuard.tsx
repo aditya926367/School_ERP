@@ -11,6 +11,9 @@ import {
   SchoolAuthError,
   SCHOOL_SESSION_EXPIRED,
 } from "../utils/schoolAuth";
+import { canOpenRoute, landingPathFor } from "../utils/routeAccess";
+import AccessDenied from "../components/common/AccessDenied";
+import DotsLoader from "../components/common/DotsLoader";
 
 type Status = "loading" | "authenticated" | "unauthorized" | "error";
 
@@ -18,6 +21,8 @@ export default function SchoolSessionGuard() {
   const location = useLocation();
   const [status, setStatus] = useState<Status>("loading");
   const [attempt, setAttempt] = useState(0);
+  // Roles from the server's session check (never from localStorage)
+  const [roles, setRoles] = useState<string[]>([]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -35,8 +40,11 @@ export default function SchoolSessionGuard() {
       checking = true;
 
       try {
-        await getSchoolProfile(controller.signal);
-        if (active && !expired) setStatus("authenticated");
+        const user = await getSchoolProfile(controller.signal);
+        if (active && !expired) {
+          setRoles(user.roles);
+          setStatus("authenticated");
+        }
       } catch (error) {
         if (!active || expired) return;
 
@@ -72,8 +80,8 @@ export default function SchoolSessionGuard() {
 
   if (status === "loading") {
     return (
-      <div role="status" className="flex min-h-screen items-center justify-center text-gray-500">
-        Verifying session...
+      <div className="flex min-h-screen items-center justify-center text-gray-500">
+        <DotsLoader block size="lg" label="Verifying session..." />
       </div>
     );
   }
@@ -94,6 +102,13 @@ export default function SchoolSessionGuard() {
         </button>
       </div>
     );
+  }
+
+  // Route-level authorization: a page for another role is never mounted
+  // (no admin layout or sidebar behind it). The backend still checks every
+  // request; this only keeps the wrong screens closed.
+  if (!canOpenRoute(location.pathname, roles)) {
+    return <AccessDenied homePath={landingPathFor(roles)} />;
   }
 
   return <Outlet />;

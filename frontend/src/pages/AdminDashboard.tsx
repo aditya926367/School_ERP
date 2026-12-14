@@ -269,7 +269,7 @@ export default function AdminDashboard() {
           disabled={loading}
           className="inline-flex items-center gap-2 self-start rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
         >
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+          {loading ? <DotsLoader size="sm" tone="inherit" /> : <RefreshCw className="h-4 w-4" />}
           {loading ? "Loading..." : "Refresh"}
         </button>
       </div>

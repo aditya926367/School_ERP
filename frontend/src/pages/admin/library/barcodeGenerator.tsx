@@ -9,6 +9,7 @@ import { useRef, useState } from "react";
 import { getBookCopies, type BookCopy, type LibraryBook } from "../../../../api/libraryApi";
 import { titleCase, useRemote, useSchoolName } from "./libraryShared";
 import { BookPicker, SessionBoundary } from "./libraryUi";
+import DotsLoader from "../../../components/common/DotsLoader";
 
 const BATCH_SIZE = 100;
 
@@ -114,7 +115,7 @@ function BookLabelsContent() {
         {book && (
           <div className="mt-4">
             {loading ? (
-              <p className="text-sm text-gray-500">Loading copies...</p>
+              <p className="text-sm text-gray-500"><DotsLoader size="sm" label="Loading copies..." /></p>
             ) : error ? (
               <p className="text-sm text-red-600">
                 {error}{" "}

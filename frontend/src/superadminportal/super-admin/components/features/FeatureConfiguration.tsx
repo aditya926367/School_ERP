@@ -22,6 +22,7 @@ import type {
   SchoolFeatureApiRecord,
   FeatureUpdateItem,
 } from "../../api/feature.api";
+import DotsLoader from "../../../../components/common/DotsLoader";
 interface Props {
   schoolId: string;
   onDirtyChange?: (dirty: boolean) => void;
@@ -255,7 +256,7 @@ export default function FeatureConfiguration({
   if (loading && features.length === 0) {
     return (
       <div className={`${panel} p-10 text-center text-sm text-gray-500`}>
-        Loading school features...
+        <DotsLoader block size="lg" label="Loading school features..." />
       </div>
     );
   }
@@ -527,7 +528,7 @@ export default function FeatureConfiguration({
               className={primaryButton}
             >
               <Save size={16} />
-              {saving ? "Saving..." : "Save Changes"}
+              {saving ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : "Save Changes"}
             </button>
           </div>
         </div>

@@ -23,6 +23,7 @@ import type {
   CreateSchoolPayload,
   CreateSchoolResponse,
 } from "../types/school-api.types";
+import DotsLoader from "../../../components/common/DotsLoader";
 type SchoolFormOptions =
   Awaited<ReturnType<typeof getSchoolFormOptions>>;
 const emptyCreateSchoolForm = {
@@ -403,8 +404,8 @@ export default function CreateSchool() {
         Register a school and its initial administrator in the platform database.
       </p>
       {loading && (
-        <p role="status" className="text-sm text-gray-500">
-          Loading organizations and master data...
+        <p className="text-sm text-gray-500">
+          <DotsLoader size="sm" label="Loading organizations and master data..." />
         </p>
       )}
       {optionsError && (
@@ -777,8 +778,7 @@ export default function CreateSchool() {
             type="submit" disabled={saving || loading || !!optionsError || !!created}
             className={primaryButton}
           >
-            <Save size={17} />
-            Create School
+            {saving ? <DotsLoader size="sm" tone="inherit" label="Creating..." /> : <><Save size={17} /> Create School</>}
           </button>
         </div>
       </fieldset></form>)}

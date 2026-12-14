@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { Camera, RefreshCw, X } from "lucide-react";
+import DotsLoader from "./DotsLoader";
 
 type CameraCaptureProps = {
   onCapture: (photo: string) => void;
@@ -152,7 +153,7 @@ export default function CameraCapture({ onCapture, onClose }: CameraCaptureProps
           )}
 
           {!shot && status === "starting" && (
-            <p className="absolute inset-0 flex items-center justify-center text-sm text-white">Starting camera...</p>
+            <p className="absolute inset-0 flex items-center justify-center text-sm text-white"><DotsLoader size="sm" tone="inherit" label="Starting camera..." /></p>
           )}
           {!shot && status === "error" && (
             <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white">{message}</p>

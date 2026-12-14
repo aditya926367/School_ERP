@@ -172,19 +172,21 @@ export async function getTeacherDashboard(
           AND (
             sec.class_teacher_staff_id = ${staffId}::uuid
 
+            -- Subject teacher of this section: same rule as My Classes
+            -- (section-level assignment, else the class-level teacher)
             OR EXISTS (
               SELECT 1
-              FROM school_erp.timetable_entries t
-              JOIN school_erp.class_subjects cs
-                ON cs.school_id = t.school_id
+              FROM school_erp.class_subjects cs
+              LEFT JOIN school_erp.section_subject_teachers sst
+                ON sst.school_id = cs.school_id
+                AND sst.academic_year_id = cs.academic_year_id
+                AND sst.section_id = sec.id
+                AND sst.subject_id = cs.subject_id
+              WHERE cs.school_id = sec.school_id
                 AND cs.class_id = c.id
-                AND cs.subject_id = t.subject_id
-                AND cs.academic_year_id = t.academic_year_id
-                AND cs.teacher_staff_id = t.teacher_staff_id
-              WHERE t.school_id = sec.school_id
-                AND t.section_id = sec.id
-                AND t.academic_year_id = ${yearId}::uuid
-                AND t.teacher_staff_id = ${staffId}::uuid
+                AND cs.academic_year_id = ${yearId}::uuid
+                AND COALESCE(sst.teacher_staff_id, cs.teacher_staff_id)
+                  = ${staffId}::uuid
             )
           )
       )
@@ -224,6 +226,26 @@ export async function getTeacherDashboard(
       `
     );
 
+    // Section + subject pairs this teacher teaches (same rule as My Classes)
+    const subjectAssignmentsFrom = Prisma.sql`
+      FROM assigned_sections a
+      JOIN school_erp.class_subjects cs
+        ON cs.school_id = ${schoolId}::uuid
+        AND cs.class_id = a.class_id
+        AND cs.academic_year_id = ${yearId}::uuid
+      JOIN school_erp.subjects sub
+        ON sub.school_id = cs.school_id
+        AND sub.id = cs.subject_id
+      LEFT JOIN school_erp.section_subject_teachers sst
+        ON sst.school_id = cs.school_id
+        AND sst.academic_year_id = cs.academic_year_id
+        AND sst.section_id = a.section_id
+        AND sst.subject_id = cs.subject_id
+      WHERE COALESCE(sst.teacher_staff_id, cs.teacher_staff_id)
+          = ${staffId}::uuid
+        AND sub.status = 'active'
+    `;
+
     // Main dashboard statistics
 
     const summaries = await tx.$queryRaw<
@@ -262,15 +284,14 @@ export async function getTeacherDashboard(
 
         (
           SELECT COUNT(DISTINCT cs.subject_id)::integer
-          FROM school_erp.class_subjects cs
-          JOIN school_erp.subjects sub
-            ON sub.school_id = cs.school_id
-            AND sub.id = cs.subject_id
-          WHERE cs.school_id = ${schoolId}::uuid
-            AND cs.teacher_staff_id = ${staffId}::uuid
-            AND cs.academic_year_id = ${yearId}::uuid
-            AND sub.status = 'active'
+          ${subjectAssignmentsFrom}
         ) AS assigned_subjects,
+
+        -- One per section + subject taught (Maths and GK in 2-A = 2)
+        (
+          SELECT COUNT(DISTINCT (a.section_id, cs.subject_id))::integer
+          ${subjectAssignmentsFrom}
+        ) AS subject_assignments,
 
         ${features.TIMETABLE ? Prisma.sql`(
           SELECT COUNT(*)::integer

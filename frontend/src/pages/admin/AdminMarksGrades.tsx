@@ -307,7 +307,7 @@ export default function AdminMarksGrades() {
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1f2a70] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Save size={18} />
-            {saving ? "Saving..." : dirtyIds.length ? `Save Marks (${dirtyIds.length})` : "Save Marks"}
+            {saving ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : dirtyIds.length ? `Save Marks (${dirtyIds.length})` : "Save Marks"}
           </button>
         )}
       </div>

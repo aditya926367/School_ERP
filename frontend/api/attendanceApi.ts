@@ -51,6 +51,10 @@ export type SectionAttendanceDay = {
   section_id: string;
   academic_year_id: string;
   attendance_date: string;
+  // The school's today and timezone; marking is refused after school_today
+  school_today?: string;
+  school_timezone?: string;
+  is_future_date?: boolean;
   total_students: number;
   marked: number;
   unmarked: number;

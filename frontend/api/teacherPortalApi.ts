@@ -172,3 +172,30 @@ export async function getMyResults() {
   const res = await apiClient.get<ApiResponse<MyResultsData>>("/teacher/my-results");
   return res.data;
 }
+
+// Teacher › My Profile: GET /api/teacher/profile (own staff record, read only)
+export type TeacherProfile = {
+  full_name: string;
+  staff_code: string;
+  designation: string | null;
+  department: string | null;
+  campus: { id: string; name: string; campus_code: string } | null;
+  email: string | null;
+  phone: string | null;
+  academic_year: { id: string; name: string } | null;
+  classes: {
+    class_id: string;
+    class_name: string;
+    section_id: string;
+    section_name: string;
+    is_class_teacher: boolean;
+    subjects: string[];
+  }[];
+  subjects: { id: string; name: string; code: string | null }[];
+  counts: { classes: number; sections: number; subjects: number; subject_assignments: number };
+};
+
+export async function getTeacherProfile() {
+  const res = await apiClient.get<ApiResponse<TeacherProfile>>("/teacher/profile");
+  return res.data;
+}

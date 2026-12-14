@@ -123,6 +123,11 @@ export default function MyClasses() {
 
   const totalStudents = sections.reduce((total, item) => total + item.total_students, 0);
 
+  // Rows are one per section + subject: count classes and subject
+  // assignments separately (2-A with Maths and GK = 1 class, 1 section, 2 subjects)
+  const uniqueClasses = new Set(classes.map((item) => item.class_id)).size;
+  const subjectAssignments = classes.filter((item) => item.subject_id).length;
+
   const rated = sections.filter((item) => item.attendance_rate !== null);
   const averageAttendance =
     rated.length > 0
@@ -185,8 +190,8 @@ export default function MyClasses() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <SummaryCard
               title="Assigned Classes"
-              value={classes.length}
-              subtitle={`${sections.length} section${sections.length === 1 ? "" : "s"} assigned to you`}
+              value={uniqueClasses}
+              subtitle={`${sections.length} section${sections.length === 1 ? "" : "s"} · ${subjectAssignments} subject assignment${subjectAssignments === 1 ? "" : "s"}`}
               icon={<BookOpen size={22} />}
               color="bg-indigo-100 text-indigo-600"
             />
@@ -202,7 +207,7 @@ export default function MyClasses() {
             <SummaryCard
               title="Subjects"
               value={subjects.length}
-              subtitle="Different subjects taught"
+              subtitle={subjects.length === 1 ? "Subject taught" : "Different subjects taught"}
               icon={<GraduationCap size={22} />}
               color="bg-purple-100 text-purple-600"
             />
@@ -300,7 +305,7 @@ export default function MyClasses() {
                       </th>
                       <th className="px-4 py-3 font-semibold">Weekly Periods</th>
                       <th className="px-4 py-3 font-semibold">Room</th>
-                      <th className="px-4 py-3 text-right font-semibold">
+                      <th className="sticky right-0 bg-gray-50 px-4 py-3 text-right font-semibold shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.15)]">
                         <span className="sr-only">Actions</span>
                       </th>
                     </tr>
@@ -352,7 +357,7 @@ export default function MyClasses() {
                             <span className="text-gray-400">Not set</span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="sticky right-0 bg-white px-4 py-3 text-right shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.15)]">
                           <button
                             onClick={(event) => {
                               event.stopPropagation();

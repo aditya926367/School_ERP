@@ -110,6 +110,8 @@ export type PeriodSlot = {
   start_time: string | null; // "HH:mm"
   end_time: string | null;
   is_break: boolean;
+  // Other period numbers whose usual time overlaps this one (timetable setup to check)
+  overlaps_period_nos?: number[];
 };
 
 // Every period of the school day, so the teacher also sees free periods and breaks

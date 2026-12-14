@@ -22,6 +22,7 @@ import {
   useRemote,
 } from "./libraryShared";
 import { BookPicker, Notice, TableState, SessionBoundary } from "./libraryUi";
+import DotsLoader from "../../../components/common/DotsLoader";
 
 type ManualStatus = Exclude<CopyStatus, "issued">;
 
@@ -289,7 +290,7 @@ function ChangeBookStatusContent() {
                 Cancel
               </button>
               <button type="button" onClick={() => void saveStatus()} disabled={saving} className={primaryBtn}>
-                {saving ? "Saving..." : "Save"}
+                {saving ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : "Save"}
               </button>
             </div>
           </div>

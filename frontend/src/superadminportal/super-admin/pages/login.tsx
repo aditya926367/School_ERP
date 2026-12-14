@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { loginSuperAdmin } from "../api/auth.api";
 import { useState } from "react";
 import { ShieldCheck } from "lucide-react";
+import DotsLoader from "../../../components/common/DotsLoader";
 
 export default function SuperAdminLogin() {
   const [username, setUsername] = useState("");
@@ -99,7 +100,7 @@ export default function SuperAdminLogin() {
             disabled={loading}
             className="w-full bg-[#27348B] text-white rounded-md py-3 font-semibold hover:bg-blue-900 transition"
           >
-            {loading ? "Signing in..." : "Login"}
+            {loading ? <DotsLoader size="sm" tone="inherit" label="Signing in..." /> : "Login"}
           </button>
         </form>
 

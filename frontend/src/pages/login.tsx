@@ -11,6 +11,7 @@ import {
   DASHBOARD_ROUTES,
 } from "../utils/schoolAuth";
 import type { UserRole } from "../utils/currentUser";
+import DotsLoader from "../components/common/DotsLoader";
 
 
 const NAVY = "#27348b";
@@ -305,7 +306,7 @@ export default function AdminLogin() {
               disabled={loading}
               className="mt-5 w-full h-[36px] rounded-[3px] bg-[#27348b] text-white text-[13px] font-semibold hover:bg-[#1f2a73] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              {loading ? "Logging in..." : "Login"}
+              {loading ? <DotsLoader size="sm" tone="inherit" label="Logging in..." /> : "Login"}
             </button>
           </form>
 

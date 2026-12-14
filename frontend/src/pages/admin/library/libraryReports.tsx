@@ -30,6 +30,7 @@ import {
   useRemote,
 } from "./libraryShared";
 import { PageState, TableState, SessionBoundary } from "./libraryUi";
+import DotsLoader from "../../../components/common/DotsLoader";
 
 // ---------- Small value helpers ----------
 
@@ -587,7 +588,7 @@ function ReportView({ def }: { def: ReportDef }) {
           onClick={() => void exportCsv()}
           disabled={exporting || Boolean(report.error) || total === 0}
         >
-          {exporting ? "Exporting..." : "Export CSV"}
+          {exporting ? <DotsLoader size="sm" tone="inherit" label="Exporting..." /> : "Export CSV"}
         </button>
       </div>
       {exportError && <p className="text-sm text-red-600">{exportError}</p>}

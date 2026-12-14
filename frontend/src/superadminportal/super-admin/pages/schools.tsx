@@ -42,6 +42,7 @@ import type {
   SchoolRecord,
   SchoolEditForm,
 } from "../types/school.types";
+import DotsLoader from "../../../components/common/DotsLoader";
 type DialogMode = "view" | "edit" | "status" | null;
 const BASE = "/super-admin";
 const primaryButton =
@@ -668,8 +669,8 @@ export default function Schools() {
         Schools are retrieved from the platform database.
       </p>
       {loading && (
-        <p role="status" className="text-sm text-gray-500">
-          Loading schools...
+        <p className="text-sm text-gray-500">
+          <DotsLoader size="sm" label="Loading schools..." />
         </p>
       )}
       {(listError || summaryError || organizationError) && (
@@ -792,7 +793,7 @@ export default function Schools() {
                     className="mx-auto mb-3 text-gray-400"
                   />
                   <p className="font-medium text-gray-700">
-                    {loading ? "Loading schools..." : listError ? "Schools unavailable" : "No schools found"}
+                    {loading ? <DotsLoader size="sm" label="Loading schools..." /> : listError ? "Schools unavailable" : "No schools found"}
                   </p>
                   <p className="mt-1 text-sm text-gray-500">
                     Try changing the search or filters.
@@ -920,7 +921,7 @@ export default function Schools() {
               <form onSubmit={saveSchool}>
                 {!editReady && (
                   <p className="p-4 text-sm text-gray-500" role="status">
-                    {editLoadError || "Loading latest school profile..."}
+                    {editLoadError || <DotsLoader size="sm" label="Loading latest school profile..." />}
                   </p>
                 )}
                 {editLoadError && (
@@ -1068,7 +1069,7 @@ export default function Schools() {
                     type="submit" disabled={busy || !editReady}
                     className={primaryButton}
                   >
-                    Save Changes
+                    {busy ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : "Save Changes"}
                   </button>
                 </div>
               </form>
@@ -1111,7 +1112,7 @@ export default function Schools() {
                         : primaryButton
                     }
                   >
-                    {selected.status === "Active"
+                    {busy ? <DotsLoader size="sm" tone="inherit" label="Updating..." /> : selected.status === "Active"
                       ? "Deactivate"
                       : "Activate"}
                   </button>

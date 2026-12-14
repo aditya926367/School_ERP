@@ -9,6 +9,7 @@ import { getCommunicationActor } from "../common/notification.controller";
 import {
   getAttendanceHistory,
   getMyClasses,
+  getMyProfile,
   getMyResults,
   getMyStudents,
 } from "../../services/teacher-portal.service";
@@ -20,6 +21,17 @@ export async function getMyClassesController(req: Request, res: Response) {
     const data = await getMyClasses(getCommunicationActor(req));
 
     return sendSuccess(res, 200, "Teacher classes retrieved", data);
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
+
+// GET /api/teacher/profile (own record, read only)
+export async function getMyProfileController(req: Request, res: Response) {
+  try {
+    const data = await getMyProfile(getCommunicationActor(req));
+
+    return sendSuccess(res, 200, "Teacher profile retrieved", data);
   } catch (error) {
     return handleAcademicError(res, error);
   }

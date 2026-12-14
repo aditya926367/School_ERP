@@ -218,7 +218,10 @@ export default function MyStudents() {
     {
       key: "action",
       header: "Action",
-      className: "text-right",
+      // Stays visible at the right edge while the table scrolls sideways
+      className: "text-right sticky right-0 shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.15)]",
+      headerClassName: "bg-gray-50",
+      cellClassName: "bg-white",
       render: (student: MyStudent) => (
         <div className="text-right">
           <button
@@ -298,7 +301,7 @@ export default function MyStudents() {
             <div className="border-b border-gray-100 px-5 py-4">
               <h2 className="font-semibold text-gray-900">Student Records</h2>
               <p className="mt-1 text-xs text-gray-500">
-                {filteredStudents.length} students found · attendance and marks are for this academic year
+                {filteredStudents.length} {filteredStudents.length === 1 ? "student" : "students"} found · attendance and marks are for this academic year
               </p>
             </div>
             <DataTable

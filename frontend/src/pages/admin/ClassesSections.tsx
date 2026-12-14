@@ -129,7 +129,7 @@ function FormFooter({
         Cancel
       </button>
       <button type="submit" disabled={saving} className={primaryButton}>
-        {saving ? "Saving..." : submitLabel}
+        {saving ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : submitLabel}
       </button>
     </div>
   );

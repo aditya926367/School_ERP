@@ -791,3 +791,112 @@ export async function getMyResults(actor: CommunicationActor) {
     return { academic_year: { id: year.id, name: year.name }, results };
   });
 }
+
+/**
+ * The signed-in teacher's own profile (read only): staff record, campus,
+ * and the classes / sections / subjects they teach in the current academic
+ * year (same assignment rule as My Classes). Missing values come back as
+ * null so the page can say so instead of guessing.
+ */
+export async function getMyProfile(actor: CommunicationActor) {
+  return readOnly(async tx => {
+    const schoolId = actor.schoolId;
+    const teacher = await requireTeacher(tx, actor);
+
+    const details = await tx.$queryRaw<
+      {
+        email: string | null;
+        phone: string | null;
+        campus_id: string | null;
+        campus_name: string | null;
+        campus_code: string | null;
+      }[]
+    >(Prisma.sql`
+      SELECT
+        COALESCE(NULLIF(sf.email, ''), NULLIF(u.email, '')) AS email,
+        COALESCE(NULLIF(sf.phone, ''), NULLIF(u.phone, '')) AS phone,
+        c.id AS campus_id,
+        c.name AS campus_name,
+        c.campus_code
+      FROM school_erp.staff sf
+      LEFT JOIN school_erp.users u
+        ON u.school_id = sf.school_id
+        AND u.id = sf.user_id
+      LEFT JOIN school_erp.campuses c
+        ON c.school_id = sf.school_id
+        AND c.id = sf.campus_id
+      WHERE sf.school_id = ${schoolId}::uuid
+        AND sf.id = ${teacher.id}::uuid
+    `);
+
+    const detail = details[0];
+    const year = await resolveDashboardYear(tx, schoolId);
+
+    const rows = year
+      ? await loadAssignments(tx, schoolId, teacher.id, teacher.campus_id, year.id)
+      : [];
+
+    // One entry per class-section, with the subjects taught there
+    const sections = new Map<
+      string,
+      {
+        class_id: string;
+        class_name: string;
+        section_id: string;
+        section_name: string;
+        is_class_teacher: boolean;
+        subjects: string[];
+      }
+    >();
+    const subjects = new Map<string, { id: string; name: string; code: string | null }>();
+    let subjectAssignments = 0;
+
+    for (const row of rows) {
+      const entry = sections.get(row.section_id) ?? {
+        class_id: row.class_id,
+        class_name: row.class_name,
+        section_id: row.section_id,
+        section_name: row.section_name,
+        is_class_teacher: row.is_class_teacher,
+        subjects: [],
+      };
+
+      if (row.subject_id && row.subject_name) {
+        entry.subjects.push(row.subject_name);
+        subjects.set(row.subject_id, {
+          id: row.subject_id,
+          name: row.subject_name,
+          code: row.subject_code,
+        });
+        subjectAssignments += 1;
+      }
+
+      sections.set(row.section_id, entry);
+    }
+
+    return {
+      full_name: teacher.full_name,
+      staff_code: teacher.staff_code,
+      designation: teacher.designation,
+      department: teacher.department,
+      campus: detail?.campus_id
+        ? {
+            id: detail.campus_id,
+            name: detail.campus_name,
+            campus_code: detail.campus_code,
+          }
+        : null,
+      email: detail?.email ?? null,
+      phone: detail?.phone ?? null,
+      academic_year: year ? { id: year.id, name: year.name } : null,
+      classes: [...sections.values()],
+      subjects: [...subjects.values()],
+      counts: {
+        classes: new Set(rows.map(row => row.class_id)).size,
+        sections: sections.size,
+        subjects: subjects.size,
+        subject_assignments: subjectAssignments,
+      },
+    };
+  });
+}

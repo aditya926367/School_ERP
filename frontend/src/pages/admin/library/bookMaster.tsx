@@ -45,6 +45,7 @@ import {
 } from "./libraryShared";
 import { SessionBoundary } from "./libraryUi";
 import CatalogDialog from "./catalogDialog";
+import DotsLoader from "../../../components/common/DotsLoader";
 
 const emptyForm = {
   title: "",
@@ -442,7 +443,7 @@ function BookMasterContent() {
   ];
 
   const emptyState = loading ? (
-    "Loading books..."
+    <DotsLoader block label="Loading books..." />
   ) : error ? (
     <span className="text-red-600">
       {error}{" "}
@@ -481,21 +482,21 @@ function BookMasterContent() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <SummaryCard
           label="Book Titles"
-          value={summary?.total ?? (loading ? "..." : "—")}
+          value={summary?.total ?? (loading ? <DotsLoader size="sm" /> : "—")}
           icon={<LibraryBig size={21} />}
           iconClassName="text-indigo-700"
           iconBackgroundClassName="bg-indigo-50"
         />
         <SummaryCard
           label="Total Copies"
-          value={summary?.total_copies ?? (loading ? "..." : "—")}
+          value={summary?.total_copies ?? (loading ? <DotsLoader size="sm" /> : "—")}
           icon={<BookOpen size={21} />}
           iconClassName="text-blue-700"
           iconBackgroundClassName="bg-blue-50"
         />
         <SummaryCard
           label="Available Copies"
-          value={summary?.available_copies ?? (loading ? "..." : "—")}
+          value={summary?.available_copies ?? (loading ? <DotsLoader size="sm" /> : "—")}
           icon={<BookOpen size={21} />}
           iconClassName="text-green-700"
           iconBackgroundClassName="bg-green-50"
@@ -756,7 +757,7 @@ function BookMasterContent() {
             )}
 
             {(categoriesReq.loading || authorsReq.loading) && (
-              <p className="text-xs text-gray-500">Loading authors and categories...</p>
+              <p className="text-xs text-gray-500"><DotsLoader size="sm" label="Loading authors and categories..." /></p>
             )}
             {(categoriesReq.error || authorsReq.error) && (
               <p className="text-sm text-red-600">
@@ -796,7 +797,7 @@ function BookMasterContent() {
                 Cancel
               </button>
               <button type="submit" disabled={saving} className={primaryBtn}>
-                {saving ? "Saving..." : editingBook ? "Save Changes" : "Save Book"}
+                {saving ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : editingBook ? "Save Changes" : "Save Book"}
               </button>
             </div>
           </form>
@@ -840,7 +841,7 @@ function BookMasterContent() {
         >
           <div className="space-y-3 px-5 py-4">
             {codesReq.loading ? (
-              <p className="text-sm text-gray-500">Loading copies...</p>
+              <p className="text-sm text-gray-500"><DotsLoader size="sm" label="Loading copies..." /></p>
             ) : codesReq.error ? (
               <p className="text-sm text-red-600">
                 {codesReq.error}{" "}
@@ -930,7 +931,7 @@ function BookMasterContent() {
                 Cancel
               </button>
               <button type="submit" disabled={saving} className={primaryBtn}>
-                {saving ? "Saving..." : "Add Copies"}
+                {saving ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : "Add Copies"}
               </button>
             </div>
           </form>

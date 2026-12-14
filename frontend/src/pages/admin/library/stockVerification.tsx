@@ -31,6 +31,7 @@ import {
   useRemote,
 } from "./libraryShared";
 import { BookPicker, TableState, SessionBoundary } from "./libraryUi";
+import DotsLoader from "../../../components/common/DotsLoader";
 
 const statusStyle: Record<string, string> = {
   draft: "bg-gray-200 text-gray-700",
@@ -187,7 +188,7 @@ function VerificationDetail({ verification, onBack }: { verification: Verificati
         ].map(([label, value]) => (
           <div key={label as string} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
             <div className="text-xs font-semibold uppercase text-gray-500">{label}</div>
-            <div className="mt-1 text-2xl font-bold text-gray-900">{value ?? (loading ? "..." : "—")}</div>
+            <div className="mt-1 text-2xl font-bold text-gray-900">{value ?? (loading ? <DotsLoader size="sm" /> : "—")}</div>
           </div>
         ))}
       </div>
@@ -222,7 +223,7 @@ function VerificationDetail({ verification, onBack }: { verification: Verificati
               <>
                 {isAdmin && (
                   <button className={secondaryBtn} disabled={!!busy} onClick={() => void run("cancel")}>
-                    Cancel
+                    {busy === "cancel" ? <DotsLoader size="sm" tone="inherit" label="Cancelling..." /> : "Cancel"}
                   </button>
                 )}
                 <button
@@ -231,7 +232,7 @@ function VerificationDetail({ verification, onBack }: { verification: Verificati
                   title={(summary?.pending ?? 0) > 0 ? "Check every copy first" : ""}
                   onClick={() => void run("submit")}
                 >
-                  Submit
+                  {busy === "submit" ? <DotsLoader size="sm" tone="inherit" label="Submitting..." /> : "Submit"}
                 </button>
               </>
             )}
@@ -241,13 +242,13 @@ function VerificationDetail({ verification, onBack }: { verification: Verificati
             {managed && isAdmin && status === "submitted" && (
               <>
                 <button className={secondaryBtn} disabled={!!busy} onClick={() => void run("reject")}>
-                  Reject
+                  {busy === "reject" ? <DotsLoader size="sm" tone="inherit" label="Rejecting..." /> : "Reject"}
                 </button>
                 <button className={secondaryBtn} disabled={!!busy} onClick={() => void run("cancel")}>
-                  Cancel
+                  {busy === "cancel" ? <DotsLoader size="sm" tone="inherit" label="Cancelling..." /> : "Cancel"}
                 </button>
                 <button className={primaryBtn} disabled={!!busy} onClick={() => void run("approve")}>
-                  Approve
+                  {busy === "approve" ? <DotsLoader size="sm" tone="inherit" label="Approving..." /> : "Approve"}
                 </button>
               </>
             )}
@@ -321,7 +322,7 @@ function VerificationDetail({ verification, onBack }: { verification: Verificati
                       <td className="px-4 py-3">
                         {editable && changed && (
                           <button className={smallBtn} disabled={busy === item.id} onClick={() => void saveItem(item)}>
-                            Save
+                            {busy === item.id ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : "Save"}
                           </button>
                         )}
                       </td>
@@ -405,18 +406,18 @@ function StockVerificationContent() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
               <div className="text-xs font-semibold uppercase text-gray-500">In Progress</div>
-              <div className="mt-1 text-2xl font-bold text-gray-900">{summary?.draft_count ?? (loading ? "..." : "—")}</div>
+              <div className="mt-1 text-2xl font-bold text-gray-900">{summary?.draft_count ?? (loading ? <DotsLoader size="sm" /> : "—")}</div>
             </div>
             <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
               <div className="text-xs font-semibold uppercase text-gray-500">Awaiting Approval</div>
               <div className="mt-1 text-2xl font-bold text-[#27348b]">
-                {summary?.submitted_count ?? (loading ? "..." : "—")}
+                {summary?.submitted_count ?? (loading ? <DotsLoader size="sm" /> : "—")}
               </div>
             </div>
             <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
               <div className="text-xs font-semibold uppercase text-gray-500">Approved</div>
               <div className="mt-1 text-2xl font-bold text-green-600">
-                {summary?.approved_count ?? (loading ? "..." : "—")}
+                {summary?.approved_count ?? (loading ? <DotsLoader size="sm" /> : "—")}
               </div>
             </div>
           </div>
@@ -428,7 +429,7 @@ function StockVerificationContent() {
                 <BookPicker value={book} onChange={setBook} />
               </div>
               <button className={primaryBtn} disabled={!book || starting} onClick={() => void start()}>
-                {starting ? "Starting..." : "Start"}
+                {starting ? <DotsLoader size="sm" tone="inherit" label="Starting..." /> : "Start"}
               </button>
             </div>
             {startError && <p className="mt-2 text-sm text-red-600">{startError}</p>}

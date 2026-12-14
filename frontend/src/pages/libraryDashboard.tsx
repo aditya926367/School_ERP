@@ -18,6 +18,7 @@ import { useNavigate } from "react-router-dom";
 import { getLibraryDashboard, type LibraryDashboard as DashboardData } from "../../api/libraryApi";
 import { money, useRemote } from "./admin/library/libraryShared";
 import { SessionBoundary } from "./admin/library/libraryUi";
+import DotsLoader from "../components/common/DotsLoader";
 
 // Library dashboard. Data: GET /api/library/dashboard (counts, overdue list,
 // recent activity), all calculated by the server for the user's school.
@@ -188,7 +189,7 @@ function LibraryDashboardContent() {
         <h1 className="text-2xl font-bold text-gray-900">Library Dashboard</h1>
         <p className="mt-1 text-sm text-gray-500">
           Overview of library inventory and daily circulation.
-          {refreshing && <span className="ml-2 text-xs text-gray-400">Updating…</span>}
+          {refreshing && <span className="ml-2 text-xs text-gray-400"><DotsLoader size="sm" label="Updating…" /></span>}
         </p>
       </div>
 
@@ -200,6 +201,8 @@ function LibraryDashboardContent() {
           </button>
         </div>
       )}
+
+      {loading && !data && <DotsLoader block label="Loading library dashboard" />}
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
@@ -216,7 +219,7 @@ function LibraryDashboardContent() {
                     {card.label}
                   </p>
                   <p className="mt-2 text-2xl font-bold text-gray-900">
-                    {loading ? "..." : card.value === null ? "—" : card.value.toLocaleString()}
+                    {loading ? <DotsLoader size="sm" decorative /> : card.value === null ? "—" : card.value.toLocaleString()}
                   </p>
                   <p className="mt-1 text-xs text-gray-500">{card.note}</p>
                 </div>
@@ -244,7 +247,7 @@ function LibraryDashboardContent() {
                     {card.label}
                   </p>
                   <p className="mt-2 text-2xl font-bold text-gray-900">
-                    {loading ? "..." : card.value ?? "—"}
+                    {loading ? <DotsLoader size="sm" decorative /> : card.value ?? "—"}
                   </p>
                   <p className="mt-1 text-xs text-gray-500">{card.note}</p>
                 </div>

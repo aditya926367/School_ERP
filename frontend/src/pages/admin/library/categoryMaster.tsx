@@ -13,6 +13,7 @@ import {
 import { PAGE_SIZES, errorText, smallBtn, useDebounced, useRemote } from "./libraryShared";
 import { SessionBoundary, TableState } from "./libraryUi";
 import CatalogDialog from "./catalogDialog";
+import DotsLoader from "../../../components/common/DotsLoader";
 
 type Dialog = { mode: "add" } | { mode: "edit"; category: LibraryCategory };
 
@@ -164,7 +165,7 @@ function CategoryMasterContent() {
                           disabled={busyId === c.id}
                           className={smallBtn}
                         >
-                          {busyId === c.id ? "Saving..." : c.status === "active" ? "Deactivate" : "Activate"}
+                          {busyId === c.id ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : c.status === "active" ? "Deactivate" : "Activate"}
                         </button>
                       </div>
                     </td>

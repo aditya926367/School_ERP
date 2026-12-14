@@ -26,6 +26,8 @@ export type TeacherDashboardData = {
     assigned_sections: number;
     assigned_students: number;
     assigned_subjects: number;
+    // One per section + subject taught (newer backends)
+    subject_assignments?: number;
     today_periods: number;
     published_homework: number;
     pending_homework_evaluation: number;

@@ -12,7 +12,6 @@ import {
   FileText,
   Globe,
   Image as ImageIcon,
-  Loader2,
   Lock,
   Mail,
   MapPin,
@@ -639,7 +638,7 @@ export default function SchoolProfile() {
               disabled={isSaving}
               className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#27348b] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#1f2a70] focus:outline-none focus:ring-2 focus:ring-[#27348b]/30 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isSaving ? <Loader2 size={17} className="animate-spin" /> : <Save size={17} />}
+              {isSaving ? <DotsLoader size="sm" tone="inherit" decorative /> : <Save size={17} />}
               {isSaving ? "Saving…" : "Save Changes"}
             </button>
           </div>

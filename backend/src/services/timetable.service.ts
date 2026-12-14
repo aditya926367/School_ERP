@@ -971,19 +971,52 @@ export type PeriodSlot = {
   start_time: string | null; // "HH:mm"
   end_time: string | null;
   is_break: boolean;
+  // Other period numbers on the same day whose usual time overlaps this one.
+  // Not empty means classes number their periods differently (timetable
+  // setup to check); both periods are still returned as they are stored.
+  overlaps_period_nos: number[];
 };
 
 // The school has no separate bell schedule: periods exist only on timetable rows.
 // For each day and period number, take the time most sections use, so a teacher
 // sees every period of the day (their own classes, free periods and breaks).
+// With a teacher's user id, only sections on the teacher's campus (and classes
+// without a campus) are used, so another campus's bell times do not mix in.
 export async function getSchoolPeriodSlots(
   schoolId: string,
-  filters: PersonalTimetableQueryInput
+  filters: PersonalTimetableQueryInput,
+  teacherUserId?: string
 ): Promise<PeriodSlot[]> {
   return prisma.$transaction(
     async (tx) => {
       const year = await resolveYear(tx, schoolId, filters.academic_year_id);
       if (!year) return [];
+
+      let campusFilter: Prisma.timetable_entriesWhereInput = {};
+
+      if (teacherUserId) {
+        const teacher = await tx.staff.findFirst({
+          where: {
+            school_id: schoolId,
+            user_id: teacherUserId,
+            staff_type: "teaching",
+            status: "active",
+          },
+          select: { campus_id: true },
+        });
+
+        if (!teacher) {
+          throw new StudentError(403, "Active teacher profile not found");
+        }
+
+        campusFilter = {
+          sections: {
+            classes: teacher.campus_id
+              ? { OR: [{ campus_id: null }, { campus_id: teacher.campus_id }] }
+              : { campus_id: null },
+          },
+        };
+      }
 
       const groups = await tx.timetable_entries.groupBy({
         by: ["day_of_week", "period_no", "start_time", "end_time", "period_type"],
@@ -991,6 +1024,7 @@ export async function getSchoolPeriodSlots(
           school_id: schoolId,
           academic_year_id: year.id,
           day_of_week: filters.day_of_week,
+          ...campusFilter,
         },
         _count: { _all: true },
       });
@@ -1014,6 +1048,7 @@ export async function getSchoolPeriodSlots(
               start_time: null,
               end_time: null,
               is_break: false,
+              overlaps_period_nos: [],
             },
             timeCounts: new Map(),
             breakRows: 0,
@@ -1030,7 +1065,7 @@ export async function getSchoolPeriodSlots(
         s.timeCounts.set(time, (s.timeCounts.get(time) ?? 0) + rows);
       }
 
-      return [...slots.values()]
+      const result = [...slots.values()]
         .map(({ slot, timeCounts, breakRows, totalRows }) => {
           // Most common time; ties go to the earlier start
           const [best] = [...timeCounts.entries()].sort(
@@ -1045,6 +1080,23 @@ export async function getSchoolPeriodSlots(
           };
         })
         .sort((a, b) => a.day_of_week - b.day_of_week || a.period_no - b.period_no);
+
+      // Flag (never merge) period numbers whose usual times overlap
+      for (const slot of result) {
+        slot.overlaps_period_nos = result
+          .filter(
+            (other) =>
+              other !== slot &&
+              other.day_of_week === slot.day_of_week &&
+              slot.start_time && slot.end_time &&
+              other.start_time && other.end_time &&
+              other.start_time < slot.end_time &&
+              slot.start_time < other.end_time
+          )
+          .map((other) => other.period_no);
+      }
+
+      return result;
     },
     READ_TX
   );

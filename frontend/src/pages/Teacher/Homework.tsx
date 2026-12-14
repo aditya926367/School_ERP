@@ -17,7 +17,6 @@ import {
   Lock,
   Eye,
   RefreshCw,
-  Loader2,
   FileEdit,
 } from "lucide-react";
 
@@ -475,7 +474,7 @@ export default function TeacherHomework() {
                 {loaded.total > homework.length ? ` · showing the latest ${homework.length} of ${loaded.total}` : ""}
               </p>
             </div>
-            {loading && <Loader2 size={18} className="animate-spin text-indigo-500" aria-label="Refreshing" />}
+            {loading && <DotsLoader size="sm" label="Refreshing…" />}
           </div>
 
           {filteredHomework.length === 0 ? (
@@ -557,11 +556,11 @@ export default function TeacherHomework() {
                       {item.status === "draft" && (
                         <>
                           <ActionButton onClick={() => removeHomework(item)} icon={<Trash2 size={15} />} label="Delete" tone="red" disabled={busy} />
-                          <ActionButton onClick={() => publishHomework(item)} icon={busy ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />} label="Publish" tone="primary" disabled={busy} />
+                          <ActionButton onClick={() => publishHomework(item)} icon={busy ? <DotsLoader size="sm" tone="inherit" decorative /> : <Send size={15} />} label="Publish" tone="primary" disabled={busy} />
                         </>
                       )}
                       {item.status === "published" && (
-                        <ActionButton onClick={() => closeHomework(item)} icon={busy ? <Loader2 size={15} className="animate-spin" /> : <Lock size={15} />} label="Close" disabled={busy} />
+                        <ActionButton onClick={() => closeHomework(item)} icon={busy ? <DotsLoader size="sm" tone="inherit" decorative /> : <Lock size={15} />} label="Close" disabled={busy} />
                       )}
                     </div>
                   </article>
@@ -720,17 +719,17 @@ export default function TeacherHomework() {
                   </button>
                   {editing ? (
                     <button type="submit" disabled={saving} className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60">
-                      {saving && <Loader2 size={16} className="animate-spin" />}
+                      {saving && <DotsLoader size="sm" tone="inherit" decorative />}
                       Save Changes
                     </button>
                   ) : (
                     <>
                       <button type="submit" value="draft" disabled={saving} className="inline-flex items-center justify-center gap-2 rounded-xl border border-indigo-200 px-5 py-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-60">
-                        {saving && <Loader2 size={16} className="animate-spin" />}
+                        {saving && <DotsLoader size="sm" tone="inherit" decorative />}
                         Save as Draft
                       </button>
                       <button type="submit" value="publish" disabled={saving} className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60">
-                        {saving && <Loader2 size={16} className="animate-spin" />}
+                        {saving && <DotsLoader size="sm" tone="inherit" decorative />}
                         Assign & Publish
                       </button>
                     </>
@@ -945,7 +944,7 @@ function SubmissionRow({
             disabled={saving}
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
           >
-            {saving && <Loader2 size={14} className="animate-spin" />}
+            {saving && <DotsLoader size="sm" tone="inherit" decorative />}
             {record.status === "evaluated" ? "Update" : "Save"}
           </button>
         </div>

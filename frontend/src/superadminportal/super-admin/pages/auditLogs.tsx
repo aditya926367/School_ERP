@@ -16,6 +16,7 @@ import type {
   AuditLogFilters,
   AuditLogListResponse,
 } from "../api/audit.api";
+import DotsLoader from "../../../components/common/DotsLoader";
 
 const panel = "rounded-xl border border-gray-200 bg-white shadow-sm";
 const primary =
@@ -198,7 +199,7 @@ export default function AuditLogs() {
               onClick={exportLogs}
             >
               <span className="flex items-center gap-2">
-                <Download size={16} /> {exporting ? "Exporting..." : "Export CSV"}
+                <Download size={16} /> {exporting ? <DotsLoader size="sm" tone="inherit" label="Exporting..." /> : "Export CSV"}
               </span>
             </button>
           </div>
@@ -275,7 +276,7 @@ export default function AuditLogs() {
           </div>
           {dateError && <p className="text-sm text-red-700">Invalid date range.</p>}
           {loading && (
-            <p role="status" className="text-sm text-gray-600">Loading audit logs...</p>
+            <p className="text-sm text-gray-600"><DotsLoader size="sm" label="Loading audit logs..." /></p>
           )}
           <div className="overflow-x-auto">
             <DataTable
@@ -284,7 +285,7 @@ export default function AuditLogs() {
               rowKey={row => row.id}
               emptyState={
                 <p className="py-10 text-center text-sm text-gray-500">
-                  {loading ? "Loading..." : "No audit activities found."}
+                  {loading ? <DotsLoader size="sm" label="Loading..." /> : "No audit activities found."}
                 </p>
               }
             />
