@@ -8,7 +8,7 @@ import {
   createDiscountController,
   decideDiscountController,
   cancelDiscountController,
-} from "../controllers/finance/fee-assignment.controller";
+} from "../controllers/accountant/fee-assignment.controller";
 
 const router = Router();
 

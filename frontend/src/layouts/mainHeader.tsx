@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { schoolLogout } from "../utils/schoolAuth";
 import { useCampusSelection } from "../utils/campusSelection";
+import NotificationBell from "./NotificationBell";
 import {
   fetchSchoolLogo,
   getSchoolHeader,
@@ -351,6 +352,14 @@ export default function MainHeader({ onMenuClick }: Props) {
                 />
               </div>
             )}
+
+            {/* NOTIFICATIONS: new messages, fee approvals ... for every role */}
+            <NotificationBell
+              role={userRole}
+              open={openMenu === "notifications"}
+              onToggle={() => toggleMenu("notifications")}
+              onClose={() => setOpenMenu("")}
+            />
 
             {/* APPLICATIONS */}
             <div className="relative">

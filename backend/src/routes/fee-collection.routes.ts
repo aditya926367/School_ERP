@@ -4,7 +4,7 @@ import {
   collectPaymentController,
   getOutstandingInvoicesController,
   getPaymentByIdController,
-} from "../controllers/finance/fee-collection.controller";
+} from "../controllers/accountant/fee-collection.controller";
 
 const router = Router();
 

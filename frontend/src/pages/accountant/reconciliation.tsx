@@ -1,67 +1,55 @@
 import { useState } from "react";
-import { Head, card, inputCls, th, td } from "./feesShared";
-import { useFees, money, sumAmounts } from "../../store/accountantStore";
+import { clearBankAmount, getReconciliationDays, saveBankAmount } from "../../../api/accountantApi";
+import type { ReconciliationDay } from "../../../api/accountantApi";
+import { DateRangeFields } from "./DateRangeFields";
+import { useMonthRange } from "./useAccountantData";
+import { money } from "./feeFormat";
+import { AccountantPageLoader, btn, Head, inputCls, RecordsTable, RequestStatus } from "./feesShared";
+import { errorMessage, useAccountantData } from "./useAccountantData";
+
+function BankAmount({ row, reload }: { row: ReconciliationDay; reload: () => void }) {
+  const [amount, setAmount] = useState(row.bank_amount ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  return <form className="flex flex-wrap gap-2" onSubmit={async event => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      if (amount === "") await clearBankAmount(row.date);
+      else await saveBankAmount(row.date, amount);
+      reload();
+    } catch (error) {
+      setError(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }}>
+    <input aria-label={`Bank amount for ${row.date}`} type="number" min="0" step="0.01" value={amount} onChange={event => setAmount(event.target.value)} className={`${inputCls} w-36`} />
+    <button className={btn} disabled={busy || amount === (row.bank_amount ?? "")}>{amount === "" ? "Clear" : "Save"}</button>
+    {error && <p role="alert">{error}</p>}
+  </form>;
+}
 
 export default function Reconciliation() {
-  const { payments } = useFees();
-
-  // Bank amount typed by the accountant for each date
-  const [bankAmounts, setBankAmounts] = useState<Record<string, string>>({});
-
-  // Unique dates that have payments, newest first
-  const dates = [...new Set(payments.map((p) => p.date))].sort().reverse();
-
-  return (
-    <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
-      <Head
-        title="Reconciliation"
-        sub="Compare the payments in our records with the amount shown in the bank statement."
-      />
-
-      <div className={card}>
-        <table className="w-full">
-          <thead className="bg-gray-50">
-            <tr>
-              {["Date", "Recorded in system", "Bank statement amount", "Difference", "Result"].map((h) => (
-                <th key={h} className={th}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {dates.map((date) => {
-              const recorded = sumAmounts(payments.filter((p) => p.date === date));
-              const typed = bankAmounts[date] ?? "";
-              const difference = Number(typed) - recorded;
-              const matched = typed !== "" && difference === 0;
-
-              return (
-                <tr key={date}>
-                  <td className={td}>{date}</td>
-                  <td className={td}>{money(recorded)}</td>
-                  <td className={td}>
-                    <input
-                      type="number"
-                      value={typed}
-                      onChange={(e) => setBankAmounts({ ...bankAmounts, [date]: e.target.value })}
-                      className={`${inputCls} w-40`}
-                      placeholder="Enter amount"
-                    />
-                  </td>
-                  <td className={td}>{typed === "" ? "-" : money(difference)}</td>
-                  <td className={td}>
-                    {typed === "" ? "-" : matched
-                      ? <span className="font-semibold text-green-700">Matched</span>
-                      : <span className="font-semibold text-red-600">Mismatch</span>}
-                  </td>
-                </tr>
-              );
-            })}
-            {dates.length === 0 && (
-              <tr><td colSpan={5} className="px-5 py-10 text-center text-sm text-gray-500">No payments recorded yet.</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
+  const range = useMonthRange();
+  const { from, to } = range;
+  const request = useAccountantData(async () =>
+    from && to ? getReconciliationDays({ from_date: from, to_date: to }) : undefined,
+    [from, to],
   );
+  if (request.initialLoading) return <AccountantPageLoader label="Loading reconciliation" />;
+
+  return <div className="space-y-6 bg-slate-50 p-6">
+    <Head title="Reconciliation" sub="Compare the recorded daily collection against the bank statement." />
+    <DateRangeFields {...range} />
+    <RequestStatus {...request} />
+    {request.data && <RecordsTable columns={["Date", "Recorded", "Cash", "Non-cash", "Bank amount", "Difference", "Result"]} rows={request.data.records.map(row => ({
+      id: row.date,
+      cells: [row.date, money(row.recorded_total), money(row.cash), money(row.non_cash),
+        <BankAmount key={row.bank_amount} row={row} reload={request.reload} />,
+        row.difference === null ? "—" : money(row.difference), row.result.replaceAll("_", " ")],
+    }))} />}
+  </div>;
 }

@@ -33,6 +33,7 @@ import resultRoutes from "./result.routes";
 
 // Fee Management
 import feeStructureRoutes from "./fee-structure.routes";
+import { feeEditDecisionRoutes } from "./fee-edit-request.routes";
 import feeAssignmentRoutes, {
   discountApprovalRoutes,
 } from "./fee-assignment.routes";
@@ -147,6 +148,9 @@ router.use(
   requireFeature("FEES")
 );
 router.use("/", feeStructureRoutes);
+// Approve / reject the accountant's fee amount change requests
+router.use("/fee-edit-requests", requireFeature("FEES"));
+router.use("/", feeEditDecisionRoutes);
 // Feature protection for fee assignment endpoints.
 router.use(
   ["/fee-assignments", "/fee-discounts"],

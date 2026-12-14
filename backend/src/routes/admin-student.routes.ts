@@ -9,6 +9,7 @@ import {
   getStudentRecordController,
   createStudentRecordController,
   updateStudentRecordController,
+  issueStudentLoginController,
 } from "../controllers/admin/admin-student.controller";
 
 // Mounted at /api/admin/student-records (admin only)
@@ -25,5 +26,8 @@ router.post("/", createStudentRecordController);
 
 router.get("/:id", getStudentRecordController);
 router.patch("/:id", updateStudentRecordController);
+
+// Create the student's login, or reset its password (returned once)
+router.post("/:id/login", issueStudentLoginController);
 
 export default router;

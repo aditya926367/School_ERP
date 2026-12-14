@@ -6,7 +6,7 @@ import {
   getPaymentModeReportController,
   getClassWiseFinanceReportController,
   getFinancialSummaryController,
-} from "../controllers/finance/finance-report.controller";
+} from "../controllers/accountant/finance-report.controller";
 
 import {
   getReconciliationIssuesController,

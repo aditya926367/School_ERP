@@ -459,9 +459,39 @@ model fee_structures {
   classes                 classes                   @relation(fields: [school_id, class_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction)
   schools                 schools                   @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   student_fee_assignments student_fee_assignments[]
+  fee_structure_edit_requests fee_structure_edit_requests[]
 
   @@unique([school_id, id])
   @@index([school_id, academic_year_id, class_id, status], map: "fee_structures_year_class_idx")
+  @@schema("school_erp")
+}
+
+/// Accountant's request to change a fee structure's amounts; an admin approves or rejects.
+/// Approved -> the accountant may change the amounts once (used) within 7 days (expired).
+model fee_structure_edit_requests {
+  id                   String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  school_id            String         @db.Uuid
+  fee_structure_id     String         @db.Uuid
+  requested_by_user_id String         @db.Uuid
+  reason               String
+  status               String         @default("pending") @db.VarChar(20)
+  decided_by_user_id   String?        @db.Uuid
+  decided_at           DateTime?      @db.Timestamptz(6)
+  decision_note        String?
+  expires_at           DateTime?      @db.Timestamptz(6)
+  used_at              DateTime?      @db.Timestamptz(6)
+  old_amounts          Json?
+  new_amounts          Json?
+  created_at           DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime       @default(now()) @db.Timestamptz(6)
+  schools              schools        @relation(fields: [school_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fee_structure_edit_requests_school_fkey")
+  fee_structures       fee_structures @relation(fields: [school_id, fee_structure_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fee_structure_edit_requests_structure_fkey")
+  requester            users          @relation("fee_structure_edit_requests_requester", fields: [school_id, requested_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fee_structure_edit_requests_requester_fkey")
+  decider              users?         @relation("fee_structure_edit_requests_decider", fields: [school_id, decided_by_user_id], references: [school_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fee_structure_edit_requests_decider_fkey")
+
+  @@unique([school_id, id], map: "fee_structure_edit_requests_school_id_id_key")
+  @@unique([school_id, fee_structure_id], map: "fee_structure_edit_requests_open_key", where: raw("((status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying])::text[]))"))
+  @@index([school_id, status, created_at(sort: Desc)], map: "fee_structure_edit_requests_status_idx")
   @@schema("school_erp")
 }
 
@@ -1338,6 +1368,7 @@ model schools {
   fee_payments                                  fee_payments[]
   fee_structure_items                           fee_structure_items[]
   fee_structures                                fee_structures[]
+  fee_structure_edit_requests fee_structure_edit_requests[]
   file_assets_file_assets_school_idToschools    file_assets[]                   @relation("file_assets_school_idToschools")
   file_categories                               file_categories[]
   grading_scale_items                           grading_scale_items[]
@@ -1897,6 +1928,8 @@ model users {
   cancelled_expenses                                                                           expenses[]                         @relation("expenses_cancelled_by")
   fee_discounts_fee_discounts_school_id_requested_by_user_idTousers                            fee_discounts[]                    @relation("fee_discounts_school_id_requested_by_user_idTousers")
   fee_discounts_fee_discounts_school_id_approved_by_user_idTousers                             fee_discounts[]                    @relation("fee_discounts_school_id_approved_by_user_idTousers")
+  fee_structure_edit_requests_requested fee_structure_edit_requests[] @relation("fee_structure_edit_requests_requester")
+  fee_structure_edit_requests_decided   fee_structure_edit_requests[] @relation("fee_structure_edit_requests_decider")
   fee_payments                                                                                 fee_payments[]
   file_assets_file_assets_school_id_uploaded_by_user_idTousers                                 file_assets[]                      @relation("file_assets_school_id_uploaded_by_user_idTousers")
   issued_certificates_issued_certificates_school_id_locked_by_user_idTousers                   issued_certificates[]              @relation("issued_certificates_school_id_locked_by_user_idTousers")

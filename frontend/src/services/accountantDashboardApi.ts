@@ -4,8 +4,7 @@
 
 import { schoolAuthFetch } from "../utils/schoolAuth";
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
+import { API_BASE_URL } from "../config/api";
 
 export type FinanceFeature = "FEES" | "EXPENSE" | "PAYROLL";
 
@@ -73,6 +72,15 @@ export interface AccountantDashboardData {
     monthly_inflow: string;
     monthly_outflow: string;
     collections_less_outflow: string;
+  };
+
+  charts?: {
+    // Fee collections of the reporting month, one row per payment mode used
+    payment_modes: {
+      payment_mode: string;
+      amount: string;
+      payment_count: number;
+    }[];
   };
 
   daily_collection: {

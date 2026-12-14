@@ -19,6 +19,7 @@ import {
 } from "./student.service";
 import { createAuditLog } from "./audit-log.service";
 import type { CommunicationActor } from "./notification.service";
+import { hashPassword } from "../utils/password";
 
 import {
   STUDENT_BLOOD_GROUPS,
@@ -46,6 +47,10 @@ const studentInclude = {
   },
   student_guardians: {
     include: { parents_guardians: true },
+  },
+  // Login account (never the password hash)
+  users: {
+    select: { id: true, username: true, status: true, last_login_at: true },
   },
 } satisfies Prisma.studentsInclude;
 
@@ -127,6 +132,13 @@ function toStudentDto(row: StudentRow) {
     father: parentDto(row, "father"),
     mother: parentDto(row, "mother"),
     guardian_email: primary?.email ?? null,
+    login: row.users
+      ? {
+          username: row.users.username,
+          status: row.users.status,
+          last_login_at: row.users.last_login_at,
+        }
+      : null,
     created_at: row.created_at,
   };
 }
@@ -240,6 +252,157 @@ async function ensureAdmissionNoFree(
     select: { id: true },
   });
   if (taken) throw new StudentError(409, "This admission number is already used");
+}
+
+// ==========================================
+// Student login account
+// ==========================================
+// users       -> username = first name (ritik, ritik2, ... when taken),
+//                password  = admission no. (bcrypt hash stored)
+// user_roles  -> the school's "student" role
+// students.user_id links the two; every student page finds the student by it.
+
+export type StudentCredentials = {
+  username: string;
+  password: string; // the admission no.; only the hash is stored
+};
+
+async function getStudentRoleId(tx: Prisma.TransactionClient, schoolId: string) {
+  // Schools created by the super admin already have this role; older ones may not
+  const role = await tx.roles.upsert({
+    where: { school_id_role_code: { school_id: schoolId, role_code: "student" } },
+    create: {
+      school_id: schoolId,
+      role_code: "student",
+      role_name: "Student",
+      is_system_role: true,
+    },
+    update: {},
+    select: { id: true },
+  });
+  return role.id;
+}
+
+// "Ritik" -> "ritik"; letters and digits only ("Mary-Ann" -> "maryann")
+function usernameBase(firstName: string) {
+  const base = firstName
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+  return base || "student";
+}
+
+// First name as the username; when taken (another student, a teacher...) add a
+// number: ritik, ritik2, ritik3. Login matches usernames ignoring capitals, so check
+// the same way. keepUsername: an existing login that already follows this rule.
+async function pickStudentUsername(
+  tx: Prisma.TransactionClient,
+  schoolId: string,
+  firstName: string,
+  current?: { userId: string; username: string }
+) {
+  const base = usernameBase(firstName);
+  const pattern = new RegExp(`^${base}([0-9]*)$`, "i");
+
+  if (current && pattern.test(current.username)) return current.username;
+
+  const rows = await tx.users.findMany({
+    where: {
+      school_id: schoolId,
+      username: { startsWith: base, mode: "insensitive" },
+      ...(current ? { id: { not: current.userId } } : {}),
+    },
+    select: { username: true },
+  });
+  const taken = new Set(rows.map((r) => r.username.toLowerCase()));
+
+  if (!taken.has(base)) return base;
+  for (let n = 2; ; n++) {
+    if (!taken.has(`${base}${n}`)) return `${base}${n}`;
+  }
+}
+
+// users.email is required and unique per school. Use the student's own email when
+// it is free; otherwise an internal address (the student logs in with the username).
+async function loginEmail(
+  tx: Prisma.TransactionClient,
+  schoolId: string,
+  studentEmail: string | null,
+  admissionNo: string
+) {
+  if (studentEmail) {
+    const taken = await tx.users.findFirst({
+      where: { school_id: schoolId, email: { equals: studentEmail, mode: "insensitive" } },
+      select: { id: true },
+    });
+    if (!taken) return studentEmail;
+  }
+  return `${admissionNo.toLowerCase().replace(/[^a-z0-9._-]/g, "")}@student.local`;
+}
+
+async function createStudentLogin(
+  tx: Prisma.TransactionClient,
+  schoolId: string,
+  studentId: string
+): Promise<StudentCredentials> {
+  const student = await tx.students.findFirst({
+    where: { id: studentId, school_id: schoolId },
+    select: {
+      id: true,
+      campus_id: true,
+      admission_no: true,
+      first_name: true,
+      last_name: true,
+      email: true,
+      phone: true,
+      status: true,
+      user_id: true,
+    },
+  });
+  if (!student) throw new StudentError(404, "Student not found");
+  if (student.user_id) throw new StudentError(409, "This student already has a login account");
+
+  const username = await pickStudentUsername(tx, schoolId, student.first_name);
+  const password = student.admission_no;
+
+  const [roleId, email, passwordHash] = await Promise.all([
+    getStudentRoleId(tx, schoolId),
+    loginEmail(tx, schoolId, student.email, student.admission_no),
+    hashPassword(password),
+  ]);
+
+  const user = await tx.users.create({
+    data: {
+      school_id: schoolId,
+      campus_id: student.campus_id,
+      username,
+      email,
+      phone: student.phone,
+      full_name: `${student.first_name} ${student.last_name ?? ""}`.trim(),
+      password_hash: passwordHash,
+      status: student.status === "active" ? "active" : "inactive",
+    },
+    select: { id: true },
+  });
+
+  await tx.user_roles.create({
+    data: { school_id: schoolId, user_id: user.id, role_id: roleId },
+  });
+
+  await tx.students.update({
+    where: { school_id_id: { school_id: schoolId, id: studentId } },
+    data: { user_id: user.id },
+  });
+
+  return { username, password };
+}
+
+// End every open session of a login (after a password reset or deactivation)
+async function revokeSessions(tx: Prisma.TransactionClient, schoolId: string, userId: string) {
+  await tx.user_sessions.updateMany({
+    where: { school_id: schoolId, user_id: userId, revoked_at: null },
+    data: { revoked_at: new Date() },
+  });
 }
 
 // Create / update / unlink father or mother.
@@ -789,7 +952,7 @@ export async function getStudentRecord(schoolId: string, studentId: string) {
 export async function createStudentRecord(actor: CommunicationActor, data: CreateStudentRecordInput) {
   const schoolId = actor.schoolId;
 
-  return withRetry(() =>
+  const result = await withRetry(() =>
     prisma.$transaction(
       async (tx) => {
         const year = await requireCurrentYear(tx, schoolId);
@@ -842,12 +1005,17 @@ export async function createStudentRecord(actor: CommunicationActor, data: Creat
           });
         }
 
+        // Login account (username = first name, password = admission no.);
+        // inactive students get an inactive login
+        const credentials = await createStudentLogin(tx, schoolId, student.id);
+        const username = credentials.username;
+
         const name = `${data.first_name} ${data.last_name ?? ""}`.trim();
 
         await createAuditLog(tx, actor, {
           action: "CREATE",
           module: AUDIT_MODULE,
-          description: `Added student ${name} (${admissionNo}) for ${year.name}`,
+          description: `Added student ${name} (${admissionNo}) for ${year.name} with login ${username}`,
           entity_type: "students",
           entity_id: student.id,
           new_values: {
@@ -856,10 +1024,78 @@ export async function createStudentRecord(actor: CommunicationActor, data: Creat
             class_id: data.class_id,
             section_id: data.section_id,
             roll_no: rollNo,
+            username,
           },
         });
 
-        return toStudentDto(await requireStudentRow(tx, schoolId, student.id));
+        return {
+          student: toStudentDto(await requireStudentRow(tx, schoolId, student.id)),
+          credentials,
+        };
+      },
+      { isolationLevel: "Serializable", timeout: 30000, maxWait: 10000 }
+    )
+  );
+
+  // The student record, plus the login to hand over
+  return { ...result.student, credentials: result.credentials };
+}
+
+// ==========================================
+// 4b. CREATE / RESET STUDENT LOGIN
+// ==========================================
+// No account yet (students added before logins existed): create one.
+// Account exists: username back to the first-name rule, password back to the
+// admission no., and every open session ends.
+
+export async function issueStudentLogin(actor: CommunicationActor, studentId: string) {
+  const schoolId = actor.schoolId;
+
+  return withRetry(() =>
+    prisma.$transaction(
+      async (tx) => {
+        const existing = await requireStudentRow(tx, schoolId, studentId);
+        if (existing.status !== "active") {
+          throw new StudentError(409, "Make the student Active before giving a login");
+        }
+
+        let credentials: StudentCredentials;
+        let created: boolean;
+
+        if (existing.user_id && existing.users) {
+          const username = await pickStudentUsername(tx, schoolId, existing.first_name, {
+            userId: existing.user_id,
+            username: existing.users.username,
+          });
+          credentials = { username, password: existing.admission_no };
+          created = false;
+          await tx.users.update({
+            where: { school_id_id: { school_id: schoolId, id: existing.user_id } },
+            data: {
+              username,
+              password_hash: await hashPassword(credentials.password),
+              password_changed_at: null,
+              status: "active",
+              updated_at: new Date(),
+            },
+          });
+          await revokeSessions(tx, schoolId, existing.user_id);
+        } else {
+          credentials = await createStudentLogin(tx, schoolId, studentId);
+          created = true;
+        }
+
+        await createAuditLog(tx, actor, {
+          action: created ? "CREATE" : "UPDATE",
+          module: AUDIT_MODULE,
+          description: created
+            ? `Created login ${credentials.username} for student ${existing.admission_no}`
+            : `Reset login ${credentials.username} of student ${existing.admission_no}`,
+          entity_type: "students",
+          entity_id: studentId,
+        });
+
+        return { credentials, created };
       },
       { isolationLevel: "Serializable", timeout: 30000, maxWait: 10000 }
     )
@@ -884,6 +1120,7 @@ export async function updateStudentRecord(
 
         if (data.admission_no && data.admission_no !== existing.admission_no) {
           await ensureAdmissionNoFree(tx, schoolId, data.admission_no, studentId);
+          // The login keeps its password; Reset login sets it to the new admission no.
         }
 
         await tx.students.update({
@@ -931,6 +1168,16 @@ export async function updateStudentRecord(
             where: { school_id_id: { school_id: schoolId, id: studentId } },
             data: { status: data.status },
           });
+
+          // Only active students can log in; leaving ends their open sessions
+          if (existing.user_id) {
+            const active = data.status === "active";
+            await tx.users.update({
+              where: { school_id_id: { school_id: schoolId, id: existing.user_id } },
+              data: { status: active ? "active" : "inactive", updated_at: new Date() },
+            });
+            if (!active) await revokeSessions(tx, schoolId, existing.user_id);
+          }
         }
 
         await saveParent(tx, schoolId, studentId, "father", data.father);

@@ -1,97 +1,50 @@
 import { useState } from "react";
-import { useLocation } from "react-router-dom";
-import { Printer } from "lucide-react";
-import { Head, card, inputCls, btn, inr, gross, getStaff, loadRuns, monthLabel, daysOf } from "./payrollShared";
-import { useSchool, SCHOOL_NAME_MISSING } from "../../../store/schoolStore";
+import { getPayslip, getPayslips } from "../../../../api/payrollApi";
+import Pagination from "../../../components/common/Pagination";
+import { money } from "../feeFormat";
+import { AccountantPageLoader, btn, card, Head, inputCls, RecordsTable, RequestStatus } from "../feesShared";
+import { useAccountantData } from "../useAccountantData";
 
 export default function Payslips() {
-  const school = useSchool();
-  // Opened from Salary Payments with a teacher and month already chosen
-  const location = useLocation();
-  const preset = (location.state ?? null) as { month?: string; empId?: string } | null;
+  const [month, setMonth] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [selected, setSelected] = useState("");
+  const list = useAccountantData(() => getPayslips(month, search, page, limit), [month, search, page, limit]);
+  const document = useAccountantData(async () => selected ? getPayslip(selected) : undefined, [selected]);
+  const slip = document.data;
+  const pagination = list.data?.pagination;
+  if (list.initialLoading) return <AccountantPageLoader label="Loading payslips" />;
 
-  const runs = loadRuns();
-  const months = Object.keys(runs).sort().reverse();
-  const [month, setMonth] = useState(
-    preset?.month && runs[preset.month] ? preset.month : months[0] ?? ""
-  );
-  const rows = runs[month]?.rows ?? [];
-  const [empId, setEmpId] = useState(preset?.empId ?? "");
-
-  const row = rows.find((r) => r.id === empId) ?? rows[0];
-  const staff = row ? getStaff().find((t) => t.id === row.id) : undefined;
-  const s = staff?.s;
-
-  const lines = (items: [string, number][]) =>
-    items.map(([label, amount]) => (
-      <div key={label} className="flex justify-between py-1.5 text-sm">
-        <span className="text-gray-600">{label}</span>
-        <span className="font-medium text-gray-900">{inr(amount)}</span>
-      </div>
-    ));
-
-  return (
-    <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6 print:min-h-0 print:bg-white print:p-0">
-      <div className="print:hidden">
-        <Head
-          title="Payslips"
-          sub="View and print a teacher's salary slip for any generated month."
-          right={
-            months.length > 0 && (
-              <div className="flex flex-wrap items-center gap-3">
-                <select value={month} onChange={(e) => { setMonth(e.target.value); setEmpId(""); }} className={inputCls}>
-                  {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
-                </select>
-                <select value={row?.id ?? ""} onChange={(e) => setEmpId(e.target.value)} className={inputCls}>
-                  {rows.map((r) => <option key={r.id} value={r.id}>{r.name} ({r.id})</option>)}
-                </select>
-                <button onClick={() => window.print()} className={`${btn} flex items-center gap-2`}><Printer size={16} /> Print payslip</button>
-              </div>
-            )
-          }
-        />
-      </div>
-
-      {!row || !s ? (
-        <div className={`${card} px-5 py-14 text-center text-sm text-gray-500`}>
-          No payslips yet. Generate a payroll in Monthly Payroll first.
+  return <div className="space-y-6 bg-slate-50 p-6">
+    <Head title="Payslips" sub="View and print payslips from approved payroll." />
+    {selected ? <>
+      <button className={btn + " print:hidden"} onClick={() => setSelected("")}>Back to payslips</button>
+      <RequestStatus {...document} />
+      {slip && <section className={card + " space-y-4 p-6"}>
+        <h2 className="text-xl font-semibold">{slip.school?.name}</h2>
+        <p>{slip.school?.address}</p>
+        <h3 className="text-lg font-semibold">{slip.payslip_no} · {slip.payroll_month}</h3>
+        <p>{slip.staff_name} · {slip.staff_code} · {slip.designation}</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <RecordsTable columns={["Earnings", "Amount"]} rows={slip.earnings_breakdown.map(row => ({ id: row.name, cells: [row.name, money(row.amount)] }))} />
+          <RecordsTable columns={["Deductions", "Amount"]} rows={slip.deduction_breakdown.map(row => ({ id: row.name, cells: [row.name, money(row.amount)] }))} />
         </div>
-      ) : (
-        <div className={`${card} mx-auto max-w-2xl p-8`}>
-          <div className="border-b border-gray-200 pb-5">
-            <p className="text-lg font-bold text-[#27348b]">{school.schoolName || SCHOOL_NAME_MISSING}</p>
-            <p className="text-sm text-gray-500">Payslip for {monthLabel(month)}</p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4 border-b border-gray-200 py-5 text-sm">
-            <div><p className="text-gray-500">Employee</p><p className="font-semibold text-gray-900">{row.name}</p></div>
-            <div><p className="text-gray-500">Employee ID</p><p className="font-semibold text-gray-900">{row.id}</p></div>
-            <div><p className="text-gray-500">Designation</p><p className="font-semibold text-gray-900">{row.designation}</p></div>
-            <div><p className="text-gray-500">Days present</p><p className="font-semibold text-gray-900">{row.present} of {daysOf(runs[month])}</p></div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-8 py-5 sm:grid-cols-2">
-            <div>
-              <h3 className="mb-2 font-semibold text-gray-900">Earnings</h3>
-              {lines([["Basic salary", s.basic], ["House rent allowance", s.hra], ["Dearness allowance", s.da], ["Other allowance", s.other]])}
-              <div className="mt-2 flex justify-between border-t border-gray-200 pt-2 text-sm font-semibold"><span>Gross</span><span>{inr(gross(s))}</span></div>
-            </div>
-            <div>
-              <h3 className="mb-2 font-semibold text-gray-900">Deductions</h3>
-              {lines([["PF", s.pf], ["Tax", s.tax]])}
-              <div className="mt-2 flex justify-between border-t border-gray-200 pt-2 text-sm font-semibold"><span>Total</span><span>{inr(s.pf + s.tax)}</span></div>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between rounded-lg bg-[#27348b] px-5 py-4 text-white">
-            <span className="font-medium">Net pay</span>
-            <span className="text-2xl font-bold">{inr(row.net)}</span>
-          </div>
-          <p className="mt-3 text-xs text-gray-500">
-            {row.paid ? `Paid on ${row.paidOn} by ${row.mode}.` : "Payment pending."}
-          </p>
-        </div>
-      )}
-    </div>
-  );
+        <p>Gross {money(slip.salary.gross_pay)} · Net {money(slip.salary.net_pay)} · Paid {money(slip.payment.paid_amount)} · Outstanding {money(slip.payment.outstanding_amount)}</p>
+        <button className={btn + " print:hidden"} onClick={() => window.print()}>Print payslip</button>
+      </section>}
+    </> : <>
+      <div className="flex flex-wrap gap-3">
+        <label>Payroll month <input className={inputCls} type="month" value={month} onChange={event => { setMonth(event.target.value); setPage(1); }} /></label>
+        <input className={inputCls} aria-label="Search payslips" placeholder="Search payslips" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
+      </div>
+      <RequestStatus {...list} />
+      {list.data && <RecordsTable columns={["Payslip", "Staff", "Month", "Net pay", "Payment status", "Action"]} rows={list.data.payslips.map(row => ({
+        id: row.id, cells: [row.payslip_no, `${row.staff_name} · ${row.staff_code}`, row.payroll_month, money(row.salary.net_pay),
+          row.payment.payment_status.replaceAll("_", " "), <button className={btn} onClick={() => setSelected(row.id)}>View payslip</button>],
+      }))} />}
+      {pagination && <Pagination currentPage={page} pageSize={limit} totalPages={pagination.totalPages} totalItems={pagination.total} onPageChange={setPage} onPageSizeChange={setLimit} />}
+    </>}
+  </div>;
 }

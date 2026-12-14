@@ -5,6 +5,9 @@
 //   students                              -> student record
 //   student_enrollments                   -> class + section + roll no. (current academic year)
 //   parents_guardians + student_guardians -> father / mother
+//   users + user_roles                    -> student login, created with the student:
+//                                            username = first name (ritik, ritik2...),
+//                                            password = admission no.
 // The form can also create the academic year, classes and sections it needs
 // (academic_years, classes, sections tables), so they appear everywhere else too.
 
@@ -28,12 +31,14 @@ import {
   getStudentFormOptions,
   getStudentRecord,
   getStudentRecords,
+  issueStudentLogin,
   updateStudentRecord,
 } from "../../../api/studentApi";
 import type {
   Option,
   ParentInput,
   StudentFormOptions,
+  StudentCredentials,
   StudentGender,
   StudentListResult,
   StudentRecord,
@@ -59,6 +64,9 @@ import {
   Printer,
   Save,
   Filter,
+  Loader2,
+  Copy,
+  KeyRound,
 } from "lucide-react";
 
 type Tab = "Overview" | "Academics" | "Attendance" | "Fees" | "Documents";
@@ -368,6 +376,72 @@ function RequiredMark() {
   );
 }
 
+// =====================================================================
+// Login details box (shown once after adding a student / resetting a password)
+// =====================================================================
+function getSchoolCode(): string {
+  try {
+    const user = JSON.parse(localStorage.getItem("logged_in_user") || "{}");
+    return user.schoolCode || "-";
+  } catch {
+    return "-";
+  }
+}
+
+function CredentialsBox({
+  name,
+  credentials,
+  onClose,
+}: {
+  name: string;
+  credentials: StudentCredentials;
+  onClose: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const schoolCode = getSchoolCode();
+  const text = `School code: ${schoolCode}\nUsername: ${credentials.username}\nPassword: ${credentials.password}`;
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  return (
+    <div role="status" className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-4 text-sm text-blue-900 print:hidden">
+      <div className="flex items-start justify-between gap-3">
+        <div className="space-y-1">
+          <p className="flex items-center gap-2 font-semibold"><KeyRound size={16} /> Student login for {name}</p>
+          <p>School code: <span className="font-mono font-semibold">{schoolCode}</span></p>
+          <p>Username: <span className="font-mono font-semibold">{credentials.username}</span></p>
+          <p>Password: <span className="font-mono font-semibold">{credentials.password}</span></p>
+          <p className="text-xs text-blue-700">
+            Username is the first name; password is the admission number. If the student forgets
+            them, use Reset login in the Login column.
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={copy}
+            className="flex h-9 items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-3 text-xs font-semibold text-blue-800 hover:bg-blue-100"
+          >
+            <Copy size={14} />
+            {copied ? "Copied" : "Copy"}
+          </button>
+          <button onClick={onClose} aria-label="Dismiss" className="text-blue-700 hover:text-blue-900">
+            <X size={18} />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function StudentForm({
   initial,
   options,
@@ -378,7 +452,7 @@ function StudentForm({
   initial: StudentRecord | null;
   options: StudentFormOptions;
   onOptionsChanged: () => Promise<StudentFormOptions | null>;
-  onSaved: (student: StudentRecord, isNew: boolean) => void;
+  onSaved: (student: StudentRecord, isNew: boolean, credentials: StudentCredentials | null) => void;
   onCancel: () => void;
 }) {
   const isEdit = initial !== null;
@@ -499,8 +573,13 @@ function StudentForm({
     try {
       const input = toInput(form);
       if (!initial && rollAuto) input.roll_no = null; // server assigns the next roll no.
-      const saved = initial ? await updateStudentRecord(initial.id, input) : await createStudentRecord(input);
-      onSaved(saved, !initial);
+      if (initial) {
+        onSaved(await updateStudentRecord(initial.id, input), false, null);
+      } else {
+        // The new student's login (first name + admission no.) comes back with the record
+        const { credentials, ...created } = await createStudentRecord(input);
+        onSaved(created, true, credentials);
+      }
     } catch (error) {
       setErrors({ form: errorMessage(error) });
     } finally {
@@ -794,6 +873,8 @@ export default function Students() {
   const [activeTab, setActiveTab] = useState<Tab>("Overview");
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
+  const [credentials, setCredentials] = useState<{ name: string; value: StudentCredentials } | null>(null);
+  const [loginBusyId, setLoginBusyId] = useState<string | null>(null);
 
   async function loadOptions() {
     try {
@@ -892,8 +973,9 @@ export default function Students() {
     setFormMode({ student });
   }
 
-  function handleSaved(student: StudentRecord, isNew: boolean) {
+  function handleSaved(student: StudentRecord, isNew: boolean, newCredentials: StudentCredentials | null) {
     setFormMode(null);
+    setCredentials(newCredentials ? { name: fullName(student), value: newCredentials } : null);
     setNotice({
       kind: "success",
       text: isNew
@@ -906,6 +988,28 @@ export default function Students() {
     setSelectedId(student.id);
     setActiveTab("Overview");
     setDetailKey((k) => k + 1);
+  }
+
+  // No login yet: create one. Has one: new password (the old one and open sessions stop working).
+  async function handleIssueLogin(s: StudentRecord) {
+    const message = s.login
+      ? `Reset the login of ${fullName(s)}? The password goes back to the admission number (${s.admission_no}) and the student will be logged out.`
+      : `Create a login for ${fullName(s)}? Username: first name, password: ${s.admission_no}.`;
+    if (!window.confirm(message)) return;
+    setLoginBusyId(s.id);
+    setNotice(null);
+    try {
+      const { credentials: value } = await issueStudentLogin(s.id);
+      setCredentials({ name: fullName(s), value });
+      reload();
+      if (selectedId === s.id) setDetailKey((k) => k + 1);
+    } catch (error) {
+      setCredentials(null);
+      setNotice({ kind: "error", text: errorMessage(error) });
+    } finally {
+      setLoginBusyId(null);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   }
 
   function resetFilters() {
@@ -1005,6 +1109,14 @@ export default function Students() {
           <span>{notice.text}</span>
           <button onClick={() => setNotice(null)} aria-label="Dismiss" className="opacity-70 hover:opacity-100"><X size={18} /></button>
         </div>
+      )}
+
+      {credentials && (
+        <CredentialsBox
+          name={credentials.name}
+          credentials={credentials.value}
+          onClose={() => setCredentials(null)}
+        />
       )}
 
       {optionsError && !options && (
@@ -1112,6 +1224,33 @@ export default function Students() {
                 ),
               },
               { key: "status", header: "Status", render: (s: StudentRecord) => <StatusBadge status={label(options?.statuses as Option[] | undefined, s.status) || s.status} /> },
+              {
+                key: "login",
+                header: "Login",
+                render: (s: StudentRecord) => (
+                  <div className="flex flex-col items-start gap-1">
+                    {s.login ? (
+                      <span className="font-mono text-xs text-gray-700">
+                        {s.login.username}
+                        {s.login.status !== "active" && <span className="ml-1 font-sans text-gray-400">(off)</span>}
+                      </span>
+                    ) : (
+                      <span className="text-xs text-amber-600">No login</span>
+                    )}
+                    {s.status === "active" && (
+                      <button
+                        type="button"
+                        onClick={() => void handleIssueLogin(s)}
+                        disabled={loginBusyId === s.id}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline disabled:opacity-50"
+                      >
+                        <KeyRound size={12} />
+                        {loginBusyId === s.id ? "Working..." : s.login ? "Reset login" : "Create login"}
+                      </button>
+                    )}
+                  </div>
+                ),
+              },
               {
                 key: "actions",
                 header: "Actions",
@@ -1227,6 +1366,22 @@ export default function Students() {
                     <Detail label="Email" value={student.email} />
                     <Detail label="Address" value={student.address} />
                   </div>
+                </SectionCard>
+                <SectionCard title="Login Account" icon={<KeyRound size={19} />}>
+                  {student.login ? (
+                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+                      <Detail label="Username" value={student.login.username} />
+                      <Detail label="Login Status" value={student.login.status === "active" ? "Active" : "Inactive"} />
+                      <Detail
+                        label="Last Login"
+                        value={student.login.last_login_at ? formatDate(student.login.last_login_at.slice(0, 10)) : "Never"}
+                      />
+                    </div>
+                  ) : (
+                    <p className="text-sm text-gray-500">
+                      No login yet. Use Create login in the student list (username: first name, password: admission number).
+                    </p>
+                  )}
                 </SectionCard>
                 <SectionCard title="Parent & Guardian Details" icon={<Users size={19} />}>
                   <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
