@@ -52,7 +52,16 @@ export type StudentRecord = {
   father: ParentRecord | null;
   mother: ParentRecord | null;
   guardian_email: string | null;
+  // Login account (username = first name, password = admission no.); null = no login yet
+  login: {
+    username: string;
+    status: string; // "active" | "inactive"
+    last_login_at: string | null;
+  } | null;
 };
+
+// Shown to the admin to hand over: first-name username, admission-no. password
+export type StudentCredentials = { username: string; password: string };
 
 export type StudentRecordDetail = StudentRecord & {
   attendance: {
@@ -163,8 +172,20 @@ export async function getStudentRecord(id: string) {
   return res.data;
 }
 
+// Also creates the student's login; the response carries its username and password
 export async function createStudentRecord(input: StudentRecordInput) {
-  const res = await apiClient.post<ApiResponse<StudentRecord>>(BASE, input);
+  const res = await apiClient.post<
+    ApiResponse<StudentRecord & { credentials: StudentCredentials }>
+  >(BASE, input);
+  return res.data;
+}
+
+// Creates the login (old students without one) or resets it: username back to the
+// first name, password back to the admission no. The student's open sessions end.
+export async function issueStudentLogin(id: string) {
+  const res = await apiClient.post<
+    ApiResponse<{ credentials: StudentCredentials; created: boolean }>
+  >(`${BASE}/${id}/login`, {});
   return res.data;
 }
 

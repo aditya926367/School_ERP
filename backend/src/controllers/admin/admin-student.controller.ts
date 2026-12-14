@@ -123,3 +123,22 @@ export async function updateStudentRecordController(req: Request, res: Response)
     return handleAcademicError(res, error);
   }
 }
+
+// POST /api/admin/student-records/:id/login
+// Creates the student's login, or resets its password. The password is returned once.
+export async function issueStudentLoginController(req: Request, res: Response) {
+  try {
+    const data = await service.issueStudentLogin(
+      getActor(req),
+      studentRecordIdSchema.parse(req.params.id)
+    );
+    return sendSuccess(
+      res,
+      data.created ? 201 : 200,
+      data.created ? "Student login created" : "Student password reset",
+      data
+    );
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
