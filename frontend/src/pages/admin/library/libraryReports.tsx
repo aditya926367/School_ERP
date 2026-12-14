@@ -431,9 +431,11 @@ function ReportView({ def }: { def: ReportDef }) {
 
   const dateError = Boolean(fromDate && toDate && fromDate > toDate);
 
+  // Shared by every tab that filters by category: switching tabs reuses it.
   const categories = useRemote(
     () => (def.categoryFilter ? getCategories({ limit: 100 }) : Promise.resolve(null)),
-    [def.id]
+    [Boolean(def.categoryFilter)],
+    { cache: "library:report-categories" }
   );
 
   const filters = {
@@ -448,7 +450,10 @@ function ReportView({ def }: { def: ReportDef }) {
       dateError
         ? Promise.reject(new Error("From date cannot be after To date."))
         : getReportPage(def.id, { ...filters, page, limit: pageSize }),
-    [def.id, JSON.stringify(filters), page, pageSize, dateError]
+    [def.id, JSON.stringify(filters), page, pageSize, dateError],
+    // Going back to a tab shows its last page at once. Reports with money
+    // (fines, charges, order values) are always re-checked in the background.
+    { cache: "library:report", freshMs: MONEY_REPORTS.has(def.id) ? 0 : 30_000 }
   );
 
   const rows = report.data?.records ?? [];
@@ -651,6 +656,9 @@ function ReportView({ def }: { def: ReportDef }) {
   );
 }
 
+// Report tabs that show money; their cached pages are always re-checked.
+const MONEY_REPORTS = new Set<string>(["overdue", "fine-collection", "members", "lost-damaged", "procurement"]);
+
 // ---------- Page ----------
 
 function LibraryReportsContent() {
@@ -662,7 +670,10 @@ function LibraryReportsContent() {
         getFines({ limit: 1 }),
         getCategoryReport(),
       ]),
-    []
+    [],
+    // Loaded once per visit, never on tab switches. The pending-fines card
+    // is money, so a cached overview is always re-checked in the background.
+    { cache: "library:reports-overview", freshMs: 0 }
   );
 
   const [active, setActive] = useState<ReportId>("inventory");

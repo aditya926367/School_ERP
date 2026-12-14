@@ -61,7 +61,7 @@ function FinesContent() {
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const { data, loading, error, reload } = useRemote(
+  const { data, loading, refreshing, error, reload } = useRemote(
     () =>
       getFines({
         search: debouncedSearch.trim(),
@@ -70,7 +70,9 @@ function FinesContent() {
         page,
         limit: pageSize,
       }),
-    [debouncedSearch, statusFilter, typeFilter, page, pageSize]
+    [debouncedSearch, statusFilter, typeFilter, page, pageSize],
+    // Balances: a cached page is shown only while it is re-checked.
+    { cache: "library:fines", freshMs: 0 }
   );
 
   const fines = data?.records ?? [];
@@ -215,7 +217,10 @@ function FinesContent() {
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Fines</h1>
-        <p className="text-sm text-gray-500">Late return, damage and loss fines</p>
+        <p className="text-sm text-gray-500">
+          Late return, damage and loss fines
+          {refreshing && <span className="ml-2 text-xs text-gray-400">Updating balances…</span>}
+        </p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -350,11 +355,11 @@ function FinesContent() {
                     <td className="px-4 py-3">
                       {open(fine) && (
                         <div className="flex gap-2">
-                          <button onClick={() => openCollect(fine)} className={smallBtn}>
+                          <button onClick={() => openCollect(fine)} disabled={refreshing} title={refreshing ? "Updating balances…" : undefined} className={smallBtn}>
                             Collect
                           </button>
                           {isAdmin && (
-                            <button onClick={() => openWaive(fine)} className={smallBtn}>
+                            <button onClick={() => openWaive(fine)} disabled={refreshing} title={refreshing ? "Updating balances…" : undefined} className={smallBtn}>
                               Waive
                             </button>
                           )}
