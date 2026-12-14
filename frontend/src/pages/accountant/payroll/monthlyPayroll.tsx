@@ -1,119 +1,91 @@
 import { useState } from "react";
-import { Head, Stat, Badge, card, inputCls, btn, th, td, inr, netOf, getStaff, loadRuns, saveRuns, monthLabel, WORKING_DAYS, daysOf } from "./payrollShared";
-import type { Row, Run } from "./payrollShared";
-import { todayISO } from "../../../store/accountantStore";
+import {
+  approvePayroll, generatePayroll, getFinanceUser, getPayrollItems, getPayrollRuns, submitPayroll, updatePayrollItem,
+} from "../../../../api/payrollApi";
+import type { PayrollItem } from "../../../../api/payrollApi";
+import Pagination from "../../../components/common/Pagination";
+import { money, todayISO } from "../feeFormat";
+import { AccountantPageLoader, btn, card, Head, inputCls, RecordsTable, RequestStatus, Stat } from "../feesShared";
+import { errorMessage, useAccountantData } from "../useAccountantData";
 
 export default function MonthlyPayroll() {
-  const [month, setMonth] = useState(todayISO().slice(0, 7));
-  const [runs, setRuns] = useState<Record<string, Run>>(loadRuns);
-  const run = runs[month];
-  // Working days for a new payroll (an existing run keeps its own value)
-  const [newDays, setNewDays] = useState(WORKING_DAYS);
-  const workingDays = run ? daysOf(run) : newDays;
+  const [month, setMonth] = useState(() => todayISO().slice(0, 7));
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [edit, setEdit] = useState<PayrollItem>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const user = useAccountantData(getFinanceUser, []);
+  const runs = useAccountantData(() => getPayrollRuns(month), [month]);
+  const payroll = runs.data?.find(row => row.status !== "cancelled");
+  const payrollId = payroll?.id;
+  const items = useAccountantData(async () => payrollId ? getPayrollItems(payrollId, page, limit) : undefined, [payrollId, page, limit], Boolean(payrollId));
+  const pagination = items.data?.pagination;
 
-  function update(next: Record<string, Run>) {
-    setRuns(next);
-    saveRuns(next);
-  }
-
-  function generate() {
-    const rows: Row[] = getStaff().map((t) => {
-      const base = netOf(t.s);
-      return { id: t.id, name: t.name, designation: t.designation, present: newDays, base, net: base, paid: false };
-    });
-    update({ ...runs, [month]: { status: "Draft", rows, workingDays: newDays } });
-  }
-
-  function setPresent(id: string, value: string) {
-    const days = Math.min(workingDays, Math.max(0, Number(value) || 0));
-    const rows = run.rows.map((r) =>
-      r.id === id ? { ...r, present: days, net: Math.round((r.base * days) / workingDays) } : r
-    );
-    update({ ...runs, [month]: { ...run, rows } });
-  }
-
-  // Change the working days of this month (a draft run is recalculated, an approved one is locked)
-  function changeWorkingDays(value: string) {
-    const days = Math.min(31, Math.max(1, Number(value) || 1));
-    if (!run) {
-      setNewDays(days);
-      return;
+  async function save(action: () => Promise<unknown>) {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+      setEdit(undefined);
+      runs.reload();
+      items.reload();
+    } catch (error) {
+      setError(errorMessage(error));
+    } finally {
+      setBusy(false);
     }
-    const rows = run.rows.map((r) => {
-      // Teachers with full attendance stay at full attendance for the new month length
-      const present = r.present >= workingDays ? days : Math.min(r.present, days);
-      return { ...r, present, net: Math.round((r.base * present) / days) };
-    });
-    update({ ...runs, [month]: { ...run, rows, workingDays: days } });
   }
 
-  const approve = () => update({ ...runs, [month]: { ...run, status: "Approved" } });
-  const total = run ? run.rows.reduce((a, r) => a + r.net, 0) : 0;
-  const locked = run?.status === "Approved";
+  if (runs.initialLoading || user.initialLoading || items.initialLoading) return <AccountantPageLoader label="Loading monthly payroll" />;
 
-  return (
-    <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
-      <Head
-        title="Monthly Payroll"
-        sub="Create the month's salary list from attendance, then approve it for payment."
-        right={
-          <div className="flex flex-wrap items-center gap-3">
-            <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className={inputCls} />
-            <label className="flex items-center gap-2 text-sm text-gray-600">
-              Working days
-              <input
-                type="number"
-                min={1}
-                max={31}
-                value={workingDays}
-                disabled={locked}
-                onChange={(e) => changeWorkingDays(e.target.value)}
-                className={`${inputCls} w-20`}
-              />
-            </label>
-            <button onClick={generate} disabled={locked} className={btn}>{run ? "Regenerate payroll" : "Generate payroll"}</button>
-            {run && !locked && (
-              <button onClick={approve} className="h-10 rounded-lg bg-green-600 px-4 text-sm font-semibold text-white hover:bg-green-700">Approve payroll</button>
-            )}
-          </div>
-        }
-      />
-
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
-        <Stat label="Month" value={monthLabel(month)} />
-        <Stat label="Total payable" value={inr(total)} />
-        <div className={`${card} p-5`}>
-          <p className="text-sm text-gray-500">Status</p>
-          <div className="mt-2">{run ? <Badge ok={locked} text={locked ? "Approved" : "Draft"} /> : <span className="text-sm text-gray-500">Not generated</span>}</div>
-        </div>
+  return <div className="space-y-6 bg-slate-50 p-6">
+    <Head title="Monthly Payroll" sub="Generate payroll, review attendance and submit for approval." />
+    <label>Payroll month <input className={inputCls} type="month" value={month} disabled={busy} onChange={event => {
+      if (event.target.value) { setMonth(event.target.value); setPage(1); setEdit(undefined); setError(""); }
+    }} /></label>
+    <RequestStatus {...runs} />
+    {user.error && <RequestStatus {...user} />}
+    {error && <p role="alert" className="text-red-700">{error}</p>}
+    {runs.data && !payroll && <form className={card + " flex flex-wrap gap-4 p-4"} onSubmit={event => {
+      event.preventDefault();
+      const days = Number(new FormData(event.currentTarget).get("days"));
+      void save(() => generatePayroll(month, days));
+    }}>
+      <label>Working days <input className={inputCls} type="number" name="days" min="1" max="31" required /></label>
+      <button className={btn} disabled={busy}>Generate payroll</button>
+    </form>}
+    {payroll && <>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Stat label="Status" value={payroll.status} /><Stat label="Working days" value={String(payroll.working_days)} />
+        <Stat label="Net payable" value={money(payroll.net_payable)} />
       </div>
-
-      <div className={card}>
-        {!run ? (
-          <p className="px-5 py-14 text-center text-sm text-gray-500">No payroll for {monthLabel(month)} yet. Select Generate payroll to create it.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50">
-                <tr>{["Teacher", "Designation", "Monthly net", `Days present (of ${workingDays})`, "Payable"].map((h) => <th key={h} className={th}>{h}</th>)}</tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {run.rows.map((r) => (
-                  <tr key={r.id} className="hover:bg-gray-50">
-                    <td className={td}><p className="font-medium text-gray-900">{r.name}</p><p className="text-xs text-gray-500">{r.id}</p></td>
-                    <td className={td}>{r.designation}</td>
-                    <td className={td}>{inr(r.base)}</td>
-                    <td className={td}>
-                      <input type="number" min={0} max={workingDays} value={r.present} disabled={locked} onChange={(e) => setPresent(r.id, e.target.value)} className={`${inputCls} w-24 disabled:bg-gray-100`} />
-                    </td>
-                    <td className={`${td} font-semibold text-gray-900`}>{inr(r.net)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-    </div>
-  );
+      {payroll.status === "draft" && <button className={btn} disabled={busy} onClick={() => void save(() => submitPayroll(payroll.id))}>Submit for approval</button>}
+      {payroll.status === "submitted" && user.data?.roles.includes("admin") &&
+        <button className={btn} disabled={busy} onClick={() => void save(() => approvePayroll(payroll.id))}>Approve payroll</button>}
+      <RequestStatus {...items} />
+      {items.data && <RecordsTable columns={["Staff", "Present days", "Unpaid days", "Reviewed", "Net pay", "Action"]} rows={items.data.items.map(row => ({
+        id: row.id, cells: [`${row.staff_name} · ${row.staff_code}`, row.present_days, row.unpaid_days, row.attendance_reviewed ? "Yes" : "No", money(row.net_pay),
+          payroll.status === "draft" ? <button className={btn} disabled={busy} onClick={() => setEdit(row)}>Review</button> : "—"],
+      }))} />}
+      {pagination && <Pagination currentPage={page} pageSize={limit} totalPages={pagination.totalPages} totalItems={pagination.total}
+        onPageChange={value => { setPage(value); setEdit(undefined); }} onPageSizeChange={setLimit} />}
+      {edit && <form key={edit.id} className={card + " flex flex-wrap items-end gap-3 p-4"} onSubmit={event => {
+        event.preventDefault();
+        const fields = new FormData(event.currentTarget);
+        void save(() => updatePayrollItem(payroll.id, edit.id, {
+          unpaid_days: Number(fields.get("days")), additional_earnings: String(fields.get("earnings")),
+          additional_deductions: String(fields.get("deductions")), remarks: String(fields.get("remarks")), attendance_reviewed: true,
+        }));
+      }}>
+        <h2 className="w-full font-semibold">Review {edit.staff_name}</h2>
+        <label>Unpaid days <input className={inputCls} name="days" type="number" min="0" max={payroll.working_days} step="0.5" defaultValue={edit.unpaid_days} required /></label>
+        <label>Additional earnings <input className={inputCls} name="earnings" type="number" min="0" step="0.01" defaultValue={edit.additional_earnings} required /></label>
+        <label>Additional deductions <input className={inputCls} name="deductions" type="number" min="0" step="0.01" defaultValue={edit.additional_deductions} required /></label>
+        <label>Review remarks <input className={inputCls} name="remarks" defaultValue={edit.remarks ?? ""} minLength={3} maxLength={2000} required /></label>
+        <button className={btn} disabled={busy}>Save review</button>
+        <button type="button" disabled={busy} onClick={() => setEdit(undefined)}>Cancel</button>
+      </form>}
+    </>}
+  </div>;
 }

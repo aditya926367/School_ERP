@@ -1,44 +1,30 @@
 import { useState } from "react";
-import { Head, card, inputCls, th, td } from "./feesShared";
-import { useFees } from "../../store/accountantStore";
+import { getFeeLogs } from "../../../api/accountantApi";
+import { AccountantPageLoader, Head, inputCls, RecordsTable, RequestStatus } from "./feesShared";
+import { DateRangeFields } from "./DateRangeFields";
+import { useMonthRange } from "./useAccountantData";
+import { useAccountantData } from "./useAccountantData";
 
 export default function FeeLogs() {
-  const { logs } = useFees();
+  const range = useMonthRange();
+  const { from, to } = range;
   const [search, setSearch] = useState("");
-
-  // Keep only the logs that contain the search text
-  const shown = logs.filter((log) =>
-    (log.user + log.action + log.detail).toLowerCase().includes(search.toLowerCase())
+  const request = useAccountantData(async () =>
+    from && to ? getFeeLogs({ from_date: from, to_date: to, search }) : undefined,
+    [from, to, search],
   );
 
-  return (
-    <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
-      <Head
-        title="Fee Logs"
-        sub="A record of every fee related action done in the system."
-        right={<input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search logs" className={`${inputCls} w-64`} />}
-      />
+  if (request.initialLoading) return <AccountantPageLoader label="Loading fee logs" />;
 
-      <div className={card}>
-        <table className="w-full">
-          <thead className="bg-gray-50">
-            <tr>{["Time", "User", "Action", "Details"].map((h) => <th key={h} className={th}>{h}</th>)}</tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {shown.map((log) => (
-              <tr key={log.time + log.detail}>
-                <td className={td}>{log.time}</td>
-                <td className={td}>{log.user}</td>
-                <td className={`${td} font-medium text-gray-900`}>{log.action}</td>
-                <td className={td}>{log.detail}</td>
-              </tr>
-            ))}
-            {shown.length === 0 && (
-              <tr><td colSpan={4} className="px-5 py-10 text-center text-sm text-gray-500">No logs found.</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
+  return <div className="min-h-screen space-y-6 bg-slate-50 p-6">
+    <Head title="Fee Logs" sub="Fee activity recorded by the school." />
+    <DateRangeFields {...range} />
+    <input className={inputCls} aria-label="Search fee logs" placeholder="Search logs" value={search} onChange={event => setSearch(event.target.value)} />
+    <RequestStatus {...request} />
+    {request.data?.truncated && <p>Narrow the date range to see older entries.</p>}
+    {request.data && <RecordsTable columns={["Time", "User", "Action", "Details"]} rows={request.data.logs.map((log, index) => ({
+      id: `${log.time}-${log.reference}-${index}`,
+      cells: [new Date(log.time).toLocaleString(), log.user ?? "—", log.action, log.detail],
+    }))} />}
+  </div>;
 }

@@ -34,7 +34,36 @@ import {
 import messageRoutes from "./message.routes";
 import notificationRoutes from "./notification.routes";
 
+import { getFeeOptionsController } from "../controllers/accountant/fee-options.controller";
+import { feeEditRequestRoutes } from "./fee-edit-request.routes";
+import {
+  getFeeStudentsController,
+  getPayrollStaffController,
+  getFeeLogsController,
+  getFeeProjectionController,
+  getReconciliationDaysController,
+  saveBankAmountController,
+  clearBankAmountController,
+} from "../controllers/accountant/fee-insights.controller";
 const router = Router();
+
+// Academic years + active classes/sections for the fee page dropdowns
+router.get("/fee-options", requireFeature("FEES"), getFeeOptionsController);
+
+// Students (fee pages), staff with current salary (payroll pages)
+router.get("/fee-students", requireFeature("FEES"), getFeeStudentsController);
+router.get("/payroll-staff", requireFeature("PAYROLL"), getPayrollStaffController);
+
+// Fee Logs, Monthly Projection, bank Reconciliation
+router.get("/fee-logs", requireFeature("FEES"), getFeeLogsController);
+router.get("/fee-projection", requireFeature("FEES"), getFeeProjectionController);
+router.get("/fee-reconciliations", requireFeature("FEES"), getReconciliationDaysController);
+router.put("/fee-reconciliations/:date", requireFeature("FEES"), saveBankAmountController);
+router.delete("/fee-reconciliations/:date", requireFeature("FEES"), clearBankAmountController);
+
+// Fee amount changes: accountant asks, admin approves, then the amounts can be changed once
+router.use(["/fee-edit-requests", "/fee-structures/:id/edit-requests", "/fee-structures/:id/amounts"], requireFeature("FEES"));
+router.use("/", feeEditRequestRoutes);
 
 // accountant  routes will be added here later
     router.use("/payroll", requireFeature("PAYROLL"), payrollRoutes);

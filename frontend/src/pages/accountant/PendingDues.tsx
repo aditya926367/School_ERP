@@ -1,396 +1,83 @@
-// PendingDues.tsx
-
-import { useMemo, useState } from "react";
-import {
-  Download,
-  IndianRupee,
-  Users,
-  Clock,
-  AlertTriangle,
-  Send,
-} from "lucide-react";
-
-import DataTable from "../../components/common/DataTable";
-import FilterSelect from "../../components/common/FilterSelect";
-import PageHeader from "../../components/common/PageHeader";
+import CsvExport from "./CsvExport";
+import { downloadCsv, loadCsvPages } from "./exportCsv";
+import { useState } from "react";
+import { getPendingDues, sendReminders } from "../../../api/accountantApi";
+import type { DueStatus } from "../../../api/accountantApi";
+import { getFeeOptions } from "../../../api/feeApi";
 import Pagination from "../../components/common/Pagination";
-import SearchBar from "../../components/common/SearchBar";
-import StatusBadge from "../../components/common/StatusBadge";
-import SummaryCard from "../../components/common/SummaryCard";
-import type { FeeStudent } from "../../store/accountantStore";
-import { useFees, money, dueStatus } from "../../store/accountantStore";
-
-type DueRecord = FeeStudent & { id: number };
+import { money } from "./feeFormat";
+import { AccountantPageLoader, btn, Head, inputCls, RecordsTable, RequestStatus, Stat } from "./feesShared";
+import { errorMessage, useAccountantData } from "./useAccountantData";
 
 export default function PendingDues() {
-  const { students } = useFees();
-  // Only students who still owe money appear here
-  const dues = useMemo<DueRecord[]>(
-    () =>
-      students
-        .filter((student) => student.totalFee > student.paid)
-        .map((student, index) => ({ ...student, id: index + 1 })),
-    [students],
-  );
   const [search, setSearch] = useState("");
-  const [classFilter, setClassFilter] = useState("All");
-  const [statusFilter, setStatusFilter] = useState("All");
-  const [message, setMessage] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
+  const [classId, setClassId] = useState("");
+  const [status, setStatus] = useState<DueStatus>("all");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ error?: string; message?: string }>({});
+  const options = useAccountantData(async () => getFeeOptions(), []);
+  const request = useAccountantData(async () =>
+    getPendingDues({ search, class_id: classId || undefined, due_status: status, page, limit }),
+    [search, classId, status, page, limit]);
+  const summary = request.data?.summary;
+  const pagination = request.data?.pagination;
 
-  const [pageSize, setPageSize] = useState(5);
-
-  const filteredDues = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    return dues.filter((due) => {
-      const outstanding = Math.max(0, due.totalFee - due.paid);
-      const status = dueStatus(due);
-
-      const matchesSearch = [
-        due.studentId,
-        due.studentName,
-        due.className,
-        due.feeType,
-      ].some((value) => value.toLowerCase().includes(query));
-
-      return (
-        outstanding > 0 &&
-        matchesSearch &&
-        (classFilter === "All" || due.className === classFilter) &&
-        (statusFilter === "All" || status === statusFilter)
-      );
-    });
-  }, [dues, search, classFilter, statusFilter]);
-
-  const totalOutstanding = filteredDues.reduce(
-    (sum, due) => sum + Math.max(0, due.totalFee - due.paid),
-    0,
-  );
-
-  const overdueCount = filteredDues.filter(
-    (due) => dueStatus(due) === "Overdue",
-  ).length;
-
-  const dueSoonCount = filteredDues.filter(
-    (due) => dueStatus(due) === "Due Soon",
-  ).length;
-
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredDues.length / pageSize),
-  );
-
-  const safePage = Math.min(currentPage, totalPages);
-
-  const paginatedDues = filteredDues.slice(
-    (safePage - 1) * pageSize,
-    safePage * pageSize,
-  );
-
-  function exportCSV() {
-    const rows = [
-      [
-        "Student ID",
-        "Student Name",
-        "Class",
-        "Fee Type",
-        "Total Fee",
-        "Paid",
-        "Outstanding",
-        "Due Date",
-        "Status",
-      ],
-      ...filteredDues.map((due) => [
-        due.studentId,
-        due.studentName,
-        due.className,
-        due.feeType,
-        due.totalFee,
-        due.paid,
-        Math.max(0, due.totalFee - due.paid),
-        due.dueDate,
-        dueStatus(due),
-      ]),
-    ];
-
-    const csv = rows
-      .map((row) =>
-        row
-          .map((value) => `"${String(value).replace(/"/g, '""')}"`)
-          .join(","),
-      )
-      .join("\r\n");
-
-    const blob = new Blob(["\uFEFF", csv], {
-      type: "text/csv;charset=utf-8;",
-    });
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = "pending-fees.csv";
-    link.click();
-
-    URL.revokeObjectURL(url);
+  async function remind(invoiceId: string) {
+    setBusy(true);
+    setNotice({});
+    try {
+      const result = await sendReminders([invoiceId]);
+      setNotice({ message: result.queued_count === 1 ? "Reminder queued." : "No reminder was queued." });
+    } catch (error) {
+      setNotice({ error: errorMessage(error) });
+    } finally {
+      setBusy(false);
+    }
   }
 
-  function remindStudent(studentName: string) {
-    setMessage(
-      `Reminder prepared for ${studentName}. No message was sent; connect an SMS, email, or WhatsApp service to enable delivery.`,
-    );
-  }
+  if (request.initialLoading || options.initialLoading) return <AccountantPageLoader label="Loading pending dues" />;
 
-  const columns = [
-    {
-      key: "student",
-      header: "Student",
-      render: (due: DueRecord) => (
-        <div>
-          <p className="font-semibold text-gray-900">{due.studentName}</p>
-          <p className="mt-1 text-xs text-gray-500">{due.studentId}</p>
-        </div>
-      ),
-    },
-    {
-      key: "className",
-      header: "Class",
-      render: (due: DueRecord) => (
-        <span className="text-gray-600">{due.className}</span>
-      ),
-    },
-    {
-      key: "feeType",
-      header: "Fee Type",
-      render: (due: DueRecord) => (
-        <span className="text-gray-600">{due.feeType}</span>
-      ),
-    },
-    {
-      key: "totalFee",
-      header: "Total Fee",
-      render: (due: DueRecord) => money(due.totalFee),
-    },
-    {
-      key: "paid",
-      header: "Paid",
-      render: (due: DueRecord) => (
-        <span className="font-medium text-green-700">
-          {money(due.paid)}
-        </span>
-      ),
-    },
-    {
-      key: "outstanding",
-      header: "Outstanding",
-      render: (due: DueRecord) => (
-        <span className="font-semibold text-red-600">
-          {money(Math.max(0, due.totalFee - due.paid))}
-        </span>
-      ),
-    },
-    {
-      key: "dueDate",
-      header: "Due Date",
-      render: (due: DueRecord) => (
-        <span className="text-gray-600">{due.dueDate}</span>
-      ),
-    },
-    {
-      key: "status",
-      header: "Status",
-      render: (due: DueRecord) => {
-        const status = dueStatus(due);
-
-        const tone =
-          status === "Overdue"
-            ? "bg-red-100 text-red-700"
-            : status === "Due Soon"
-              ? "bg-amber-100 text-amber-700"
-              : "bg-green-100 text-green-700";
-
-        return <StatusBadge status={status} className={tone} />;
-      },
-    },
-    {
-      key: "action",
-      header: "Action",
-      className: "text-right",
-      render: (due: DueRecord) => (
-        <button
-          type="button"
-          onClick={() => remindStudent(due.studentName)}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50"
-        >
-          <Send size={14} />
-          Remind
-        </button>
-      ),
-    },
-  ];
-
-  return (
-    <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
-      <PageHeader
-        title="Pending Dues"
-        description="Track unpaid student fees and outstanding balances."
-        actions={
-          <button
-            type="button"
-            onClick={exportCSV}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white"
-          >
-            <Download size={18} />
-            Export Dues
-          </button>
-        }
-      />
-
-      {message && (
-        <div className="flex items-start justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800">
-          <p>{message}</p>
-
-          <button
-            type="button"
-            onClick={() => setMessage("")}
-            className="font-semibold"
-            aria-label="Dismiss message"
-          >
-            ×
-          </button>
-        </div>
-      )}
-
-      {/* Pending dues summary */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard
-          label="Outstanding Amount"
-          value={money(totalOutstanding)}
-          icon={<IndianRupee size={22} />}
-          iconClassName="text-red-600"
-          iconBackgroundClassName="bg-red-50"
-        />
-
-        <SummaryCard
-          label="Students With Dues"
-          value={filteredDues.length}
-          icon={<Users size={22} />}
-          iconClassName="text-blue-600"
-          iconBackgroundClassName="bg-blue-50"
-        />
-
-        <SummaryCard
-          label="Overdue Records"
-          value={overdueCount}
-          icon={<AlertTriangle size={22} />}
-          iconClassName="text-red-600"
-          iconBackgroundClassName="bg-red-50"
-        />
-
-        <SummaryCard
-          label="Due Within 7 Days"
-          value={dueSoonCount}
-          icon={<Clock size={22} />}
-          iconClassName="text-amber-600"
-          iconBackgroundClassName="bg-amber-50"
-        />
-      </div>
-
-      {/* Filters */}
-      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm ">
-        <h2 className="mb-4 font-semibold text-gray-900">Filter Dues</h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <label className="space-y-1.5">
-            <span className="block text-sm font-medium text-gray-700">
-              Search Student
-            </span>
-
-            <SearchBar
-              value={search}
-              onChange={(value) => {
-                setSearch(value);
-                setCurrentPage(1);
-              }}
-              placeholder="Name, ID, class or fee type..."
-            />
-          </label>
-
-          <label className="space-y-1.5">
-            <span className="block text-sm font-medium text-gray-700">
-              Class
-            </span>
-
-            <FilterSelect
-              value={classFilter}
-              onChange={(value) => {
-                setClassFilter(value);
-                setCurrentPage(1);
-              }}
-              placeholder="All Classes"
-              options={Array.from(
-                { length: 12 },
-                (_, index) => `Class ${index + 1}`,
-              )}
-            />
-          </label>
-
-          <label className="space-y-1.5">
-            <span className="block text-sm font-medium text-gray-700">
-              Due Status
-            </span>
-
-            <FilterSelect
-              value={statusFilter}
-              onChange={(value) => {
-                setStatusFilter(value);
-                setCurrentPage(1);
-              }}
-              placeholder="All Statuses"
-              options={["Overdue", "Due Soon", "Upcoming"]}
-            />
-          </label>
-        </div>
-      </div>
-
-      {/* Pending dues table */}
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white text-slate-900 shadow-sm">
-        <div className="border-b border-gray-200 px-5 py-4">
-          <h2 className="font-semibold text-gray-900">
-            Students With Pending Fees
-          </h2>
-
-          <p className="mt-1 text-sm text-gray-500">
-            {filteredDues.length} matching records
-          </p>
-        </div>
-
-        <DataTable
-          data={paginatedDues}
-          columns={columns}
-          rowKey={(due) => due.id}
-          tableClassName="min-w-[1000px] text-sm "
-          emptyState={
-<p className="border-b border-gray-100 px-5 py-12 text-center text-gray-500">              No pending dues match your filters.
-            </p>
-          }
-        />
-
-        <Pagination
-          currentPage={safePage}
-          totalPages={totalPages}
-          totalItems={filteredDues.length}
-          pageSize={pageSize}
-          onPageChange={setCurrentPage}
-          onPageSizeChange={(size) => {
-            setPageSize(size);
-            setCurrentPage(1);
-          }}
-          itemLabel="records"
-        />
-
-
-      </div>
+  return <div className="space-y-6 bg-slate-50 p-6">
+    <Head title="Pending Dues" sub="Review outstanding invoices and queue student reminders." />
+    <div className="flex flex-wrap gap-3">
+      <input className={inputCls} aria-label="Search pending dues" placeholder="Search dues" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
+      <select className={inputCls} aria-label="Class" value={classId} onChange={event => { setClassId(event.target.value); setPage(1); }}>
+        <option value="">All classes</option>
+        {options.data?.classes.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+      </select>
+      <select className={inputCls} aria-label="Due status" value={status} onChange={event => { setStatus(event.target.value as DueStatus); setPage(1); }}>
+        <option value="all">All due statuses</option><option value="overdue">Overdue</option><option value="upcoming">Upcoming</option>
+        <option value="due_today">Due today</option><option value="undated">Undated</option>
+      </select>
     </div>
-  );
+    {options.error && <RequestStatus {...options} />}
+    <RequestStatus {...request} />
+    {notice.message && <p role="status">{notice.message}</p>}
+    {notice.error && <p role="alert" className="text-red-700">{notice.error}</p>}
+    {summary && <div className="grid gap-4 sm:grid-cols-3">
+      <Stat label="Outstanding" value={money(summary.total_outstanding)} />
+      <Stat label="Overdue" value={money(summary.total_overdue)} />
+      <Stat label="Students with dues" value={String(summary.students_with_dues)} />
+    </div>}
+    {request.data && <CsvExport disabled={!pagination?.total} exportRows={async () => {
+      const rows = await loadCsvPages(async page => {
+        const data = await getPendingDues({ search, class_id: classId || undefined, due_status: status, page, limit: 100 });
+        return { rows: data.invoices, totalPages: data.pagination.totalPages };
+      });
+      downloadCsv("pending-dues.csv", [
+        ["Invoice", "Student", "Admission number", "Class", "Due date", "Outstanding", "Status"],
+        ...rows.map(row => [row.invoice_no, row.student_name, row.admission_no, row.class_name, row.due_date?.slice(0, 10) ?? null,
+          Number(row.outstanding_amount), row.due_status]),
+      ]);
+    }} />}
+    {request.data && <RecordsTable columns={["Invoice", "Student", "Class", "Due date", "Outstanding", "Status", "Reminder"]} rows={request.data.invoices.map(invoice => ({
+      id: invoice.invoice_id,
+      cells: [invoice.invoice_no, `${invoice.student_name} · ${invoice.admission_no}`, invoice.class_name ?? "—",
+        invoice.due_date?.slice(0, 10) ?? "—", money(invoice.outstanding_amount), invoice.due_status.replaceAll("_", " "),
+        <button className={btn} disabled={busy} onClick={() => void remind(invoice.invoice_id)}>Queue reminder</button>],
+    }))} />}
+    {pagination && <Pagination currentPage={page} pageSize={limit} totalPages={pagination.totalPages} totalItems={pagination.total} onPageChange={setPage} onPageSizeChange={setLimit} />}
+  </div>;
 }

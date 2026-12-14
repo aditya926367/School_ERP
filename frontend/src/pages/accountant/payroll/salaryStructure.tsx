@@ -1,111 +1,66 @@
 import { useState } from "react";
-import { Pencil, X } from "lucide-react";
-import { Head, card, inputCls, btn, th, td, inr, netOf, getStaff, saveStructures } from "./payrollShared";
-import type { Staff, Structure } from "./payrollShared";
+import { createSalaryStructure, getFinanceUser, getPayrollStaff, getSalaryStructure, SALARY_COMPONENTS } from "../../../../api/payrollApi";
+import type { PayrollStaff, SalaryComponent } from "../../../../api/payrollApi";
+import { money, todayISO } from "../feeFormat";
+import { AccountantPageLoader, btn, card, Head, inputCls, RecordsTable, RequestStatus } from "../feesShared";
+import { errorMessage, useAccountantData } from "../useAccountantData";
 
-const FIELDS: [keyof Structure, string][] = [
-  ["basic", "Basic salary"], ["hra", "House rent allowance"], ["da", "Dearness allowance"],
-  ["other", "Other allowance"], ["pf", "PF deduction"], ["tax", "Tax deduction"],
-];
+const components = Object.keys(SALARY_COMPONENTS) as SalaryComponent[];
 
 export default function SalaryStructure() {
-  const [staff, setStaff] = useState<Staff[]>(getStaff);
-  const [edit, setEdit] = useState<Staff | null>(null);
-  const [form, setForm] = useState<Record<string, string>>({});
-  const [q, setQ] = useState("");
+  const [search, setSearch] = useState("");
+  const [edit, setEdit] = useState<PayrollStaff>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const staff = useAccountantData(getPayrollStaff, []);
+  const user = useAccountantData(getFinanceUser, []);
+  const salaryId = edit?.current_salary?.id;
+  const structure = useAccountantData(async () => salaryId ? getSalaryStructure(salaryId) : undefined, [salaryId]);
+  const admin = user.data?.roles.includes("admin");
+  const matches = staff.data?.filter(row => `${row.name} ${row.staff_code}`.toLowerCase().includes(search.trim().toLowerCase()));
 
-  const toStructure = () =>
-    Object.fromEntries(FIELDS.map(([k]) => [k, Number(form[k]) || 0])) as Structure;
+  if (staff.initialLoading || user.initialLoading) return <AccountantPageLoader label="Loading salary structures" />;
 
-  function open(t: Staff) {
-    setEdit(t);
-    setForm(Object.fromEntries(FIELDS.map(([k]) => [k, String(Math.round(t.s[k]))])));
-  }
-
-  function save() {
-    if (!edit) return;
-    const next = staff.map((t) => (t.id === edit.id ? { ...t, s: toStructure() } : t));
-    setStaff(next);
-    saveStructures(Object.fromEntries(next.map((t) => [t.id, t.s])));
-    setEdit(null);
-  }
-
-  const shown = staff.filter((t) => (t.name + t.id).toLowerCase().includes(q.toLowerCase()));
-
-  return (
-    <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
-      <Head title="Salary Structure" sub="Set basic salary, allowances and deductions for each teacher." />
-
-      <div className={card}>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 p-5">
-          <h2 className="text-lg font-semibold text-gray-900">Teachers ({shown.length})</h2>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or ID" className={`${inputCls} w-64`} />
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-gray-50">
-              <tr>
-                {["Teacher", "Designation", "Basic", "Allowances", "Deductions", "Net salary", ""].map((h) => (
-                  <th key={h} className={th}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {shown.map((t) => (
-                <tr key={t.id} className="hover:bg-gray-50">
-                  <td className={td}>
-                    <p className="font-medium text-gray-900">{t.name}</p>
-                    <p className="text-xs text-gray-500">{t.id}</p>
-                  </td>
-                  <td className={td}>{t.designation}</td>
-                  <td className={td}>{inr(t.s.basic)}</td>
-                  <td className={td}>{inr(t.s.hra + t.s.da + t.s.other)}</td>
-                  <td className={td}>{inr(t.s.pf + t.s.tax)}</td>
-                  <td className={`${td} font-semibold text-gray-900`}>{inr(netOf(t.s))}</td>
-                  <td className={td}>
-                    <button onClick={() => open(t)} aria-label={`Edit ${t.name}`} className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-[#27348b]">
-                      <Pencil size={16} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {shown.length === 0 && (
-                <tr><td colSpan={7} className="px-5 py-10 text-center text-sm text-gray-500">No teachers found. Add a teacher first.</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {edit && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl">
-            <div className="flex items-start justify-between">
-              <div>
-                <h3 className="text-lg font-bold text-gray-900">Edit salary structure</h3>
-                <p className="text-sm text-gray-500">{edit.name} ({edit.id})</p>
-              </div>
-              <button onClick={() => setEdit(null)} aria-label="Close" className="rounded-lg p-1 text-gray-400 hover:bg-gray-100"><X size={18} /></button>
-            </div>
-            <div className="mt-5 grid grid-cols-2 gap-4">
-              {FIELDS.map(([k, label]) => (
-                <label key={k} className="flex flex-col gap-1 text-sm font-medium text-gray-700">
-                  {label}
-                  <input type="number" min={0} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} className={inputCls} />
-                </label>
-              ))}
-            </div>
-            <div className="mt-5 flex items-center justify-between rounded-lg bg-gray-50 px-4 py-3">
-              <span className="text-sm text-gray-600">Net monthly salary</span>
-              <span className="text-lg font-bold text-gray-900">{inr(netOf(toStructure()))}</span>
-            </div>
-            <div className="mt-5 flex justify-end gap-3">
-              <button onClick={() => setEdit(null)} className="h-10 rounded-lg border border-gray-200 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">Cancel</button>
-              <button onClick={save} className={btn}>Save structure</button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+  return <div className="space-y-6 bg-slate-50 p-6">
+    <Head title="Salary Structure" sub="Current salary and deductions for active staff." />
+    <input className={inputCls} aria-label="Search staff" placeholder="Search staff" value={search} onChange={event => setSearch(event.target.value)} />
+    <RequestStatus {...staff} />
+    {user.error && <RequestStatus {...user} />}
+    {notice && <p role="status">{notice}</p>}
+    {error && <p role="alert" className="text-red-700">{error}</p>}
+    {matches && <RecordsTable columns={["Staff", "Designation", "Effective from", "Gross", "Deductions", "Net", "Action"]} rows={matches.map(row => {
+      const salary = row.current_salary;
+      return { id: row.id, cells: [`${row.name} · ${row.staff_code}`, row.designation ?? "—", salary?.effective_from ?? "—",
+        salary ? money(salary.gross_salary) : "—", salary ? money(salary.total_deductions) : "—", salary ? money(salary.net_salary) : "—",
+        admin && <button className={btn} disabled={busy} onClick={() => { setEdit(row); setError(""); setNotice(""); }}>
+          {salary ? "Create revision" : "Set salary"}
+        </button>] };
+    })} />}
+    {edit && salaryId && <RequestStatus {...structure} />}
+    {edit && (!salaryId || structure.data) && <form key={edit.id} className={card + " flex flex-wrap items-end gap-4 p-4"} onSubmit={async event => {
+      event.preventDefault();
+      const fields = new FormData(event.currentTarget);
+      const values = Object.fromEntries(components.map(key => [key, String(fields.get(key)) || "0"]));
+      setBusy(true);
+      setError("");
+      try {
+        await createSalaryStructure({ ...values, staff_id: edit.id, effective_from: String(fields.get("effective_from")) });
+        setEdit(undefined);
+        setNotice("Salary structure saved.");
+        staff.reload();
+      } catch (error) {
+        setError(errorMessage(error));
+      } finally {
+        setBusy(false);
+      }
+    }}>
+      <h2 className="w-full font-semibold">{edit.name}</h2>
+      <label>Effective from <input className={inputCls} type="date" name="effective_from" defaultValue={todayISO()} required /></label>
+      {components.map(key => <label key={key}>{SALARY_COMPONENTS[key]} <input className={inputCls} name={key} type="number" step="0.01"
+        min={key === "basic_salary" ? "0.01" : "0"} defaultValue={structure.data?.[key]} required={key === "basic_salary"} /></label>)}
+      <button className={btn} disabled={busy}>Save salary structure</button>
+      <button type="button" disabled={busy} onClick={() => setEdit(undefined)}>Cancel</button>
+    </form>}
+  </div>;
 }

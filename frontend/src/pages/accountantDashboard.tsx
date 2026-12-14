@@ -8,7 +8,6 @@ import {
   FaBars,
   FaBook,
   FaCalendarAlt,
-  FaChevronRight,
   FaRupeeSign,
   FaWallet,
   FaMoneyBillWave,
@@ -16,7 +15,7 @@ import {
   FaSyncAlt,
 } from "react-icons/fa";
 
-import DotsLoader from "../components/common/DotsLoader";
+import { AccountantPageLoader } from "./accountant/feesShared";
 import {
   getAccountantDashboard,
   DashboardApiError,
@@ -65,12 +64,6 @@ function titleCase(value: string) {
 const panel =
   "rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md";
 
-const shortDay = (iso: string) =>
-  new Date(iso + "T00:00:00").toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-  });
-
 // ---------- Summary card ----------
 function StatBox({
   label,
@@ -115,45 +108,6 @@ function StatBox({
       >
         {icon}
       </div>
-    </button>
-  );
-}
-
-// ---------- Quick action ----------
-function QuickAction({
-  icon,
-  label,
-  description,
-  to,
-}: {
-  icon: ReactNode;
-  label: string;
-  description: string;
-  to: string;
-}) {
-  const navigate = useNavigate();
-
-  return (
-    <button
-      type="button"
-      onClick={() => navigate(to)}
-      className={`${panel} group flex min-h-[155px] flex-col p-4 text-left focus:outline-none focus:ring-2 focus:ring-indigo-500`}
-    >
-      <div className="flex w-full items-center justify-between">
-        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-lg text-indigo-700 transition-colors group-hover:bg-indigo-700 group-hover:text-white">
-          {icon}
-        </span>
-
-        <span className="inline-flex text-xs text-slate-400 transition-transform group-hover:translate-x-1 group-hover:text-indigo-700"><FaChevronRight /></span>
-      </div>
-
-      <h3 className="mt-4 text-sm font-bold text-slate-800">
-        {label}
-      </h3>
-
-      <p className="mt-1 text-xs leading-5 text-slate-500">
-        {description}
-      </p>
     </button>
   );
 }
@@ -253,13 +207,8 @@ export default function AccountantDashboard() {
   const data = loaded.data;
   const retry = () => setReloadKey((k) => k + 1);
 
-  // First load: one loader for the whole page
-  if (!data && !loaded.error) {
-    return (
-      <div className="flex min-h-[70vh] items-center justify-center bg-slate-50 p-6">
-        <DotsLoader block size="lg" label="Loading dashboard" />
-      </div>
-    );
+  if (!data && loading) {
+    return <AccountantPageLoader label="Loading dashboard" />;
   }
 
   // First load failed: error with retry
@@ -303,9 +252,15 @@ export default function AccountantDashboard() {
       day: "numeric",
       month: "short",
     });
-  const monthLabel = new Date(
-    data.reporting_month.slice(0, 10) + "T00:00:00"
-  ).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  const monthStart = data.reporting_month.slice(0, 10);
+  const reportMonth = new Date(monthStart + "T00:00:00Z");
+  const monthLabel = reportMonth.toLocaleDateString("en-IN", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const monthEnd = new Date(Date.UTC(reportMonth.getUTCFullYear(), reportMonth.getUTCMonth() + 1, 0))
+    .toISOString().slice(0, 10);
 
   // ---------- Summary values ----------
   const todayTotal = Number(data.collections.today_collection) || 0;
@@ -344,6 +299,7 @@ export default function AccountantDashboard() {
   // ---------- Cash flow (partial when a module is disabled) ----------
   const inflow = Number(data.financial_summary.monthly_inflow) || 0;
   const outflow = Number(data.financial_summary.monthly_outflow) || 0;
+  const net = Number(data.financial_summary.collections_less_outflow) || 0;
   const excluded = [
     !feesOn && "fee collections",
     !expenseOn && "expenses",
@@ -438,7 +394,7 @@ export default function AccountantDashboard() {
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <StatBox
-            label="Total Collection"
+            label="Collected Today"
             value={feesOn ? money(todayTotal) : "—"}
             note={feesOn ? `${todayCount} payment(s) collected today` : "Fees module is not enabled"}
             disabled={!feesOn}
@@ -464,7 +420,7 @@ export default function AccountantDashboard() {
             value={feesOn ? money(monthTotal) : "—"}
             note={feesOn ? `${monthCount} payment(s) in ${monthLabel}` : "Fees module is not enabled"}
             disabled={!feesOn}
-            to="/financeReports"
+            to={`/receipts?from=${monthStart}&to=${monthEnd}`}
             icon={<FaMoneyBillWave />}
             iconBg="bg-blue-50"
             iconColor="text-blue-600"
@@ -506,8 +462,8 @@ export default function AccountantDashboard() {
           </span>
           <span className="text-slate-500">
             Net{" "}
-            <span className={`font-semibold ${inflow - outflow < 0 ? "text-rose-700" : "text-slate-800"}`}>
-              {money(inflow - outflow)}
+            <span className={`font-semibold ${net < 0 ? "text-rose-700" : "text-slate-800"}`}>
+              {money(net)}
             </span>
           </span>
           {excluded.length > 0 && (
@@ -564,8 +520,8 @@ export default function AccountantDashboard() {
           {/* Collection chart */}
           <Panel
             title="Collection in the Last 7 Days"
-            to={feesOn ? "/financeReports" : undefined}
-            linkText="View Reports"
+            to={feesOn && last7.length ? `/receipts?from=${last7[0].date.slice(0, 10)}&to=${today.slice(0, 10)}` : undefined}
+            linkText="View Receipts"
           >
             {!feesOn ? (
               <ModuleDisabled module="Fees" />
