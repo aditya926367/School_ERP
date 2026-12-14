@@ -8,7 +8,6 @@ import {
   FaBars,
   FaBook,
   FaCalendarAlt,
-  FaChevronRight,
   FaRupeeSign,
   FaWallet,
   FaMoneyBillWave,
@@ -16,7 +15,8 @@ import {
   FaSyncAlt,
 } from "react-icons/fa";
 
-import DotsLoader from "../components/common/DotsLoader";
+import { AccountantPageLoader } from "./accountant/feesShared";
+import { modeLabel, PAYMENT_MODES } from "../../api/accountantApi";
 import {
   getAccountantDashboard,
   DashboardApiError,
@@ -65,12 +65,6 @@ function titleCase(value: string) {
 const panel =
   "rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md";
 
-const shortDay = (iso: string) =>
-  new Date(iso + "T00:00:00").toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-  });
-
 // ---------- Summary card ----------
 function StatBox({
   label,
@@ -115,45 +109,6 @@ function StatBox({
       >
         {icon}
       </div>
-    </button>
-  );
-}
-
-// ---------- Quick action ----------
-function QuickAction({
-  icon,
-  label,
-  description,
-  to,
-}: {
-  icon: ReactNode;
-  label: string;
-  description: string;
-  to: string;
-}) {
-  const navigate = useNavigate();
-
-  return (
-    <button
-      type="button"
-      onClick={() => navigate(to)}
-      className={`${panel} group flex min-h-[155px] flex-col p-4 text-left focus:outline-none focus:ring-2 focus:ring-indigo-500`}
-    >
-      <div className="flex w-full items-center justify-between">
-        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-lg text-indigo-700 transition-colors group-hover:bg-indigo-700 group-hover:text-white">
-          {icon}
-        </span>
-
-        <span className="inline-flex text-xs text-slate-400 transition-transform group-hover:translate-x-1 group-hover:text-indigo-700"><FaChevronRight /></span>
-      </div>
-
-      <h3 className="mt-4 text-sm font-bold text-slate-800">
-        {label}
-      </h3>
-
-      <p className="mt-1 text-xs leading-5 text-slate-500">
-        {description}
-      </p>
     </button>
   );
 }
@@ -253,13 +208,8 @@ export default function AccountantDashboard() {
   const data = loaded.data;
   const retry = () => setReloadKey((k) => k + 1);
 
-  // First load: one loader for the whole page
-  if (!data && !loaded.error) {
-    return (
-      <div className="flex min-h-[70vh] items-center justify-center bg-slate-50 p-6">
-        <DotsLoader block size="lg" label="Loading dashboard" />
-      </div>
-    );
+  if (!data && loading) {
+    return <AccountantPageLoader label="Loading dashboard" />;
   }
 
   // First load failed: error with retry
@@ -303,9 +253,15 @@ export default function AccountantDashboard() {
       day: "numeric",
       month: "short",
     });
-  const monthLabel = new Date(
-    data.reporting_month.slice(0, 10) + "T00:00:00"
-  ).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  const monthStart = data.reporting_month.slice(0, 10);
+  const reportMonth = new Date(monthStart + "T00:00:00Z");
+  const monthLabel = reportMonth.toLocaleDateString("en-IN", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const monthEnd = new Date(Date.UTC(reportMonth.getUTCFullYear(), reportMonth.getUTCMonth() + 1, 0))
+    .toISOString().slice(0, 10);
 
   // ---------- Summary values ----------
   const todayTotal = Number(data.collections.today_collection) || 0;
@@ -329,6 +285,15 @@ export default function AccountantDashboard() {
   // ---------- Panels ----------
   const defaulters = data.top_pending_students;
   const recent = data.recent_fee_payments;
+
+  // Every payment method, including ones not used this month
+  const modeRows = data.charts?.payment_modes ?? [];
+  const methods = PAYMENT_MODES.map(({ value, label }) => {
+    const row = modeRows.find((item) => item.payment_mode === value);
+    return { value, label, amount: Number(row?.amount) || 0, count: row?.payment_count ?? 0 };
+  });
+  const methodsTotal = methods.reduce((sum, method) => sum + method.amount, 0);
+
   const classes = data.class_collection.map((row) => {
     const total = Number(row.total_billed) || 0;
     const paid = Number(row.total_collected) || 0;
@@ -344,6 +309,7 @@ export default function AccountantDashboard() {
   // ---------- Cash flow (partial when a module is disabled) ----------
   const inflow = Number(data.financial_summary.monthly_inflow) || 0;
   const outflow = Number(data.financial_summary.monthly_outflow) || 0;
+  const net = Number(data.financial_summary.collections_less_outflow) || 0;
   const excluded = [
     !feesOn && "fee collections",
     !expenseOn && "expenses",
@@ -438,7 +404,7 @@ export default function AccountantDashboard() {
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <StatBox
-            label="Total Collection"
+            label="Collected Today"
             value={feesOn ? money(todayTotal) : "—"}
             note={feesOn ? `${todayCount} payment(s) collected today` : "Fees module is not enabled"}
             disabled={!feesOn}
@@ -464,7 +430,7 @@ export default function AccountantDashboard() {
             value={feesOn ? money(monthTotal) : "—"}
             note={feesOn ? `${monthCount} payment(s) in ${monthLabel}` : "Fees module is not enabled"}
             disabled={!feesOn}
-            to="/financeReports"
+            to={`/receipts?from=${monthStart}&to=${monthEnd}`}
             icon={<FaMoneyBillWave />}
             iconBg="bg-blue-50"
             iconColor="text-blue-600"
@@ -506,8 +472,8 @@ export default function AccountantDashboard() {
           </span>
           <span className="text-slate-500">
             Net{" "}
-            <span className={`font-semibold ${inflow - outflow < 0 ? "text-rose-700" : "text-slate-800"}`}>
-              {money(inflow - outflow)}
+            <span className={`font-semibold ${net < 0 ? "text-rose-700" : "text-slate-800"}`}>
+              {money(net)}
             </span>
           </span>
           {excluded.length > 0 && (
@@ -564,8 +530,8 @@ export default function AccountantDashboard() {
           {/* Collection chart */}
           <Panel
             title="Collection in the Last 7 Days"
-            to={feesOn ? "/financeReports" : undefined}
-            linkText="View Reports"
+            to={feesOn && last7.length ? `/receipts?from=${last7[0].date.slice(0, 10)}&to=${today.slice(0, 10)}` : undefined}
+            linkText="View Receipts"
           >
             {!feesOn ? (
               <ModuleDisabled module="Fees" />
@@ -735,7 +701,7 @@ export default function AccountantDashboard() {
 
                         {payment.payment_mode && (
                           <p className="mt-1 text-xs text-slate-400">
-                            {titleCase(payment.payment_mode)}
+                            {modeLabel(payment.payment_mode)}
                           </p>
                         )}
                       </div>
@@ -747,6 +713,59 @@ export default function AccountantDashboard() {
                   </li>
                 ))}
               </ul>
+            )}
+          </Panel>
+
+          {/* Collection by payment method (reporting month) */}
+          <Panel
+            title={`Payment Methods · ${monthLabel}`}
+            to={feesOn ? `/receipts?from=${monthStart}&to=${monthEnd}` : undefined}
+            linkText="View Receipts"
+          >
+            {!feesOn ? (
+              <ModuleDisabled module="Fees" />
+            ) : (
+              <>
+                <div className="mb-5 rounded-lg bg-emerald-50 p-4">
+                  <p className="text-sm text-slate-500">Collected this month</p>
+                  <p className="mt-1 text-2xl font-bold text-emerald-700">{money(methodsTotal)}</p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {methods.reduce((sum, method) => sum + method.count, 0)} payment(s)
+                  </p>
+                </div>
+
+                <ul className="space-y-4">
+                  {methods.map((method) => {
+                    const share = methodsTotal ? Math.round((method.amount / methodsTotal) * 100) : 0;
+                    return (
+                      <li key={method.value}>
+                        <div className="mb-1.5 flex items-center justify-between gap-3">
+                          <p className="text-sm font-semibold text-slate-800">
+                            {method.label}
+                            <span className="ml-2 text-xs font-normal text-slate-400">
+                              {method.count} payment(s)
+                            </span>
+                          </p>
+                          <p className="text-sm font-bold text-slate-700">
+                            {money(method.amount)}
+                            <span className="ml-2 text-xs font-normal text-slate-400">{share}%</span>
+                          </p>
+                        </div>
+                        <div
+                          className="h-2 overflow-hidden rounded-full bg-slate-100"
+                          role="progressbar"
+                          aria-label={`${method.label} share of collection`}
+                          aria-valuenow={share}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                        >
+                          <div className="h-full rounded-full bg-emerald-500" style={{ width: `${share}%` }} />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
             )}
           </Panel>
 

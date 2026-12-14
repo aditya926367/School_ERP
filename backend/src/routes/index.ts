@@ -13,6 +13,8 @@ import schoolHeaderRoutes from "./school-header.routes";
 import { authenticate } from "../middleware/auth";
 import { authorize } from "../middleware/authorize";
 import superAdminRoutes from "../superAdminPortal/super-admin/routes/super-admin.routes";
+import notificationRoutes from "./notification.routes";
+import { requireFeature } from "../superAdminPortal/super-admin/middleware/feature-access.middleware";
 
 
 const router = Router();
@@ -26,6 +28,9 @@ router.use("/auth", authRoutes);
 
 // School name, address and logo for the main header (every role)
 router.use("/school/header", authenticate, schoolHeaderRoutes);
+
+// The header bell: every signed-in school user reads only their own notifications
+router.use("/notifications", authenticate, requireFeature("NOTIFICATION"), notificationRoutes);
 
 router.use(
   "/admin",

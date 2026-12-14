@@ -197,6 +197,9 @@ const roleMenus: Record<UserRole, MenuGroup[]> = {
         { label: "Receipts", path: "/receipts", icon: Receipt },
         { label: "Pending Dues", path: "/pendingdues", icon: WalletCards },
         { label: "Finance Reports", path: "/financeReports", icon: BarChart3 },
+        // Only the admin can set salaries and approve the payroll the accountant submits
+        { label: "Salary Structure", path: "/salaryStructure", icon: WalletCards },
+        { label: "Monthly Payroll", path: "/monthlyPayroll", icon: CalendarDays },
       ],
     },
     {
@@ -530,7 +533,8 @@ export default function DashboardLayout() {
   return "super-admin";
 }
 
-  if (storedRole === "accountant" || accountantPaths.includes(lowerPath)) {
+  // An admin opening an accountant page keeps the admin menu
+  if (storedRole === "accountant" || (storedRole !== "admin" && accountantPaths.includes(lowerPath))) {
     return "accountant";
   }
 

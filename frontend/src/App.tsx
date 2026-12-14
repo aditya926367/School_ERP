@@ -1,7 +1,7 @@
 import { lazy as SALazy } from "react";
-const SchoolCustomization = SALazy(() => import("./superAdminPortal/super-admin/pages/schoolCustomization"));
-const FeatureManagement = SALazy(() => import("./superAdminPortal/super-admin/pages/featureManagement"));
-import SuperAdminLayout from "./superAdminPortal/super-admin/layouts/SuperAdminLayout";
+const SchoolCustomization = SALazy(() => import("./superadminportal/super-admin/pages/schoolCustomization"));
+const FeatureManagement = SALazy(() => import("./superadminportal/super-admin/pages/featureManagement"));
+import SuperAdminLayout from "./superadminportal/super-admin/layouts/SuperAdminLayout";
 // import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
@@ -160,29 +160,29 @@ import DayBookReport from "./pages/accountant/dayBookReport.tsx";
 // ================= SUPER ADMIN IMPORTS =================
 
 // Authentication and Dashboard
-import SuperAdminLogin from "./superAdminPortal/super-admin/pages/login.tsx";
-const SuperAdminDashboard = SALazy(() => import("./superAdminPortal/super-admin/pages/superAdminDashboard.tsx"));
+import SuperAdminLogin from "./superadminportal/super-admin/pages/login.tsx";
+const SuperAdminDashboard = SALazy(() => import("./superadminportal/super-admin/pages/superAdminDashboard.tsx"));
 
 // Client Management
-const Organizations = SALazy(() => import("./superAdminPortal/super-admin/pages/organizations.tsx"));
-const Schools = SALazy(() => import("./superAdminPortal/super-admin/pages/schools.tsx"));
-const CreateSchool = SALazy(() => import("./superAdminPortal/super-admin/pages/createSchool.tsx"));
-const SchoolDetails = SALazy(() => import("./superAdminPortal/super-admin/pages/schoolDetails.tsx"));
-const SchoolAdmins = SALazy(() => import("./superAdminPortal/super-admin/pages/schoolAdmins.tsx"));
+const Organizations = SALazy(() => import("./superadminportal/super-admin/pages/organizations.tsx"));
+const Schools = SALazy(() => import("./superadminportal/super-admin/pages/schools.tsx"));
+const CreateSchool = SALazy(() => import("./superadminportal/super-admin/pages/createSchool.tsx"));
+const SchoolDetails = SALazy(() => import("./superadminportal/super-admin/pages/schoolDetails.tsx"));
+const SchoolAdmins = SALazy(() => import("./superadminportal/super-admin/pages/schoolAdmins.tsx"));
 
 // Subscription Management
-const SubscriptionPlans = SALazy(() => import("./superAdminPortal/super-admin/pages/subscriptionPlans.tsx"));
-const Subscriptions = SALazy(() => import("./superAdminPortal/super-admin/pages/subscriptions.tsx"));
-const Payments = SALazy(() => import("./superAdminPortal/super-admin/pages/payments.tsx"));
-const Renewals = SALazy(() => import("./superAdminPortal/super-admin/pages/renewals.tsx"));
+const SubscriptionPlans = SALazy(() => import("./superadminportal/super-admin/pages/subscriptionPlans.tsx"));
+const Subscriptions = SALazy(() => import("./superadminportal/super-admin/pages/subscriptions.tsx"));
+const Payments = SALazy(() => import("./superadminportal/super-admin/pages/payments.tsx"));
+const Renewals = SALazy(() => import("./superadminportal/super-admin/pages/renewals.tsx"));
 
 // Reports and Support
-const SuperAdminReports = SALazy(() => import("./superAdminPortal/super-admin/pages/reports.tsx"));
-const SuperAdminSupport = SALazy(() => import("./superAdminPortal/super-admin/pages/support.tsx"));
+const SuperAdminReports = SALazy(() => import("./superadminportal/super-admin/pages/reports.tsx"));
+const SuperAdminSupport = SALazy(() => import("./superadminportal/super-admin/pages/support.tsx"));
 
 // Administration
-const SuperAdminAuditLogs = SALazy(() => import("./superAdminPortal/super-admin/pages/auditLogs.tsx"));
-const SuperAdminSettings = SALazy(() => import("./superAdminPortal/super-admin/pages/settings.tsx"));
+const SuperAdminAuditLogs = SALazy(() => import("./superadminportal/super-admin/pages/auditLogs.tsx"));
+const SuperAdminSettings = SALazy(() => import("./superadminportal/super-admin/pages/settings.tsx"));
 
 
 

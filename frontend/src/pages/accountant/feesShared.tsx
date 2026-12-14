@@ -1,4 +1,11 @@
 import type { ReactNode } from "react";
+import DotsLoader from "../../components/common/DotsLoader";
+
+export function AccountantPageLoader({ label }: { label: string }) {
+  return <div className="min-h-[70vh] bg-slate-50 p-6">
+    <DotsLoader block size="lg" label={label} />
+  </div>;
+}
 
 // ---------- Common styles ----------
 export const card = "rounded-xl border border-gray-200 bg-white shadow-sm";
@@ -28,4 +35,29 @@ export function Stat({ label, value, tone = "text-gray-900" }: { label: string; 
       <p className={`mt-1 text-2xl font-bold ${tone}`}>{value}</p>
     </div>
   );
+}
+export function RequestStatus({ loading, error, reload }: {
+  loading: boolean;
+  error?: string;
+  reload: () => void;
+}) {
+  if (error) return <p role="alert" className="text-sm text-red-700">
+    {error} <button type="button" className="underline" onClick={reload}>Retry</button>
+  </p>;
+  return loading ? <DotsLoader block /> : null;
+}
+
+export function RecordsTable({ columns, rows }: {
+  columns: string[];
+  rows: { id: string; cells: ReactNode[] }[];
+}) {
+  return <div className={`${card} overflow-x-auto`}>
+    <table className="w-full">
+      <thead className="bg-gray-50"><tr>{columns.map(column => <th key={column} className={th}>{column}</th>)}</tr></thead>
+      <tbody className="divide-y divide-gray-100">
+        {rows.map(row => <tr key={row.id}>{row.cells.map((cell, index) => <td key={columns[index]} className={td}>{cell}</td>)}</tr>)}
+        {!rows.length && <tr><td colSpan={columns.length} className={td}>No records found.</td></tr>}
+      </tbody>
+    </table>
+  </div>;
 }

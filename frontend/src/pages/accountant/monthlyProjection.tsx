@@ -1,46 +1,19 @@
-import { Head, card, th, td } from "./feesShared";
-import { useFees, money, outstanding, sumAmounts } from "../../store/accountantStore";
+import { getFeeProjection } from "../../../api/accountantApi";
+import { money } from "./feeFormat";
+import { AccountantPageLoader, Head, RecordsTable, RequestStatus } from "./feesShared";
+import { useAccountantData } from "./useAccountantData";
 
 export default function MonthlyProjection() {
-  const { students, payments } = useFees();
+  const request = useAccountantData(async () => getFeeProjection(), []);
 
-  // Unique months (YYYY-MM) taken from the due dates
-  const months = [...new Set(students.map((s) => s.dueDate.slice(0, 7)))].sort();
+  if (request.initialLoading) return <AccountantPageLoader label="Loading monthly projection" />;
 
-  return (
-    <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
-      <Head
-        title="Monthly Projection"
-        sub="How much fee we expect to collect each month, based on the due dates."
-      />
-
-      <div className={card}>
-        <table className="w-full">
-          <thead className="bg-gray-50">
-            <tr>
-              {["Month", "Expected (pending dues)", "Collected so far", "Still to collect"].map((h) => (
-                <th key={h} className={th}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {months.map((month) => {
-              const expected = students
-                .filter((s) => s.dueDate.startsWith(month))
-                .reduce((sum, s) => sum + outstanding(s), 0);
-              const collected = sumAmounts(payments.filter((p) => p.date.startsWith(month)));
-              return (
-                <tr key={month}>
-                  <td className={td}>{month}</td>
-                  <td className={td}>{money(expected)}</td>
-                  <td className={`${td} text-green-700`}>{money(collected)}</td>
-                  <td className={`${td} font-semibold`}>{money(Math.max(0, expected - collected))}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
+  return <div className="min-h-screen space-y-6 bg-slate-50 p-6">
+    <Head title="Monthly Projection" sub={request.data?.academic_year.name ?? "Fee totals by month."} />
+    <RequestStatus {...request} />
+    {request.data && <RecordsTable columns={["Month", "Billed", "Collected", "Outstanding", "Overdue"]} rows={request.data.months.map(month => ({
+      id: month.month,
+      cells: [month.month, money(Number(month.billed)), money(Number(month.collected)), money(Number(month.outstanding)), money(Number(month.overdue))],
+    }))} />}
+  </div>;
 }

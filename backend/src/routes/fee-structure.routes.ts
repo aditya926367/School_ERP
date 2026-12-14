@@ -12,7 +12,7 @@ import {
   createFeeStructureController,
   updateFeeStructureController,
   updateFeeStructureStatusController,
-} from "../controllers/finance/fee-structure.controller";
+} from "../controllers/accountant/fee-structure.controller";
 
 const router = Router();
 
