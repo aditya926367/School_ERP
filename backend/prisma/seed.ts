@@ -57,6 +57,8 @@ async function main() {
       create: {
         school_id: school.id,
         username: "admin001",
+        // users.email is required (unique per school); placeholder for the demo admin
+        email: "admin001@demo001.local",
         full_name: "Demo Administrator",
         password_hash: passwordHash,
         status: "active",
