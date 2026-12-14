@@ -4,7 +4,7 @@
 // section of the class; Timetable, Teacher Dashboard, Marks and Homework use it.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, X, BookOpen, Users, GraduationCap, Loader2 } from "lucide-react";
+import { Plus, X, BookOpen, Users, GraduationCap } from "lucide-react";
 import DataTable from "../../components/common/DataTable";
 import SearchBar from "../../components/common/SearchBar";
 import Pagination from "../../components/common/Pagination";
@@ -256,7 +256,7 @@ export default function ClassSubjectTeacherMapping() {
       className: "text-right",
       render: (m: Mapping) => (
         <div className="flex items-center justify-end gap-1">
-          {busyId === m.id && <Loader2 size={14} className="animate-spin text-gray-400" />}
+          {busyId === m.id && <DotsLoader size="sm" tone="inherit" />}
           <EditButton title="Change Teacher" onClick={() => openEditForm(m)} />
           <DeleteButton title="Remove Mapping" onClick={() => void deleteMapping(m)} />
         </div>
@@ -488,7 +488,7 @@ export default function ClassSubjectTeacherMapping() {
                   disabled={saving}
                   className="inline-flex items-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1f2a70] disabled:opacity-60"
                 >
-                  {saving && <Loader2 size={16} className="animate-spin" />}
+                  {saving && <DotsLoader size="sm" tone="inherit" decorative />}
                   {editing ? "Save Changes" : "Add Mapping"}
                 </button>
               </div>

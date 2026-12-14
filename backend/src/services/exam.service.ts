@@ -7,6 +7,7 @@ import {
 } from "./student.service";
 
 import { requireGrading } from "./grading.service";
+import { teacherSectionSubjects } from "./teacher-scope";
 
 import type {
   CreateExamInput,
@@ -750,28 +751,25 @@ export async function getPersonalExamSchedule(
           throw new StudentError(403, "Teacher profile not found");
         }
 
-        const assignments = await tx.class_subjects.findMany({
-          where: {
-            school_id: actor.schoolId,
-            academic_year_id: academicYearId,
-            teacher_staff_id: teacher.id,
-          },
-
-          select: {
-            class_id: true,
-            subject_id: true,
-          },
+        // Only the sections + subjects this teacher teaches (section-level
+        // assignment rule, same as Enter Marks / My Classes)
+        const assignments = await teacherSectionSubjects(tx, {
+          schoolId: actor.schoolId,
+          staffId: teacher.id,
+          campusId: teacher.campus_id,
+          yearId: academicYearId,
         });
+
+        if (assignments.length === 0) {
+          return [];
+        }
 
         where = {
           ...where,
 
           OR: assignments.map((assignment) => ({
+            section_id: assignment.section_id,
             subject_id: assignment.subject_id,
-
-            sections: {
-              class_id: assignment.class_id,
-            },
           })),
         };
       } else if (actor.roles.includes("student")) {

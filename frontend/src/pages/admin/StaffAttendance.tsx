@@ -13,7 +13,6 @@ import {
   BriefcaseBusiness,
   CircleHelp,
   Save,
-  Loader2,
   RefreshCw,
   CheckCheck,
 } from "lucide-react";
@@ -376,7 +375,7 @@ export default function StaffAttendance() {
             disabled={saving || loading || !dirty}
             className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
           >
-            {saving ? <Loader2 size={17} className="animate-spin" /> : <Save size={17} />}
+            {saving ? <DotsLoader size="sm" tone="inherit" decorative /> : <Save size={17} />}
             {saving ? "Saving..." : dirty ? `Save Attendance (${changedRows.length})` : "Save Attendance"}
           </button>
         </div>
@@ -475,7 +474,7 @@ export default function StaffAttendance() {
               disabled={loading || saving}
               className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
             >
-              <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
+              {loading ? <DotsLoader size="sm" tone="inherit" /> : <RefreshCw size={16} />}
               Reload
             </button>
           </div>

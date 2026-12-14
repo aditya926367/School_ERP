@@ -11,7 +11,6 @@ import {
   ArrowLeft,
   Clock3,
   CheckCheck,
-  Loader2,
   AlertCircle,
   RefreshCw,
 } from "lucide-react";
@@ -26,6 +25,7 @@ import {
   sendMessage,
   type Message,
   type MessageContact,
+  type RecipientSummary,
 } from "../../../api/messageApi";
 
 type MessageFolder = "Inbox" | "Sent";
@@ -76,8 +76,29 @@ type Loaded = {
   sentTotal: number;
   unread: number;
   contacts: MessageContact[];
+  recipientSummary: RecipientSummary | null;
   error: string | null;
 };
+
+function plural(count: number, word: string) {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
+}
+
+// Why students / parents of the teacher's class may be missing from the list
+function recipientHint(summary: RecipientSummary | null, contacts: MessageContact[]) {
+  if (!summary) return "";
+  if (summary.class_teacher_sections === 0) {
+    return "Students and parents are listed for the sections where you are the class teacher. You are not the class teacher of any section.";
+  }
+  const missingStudents = summary.students - summary.students_with_login;
+  const missingParents = summary.guardians - summary.guardians_with_login;
+  if (missingStudents <= 0 && missingParents <= 0) {
+    return contacts.some((c) => c.roles.includes("student") || c.roles.includes("parent"))
+      ? ""
+      : "No students are enrolled in your class yet.";
+  }
+  return `Only people with an active login can receive messages: ${summary.students_with_login} of ${plural(summary.students, "student")} and ${summary.guardians_with_login} of ${plural(summary.guardians, "parent")} in your class have one. Ask the school admin to create the missing logins.`;
+}
 
 type Compose = {
   receiverId: string;
@@ -122,6 +143,7 @@ export default function TeacherMessages() {
           sentTotal: sent.pagination.total,
           unread,
           contacts: contacts.records,
+          recipientSummary: contacts.recipient_summary ?? null,
           error: null,
         });
       })
@@ -135,6 +157,7 @@ export default function TeacherMessages() {
           sentTotal: prev?.sentTotal ?? 0,
           unread: prev?.unread ?? 0,
           contacts: prev?.contacts ?? [],
+          recipientSummary: prev?.recipientSummary ?? null,
           error: errorText(err, "Could not load messages"),
         }));
       });
@@ -326,7 +349,7 @@ export default function TeacherMessages() {
                     )}
                   </button>
                 ))}
-                {refreshing && <Loader2 size={17} className="animate-spin text-indigo-500" aria-label="Refreshing" />}
+                {refreshing && <DotsLoader size="sm" label="Refreshing…" />}
               </div>
 
               {folder === "Inbox" && inboxUnread > 0 && (
@@ -335,7 +358,7 @@ export default function TeacherMessages() {
                   disabled={markingAll}
                   className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-indigo-600 hover:bg-indigo-50 disabled:opacity-60"
                 >
-                  {markingAll ? <Loader2 size={15} className="animate-spin" /> : <CheckCheck size={15} />}
+                  {markingAll ? <DotsLoader size="sm" tone="inherit" decorative /> : <CheckCheck size={15} />}
                   Mark all as read
                 </button>
               )}
@@ -522,6 +545,11 @@ export default function TeacherMessages() {
                           </option>
                         ))}
                       </select>
+                      {recipientHint(loaded?.recipientSummary ?? null, contacts) && (
+                        <p className="mt-1.5 text-xs text-slate-500">
+                          {recipientHint(loaded?.recipientSummary ?? null, contacts)}
+                        </p>
+                      )}
                     </>
                   )}
                 </div>
@@ -577,7 +605,7 @@ export default function TeacherMessages() {
                     disabled={sending}
                     className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#27348b] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
                   >
-                    {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+                    {sending ? <DotsLoader size="sm" tone="inherit" decorative /> : <Send size={16} />}
                     Send Message
                   </button>
                 </div>

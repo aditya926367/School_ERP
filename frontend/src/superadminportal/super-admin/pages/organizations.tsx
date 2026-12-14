@@ -41,6 +41,7 @@ import {
   mapOrganization,
   toOrganizationPayload,
 } from "../api/organization.api";
+import DotsLoader from "../../../components/common/DotsLoader";
 const emptyOrganizationForm: OrganizationForm = {
   name: "",
   ownerName: "",
@@ -511,8 +512,8 @@ export default function Organizations() {
         Organizations are retrieved from the platform database.
       </p>
       {loading && (
-        <p role="status" className="text-sm text-gray-500">
-          Loading organizations...
+        <p className="text-sm text-gray-500">
+          <DotsLoader size="sm" label="Loading organizations..." />
         </p>
       )}
       {listError && (
@@ -624,7 +625,7 @@ export default function Organizations() {
                     className="mx-auto mb-3 text-gray-400"
                   />
                   <p className="font-medium text-gray-700">
-                    {loading ? "Loading organizations..." : listError ? "Organizations unavailable" : "No organizations found"}
+                    {loading ? <DotsLoader size="sm" label="Loading organizations..." /> : listError ? "Organizations unavailable" : "No organizations found"}
                   </p>
                   <p className="mt-1 text-sm text-gray-500">
                     Try a different search or filter.
@@ -790,9 +791,9 @@ export default function Organizations() {
                     type="submit" disabled={busy || !!masterError || organizationTypes.length === 0}
                     className={primaryButton}
                   >
-                    {mode === "add"
-                      ? (busy ? "Creating..." : "Create Organization")
-                      : "Save Changes"}
+                    {busy
+                      ? <DotsLoader size="sm" tone="inherit" label={mode === "add" ? "Creating..." : "Saving..."} />
+                      : mode === "add" ? "Create Organization" : "Save Changes"}
                   </button>
                 </div>
               </form>
@@ -913,7 +914,7 @@ export default function Organizations() {
                     }
                     onClick={changeStatus} disabled={busy}
                   >
-                    {selected.status === "Active"
+                    {busy ? <DotsLoader size="sm" tone="inherit" label="Updating..." /> : selected.status === "Active"
                       ? "Deactivate"
                       : "Activate"}
                   </button>

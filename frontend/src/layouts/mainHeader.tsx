@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { schoolLogout } from "../utils/schoolAuth";
+import { useCampusSelection } from "../utils/campusSelection";
 import {
   fetchSchoolLogo,
   getSchoolHeader,
@@ -155,24 +156,36 @@ function UserIcon() {
 
 // ---------- Campus dropdown (used in two places, so it is a small component) ----------
 
+// Options are the campuses the server allows for this user. A user with one
+// campus sees it selected and locked; a user with none sees that stated.
 function CampusSelect({
-  value,
-  onChange,
+  campus,
   className = "",
 }: {
-  value: string;
-  onChange: (value: string) => void;
+  campus: ReturnType<typeof useCampusSelection>;
   className?: string;
 }) {
+  const placeholder = campus.loading
+    ? "Loading campuses..."
+    : campus.error
+      ? "Campuses unavailable"
+      : "No campus assigned";
+
   return (
     <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className={`h-[34px] rounded-[5px] border border-[#2f4bb3] bg-white px-3 text-[14px] text-[#2a2a63] outline-none ${className}`}
+      value={campus.selected}
+      onChange={(e) => campus.select(e.target.value)}
+      disabled={!campus.canSwitch}
+      aria-label="Campus"
+      title={!campus.loading && campus.campuses.length === 1 ? "Your assigned campus" : undefined}
+      className={`h-[34px] rounded-[5px] border border-[#2f4bb3] bg-white px-3 text-[14px] text-[#2a2a63] outline-none disabled:cursor-default disabled:opacity-100 ${className}`}
     >
-      <option value="">Select Campus</option>
-      <option value="main">Main Campus</option>
-      <option value="second">Second Campus</option>
+      {campus.campuses.length === 0 && <option value="">{placeholder}</option>}
+      {campus.campuses.map((item) => (
+        <option key={item.id} value={item.id}>
+          {item.name}
+        </option>
+      ))}
     </select>
   );
 }
@@ -236,10 +249,11 @@ export default function MainHeader({ onMenuClick }: Props) {
   const schoolName = school?.name || getLoginSchoolName() || "School";
   const schoolAddress = formatAddress(school);
 
-  const [campus, setCampus] = useState("");
-  // The campus switcher is not connected to any data yet. Library users
-  // don't see it: books are school-wide and members/circulation follow
+  // Campuses come from the server for this user; the choice is remembered
+  // per account and checked against the server list on every load. Library
+  // users don't see it: books are school-wide and members/circulation follow
   // the campus assigned to the user on the server.
+  const campus = useCampusSelection();
   const showCampusSwitcher = userRole !== "library";
   const [openMenu, setOpenMenu] = useState("");
 
@@ -332,8 +346,7 @@ export default function MainHeader({ onMenuClick }: Props) {
               <div className="hidden items-center gap-2 lg:flex">
                 <label className="text-[14px] text-[#2a2a63]">Switch Campus:</label>
                 <CampusSelect
-                  value={campus}
-                  onChange={setCampus}
+                  campus={campus}
                   className="w-[180px] xl:w-[200px]"
                 />
               </div>
@@ -387,7 +400,7 @@ export default function MainHeader({ onMenuClick }: Props) {
                       <label className="mb-1 block text-[11px] font-semibold uppercase text-gray-500">
                         Campus
                       </label>
-                      <CampusSelect value={campus} onChange={setCampus} className="w-full" />
+                      <CampusSelect campus={campus} className="w-full" />
                     </div>
                   )}
 

@@ -34,6 +34,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import PageHeader from "../../../components/common/PageHeader";
 import StatusBadge from "../../../components/common/StatusBadge";
+import DotsLoader from "../../../components/common/DotsLoader";
 
 
 const BASE = "/super-admin";
@@ -118,6 +119,7 @@ function DetailSection({
 }
 interface EmptySectionProps {
   icon: LucideIcon;
+  loading?: boolean;
   title: string;
   description: string;
   actionLabel?: string;
@@ -125,6 +127,7 @@ interface EmptySectionProps {
 }
 function EmptySection({
   icon: Icon,
+  loading = false,
   title,
   description,
   actionLabel,
@@ -136,11 +139,9 @@ function EmptySection({
         <div className="mx-auto mb-4 flex h-14 w-14
           items-center justify-center rounded-lg
           bg-gray-50">
-          <Icon
-            size={28}
-            className="text-gray-400"
-            strokeWidth={1.5}
-          />
+          {loading ? <DotsLoader size="sm" /> : (
+            <Icon size={28} className="text-gray-400" strokeWidth={1.5} />
+          )}
         </div>
         <h3 className="text-base font-semibold text-gray-900">
           {title}
@@ -276,6 +277,7 @@ export default function SchoolDetails() {
         />
         <EmptySection
           icon={SearchX}
+          loading={loading}
           title={loading
             ? "Loading school details..."
             : "School details unavailable"}

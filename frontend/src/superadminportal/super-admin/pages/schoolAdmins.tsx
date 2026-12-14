@@ -29,6 +29,7 @@ import { getSchools, getSchoolById } from "../api/school.api";
 import { getSchoolAdmins, createSchoolAdmin, updateSchoolAdmin, updateSchoolAdminStatus, resetSchoolAdminPassword, revokeSchoolAdminSessions } from "../api/school-admin.api";
 import type { SchoolAdminApiRecord, SchoolAdminSummary, UpdateSchoolAdminPayload } from "../types/school-admin-api.types";
 import type { SchoolCampus } from "../types/school-api.types";
+import DotsLoader from "../../../components/common/DotsLoader";
 type SchoolOption = { id: string; name: string; code: string; status: string };
 type SchoolAdminRecord = { id: string; schoolId: string; campusId: string; campusName: string; fullName: string; username: string; email: string; phone: string; status: string; createdAt: string; lastLoginAt: string; schoolName: string; schoolCode: string };
 type SchoolAdminForm = { schoolId: string; campusId: string; fullName: string; username: string; email: string; phone: string; password: string; confirmPassword: string };
@@ -559,7 +560,7 @@ const [statusFilter, setStatusFilter] = useState("All");
                     className="mx-auto mb-3 text-gray-400"
                   />
                   <p className="font-medium text-gray-700">
-                    {loading ? "Loading administrators..." : listError ? "Unable to load administrators" : "No administrators found"}
+                    {loading ? <DotsLoader size="sm" label="Loading administrators..." /> : listError ? "Unable to load administrators" : "No administrators found"}
                   </p>
                   <p className="mt-1 text-sm text-gray-500">
                     Try changing the filters or add an administrator.
@@ -755,7 +756,7 @@ const [statusFilter, setStatusFilter] = useState("All");
                     disabled={saving || campusesLoading || (mode === "add" && (!!campusError || !form.campusId))}
                     className={primaryButton}
                   >
-                    {saving ? "Saving..." : mode === "add"
+                    {saving ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : mode === "add"
                       ? "Create Admin"
                       : "Save Changes"}
                   </button>
@@ -885,7 +886,7 @@ const [statusFilter, setStatusFilter] = useState("All");
                         : primaryButton
                     }
                   >
-                    {selected.status === "Active"
+                    {saving ? <DotsLoader size="sm" tone="inherit" label="Updating..." /> : selected.status === "Active"
                       ? "Deactivate"
                       : "Activate"}
                   </button>
@@ -917,7 +918,7 @@ const [statusFilter, setStatusFilter] = useState("All");
                 </div>
                 <div className="flex justify-end gap-3 border-t border-gray-200 px-6 py-4">
                   <button type="button" className={secondaryButton} onClick={closeDialog} disabled={saving}>Cancel</button>
-                  <button type="submit" disabled={saving} className={primaryButton}>{saving ? "Saving..." : "Reset Password"}</button>
+                  <button type="submit" disabled={saving} className={primaryButton}>{saving ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : "Reset Password"}</button>
                 </div>
               </form>
             )}
@@ -936,7 +937,7 @@ const [statusFilter, setStatusFilter] = useState("All");
                 <div className="flex justify-end gap-3 border-t border-gray-200 px-6 py-4">
                   <button type="button" className={secondaryButton} onClick={closeDialog} disabled={saving}>Cancel</button>
                   <button type="button" onClick={revokeSessions} disabled={saving} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700">
-                    {saving ? "Signing out..." : "Sign Out All Sessions"}
+                    {saving ? <DotsLoader size="sm" tone="inherit" label="Signing out..." /> : "Sign Out All Sessions"}
                   </button>
                 </div>
               </>

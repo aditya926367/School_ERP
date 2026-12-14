@@ -14,6 +14,8 @@ import {
 
 import type { ExamActor } from "./exam.service";
 
+import { teachesSectionSubject } from "./teacher-scope";
+
 import type {
   BulkMarksInput,
 } from "../validations/marks.validation";
@@ -78,17 +80,20 @@ async function requireSubjectAccess(
     throw new StudentError(403, "Campus access denied");
   }
 
-  const assignment = await tx.class_subjects.findFirst({
-    where: {
-      school_id: actor.schoolId,
-      academic_year_id: subject.exams.academic_year_id,
-      class_id: subject.sections.class_id,
-      subject_id: subject.subject_id,
-      teacher_staff_id: teacher.id,
-    },
+  // Section-level check: the teacher must teach this subject in this exact
+  // section for the exam's academic year (a section-level assignment to
+  // another teacher overrides the class-level teacher). Same rule as
+  // My Classes / Results. Applies to reading and saving marks.
+  const assigned = await teachesSectionSubject(tx, {
+    schoolId: actor.schoolId,
+    staffId: teacher.id,
+    campusId: teacher.campus_id,
+    yearId: subject.exams.academic_year_id,
+    sectionId: subject.section_id,
+    subjectId: subject.subject_id,
   });
 
-  if (!assignment) {
+  if (!assigned) {
     throw new StudentError(
       403,
       "You are not assigned to this exam subject"

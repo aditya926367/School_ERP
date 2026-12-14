@@ -1,6 +1,27 @@
 // src/pages/common/myProfile.tsx
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { getCurrentUser, loadSaved, saveValue } from "../../utils/currentUser";
+import { getTeacherProfile, type TeacherProfile } from "../../../api/teacherPortalApi";
+import DotsLoader from "../../components/common/DotsLoader";
+
+// Local profile edits are kept per school + user, so another account on
+// the same browser never sees them.
+function accountKey() {
+  try {
+    const user = JSON.parse(localStorage.getItem("logged_in_user") || "{}");
+    return user.id && user.schoolId ? `${user.schoolId}:${user.id}` : "anonymous";
+  } catch {
+    return "anonymous";
+  }
+}
+
+// Shown for a missing value instead of an invented one
+const NOT_RECORDED = "Not recorded";
+
+function classSectionLabel(item: TeacherProfile["classes"][number]) {
+  const name = /^class\b/i.test(item.class_name) ? item.class_name : `Class ${item.class_name}`;
+  return `${name}-${item.section_name}`;
+}
 
 type Profile = {
   name: string;
@@ -32,7 +53,27 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 export default function MyProfile() {
   // Who is logged in (role decides name, title and the extra detail)
   const user = getCurrentUser();
-  const storageKey = `profile_${user.role}`;
+  const storageKey = `profile_${user.role}:${accountKey()}`;
+
+  // Teachers: staff details from the server (read only)
+  const isTeacher = user.role === "teacher";
+  const [teacher, setTeacher] = useState<TeacherProfile | null>(null);
+  const [teacherError, setTeacherError] = useState("");
+
+  useEffect(() => {
+    if (!isTeacher) return;
+    let active = true;
+    getTeacherProfile()
+      .then((data) => {
+        if (active) setTeacher(data);
+      })
+      .catch((error) => {
+        if (active) setTeacherError(error instanceof Error ? error.message : "Could not load staff details");
+      });
+    return () => {
+      active = false;
+    };
+  }, [isTeacher]);
 
   const startProfile: Profile = loadSaved<Profile>(storageKey, {
     name: user.name,
@@ -130,10 +171,18 @@ export default function MyProfile() {
             <input className={inputStyle} value={user.title} disabled />
           </Field>
           <Field label="Campus">
-            <input className={inputStyle} value={user.campus} disabled />
+            <input
+              className={inputStyle}
+              value={isTeacher ? (teacher ? teacher.campus?.name ?? NOT_RECORDED : "") : user.campus}
+              disabled
+            />
           </Field>
-          <Field label={user.extraLabel}>
-            <input className={inputStyle} value={user.extraValue} disabled />
+          <Field label={isTeacher ? "Department" : user.extraLabel}>
+            <input
+              className={inputStyle}
+              value={isTeacher ? (teacher ? teacher.department ?? NOT_RECORDED : "") : user.extraValue}
+              disabled
+            />
           </Field>
         </div>
 
@@ -154,6 +203,72 @@ export default function MyProfile() {
           )}
         </div>
       </div>
+
+      {/* Card: teaching details (teachers, read only, from the staff record) */}
+      {isTeacher && (
+        <div className="mt-6 rounded-2xl bg-white p-6 shadow-sm">
+          <h2 className="mb-1 text-[20px] font-bold text-gray-900">Staff Details</h2>
+          <p className="mb-5 text-[14px] text-gray-500">
+            From your staff record. Ask the school admin to correct anything here.
+          </p>
+
+          {teacherError ? (
+            <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-700">
+              {teacherError}
+            </p>
+          ) : !teacher ? (
+            <p className="text-[14px] text-gray-500"><DotsLoader size="sm" label="Loading staff details..." /></p>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <Field label="Staff Code">
+                  <input className={inputStyle} value={teacher.staff_code || NOT_RECORDED} disabled />
+                </Field>
+                <Field label="Designation">
+                  <input className={inputStyle} value={teacher.designation ?? NOT_RECORDED} disabled />
+                </Field>
+                <Field label="Department">
+                  <input className={inputStyle} value={teacher.department ?? NOT_RECORDED} disabled />
+                </Field>
+                <Field label="Assigned Campus">
+                  <input className={inputStyle} value={teacher.campus?.name ?? NOT_RECORDED} disabled />
+                </Field>
+                <Field label="Staff Phone">
+                  <input className={inputStyle} value={teacher.phone ?? NOT_RECORDED} disabled />
+                </Field>
+                <Field label="Staff Email">
+                  <input className={inputStyle} value={teacher.email ?? NOT_RECORDED} disabled />
+                </Field>
+              </div>
+
+              <div className="mt-6">
+                <h3 className={labelStyle}>
+                  Classes and Subjects{teacher.academic_year ? ` (${teacher.academic_year.name})` : ""}
+                </h3>
+                {teacher.classes.length === 0 ? (
+                  <p className="text-[14px] text-gray-500">
+                    {teacher.academic_year
+                      ? "No classes or subjects are assigned to you yet."
+                      : "No current academic year is set."}
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200">
+                    {teacher.classes.map((item) => (
+                      <li key={item.section_id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[14px]">
+                        <span className="font-semibold text-gray-900">{classSectionLabel(item)}</span>
+                        <span className="text-gray-600">
+                          {item.subjects.length > 0 ? item.subjects.join(", ") : "No subject"}
+                          {item.is_class_teacher ? " · Class teacher" : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

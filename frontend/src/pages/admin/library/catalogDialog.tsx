@@ -14,6 +14,7 @@ import {
   type LibraryCategory,
 } from "../../../../api/libraryApi";
 import { errorText, inputStyle, primaryBtn, secondaryBtn } from "./libraryShared";
+import DotsLoader from "../../../components/common/DotsLoader";
 
 type Props =
   | { kind: "author"; onClose: () => void; onSaved: (author: LibraryAuthor) => void }
@@ -157,7 +158,7 @@ export default function CatalogDialog(props: Props) {
               Cancel
             </button>
             <button type="submit" disabled={saving} className={primaryBtn}>
-              {saving ? "Saving..." : editing ? "Save Changes" : `Add ${label}`}
+              {saving ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : editing ? "Save Changes" : `Add ${label}`}
             </button>
           </div>
         </form>

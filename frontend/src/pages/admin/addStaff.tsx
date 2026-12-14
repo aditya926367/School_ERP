@@ -54,7 +54,6 @@ import {
   Download,
   Filter,
   KeyRound,
-  Loader2,
   Plus,
   Search,
   User,
@@ -449,7 +448,7 @@ function AddRoleInline({
           disabled={saving}
           className="h-11 shrink-0 rounded-xl bg-[#27348b] px-4 text-sm font-semibold text-white disabled:opacity-60"
         >
-          {saving ? "Adding..." : "Add"}
+          {saving ? <DotsLoader size="sm" tone="inherit" label="Adding..." /> : "Add"}
         </button>
         <button
           type="button"
@@ -590,7 +589,7 @@ function StaffForm({ initial, presetRole, options, onRoleAdded, onSaved, onCance
         disabled={saving}
         className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#27348b] px-5 text-sm font-medium text-white transition hover:bg-[#1f2a70] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
       >
-        {saving && <Loader2 size={16} className="animate-spin" />}
+        {saving && <DotsLoader size="sm" tone="inherit" decorative />}
         {saveLabel}
       </button>
     </>

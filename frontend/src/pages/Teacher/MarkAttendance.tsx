@@ -4,7 +4,7 @@
 // GET  /api/teacher/attendance/section      -> the register for a section and date
 // POST /api/teacher/attendance/bulk         -> save (table: student_attendance)
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   CalendarDays,
@@ -16,7 +16,6 @@ import {
   XCircle,
   Save,
   RotateCcw,
-  Loader2,
   CircleHelp,
 } from "lucide-react";
 
@@ -30,6 +29,7 @@ import {
   type StudentAttendanceStatus,
 } from "../../../api/attendanceApi";
 import DotsLoader from "../../components/common/DotsLoader";
+import { attendanceDateProblem, isCompleteIsoDate } from "../../utils/schoolDate";
 
 const STATUSES: { value: StudentAttendanceStatus; label: string }[] = [
   { value: "present", label: "Present" },
@@ -65,7 +65,12 @@ export default function TeacherMarkAttendance() {
   const [setupError, setSetupError] = useState("");
 
   const [sectionId, setSectionId] = useState("");
+  // attendanceDate = the date the register is loaded for; dateInput = what is
+  // in the box (may be half typed). Only a complete, allowed date is loaded.
   const [attendanceDate, setAttendanceDate] = useState(today);
+  const [dateInput, setDateInput] = useState(today);
+  const [dateTouched, setDateTouched] = useState(false);
+  const requestSeq = useRef(0);
   const [search, setSearch] = useState("");
 
   const [day, setDay] = useState<SectionAttendanceDay | null>(null);
@@ -80,9 +85,15 @@ export default function TeacherMarkAttendance() {
   const section = sections.find((s) => s.section_id === sectionId) ?? null;
   const sectionLabel = section ? `Class ${section.class_name} - ${section.section_name}` : "";
 
-  // Dates allowed: inside the academic year, never in the future
+  // The school's own today (its timezone) once the server has answered;
+  // the browser's date until then. Never in the future, inside the year.
+  const schoolToday = day?.school_today ?? today;
   const minDate = year?.start_date ?? "";
-  const maxDate = year && year.end_date < today ? year.end_date : today;
+  const maxDate = year && year.end_date < schoolToday ? year.end_date : schoolToday;
+  const dateProblem = attendanceDateProblem(dateInput, minDate, maxDate, schoolToday);
+  // Belt and braces: the server also refuses future dates
+  const isFutureDate = attendanceDate > schoolToday || Boolean(day?.is_future_date);
+  const locked = isFutureDate || saving;
 
   // 1) The teacher's class-teacher sections
   useEffect(() => {
@@ -103,7 +114,9 @@ export default function TeacherMarkAttendance() {
 
   // 2) The register for the chosen section and date
   const loadRegister = useCallback(async () => {
-    if (!sectionId || !year || !attendanceDate) return;
+    if (!sectionId || !year || !isCompleteIsoDate(attendanceDate)) return;
+    // Only the newest request may update the page (older answers are dropped)
+    const seq = ++requestSeq.current;
     setLoading(true);
     setLoadError("");
     try {
@@ -111,6 +124,7 @@ export default function TeacherMarkAttendance() {
         { section_id: sectionId, academic_year_id: year.id, attendance_date: attendanceDate },
         "teacher"
       );
+      if (seq !== requestSeq.current) return;
       setDay(data);
       setDrafts(
         Object.fromEntries(
@@ -118,11 +132,12 @@ export default function TeacherMarkAttendance() {
         )
       );
     } catch (e) {
+      if (seq !== requestSeq.current) return;
       setDay(null);
       setDrafts({});
       setLoadError(errorText(e, "Could not load attendance"));
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
   }, [sectionId, year, attendanceDate]);
 
@@ -143,6 +158,21 @@ export default function TeacherMarkAttendance() {
     [rows, drafts]
   );
   const dirty = changed.length > 0;
+
+  // Load a typed date only when it is complete and allowed, after a short
+  // pause (no request for "0020-12-15" while the year is still being typed)
+  useEffect(() => {
+    if (dateInput === attendanceDate || dateProblem) return;
+    const timer = window.setTimeout(() => {
+      if (dirty && !window.confirm("You have unsaved attendance. Discard it?")) {
+        setDateInput(attendanceDate);
+        return;
+      }
+      setAttendanceDate(dateInput);
+      setNotice(null);
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [dateInput, attendanceDate, dateProblem, dirty]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -188,6 +218,7 @@ export default function TeacherMarkAttendance() {
   }
 
   function markAllPresent() {
+    if (isFutureDate) return;
     setNotice(null);
     setDrafts((current) => {
       const next = { ...current };
@@ -198,6 +229,10 @@ export default function TeacherMarkAttendance() {
 
   async function saveAttendance() {
     if (saving || !year || !sectionId) return;
+    if (isFutureDate) {
+      setNotice({ kind: "error", text: "Attendance cannot be marked for a future date." });
+      return;
+    }
     if (!dirty) {
       setNotice({ kind: "info", text: "Nothing to save. Mark at least one student first." });
       return;
@@ -280,7 +315,7 @@ export default function TeacherMarkAttendance() {
 
           <button
             onClick={markAllPresent}
-            disabled={rows.length === 0 || saving}
+            disabled={rows.length === 0 || locked}
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-100 disabled:opacity-50"
           >
             <CheckCircle2 size={17} />
@@ -337,17 +372,20 @@ export default function TeacherMarkAttendance() {
                   <input
                     id="attendance-date"
                     type="date"
-                    value={attendanceDate}
+                    value={dateInput}
                     min={minDate}
                     max={maxDate}
-                    onChange={(event) => {
-                      const next = event.target.value;
-                      if (!next || next === attendanceDate || !confirmDiscard()) return;
-                      setAttendanceDate(next);
-                      setNotice(null);
-                    }}
+                    aria-invalid={dateTouched && Boolean(dateProblem)}
+                    aria-describedby="attendance-date-help"
+                    onChange={(event) => setDateInput(event.target.value)}
+                    onBlur={() => setDateTouched(true)}
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
                   />
+                  {dateTouched && dateProblem && dateInput !== attendanceDate && (
+                    <p id="attendance-date-help" className="mt-1 text-xs text-amber-700">
+                      {dateProblem} Showing {attendanceDate}.
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -403,15 +441,15 @@ export default function TeacherMarkAttendance() {
                     disabled={loading || saving}
                     className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                   >
-                    <RotateCcw size={16} className={loading ? "animate-spin" : ""} />
+                    {loading ? <DotsLoader size="sm" tone="inherit" /> : <RotateCcw size={16} />}
                     Load Saved
                   </button>
                   <button
                     onClick={() => void saveAttendance()}
-                    disabled={saving || loading || !dirty}
+                    disabled={locked || loading || !dirty}
                     className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white shadow-sm disabled:opacity-50"
                   >
-                    {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+                    {saving ? <DotsLoader size="sm" tone="inherit" decorative /> : <Save size={16} />}
                     {saving ? "Saving..." : dirty ? `Save Attendance (${changed.length})` : "Save Attendance"}
                   </button>
                 </div>
@@ -486,7 +524,7 @@ export default function TeacherMarkAttendance() {
                                   <button
                                     key={s.value}
                                     onClick={() => updateDraft(r.student_id, { status: s.value })}
-                                    disabled={saving}
+                                    disabled={locked}
                                     aria-pressed={d.status === s.value}
                                     aria-label={`Mark ${name} ${s.label}`}
                                     className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
@@ -504,7 +542,7 @@ export default function TeacherMarkAttendance() {
                               <input
                                 value={d.remarks}
                                 maxLength={1000}
-                                disabled={saving}
+                                disabled={locked}
                                 onChange={(e) => updateDraft(r.student_id, { remarks: e.target.value })}
                                 placeholder="Optional"
                                 aria-label={`Remarks for ${name}`}

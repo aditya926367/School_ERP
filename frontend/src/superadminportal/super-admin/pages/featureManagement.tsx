@@ -6,6 +6,7 @@ import FeatureConfiguration from
   "../components/features/FeatureConfiguration";
 import { getSchools } from "../api/school.api";
 import type { SchoolApiRecord } from "../types/school-api.types";
+import DotsLoader from "../../../components/common/DotsLoader";
 
 const PAGE_SIZE = 100;
 
@@ -153,7 +154,7 @@ export default function FeatureManagement() {
         <div className="rounded-xl border
           border-gray-200 bg-white p-10
           text-center text-sm text-gray-500">
-          {loading ? "Loading..." : "No school selected."}
+          {loading ? <DotsLoader size="sm" label="Loading..." /> : "No school selected."}
         </div>
       )}
     </div>

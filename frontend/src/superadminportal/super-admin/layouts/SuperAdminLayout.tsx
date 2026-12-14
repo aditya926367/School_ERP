@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { Outlet } from "react-router-dom";
 import SuperAdminSidebar from "../components/common/SuperAdminSidebar";
 import SuperAdminHeader from "../components/common/SuperAdminHeader";
+import DotsLoader from "../../../components/common/DotsLoader";
 function SuperAdminLayoutContent() {
   // Desktop: open by default.
   // Mobile: closed by default.
@@ -104,20 +105,8 @@ function SuperAdminLayoutContent() {
           <div className="mx-auto max-w-[1500px]">
             <SASuspense
   fallback={
-    <div
-      role="status"
-      aria-live="polite"
-      className="flex min-h-[280px] items-center justify-center"
-    >
-      <div className="flex flex-col items-center gap-3">
-        <div
-          className="h-8 w-8 animate-spin rounded-full
-            border-4 border-gray-200 border-t-[#27348b]"
-        />
-        <p className="text-sm text-gray-500">
-          Loading page...
-        </p>
-      </div>
+    <div className="flex min-h-[280px] items-center justify-center">
+      <DotsLoader block size="lg" label="Loading page..." />
     </div>
   }
 >
@@ -205,10 +194,9 @@ export default function SuperAdminLayout() {
   if (status === "loading") {
     return (
       <div
-        role="status"
         className="flex min-h-screen items-center justify-center text-gray-500"
       >
-        Verifying session...
+        <DotsLoader block size="lg" label="Verifying session..." />
       </div>
     );
   }

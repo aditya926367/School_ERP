@@ -28,6 +28,7 @@ import {
   useRemote,
 } from "./libraryShared";
 import { TableState, SessionBoundary } from "./libraryUi";
+import DotsLoader from "../../../components/common/DotsLoader";
 
 const statusStyle: Record<string, string> = {
   unpaid: "bg-red-100 text-red-700",
@@ -219,7 +220,7 @@ function FinesContent() {
         <h1 className="text-2xl font-bold text-gray-900">Fines</h1>
         <p className="text-sm text-gray-500">
           Late return, damage and loss fines
-          {refreshing && <span className="ml-2 text-xs text-gray-400">Updating balances…</span>}
+          {refreshing && <span className="ml-2 text-xs text-gray-400"><DotsLoader size="sm" label="Updating balances…" /></span>}
         </p>
       </div>
 
@@ -227,19 +228,19 @@ function FinesContent() {
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
           <div className="text-xs font-semibold uppercase text-gray-500">Pending Fine</div>
           <div className="mt-1 text-2xl font-bold text-red-600">
-            {summary ? money(summary.total_outstanding) : loading ? "..." : "—"}
+            {summary ? money(summary.total_outstanding) : loading ? <DotsLoader size="sm" /> : "—"}
           </div>
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
           <div className="text-xs font-semibold uppercase text-gray-500">Collected</div>
           <div className="mt-1 text-2xl font-bold text-green-600">
-            {summary ? money(summary.total_paid) : loading ? "..." : "—"}
+            {summary ? money(summary.total_paid) : loading ? <DotsLoader size="sm" /> : "—"}
           </div>
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
           <div className="text-xs font-semibold uppercase text-gray-500">Waived</div>
           <div className="mt-1 text-2xl font-bold text-gray-700">
-            {summary ? money(summary.total_waived) : loading ? "..." : "—"}
+            {summary ? money(summary.total_waived) : loading ? <DotsLoader size="sm" /> : "—"}
           </div>
         </div>
       </div>
@@ -476,7 +477,7 @@ function FinesContent() {
                 Cancel
               </button>
               <button type="button" onClick={() => void submitAction()} disabled={saving} className={primaryBtn}>
-                {saving ? "Saving..." : action.kind === "collect" ? (action.locked ? "Send again" : "Collect") : "Waive"}
+                {saving ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : action.kind === "collect" ? (action.locked ? "Send again" : "Collect") : "Waive"}
               </button>
             </div>
           </div>

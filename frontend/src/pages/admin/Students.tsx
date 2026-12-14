@@ -59,7 +59,6 @@ import {
   Printer,
   Save,
   Filter,
-  Loader2,
 } from "lucide-react";
 
 type Tab = "Overview" | "Academics" | "Attendance" | "Fees" | "Documents";
@@ -180,7 +179,7 @@ function AcademicYearSetup({ onCreated }: { onCreated: () => void }) {
         </label>
         <div className="flex items-end">
           <button type="button" onClick={save} disabled={saving || !name.trim()} className={`${buttonClass} w-full`}>
-            {saving ? "Saving..." : "Create academic year"}
+            {saving ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : "Create academic year"}
           </button>
         </div>
       </div>
@@ -259,7 +258,7 @@ function InlineAdd({
           />
         )}
         <button type="button" onClick={save} disabled={saving} className={buttonClass}>
-          {saving ? "..." : "Add"}
+          {saving ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : "Add"}
         </button>
         <button type="button" onClick={onCancel} disabled={saving} className={lightButtonClass}>
           <X size={14} />
@@ -752,7 +751,7 @@ function StudentForm({
           <div className="flex flex-col-reverse justify-end gap-3 border-t border-gray-100 pt-4 sm:flex-row">
             <button type="button" onClick={onCancel} disabled={saving} className={lightButtonClass}>Cancel</button>
             <button type="submit" disabled={saving} className={buttonClass}>
-              {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+              {saving ? <DotsLoader size="sm" tone="inherit" decorative /> : <Save size={16} />}
               {saving ? "Saving..." : isEdit ? "Save Changes" : "Add Student"}
             </button>
           </div>

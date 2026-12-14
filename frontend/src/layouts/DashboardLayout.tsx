@@ -685,7 +685,7 @@ const currentMenuGroups = roleMenus[currentRole] ?? roleMenus.admin;
         </div>
 
         {/* Navigation */}
-        <nav className="mt-5 flex-1 overflow-y-auto px-3 pb-5">
+        <nav className="mt-5 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-5">
           {/* Dashboard */}
           <NavLink
             to={dashboardPaths[currentRole]}

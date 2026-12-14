@@ -778,7 +778,7 @@ export default function HolidaysCalendar() {
                   disabled={saving}
                   className="rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1f2a70] disabled:opacity-60"
                 >
-                  {saving ? "Saving..." : editingId ? "Save Changes" : "Add"}
+                  {saving ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : editingId ? "Save Changes" : "Add"}
                 </button>
               </div>
             </form>

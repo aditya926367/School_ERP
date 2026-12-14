@@ -38,6 +38,7 @@ import {
   useRemote,
 } from "./libraryShared";
 import { SessionBoundary } from "./libraryUi";
+import DotsLoader from "../../../components/common/DotsLoader";
 
 const emptyForm = {
   type: "student" as MemberType,
@@ -279,7 +280,7 @@ function MembersContent() {
   ];
 
   const emptyState = loading ? (
-    "Loading members..."
+    <DotsLoader block label="Loading members..." />
   ) : error ? (
     <span className="text-red-600">
       {error}{" "}
@@ -314,28 +315,28 @@ function MembersContent() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <SummaryCard
           label="Total Members"
-          value={summary?.total ?? (loading ? "..." : "—")}
+          value={summary?.total ?? (loading ? <DotsLoader size="sm" /> : "—")}
           icon={<Users size={21} />}
           iconClassName="text-indigo-700"
           iconBackgroundClassName="bg-indigo-50"
         />
         <SummaryCard
           label="Student Members"
-          value={summary?.student_count ?? (loading ? "..." : "—")}
+          value={summary?.student_count ?? (loading ? <DotsLoader size="sm" /> : "—")}
           icon={<BookUser size={21} />}
           iconClassName="text-blue-700"
           iconBackgroundClassName="bg-blue-50"
         />
         <SummaryCard
           label="Teacher Members"
-          value={summary?.staff_count ?? (loading ? "..." : "—")}
+          value={summary?.staff_count ?? (loading ? <DotsLoader size="sm" /> : "—")}
           icon={<BookUser size={21} />}
           iconClassName="text-purple-700"
           iconBackgroundClassName="bg-purple-50"
         />
         <SummaryCard
           label="Active Members"
-          value={summary?.active_count ?? (loading ? "..." : "—")}
+          value={summary?.active_count ?? (loading ? <DotsLoader size="sm" /> : "—")}
           icon={<Users size={21} />}
           iconClassName="text-green-700"
           iconBackgroundClassName="bg-green-50"
@@ -487,7 +488,7 @@ function MembersContent() {
                     className={secondaryBtn}
                     title="Look up the exact admission number / teacher code"
                   >
-                    {checking ? "..." : "Verify"}
+                    {checking ? <DotsLoader size="sm" tone="inherit" label="Checking..." /> : "Verify"}
                   </button>
                   {suggestOpen && !candidate && debouncedCode.length >= 2 && (
                     <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg">
@@ -515,7 +516,7 @@ function MembersContent() {
                           )}
                         </button>
                       ))}
-                      {suggest.loading && <p className="px-3 py-2 text-sm text-gray-500">Searching...</p>}
+                      {suggest.loading && <p className="px-3 py-2 text-sm text-gray-500"><DotsLoader size="sm" label="Searching..." /></p>}
                       {!suggest.loading && suggest.error && (
                         <p className="px-3 py-2 text-sm text-red-600">{suggest.error}</p>
                       )}
@@ -640,7 +641,7 @@ function MembersContent() {
                   Cancel
                 </button>
                 <button type="submit" disabled={saving} className={primaryBtn}>
-                  {saving ? "Saving..." : "Save Member"}
+                  {saving ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : "Save Member"}
                 </button>
               </div>
             </form>
@@ -670,7 +671,7 @@ function MembersContent() {
                 Cancel
               </button>
               <button type="button" onClick={() => void saveStatus()} disabled={saving} className={primaryBtn}>
-                {saving ? "Saving..." : "Save"}
+                {saving ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : "Save"}
               </button>
             </div>
           </div>

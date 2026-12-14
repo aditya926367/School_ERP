@@ -3,6 +3,7 @@ import { Fragment, useState } from "react";
 import type { ReactNode } from "react";
 import { getBooks, type LibraryBook } from "../../../../api/libraryApi";
 import { inputStyle, useDebounced, useRemote, useSessionScope } from "./libraryShared";
+import DotsLoader from "../../../components/common/DotsLoader";
 
 // One table row showing loading, an error with Retry, or the empty message.
 export function TableState({
@@ -25,7 +26,7 @@ export function TableState({
     <tr>
       <td colSpan={colSpan} className="px-4 py-8 text-center text-sm text-gray-500">
         {loading ? (
-          "Loading..."
+          <DotsLoader block label="Loading..." />
         ) : error ? (
           <span className="text-red-600">
             {error}{" "}
@@ -53,7 +54,7 @@ export function PageState({
   onRetry: () => void;
   children: ReactNode;
 }) {
-  if (loading) return <div className="p-6 text-sm text-gray-500">Loading...</div>;
+  if (loading) return <div className="p-6 text-sm text-gray-500"><DotsLoader block size="lg" label="Loading..." /></div>;
   if (error)
     return (
       <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -128,7 +129,7 @@ export function BookPicker({
       {open && query.length >= 2 && (
         <div className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-gray-200 bg-white shadow-lg">
           {loading ? (
-            <p className="px-3 py-2 text-sm text-gray-500">Searching...</p>
+            <p className="px-3 py-2 text-sm text-gray-500"><DotsLoader size="sm" label="Searching..." /></p>
           ) : error ? (
             <p className="px-3 py-2 text-sm text-red-600">{error}</p>
           ) : results.length === 0 ? (

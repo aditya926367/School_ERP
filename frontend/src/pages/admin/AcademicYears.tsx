@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, Plus, CheckCircle2, X, Loader2 } from "lucide-react";
+import { CalendarDays, Plus, CheckCircle2, X } from "lucide-react";
 import ActionButtons from "../../components/common/ActionButtons";
 import Pagination from "../../components/common/Pagination";
 import {
@@ -407,7 +407,7 @@ function AcademicYears() {
 
                 {/* Academic Year Actions */}
                 <div className="flex items-center justify-end gap-2">
-                  {busyId === year.id && <Loader2 size={16} className="animate-spin text-gray-400" />}
+                  {busyId === year.id && <DotsLoader size="sm" tone="inherit" />}
 
                   {!year.is_current && (
                     <button
@@ -470,7 +470,7 @@ function AcademicYears() {
                             <td className="px-4 py-3 text-sm text-gray-600">{day(term.end_date)}</td>
                             <td className="px-4 py-3">
                               <div className="flex items-center justify-end gap-2">
-                                {busyId === term.id && <Loader2 size={14} className="animate-spin text-gray-400" />}
+                                {busyId === term.id && <DotsLoader size="sm" tone="inherit" />}
                                 <ActionButtons
                                   onEdit={() => handleEditTerm(year.id, term)}
                                   onDelete={() => void deleteTerm(year, term)}
@@ -618,7 +618,7 @@ function AcademicYears() {
                 disabled={saving}
                 className="inline-flex items-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1f2a70] disabled:opacity-60"
               >
-                {saving && <Loader2 size={16} className="animate-spin" />}
+                {saving && <DotsLoader size="sm" tone="inherit" decorative />}
                 {editingYearId ? "Save Changes" : "Add Academic Year"}
               </button>
             </div>
@@ -722,7 +722,7 @@ function AcademicYears() {
                 disabled={saving}
                 className="inline-flex items-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1f2a70] disabled:opacity-60"
               >
-                {saving && <Loader2 size={16} className="animate-spin" />}
+                {saving && <DotsLoader size="sm" tone="inherit" decorative />}
                 {editingTermId ? "Save Changes" : "Add Term"}
               </button>
             </div>

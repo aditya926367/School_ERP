@@ -31,6 +31,7 @@ import {
 } from "../utils/subscriptionPreviewStore";
 import type { LiveDashboardSnapshot } from "../api/dashboard.api";
 import type { DashboardRenewal } from "../api/dashboard.api";
+import DotsLoader from "../../../components/common/DotsLoader";
 const BASE = "/super-admin";
 const panel =
   "rounded-xl border border-gray-200 bg-white shadow-sm";
@@ -202,8 +203,8 @@ export default function SuperAdminDashboard() {
         </p>
       )}
       {loading && (
-        <p role="status" className="rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-600">
-          Loading dashboard data...
+        <p className="rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-600">
+          <DotsLoader size="sm" label="Loading dashboard data..." />
         </p>
       )}
       {snapshot && stats && (

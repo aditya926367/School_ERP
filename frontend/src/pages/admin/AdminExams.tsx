@@ -498,7 +498,7 @@ export default function AdminExams() {
             disabled={creatingScale}
             className="shrink-0 rounded-lg bg-[#27348b] px-3 py-2 text-xs font-semibold text-white hover:bg-[#1f2a70] disabled:opacity-60"
           >
-            {creatingScale ? "Creating..." : "Create standard grading scale (A1–E)"}
+            {creatingScale ? <DotsLoader size="sm" tone="inherit" label="Creating..." /> : "Create standard grading scale (A1–E)"}
           </button>
         </div>
       )}
@@ -613,7 +613,7 @@ export default function AdminExams() {
                       title={planned && papers.length === 0 ? "Add at least one paper first" : step.confirm}
                       className="rounded-lg bg-[#27348b] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1f2a70] disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {busyId === exam.id ? "..." : step.label}
+                      {busyId === exam.id ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : step.label}
                     </button>
                   )}
                   {planned && !yearLocked && (
@@ -823,7 +823,7 @@ export default function AdminExams() {
                   disabled={saving}
                   className="rounded-lg bg-[#27348b] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1f2a70] disabled:opacity-60"
                 >
-                  {saving ? "Saving..." : editingId ? "Save Changes" : "Create Exam"}
+                  {saving ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : editingId ? "Save Changes" : "Create Exam"}
                 </button>
               </div>
             </form>
@@ -1056,7 +1056,7 @@ export default function AdminExams() {
                       className="inline-flex items-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1f2a70] disabled:opacity-60"
                     >
                       <Plus size={16} />
-                      {savingPaper ? "Adding..." : "Add Paper"}
+                      {savingPaper ? <DotsLoader size="sm" tone="inherit" label="Adding..." /> : "Add Paper"}
                     </button>
                   </div>
                 </form>

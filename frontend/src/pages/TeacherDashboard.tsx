@@ -30,6 +30,11 @@ const shortTime = (t: string | null) => (t ? t.slice(0, 5) : "");
 const classLabel = (c: { class_name: string; section_name: string }) =>
   `Class ${c.class_name} - ${c.section_name}`;
 
+// "1 section", "2 sections"
+function plural(count: number, word: string) {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
+}
+
 function TeacherDashboard() {
   const navigate = useNavigate();
 
@@ -113,7 +118,7 @@ function TeacherDashboard() {
           disabled={loading}
           className="inline-flex items-center gap-2 self-start rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
         >
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+          {loading ? <DotsLoader size="sm" tone="inherit" /> : <RefreshCw className="h-4 w-4" />}
           {loading ? "Loading..." : "Refresh"}
         </button>
       </div>
@@ -134,10 +139,10 @@ function TeacherDashboard() {
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           title="My Classes"
-          value={String(summary?.assigned_sections ?? 0)}
+          value={String(summary?.assigned_classes ?? 0)}
           subtitle={
             summary?.assigned_sections
-              ? `${summary.assigned_subjects} subject(s) assigned`
+              ? `${plural(summary.assigned_sections, "section")} · ${plural(summary.assigned_subjects, "subject")}`
               : "No classes assigned yet"
           }
           icon={BookOpen}

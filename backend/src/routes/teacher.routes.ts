@@ -23,6 +23,7 @@ import notificationRoutes from "./notification.routes";
 
 import {
   getMyClassesController,
+  getMyProfileController,
   getMyStudentsController,
   getAttendanceHistoryController,
   getMyResultsController,
@@ -55,6 +56,8 @@ router.use("/notifications", requireFeature("NOTIFICATION"), notificationRoutes)
 
 // My Classes (attendance and timetable parts are feature-filtered in the service)
 router.get("/my-classes", getMyClassesController);
+// Own staff profile (read only)
+router.get("/profile", getMyProfileController);
 router.get("/my-students", getMyStudentsController);
 router.get(
   "/attendance-history",

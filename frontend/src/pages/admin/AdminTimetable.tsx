@@ -8,7 +8,6 @@ import {
   Users,
   BookOpen,
   X,
-  Loader2,
 } from "lucide-react";
 import { EditButton, DeleteButton } from "../../components/common/ActionButtons";
 import DotsLoader from "../../components/common/DotsLoader";
@@ -721,7 +720,7 @@ export default function AdminTimetable() {
                     disabled={saving}
                     className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
                   >
-                    {saving && <Loader2 size={16} className="animate-spin" />}
+                    {saving && <DotsLoader size="sm" tone="inherit" decorative />}
                     {editing ? "Save Changes" : "Create Entry"}
                   </button>
                 </div>

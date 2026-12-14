@@ -55,8 +55,19 @@ export async function getUnreadCount(portal: MessagePortal) {
   return res.data.unread_count;
 }
 
+// Teachers only: counts for their class-teacher sections (no names)
+export type RecipientSummary = {
+  class_teacher_sections: number;
+  students: number;
+  students_with_login: number;
+  guardians: number;
+  guardians_with_login: number;
+};
+
 export async function getMessageContacts(portal: MessagePortal) {
-  const res = await apiClient.get<ApiResponse<{ records: MessageContact[]; pagination: Pagination }>>(
+  const res = await apiClient.get<
+    ApiResponse<{ records: MessageContact[]; pagination: Pagination; recipient_summary?: RecipientSummary | null }>
+  >(
     `/${portal}/messages/contacts?limit=100`
   );
   return res.data;

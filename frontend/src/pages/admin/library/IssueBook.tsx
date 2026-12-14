@@ -43,6 +43,7 @@ import {
   useRemote,
 } from "./libraryShared";
 import { SessionBoundary } from "./libraryUi";
+import DotsLoader from "../../../components/common/DotsLoader";
 
 type ReturnCondition = "available" | "damaged" | "lost";
 
@@ -370,7 +371,7 @@ function IssueBookContent() {
   ];
 
   const emptyState = loading ? (
-    "Loading records..."
+    <DotsLoader block label="Loading records..." />
   ) : error ? (
     <span className="text-red-600">
       {error}{" "}
@@ -392,21 +393,21 @@ function IssueBookContent() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <SummaryCard
           label="Active Issues"
-          value={summary?.currently_issued ?? (loading ? "..." : "—")}
+          value={summary?.currently_issued ?? (loading ? <DotsLoader size="sm" /> : "—")}
           icon={<ArrowLeftRight size={21} />}
           iconClassName="text-indigo-700"
           iconBackgroundClassName="bg-indigo-50"
         />
         <SummaryCard
           label="Books Returned"
-          value={summary?.returned ?? (loading ? "..." : "—")}
+          value={summary?.returned ?? (loading ? <DotsLoader size="sm" /> : "—")}
           icon={<CheckCircle2 size={21} />}
           iconClassName="text-green-700"
           iconBackgroundClassName="bg-green-50"
         />
         <SummaryCard
           label="Overdue Issues"
-          value={summary?.overdue ?? (loading ? "..." : "—")}
+          value={summary?.overdue ?? (loading ? <DotsLoader size="sm" /> : "—")}
           icon={<Clock size={21} />}
           iconClassName="text-red-700"
           iconBackgroundClassName="bg-red-50"
@@ -446,7 +447,7 @@ function IssueBookContent() {
             />
             <p className="mt-1 min-h-[1rem] text-xs">
               {checking === "member" ? (
-                <span className="text-gray-500">Checking...</span>
+                <span className="text-gray-500"><DotsLoader size="sm" label="Checking..." /></span>
               ) : member ? (
                 <span className={member.status === "active" ? "text-green-700" : "text-red-600"}>
                   {member.member_name} ({memberTypeLabel(member.member_type)}) ·{" "}
@@ -475,7 +476,7 @@ function IssueBookContent() {
             />
             <p className="mt-1 min-h-[1rem] text-xs">
               {checking === "copy" ? (
-                <span className="text-gray-500">Checking...</span>
+                <span className="text-gray-500"><DotsLoader size="sm" label="Checking..." /></span>
               ) : copy ? (
                 <span className={copy.can_issue ? "text-green-700" : "text-red-600"}>
                   {copy.title} · {titleCase(copy.copy_status)}
@@ -493,7 +494,7 @@ function IssueBookContent() {
               className="inline-flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#27348b] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1f2a73] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
             >
               <Plus size={17} />
-              {issuing ? "Issuing..." : "Issue Book"}
+              {issuing ? <DotsLoader size="sm" tone="inherit" label="Issuing..." /> : "Issue Book"}
             </button>
           </div>
         </div>
@@ -721,7 +722,7 @@ function IssueBookContent() {
                 Not now
               </button>
               <button type="button" onClick={() => void saveCharge()} disabled={chargeSaving} className={primaryBtn}>
-                {chargeSaving ? "Saving..." : "Add Charge"}
+                {chargeSaving ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : "Add Charge"}
               </button>
             </div>
           </div>
@@ -770,7 +771,7 @@ function IssueBookContent() {
                 disabled={busyId === returning.id}
                 className={primaryBtn}
               >
-                {busyId === returning.id ? "Saving..." : "Confirm Return"}
+                {busyId === returning.id ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : "Confirm Return"}
               </button>
             </div>
           </div>

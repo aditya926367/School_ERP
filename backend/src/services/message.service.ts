@@ -689,6 +689,112 @@ export async function getConversation(
   });
 }
 
+// Students and parents of the teacher's class-teacher sections, and how many
+// of them have an active login with the right role (only those can receive
+// messages). Counts only.
+async function getClassRecipientSummary(
+  tx: Prisma.TransactionClient,
+  actor: CommunicationActor
+) {
+  const rows = await tx.$queryRaw<
+    {
+      class_teacher_sections: number;
+      students: number;
+      students_with_login: number;
+      guardians: number;
+      guardians_with_login: number;
+    }[]
+  >(Prisma.sql`
+    WITH class_sections AS (
+      SELECT s.id AS section_id, s.class_id
+      FROM school_erp.staff t
+      JOIN school_erp.sections s
+        ON s.school_id = t.school_id
+        AND s.class_teacher_staff_id = t.id
+      JOIN school_erp.classes c
+        ON c.school_id = s.school_id
+        AND c.id = s.class_id
+      WHERE t.school_id = ${actor.schoolId}::uuid
+        AND t.user_id = ${actor.userId}::uuid
+        AND t.status = 'active'
+        AND t.staff_type = 'teaching'
+        AND c.status = 'active'
+        AND s.status = 'active'
+        AND (c.campus_id IS NULL OR c.campus_id = t.campus_id)
+    ),
+    class_students AS (
+      SELECT DISTINCT st.id AS student_id, st.user_id
+      FROM class_sections cs
+      JOIN school_erp.student_enrollments e
+        ON e.school_id = ${actor.schoolId}::uuid
+        AND e.section_id = cs.section_id
+        AND e.class_id = cs.class_id
+        AND e.status = 'active'
+      JOIN school_erp.academic_years y
+        ON y.school_id = e.school_id
+        AND y.id = e.academic_year_id
+        AND y.is_current = true
+        AND y.status <> 'completed'
+      JOIN school_erp.students st
+        ON st.school_id = e.school_id
+        AND st.id = e.student_id
+        AND st.status = 'active'
+    ),
+    guardians AS (
+      SELECT DISTINCT pg.id, pg.user_id
+      FROM class_students cs
+      JOIN school_erp.student_guardians sg
+        ON sg.school_id = ${actor.schoolId}::uuid
+        AND sg.student_id = cs.student_id
+      JOIN school_erp.parents_guardians pg
+        ON pg.school_id = sg.school_id
+        AND pg.id = sg.guardian_id
+    )
+    SELECT
+      (SELECT COUNT(*)::integer FROM class_sections) AS class_teacher_sections,
+      (SELECT COUNT(*)::integer FROM class_students) AS students,
+      (
+        SELECT COUNT(*)::integer
+        FROM class_students cs
+        JOIN school_erp.users u
+          ON u.school_id = ${actor.schoolId}::uuid
+          AND u.id = cs.user_id
+          AND u.status = 'active'
+        WHERE EXISTS (
+          SELECT 1
+          FROM school_erp.user_roles ur
+          JOIN school_erp.roles r
+            ON r.school_id = ur.school_id
+            AND r.id = ur.role_id
+          WHERE ur.school_id = u.school_id
+            AND ur.user_id = u.id
+            AND r.role_code = 'student'
+        )
+      ) AS students_with_login,
+      (SELECT COUNT(*)::integer FROM guardians) AS guardians,
+      (
+        SELECT COUNT(*)::integer
+        FROM guardians g
+        JOIN school_erp.users u
+          ON u.school_id = ${actor.schoolId}::uuid
+          AND u.id = g.user_id
+          AND u.status = 'active'
+        WHERE EXISTS (
+          SELECT 1
+          FROM school_erp.user_roles ur
+          JOIN school_erp.roles r
+            ON r.school_id = ur.school_id
+            AND r.id = ur.role_id
+          WHERE ur.school_id = u.school_id
+            AND ur.user_id = u.id
+            AND r.role_code = 'parent'
+        )
+      ) AS guardians_with_login
+  `);
+
+  return rows[0] ?? null;
+}
+
 export async function getMessageContacts(
   actor: CommunicationActor,
   filters: MessageContactQueryInput
@@ -753,8 +859,16 @@ export async function getMessageContacts(
 
     const total = counts[0]?.total ?? 0;
 
+    // Teachers only: why students / parents of their class may be missing.
+    // Counts only (no names), for their own class-teacher sections in the
+    // current year - the same scope the contact rule above uses.
+    const recipientSummary = actor.roles.includes("teacher")
+      ? await getClassRecipientSummary(tx, actor)
+      : null;
+
     return {
       records,
+      recipient_summary: recipientSummary,
       pagination: {
         page: filters.page,
         limit: filters.limit,

@@ -216,7 +216,9 @@ export async function getSchoolPeriodSlotsController(
   try {
     const data = await service.getSchoolPeriodSlots(
       getSchoolId(req),
-      personalTimetableQuerySchema.parse(req.query)
+      personalTimetableQuerySchema.parse(req.query),
+      // Teacher route: use the teacher's own campus timetables only
+      getUserId(req)
     );
 
     return sendSuccess(res, 200, "School periods retrieved", data);

@@ -31,6 +31,7 @@ import {
   useRemote,
 } from "./libraryShared";
 import { BookPicker, TableState, SessionBoundary } from "./libraryUi";
+import DotsLoader from "../../../components/common/DotsLoader";
 
 
 // "1 copy", "2 copies" (display wording only).
@@ -255,19 +256,19 @@ function OrderBookContent() {
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
           <div className="text-xs font-semibold uppercase text-gray-500">Pending Orders</div>
           <div className="mt-1 text-2xl font-bold text-yellow-600">
-            {summary ? summary.ordered_count + summary.partially_received_count : loading ? "..." : "—"}
+            {summary ? summary.ordered_count + summary.partially_received_count : loading ? <DotsLoader size="sm" /> : "—"}
           </div>
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
           <div className="text-xs font-semibold uppercase text-gray-500">Spent on Received Books</div>
           <div className="mt-1 text-2xl font-bold text-green-600">
-            {summary ? money(summary.total_received_value) : loading ? "..." : "—"}
+            {summary ? money(summary.total_received_value) : loading ? <DotsLoader size="sm" /> : "—"}
           </div>
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
           <div className="text-xs font-semibold uppercase text-gray-500">Pending Value</div>
           <div className="mt-1 text-2xl font-bold text-gray-700">
-            {summary ? money(summary.total_pending_value) : loading ? "..." : "—"}
+            {summary ? money(summary.total_pending_value) : loading ? <DotsLoader size="sm" /> : "—"}
           </div>
         </div>
       </div>
@@ -496,7 +497,7 @@ function OrderBookContent() {
                   Cancel
                 </button>
                 <button type="submit" disabled={saving} className={primaryBtn}>
-                  {saving ? "Saving..." : "Save Order"}
+                  {saving ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : "Save Order"}
                 </button>
               </div>
             </form>
@@ -556,7 +557,7 @@ function OrderBookContent() {
                 Close
               </button>
               <button type="button" onClick={() => void submitAction()} disabled={saving} className={primaryBtn}>
-                {saving ? "Saving..." : action.kind === "receive" ? (action.locked ? "Send again" : "Receive") : "Cancel Order"}
+                {saving ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : action.kind === "receive" ? (action.locked ? "Send again" : "Receive") : "Cancel Order"}
               </button>
             </div>
           </div>
