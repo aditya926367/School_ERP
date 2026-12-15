@@ -46,6 +46,9 @@ export const parentQuerySchema = z.object({
 
   student_id: z.uuid().optional(),
 
+  // Admin > Parents: only parents with / without a dashboard login
+  login: z.enum(["with", "without"]).optional(),
+
   relationship: z.enum([
     "father",
     "mother",
