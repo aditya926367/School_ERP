@@ -16,6 +16,7 @@ import {
 } from "react-icons/fa";
 
 import { AccountantPageLoader } from "./accountant/feesShared";
+import DotsLoader from "../components/common/DotsLoader";
 import { modeLabel, PAYMENT_MODES } from "../../api/accountantApi";
 import {
   getAccountantDashboard,

@@ -189,6 +189,9 @@ export async function getParents(
     relationship: filters.relationship,
   };
 
+  if (filters.login === "with") where.user_id = { not: null };
+  if (filters.login === "without") where.user_id = null;
+
   if (filters.student_id) {
     where.student_guardians = {
       some: {
@@ -225,29 +228,27 @@ export async function getParents(
     ];
   }
 
-  const [parents, total] = await prisma.$transaction(
-    [
-      prisma.parents_guardians.findMany({
-        where,
-        include: parentInclude,
+  // No transaction: on a slow database the page load passed the 5 s
+  // transaction limit and the list failed with a 500. Read-only, so the two
+  // queries simply run side by side.
+  const [parents, total] = await Promise.all([
+    prisma.parents_guardians.findMany({
+      where,
+      include: parentInclude,
 
-        skip: (filters.page - 1) * filters.limit,
-        take: filters.limit,
+      skip: (filters.page - 1) * filters.limit,
+      take: filters.limit,
 
-        orderBy: [
-          { first_name: "asc" },
-          { id: "asc" },
-        ],
-      }),
+      orderBy: [
+        { first_name: "asc" },
+        { id: "asc" },
+      ],
+    }),
 
-      prisma.parents_guardians.count({
-        where,
-      }),
-    ],
-    {
-      isolationLevel: "RepeatableRead",
-    }
-  );
+    prisma.parents_guardians.count({
+      where,
+    }),
+  ]);
 
   return {
     parents,

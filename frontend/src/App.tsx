@@ -136,6 +136,7 @@ import ChangePassword from "./pages/common/changePassword.tsx";
 import Settings from "./pages/common/settings.tsx";
 import Teachers from "./pages/admin/addteachers.tsx";
 import AddStaff from "./pages/admin/addStaff.tsx";
+import Parents from "./pages/admin/Parents.tsx";
 
 
 //teachher salary 
@@ -398,6 +399,7 @@ function App() {
           <Route path="/addTeachers" element={<Teachers />} />
           {/* Non-teaching staff: accountant, librarian, driver, ... */}
           <Route path="/admin/add-staff" element={<AddStaff />} />
+          <Route path="/admin/parents" element={<Parents />} />
 
 
 
