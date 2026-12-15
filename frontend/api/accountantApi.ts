@@ -144,7 +144,7 @@ export function getInvoices(params: { academic_year_id?: string; student_id?: st
   return get<{ invoices: Invoice[]; pagination: Pagination }>(`/fee-bills${qs({ limit: 20, ...params })}`);
 }
 
-export function generateInvoice(input: { assignment_id: string; billing_cycle: number; due_date?: string }) {
+export function generateInvoice(input: { assignment_id: string; billing_cycle: number; due_date: string }) {
   return post<Invoice>(`/fee-bills/generate`, input);
 }
 

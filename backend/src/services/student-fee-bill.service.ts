@@ -505,7 +505,7 @@ async function createInvoiceRecord(
   if (duplicate) {
     throw new StudentError(
       409,
-      `Invoice already exists: ${duplicate.invoice_no}`
+      `A fee bill for this billing period already exists: ${duplicate.invoice_no}`
     );
   }
 
@@ -719,21 +719,50 @@ export async function generateInvoice(
 ) {
   requireFinanceAccess(actor);
 
-  return prisma.$transaction(
-    async (tx) => {
-      const invoice =
-        await createInvoiceRecord(
-          tx,
-          actor,
-          data
-        );
+  try {
+    return await prisma.$transaction(
+      async (tx) => {
+        const invoice =
+          await createInvoiceRecord(
+            tx,
+            actor,
+            data
+          );
 
-      return formatInvoice(invoice);
-    },
+        return formatInvoice(invoice);
+      },
 
-    {
-      isolationLevel: "Serializable",
+      {
+        isolationLevel: "Serializable",
+      }
+    );
+  } catch (error) {
+    // Two people generating the same bill at once: the unique key
+    // (school_id, assignment_id, billing_cycle) stops the second one.
+    if (isBillingCycleConflict(error)) {
+      throw new StudentError(
+        409,
+        "A fee bill for this billing period was just generated. Refresh the list to see it."
+      );
     }
+
+    throw error;
+  }
+}
+
+function isBillingCycleConflict(error: unknown) {
+  if (
+    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+    error.code !== "P2002"
+  ) {
+    return false;
+  }
+
+  const meta = JSON.stringify(error.meta ?? {});
+
+  return (
+    meta.includes("student_invoices_assignment_cycle_key") ||
+    meta.includes("billing_cycle")
   );
 }
 
@@ -802,24 +831,38 @@ async function listInvoices(
       status: filters.status,
     };
 
-  if (filters.search) {
-    where.OR = [
-      {
-        invoice_no: {
-          contains: filters.search,
-          mode: "insensitive",
-        },
-      },
+  // Search by invoice no., admission no. or student name.
+  // Every word must match one of those fields, so "rahul sharma"
+  // finds first name Rahul + last name Sharma. The school_id filter
+  // above still applies, and the student relation is scoped to the school.
+  const terms = (filters.search ?? "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 5);
 
-      {
-        students: {
-          admission_no: {
-            contains: filters.search,
-            mode: "insensitive",
+  if (terms.length) {
+    where.AND = terms.map((term) => ({
+      OR: [
+        {
+          invoice_no: {
+            contains: term,
+            mode: "insensitive" as const,
           },
         },
-      },
-    ];
+
+        {
+          students: {
+            school_id: schoolId,
+
+            OR: [
+              { admission_no: { contains: term, mode: "insensitive" as const } },
+              { first_name: { contains: term, mode: "insensitive" as const } },
+              { last_name: { contains: term, mode: "insensitive" as const } },
+            ],
+          },
+        },
+      ],
+    }));
   }
 
   const records =
