@@ -1,6 +1,8 @@
+// Admin > Admissions: applications are read from and saved to /api/admin/admissions.
+// An approved application is turned into a student with POST /:id/convert.
 
-import { useEffect, useState } from "react";
-import type { Dispatch, FormEvent, SetStateAction } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import DataTable from "../../components/common/DataTable";
 import FilterSelect from "../../components/common/FilterSelect";
 import PageHeader from "../../components/common/PageHeader";
@@ -8,211 +10,255 @@ import Pagination from "../../components/common/Pagination";
 import SearchBar from "../../components/common/SearchBar";
 import StatusBadge from "../../components/common/StatusBadge";
 import SummaryCard from "../../components/common/SummaryCard";
-import {
-  Plus,
-  Users,
-  Clock,
-  CheckCircle,
-  XCircle,
-  Eye,
-  Pencil,
-  X,
-  FileText,
-} from "lucide-react";
 import ActionButtons from "../../components/common/ActionButtons";
+import DotsLoader from "../../components/common/DotsLoader";
+import { Plus, Users, Clock, CheckCircle, XCircle, X, FileText, UserCheck } from "lucide-react";
 
+import {
+  getAdmissions,
+  countAdmissions,
+  createAdmission,
+  updateAdmission,
+  updateAdmissionStatus,
+  convertAdmission,
+} from "../../../api/admissionApi";
+import type { Admission, AdmissionStatus, AdmissionInput } from "../../../api/admissionApi";
+import { getStudentFormOptions } from "../../../api/studentApi";
+import type { StudentFormOptions, StudentGender } from "../../../api/studentApi";
 
-function usePersistentState<T>(
-  storageKey: string,
-  initialValue: T,
-): [T, Dispatch<SetStateAction<T>>] {
-  const [value, setValue] = useState<T>(() => {
-    if (typeof window === "undefined") return initialValue;
-
-    try {
-      const storedValue = window.localStorage.getItem(storageKey);
-      return storedValue !== null ? (JSON.parse(storedValue) as T) : initialValue;
-    } catch (error) {
-      console.error(`Unable to read localStorage key "${storageKey}":`, error);
-      return initialValue;
-    }
-  });
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify(value));
-    } catch (error) {
-      console.error(`Unable to save localStorage key "${storageKey}":`, error);
-    }
-  }, [storageKey, value]);
-
-  return [value, setValue];
-}
-
-type AdmissionStatus = "Pending" | "Approved" | "Rejected";
-
-type Admission = {
-  id: number;
-  applicationNo: string;
-  studentName: string;
-  dateOfBirth: string;
-  gender: string;
-  classApplied: string;
-  parentName: string;
-  phone: string;
-  email: string;
-  previousSchool: string;
-  appliedDate: string;
-  status: AdmissionStatus;
-  documents: {
-    birthCertificate: boolean;
-    transferCertificate: boolean;
-    photograph: boolean;
-  };
+const STATUS_LABELS: Record<AdmissionStatus, string> = {
+  submitted: "Submitted",
+  under_review: "Under Review",
+  approved: "Approved",
+  rejected: "Rejected",
+  converted: "Enrolled",
+  withdrawn: "Withdrawn",
 };
 
-const initialAdmissions: Admission[] = [];
+const STATUS_BY_LABEL = Object.fromEntries(
+  Object.entries(STATUS_LABELS).map(([value, label]) => [label, value as AdmissionStatus])
+) as Record<string, AdmissionStatus>;
+
+// Status buttons shown in the details panel (converted is set only by enrolling)
+const SETTABLE_STATUSES: Exclude<AdmissionStatus, "converted">[] = [
+  "submitted",
+  "under_review",
+  "approved",
+  "rejected",
+  "withdrawn",
+];
+
+const PAGE_SIZES = [5, 10, 20, 50];
 
 const inputClass =
   "mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
 
 const emptyForm = {
-  studentName: "",
-  dateOfBirth: "",
-  gender: "",
-  classApplied: "",
-  parentName: "",
-  phone: "",
-  email: "",
-  previousSchool: "",
+  applicant_name: "",
+  date_of_birth: "",
+  applying_for_class: "",
+  parent_name: "",
+  parent_phone: "",
+  parent_email: "",
+  remarks: "",
 };
 
+function formatDate(value: string | null | undefined) {
+  if (!value) return "—";
+  const date = new Date(`${value.slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function errorText(err: unknown, fallback: string) {
+  return err instanceof Error ? err.message : fallback;
+}
+
+// A unique application number, e.g. ADM-2026-483920
+function newApplicationNo() {
+  return `ADM-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}`;
+}
+
+function blankToNull(value: string) {
+  const trimmed = value.trim();
+  return trimmed === "" ? null : trimmed;
+}
+
+type Counts = { total: number; pending: number; approved: number; rejected: number };
+
 export default function Admissions() {
-  const [admissions, setAdmissions] = usePersistentState<Admission[]>(    
-    'schoolerp:pages_admin_admissions_tsx:admissions',  
-    initialAdmissions,  );
+  const [admissions, setAdmissions] = useState<Admission[]>([]);
+  const [totalItems, setTotalItems] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [counts, setCounts] = useState<Counts>({ total: 0, pending: 0, approved: 0, rejected: 0 });
+  const [loadedKey, setLoadedKey] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const [options, setOptions] = useState<StudentFormOptions | null>(null);
+
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
-  const [showForm, setShowForm] = useState(false);
-  const [selected, setSelected] = useState<Admission | null>(null);
-  const [editingId, setEditingId] = useState<number | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const PAGE_SIZES = [5, 10, 20, 50];
+
+  const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState<Admission | null>(null);
   const [form, setForm] = useState(emptyForm);
-  const [documents, setDocuments] = useState({
-    birthCertificate: false,
-    transferCertificate: false,
-    photograph: false,
-  });
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
 
-  const pending = admissions.filter((a) => a.status === "Pending").length;
-  const approved = admissions.filter((a) => a.status === "Approved").length;
-  const rejected = admissions.filter((a) => a.status === "Rejected").length;
+  const [selected, setSelected] = useState<Admission | null>(null);
+  const [actionError, setActionError] = useState("");
+  const [busyStatus, setBusyStatus] = useState<string | null>(null);
 
-  const filtered = admissions.filter((a) => {
-    const query = search.toLowerCase().trim();
+  const reload = useCallback(() => setReloadKey((k) => k + 1), []);
 
-    const matchesSearch =
-      !query ||
-      a.studentName.toLowerCase().includes(query) ||
-      a.applicationNo.toLowerCase().includes(query) ||
-      a.parentName.toLowerCase().includes(query);
+  // Wait for typing to pause before searching
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
-    return (
-      matchesSearch &&
-      (statusFilter === "All" || a.status === statusFilter)
-    );
-  });
+  // Classes, sections and the current academic year (for the form and enrolment)
+  useEffect(() => {
+    getStudentFormOptions()
+      .then(setOptions)
+      .catch(() => setOptions(null));
+  }, []);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const currentPage = Math.min(page, totalPages);
-  const visible = filtered.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize
-  );
+  // Applications for the current page
+  // Loading until the answer for these exact filters arrives
+  const requestKey = JSON.stringify([debouncedSearch, statusFilter, page, pageSize, reloadKey]);
+  const loading = loadedKey !== requestKey;
+
+  useEffect(() => {
+    let cancelled = false;
+    getAdmissions({
+      search: debouncedSearch || undefined,
+      status: statusFilter === "All" ? undefined : STATUS_BY_LABEL[statusFilter],
+      page,
+      limit: pageSize,
+    })
+      .then((data) => {
+        if (cancelled) return;
+        setAdmissions(data.admissions);
+        setTotalItems(data.pagination.total);
+        setTotalPages(Math.max(1, data.pagination.totalPages));
+        setLoadError("");
+      })
+      .catch((err) => {
+        if (!cancelled) setLoadError(errorText(err, "Could not load applications"));
+      })
+      .finally(() => {
+        if (!cancelled) setLoadedKey(requestKey);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedSearch, statusFilter, page, pageSize, reloadKey, requestKey]);
+
+  // Summary card counts
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      countAdmissions(),
+      Promise.all([countAdmissions("submitted"), countAdmissions("under_review")]),
+      Promise.all([countAdmissions("approved"), countAdmissions("converted")]),
+      countAdmissions("rejected"),
+    ])
+      .then(([total, [submitted, review], [approved, converted], rejected]) => {
+        if (!cancelled) {
+          setCounts({ total, pending: submitted + review, approved: approved + converted, rejected });
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
 
   function closeForm() {
     setShowForm(false);
-    setEditingId(null);
+    setEditing(null);
     setForm(emptyForm);
-    setDocuments({
-      birthCertificate: false,
-      transferCertificate: false,
-      photograph: false,
-    });
+    setFormError("");
   }
 
   function openAddForm() {
-    setEditingId(null);
+    setEditing(null);
     setForm(emptyForm);
-    setDocuments({
-      birthCertificate: false,
-      transferCertificate: false,
-      photograph: false,
-    });
+    setFormError("");
     setShowForm(true);
   }
 
   function openEditForm(admission: Admission) {
-    setEditingId(admission.id);
+    setEditing(admission);
     setForm({
-      studentName: admission.studentName,
-      dateOfBirth: admission.dateOfBirth,
-      gender: admission.gender,
-      classApplied: admission.classApplied,
-      parentName: admission.parentName,
-      phone: admission.phone,
-      email: admission.email,
-      previousSchool: admission.previousSchool,
+      applicant_name: admission.applicant_name,
+      date_of_birth: admission.date_of_birth?.slice(0, 10) ?? "",
+      applying_for_class: admission.applying_for_class ?? "",
+      parent_name: admission.parent_name ?? "",
+      parent_phone: admission.parent_phone ?? "",
+      parent_email: admission.parent_email ?? "",
+      remarks: admission.remarks ?? "",
     });
-    setDocuments(admission.documents);
+    setFormError("");
     setShowForm(true);
   }
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    setSaving(true);
+    setFormError("");
 
-    if (editingId !== null) {
-      setAdmissions((previous) =>
-        previous.map((a) =>
-          a.id === editingId
-            ? { ...a, ...form, documents }
-            : a
-        )
-      );
-    } else {
-      const nextNumber =
-        Math.max(0, ...admissions.map((a) => a.id)) + 1;
+    const fields: Omit<AdmissionInput, "application_no"> = {
+      applicant_name: form.applicant_name.trim(),
+      date_of_birth: blankToNull(form.date_of_birth),
+      applying_for_class: blankToNull(form.applying_for_class),
+      parent_name: blankToNull(form.parent_name),
+      parent_phone: blankToNull(form.parent_phone),
+      parent_email: blankToNull(form.parent_email),
+      remarks: blankToNull(form.remarks),
+    };
 
-      const newAdmission: Admission = {
-        id: nextNumber,
-        applicationNo: `ADM-2026-${String(nextNumber).padStart(3, "0")}`,
-        ...form,
-        appliedDate: new Date().toISOString().slice(0, 10),
-        status: "Pending",
-        documents,
-      };
-
-      setAdmissions((previous) => [newAdmission, ...previous]);
-      setPage(1);
+    try {
+      if (editing) {
+        await updateAdmission(editing.id, fields);
+      } else {
+        await createAdmission({
+          ...fields,
+          application_no: newApplicationNo(),
+          academic_year_id: options?.current_academic_year?.id ?? null,
+        });
+        setPage(1);
+      }
+      closeForm();
+      reload();
+    } catch (err) {
+      setFormError(errorText(err, "Could not save the application"));
+    } finally {
+      setSaving(false);
     }
-
-    closeForm();
   }
 
-function updateStatus(id: number, status: AdmissionStatus) {
-  setAdmissions((previous) =>
-    previous.map((a) => (a.id === id ? { ...a, status } : a))
-  );
+  async function changeStatus(admission: Admission, status: Exclude<AdmissionStatus, "converted">) {
+    if (admission.status === status) return;
+    setBusyStatus(status);
+    setActionError("");
+    try {
+      const updated = await updateAdmissionStatus(admission.id, status);
+      setSelected((prev) => (prev ? { ...prev, ...updated } : prev));
+      reload();
+    } catch (err) {
+      setActionError(errorText(err, "Could not update the status"));
+    } finally {
+      setBusyStatus(null);
+    }
+  }
 
-  setSelected((previous) =>
-    previous?.id === id ? { ...previous, status } : previous
-  );
-}
-
-
-
+  const classNames = options?.classes.map((c) => c.name) ?? [];
 
   return (
     <div className="min-h-screen space-y-6 bg-gray-50 p-4 sm:p-6">
@@ -235,28 +281,28 @@ function updateStatus(id: number, status: AdmissionStatus) {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryCard
           label="Total Applications"
-          value={admissions.length}
+          value={counts.total}
           icon={<Users size={22} />}
           iconClassName="text-blue-600"
           iconBackgroundClassName="bg-blue-50"
         />
         <SummaryCard
           label="Pending Review"
-          value={pending}
+          value={counts.pending}
           icon={<Clock size={22} />}
           iconClassName="text-amber-600"
           iconBackgroundClassName="bg-amber-50"
         />
         <SummaryCard
-          label="Approved"
-          value={approved}
+          label="Approved / Enrolled"
+          value={counts.approved}
           icon={<CheckCircle size={22} />}
           iconClassName="text-green-600"
           iconBackgroundClassName="bg-green-50"
         />
         <SummaryCard
           label="Rejected"
-          value={rejected}
+          value={counts.rejected}
           icon={<XCircle size={22} />}
           iconClassName="text-red-600"
           iconBackgroundClassName="bg-red-50"
@@ -266,11 +312,12 @@ function updateStatus(id: number, status: AdmissionStatus) {
       {/* Application directory */}
       <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
         <div className="border-b border-gray-200 p-4">
-          <div className="mb-4">
-            <h2 className="font-semibold text-gray-900">Admission Applications</h2>
-            <p className="mt-1 text-sm text-gray-500">
-              Search, review and update applications.
-            </p>
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div>
+              <h2 className="font-semibold text-gray-900">Admission Applications</h2>
+              <p className="mt-1 text-sm text-gray-500">Search, review and update applications.</p>
+            </div>
+            {loading && <DotsLoader size="sm" />}
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -289,13 +336,22 @@ function updateStatus(id: number, status: AdmissionStatus) {
                 setPage(1);
               }}
               placeholder="All statuses"
-              options={["Pending", "Approved", "Rejected"]}
+              options={Object.values(STATUS_LABELS)}
             />
           </div>
         </div>
 
+        {loadError && (
+          <div role="alert" className="m-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            Could not load applications: {loadError}{" "}
+            <button type="button" onClick={reload} className="font-medium underline">
+              Try again
+            </button>
+          </div>
+        )}
+
         <DataTable
-          data={visible}
+          data={admissions}
           rowKey={(admission: Admission) => admission.id}
           tableClassName="min-w-[900px]"
           columns={[
@@ -303,9 +359,7 @@ function updateStatus(id: number, status: AdmissionStatus) {
               key: "application",
               header: "Application",
               render: (admission: Admission) => (
-                <span className="text-sm font-medium text-blue-700">
-                  {admission.applicationNo}
-                </span>
+                <span className="text-sm font-medium text-blue-700">{admission.application_no}</span>
               ),
             },
             {
@@ -313,8 +367,8 @@ function updateStatus(id: number, status: AdmissionStatus) {
               header: "Student",
               render: (admission: Admission) => (
                 <div>
-                  <p className="text-sm font-medium text-gray-900">{admission.studentName}</p>
-                  <p className="mt-1 text-xs text-gray-500">{admission.gender || "Not specified"}</p>
+                  <p className="text-sm font-medium capitalize text-gray-900">{admission.applicant_name}</p>
+                  <p className="mt-1 text-xs text-gray-500">DOB {formatDate(admission.date_of_birth)}</p>
                 </div>
               ),
             },
@@ -322,7 +376,7 @@ function updateStatus(id: number, status: AdmissionStatus) {
               key: "class",
               header: "Class",
               render: (admission: Admission) => (
-                <span className="text-sm text-gray-600">{admission.classApplied}</span>
+                <span className="text-sm text-gray-600">{admission.applying_for_class || "—"}</span>
               ),
             },
             {
@@ -330,8 +384,8 @@ function updateStatus(id: number, status: AdmissionStatus) {
               header: "Parent / Guardian",
               render: (admission: Admission) => (
                 <div>
-                  <p className="text-sm text-gray-800">{admission.parentName}</p>
-                  <p className="mt-1 text-xs text-gray-500">{admission.phone}</p>
+                  <p className="text-sm text-gray-800">{admission.parent_name || "—"}</p>
+                  <p className="mt-1 text-xs text-gray-500">{admission.parent_phone || ""}</p>
                 </div>
               ),
             },
@@ -339,51 +393,54 @@ function updateStatus(id: number, status: AdmissionStatus) {
               key: "appliedDate",
               header: "Applied On",
               render: (admission: Admission) => (
-                <span className="text-sm text-gray-600">{admission.appliedDate}</span>
+                <span className="text-sm text-gray-600">{formatDate(admission.application_date)}</span>
               ),
             },
             {
               key: "status",
               header: "Status",
-              render: (admission: Admission) => <StatusBadge status={admission.status} />,
+              render: (admission: Admission) => <StatusBadge status={STATUS_LABELS[admission.status] ?? admission.status} />,
             },
             {
               key: "actions",
               header: "Actions",
               className: "text-right",
               render: (admission: Admission) => (
-              
-         <ActionButtons
-      onView={() => setSelected(admission)}
-      onEdit={() => openEditForm(admission)}
-      showDelete={false}
-      viewTitle={`View ${admission.studentName}`}
-      editTitle={`Edit ${admission.studentName}`}
-    />
-              
+                <ActionButtons
+                  onView={() => {
+                    setActionError("");
+                    setSelected(admission);
+                  }}
+                  onEdit={() => openEditForm(admission)}
+                  showDelete={false}
+                  viewTitle={`View ${admission.applicant_name}`}
+                  editTitle={`Edit ${admission.applicant_name}`}
+                />
               ),
             },
           ]}
           emptyState={
-            <div>
-              <FileText size={32} className="mx-auto text-gray-300" />
-              <p className="mt-2 text-sm font-medium text-gray-700">No applications found</p>
-              <p className="mt-1 text-sm text-gray-500">
-                Try another search or status filter.
-              </p>
-            </div>
+            loading ? (
+              <DotsLoader block label="Loading applications" />
+            ) : (
+              <div>
+                <FileText size={32} className="mx-auto text-gray-300" />
+                <p className="mt-2 text-sm font-medium text-gray-700">No applications found</p>
+                <p className="mt-1 text-sm text-gray-500">Try another search or status filter.</p>
+              </div>
+            )
           }
         />
 
         <Pagination
-          currentPage={currentPage}
+          currentPage={Math.min(page, totalPages)}
           totalPages={totalPages}
-          totalItems={filtered.length}
+          totalItems={totalItems}
           pageSize={pageSize}
           onPageChange={setPage}
-          onPageSizeChange={(size) => {          
-            setPageSize(size);            
-            setPage(1);          
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
           }}
           pageSizes={PAGE_SIZES}
           itemLabel="applications"
@@ -397,120 +454,78 @@ function updateStatus(id: number, status: AdmissionStatus) {
             <div className="flex items-center justify-between border-b border-gray-200 p-5">
               <div>
                 <h2 className="text-lg font-semibold text-gray-900">
-                  {editingId !== null
-                    ? "Edit Application"
-                    : "New Admission Application"}
+                  {editing ? `Edit Application ${editing.application_no}` : "New Admission Application"}
                 </h2>
-                <p className="mt-1 text-sm text-gray-500">
-                  Enter the student and guardian information.
-                </p>
+                <p className="mt-1 text-sm text-gray-500">Enter the student and guardian information.</p>
               </div>
 
-              <button
-                onClick={closeForm}
-                className="rounded-lg p-2 hover:bg-gray-100"
-                aria-label="Close form"
-              >
+              <button onClick={closeForm} className="rounded-lg p-2 hover:bg-gray-100" aria-label="Close form">
                 <X size={20} />
               </button>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-6 p-5">
               <div>
-                <h3 className="mb-3 font-semibold text-gray-800">
-                  Student Information
-                </h3>
+                <h3 className="mb-3 font-semibold text-gray-800">Student Information</h3>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <label className="text-sm font-medium text-gray-700">
                     Student Full Name *
                     <input
                       required
-                      value={form.studentName}
-                      onChange={(e) =>
-                        setForm({ ...form, studentName: e.target.value })
-                      }
+                      maxLength={200}
+                      value={form.applicant_name}
+                      onChange={(e) => setForm({ ...form, applicant_name: e.target.value })}
                       className={inputClass}
                       placeholder="Enter student name"
                     />
                   </label>
 
                   <label className="text-sm font-medium text-gray-700">
-                    Date of Birth *
+                    Date of Birth
                     <input
-                      required
                       type="date"
-                      value={form.dateOfBirth}
-                      onChange={(e) =>
-                        setForm({ ...form, dateOfBirth: e.target.value })
-                      }
+                      max={new Date().toISOString().slice(0, 10)}
+                      value={form.date_of_birth}
+                      onChange={(e) => setForm({ ...form, date_of_birth: e.target.value })}
                       className={inputClass}
                     />
-                  </label>
-
-                  <label className="text-sm font-medium text-gray-700">
-                    Gender *
-                    <select
-                      required
-                      value={form.gender}
-                      onChange={(e) =>
-                        setForm({ ...form, gender: e.target.value })
-                      }
-                      className={inputClass}
-                    >
-                      <option value="">Select gender</option>
-                      <option value="Male">Male</option>
-                      <option value="Female">Female</option>
-                      <option value="Other">Other</option>
-                    </select>
                   </label>
 
                   <label className="text-sm font-medium text-gray-700">
                     Class Applying For *
                     <select
                       required
-                      value={form.classApplied}
-                      onChange={(e) =>
-                        setForm({ ...form, classApplied: e.target.value })
-                      }
+                      value={form.applying_for_class}
+                      onChange={(e) => setForm({ ...form, applying_for_class: e.target.value })}
                       className={inputClass}
                     >
-                      {([] as string[]).map((c) => (
+                      <option value="">Select class</option>
+                      {/* Keep an older value that is no longer a class name */}
+                      {form.applying_for_class && !classNames.includes(form.applying_for_class) && (
+                        <option value={form.applying_for_class}>{form.applying_for_class}</option>
+                      )}
+                      {classNames.map((c) => (
                         <option key={c} value={c}>
                           {c}
                         </option>
                       ))}
                     </select>
                   </label>
-
-                  <label className="text-sm font-medium text-gray-700 sm:col-span-2">
-                    Previous School
-                    <input
-                      value={form.previousSchool}
-                      onChange={(e) =>
-                        setForm({ ...form, previousSchool: e.target.value })
-                      }
-                      className={inputClass}
-                      placeholder="Previous school name (if applicable)"
-                    />
-                  </label>
                 </div>
               </div>
 
               <div>
-                <h3 className="mb-3 font-semibold text-gray-800">
-                  Parent / Guardian Information
-                </h3>
+                <h3 className="mb-3 font-semibold text-gray-800">Parent / Guardian Information</h3>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <label className="text-sm font-medium text-gray-700">
                     Parent / Guardian Name *
                     <input
                       required
-                      value={form.parentName}
-                      onChange={(e) =>
-                        setForm({ ...form, parentName: e.target.value })
-                      }
+                      maxLength={180}
+                      value={form.parent_name}
+                      onChange={(e) => setForm({ ...form, parent_name: e.target.value })}
                       className={inputClass}
                       placeholder="Enter guardian name"
                     />
@@ -523,78 +538,43 @@ function updateStatus(id: number, status: AdmissionStatus) {
                       type="tel"
                       pattern="[0-9]{10}"
                       title="Enter a 10-digit phone number"
-                      value={form.phone}
-                      onChange={(e) =>
-                        setForm({ ...form, phone: e.target.value })
-                      }
+                      value={form.parent_phone}
+                      onChange={(e) => setForm({ ...form, parent_phone: e.target.value })}
                       className={inputClass}
                       placeholder="10-digit phone number"
                     />
                   </label>
 
                   <label className="text-sm font-medium text-gray-700 sm:col-span-2">
-                    Email Address *
+                    Email Address
                     <input
-                      required
                       type="email"
-                      value={form.email}
-                      onChange={(e) =>
-                        setForm({ ...form, email: e.target.value })
-                      }
+                      value={form.parent_email}
+                      onChange={(e) => setForm({ ...form, parent_email: e.target.value })}
                       className={inputClass}
                       placeholder="parent@example.com"
+                    />
+                  </label>
+
+                  <label className="text-sm font-medium text-gray-700 sm:col-span-2">
+                    Remarks
+                    <textarea
+                      rows={3}
+                      maxLength={2000}
+                      value={form.remarks}
+                      onChange={(e) => setForm({ ...form, remarks: e.target.value })}
+                      className={inputClass}
+                      placeholder="Previous school, documents received, notes…"
                     />
                   </label>
                 </div>
               </div>
 
-              <div>
-                <h3 className="mb-3 font-semibold text-gray-800">
-                  Document Checklist
-                </h3>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  {[
-                    {
-                      key: "birthCertificate",
-                      label: "Birth Certificate",
-                    },
-                    {
-                      key: "transferCertificate",
-                      label: "Transfer Certificate",
-                    },
-                    {
-                      key: "photograph",
-                      label: "Student Photograph",
-                    },
-                  ].map((item) => {
-                    const key = item.key as keyof typeof documents;
-
-                    return (
-                      <label
-                        key={item.key}
-                        className="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 p-3 text-sm text-gray-700"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={documents[key]}
-                          onChange={(e) =>
-                            setDocuments({
-                              ...documents,
-                              [key]: e.target.checked,
-                            })
-                          }
-                          className="h-4 w-4 accent-blue-600"
-                        />
-                        {item.label}
-                      </label>
-                    );
-                  })}
-                </div>
-                <p className="mt-2 text-xs text-gray-500">
-                  This checklist records document status; it does not upload files.
+              {formError && (
+                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                  {formError}
                 </p>
-              </div>
+              )}
 
               <div className="flex justify-end gap-3 border-t border-gray-100 pt-4">
                 <button
@@ -607,11 +587,10 @@ function updateStatus(id: number, status: AdmissionStatus) {
 
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#27348b] px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                  disabled={saving}
+                  className="rounded-lg bg-[#27348b] px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
                 >
-                  {editingId !== null
-                    ? "Save Changes"
-                    : "Submit Application"}
+                  {saving ? "Saving…" : editing ? "Save Changes" : "Submit Application"}
                 </button>
               </div>
             </form>
@@ -625,12 +604,8 @@ function updateStatus(id: number, status: AdmissionStatus) {
           <div className="my-auto w-full max-w-xl rounded-xl bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-gray-200 p-5">
               <div>
-                <h2 className="text-lg font-semibold text-gray-900">
-                  Application Details
-                </h2>
-                <p className="mt-1 text-sm text-gray-500">
-                  {selected.applicationNo}
-                </p>
+                <h2 className="text-lg font-semibold text-gray-900">Application Details</h2>
+                <p className="mt-1 text-sm text-gray-500">{selected.application_no}</p>
               </div>
 
               <button
@@ -644,80 +619,70 @@ function updateStatus(id: number, status: AdmissionStatus) {
 
             <div className="space-y-4 p-5">
               {[
-                ["Student", selected.studentName],
-                ["Date of Birth", selected.dateOfBirth || "Not provided"],
-                ["Gender", selected.gender || "Not provided"],
-                ["Class", selected.classApplied],
-                ["Parent / Guardian", selected.parentName],
-                ["Phone", selected.phone],
-                ["Email", selected.email || "Not provided"],
-                ["Previous School", selected.previousSchool || "Not provided"],
-                ["Applied On", selected.appliedDate],
+                ["Student", selected.applicant_name],
+                ["Date of Birth", formatDate(selected.date_of_birth)],
+                ["Class", selected.applying_for_class || "Not provided"],
+                ["Parent / Guardian", selected.parent_name || "Not provided"],
+                ["Phone", selected.parent_phone || "Not provided"],
+                ["Email", selected.parent_email || "Not provided"],
+                ["Academic Year", selected.academic_years?.name || "Not set"],
+                ["Applied On", formatDate(selected.application_date)],
+                ["Remarks", selected.remarks || "—"],
               ].map(([label, value]) => (
                 <div
                   key={label}
                   className="flex flex-col gap-1 border-b border-gray-100 pb-3 sm:flex-row sm:justify-between"
                 >
                   <span className="text-sm text-gray-500">{label}</span>
-                  <span className="text-sm font-medium text-gray-900">
-                    {value}
-                  </span>
+                  <span className="whitespace-pre-line text-sm font-medium text-gray-900 sm:text-right">{value}</span>
                 </div>
               ))}
 
-              <div className="rounded-lg bg-gray-50 p-4">
-                <h3 className="font-medium text-gray-800">
-                  Document Checklist
-                </h3>
-
-                <div className="mt-3 space-y-2 text-sm">
-                  {[
-                    ["Birth Certificate", selected.documents.birthCertificate],
-                    ["Transfer Certificate", selected.documents.transferCertificate],
-                    ["Student Photograph", selected.documents.photograph],
-                  ].map(([label, complete]) => (
-                    <div
-                      key={String(label)}
-                      className="flex items-center justify-between"
-                    >
-                      <span className="text-gray-600">{label}</span>
-                      <span
-                        className={
-                          complete
-                            ? "font-medium text-green-700"
-                            : "font-medium text-amber-700"
-                        }
-                      >
-                        {complete ? "Received" : "Pending"}
-                      </span>
-                    </div>
-                  ))}
+              {selected.status === "converted" ? (
+                <div className="rounded-lg bg-green-50 p-4 text-sm text-green-800">
+                  Enrolled as student
+                  {selected.students ? ` ${selected.students.admission_no}` : ""}. Manage them from Admin &gt;
+                  Students.
                 </div>
-              </div>
+              ) : (
+                <div>
+                  <p className="mb-2 text-sm font-medium text-gray-700">Update application status</p>
 
-              <div>
-                <p className="mb-2 text-sm font-medium text-gray-700">
-                  Update application status
-                </p>
-
-                <div className="flex flex-wrap gap-2">
-                  {(["Pending", "Approved", "Rejected"] as const).map(
-                    (status) => (
+                  <div className="flex flex-wrap gap-2">
+                    {SETTABLE_STATUSES.map((status) => (
                       <button
                         key={status}
-                        onClick={() => updateStatus(selected.id, status)}
-                        className={`rounded-lg border px-3 py-2 text-sm font-medium ${
+                        disabled={busyStatus !== null}
+                        onClick={() => changeStatus(selected, status)}
+                        className={`rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-60 ${
                           selected.status === status
                             ? "border-blue-600 bg-blue-50 text-blue-700"
                             : "border-gray-300 text-gray-600 hover:bg-gray-50"
                         }`}
                       >
-                        {status}
+                        {busyStatus === status ? "Saving…" : STATUS_LABELS[status]}
                       </button>
-                    )
-                  )}
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {selected.status === "approved" && (
+                <EnrollForm
+                  admission={selected}
+                  options={options}
+                  onDone={() => {
+                    setSelected(null);
+                    reload();
+                  }}
+                />
+              )}
+
+              {actionError && (
+                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                  {actionError}
+                </p>
+              )}
 
               <div className="flex justify-end">
                 <button
@@ -732,5 +697,179 @@ function updateStatus(id: number, status: AdmissionStatus) {
         </div>
       )}
     </div>
+  );
+}
+
+// Turns an approved application into a student enrolled in a class and section
+function EnrollForm({
+  admission,
+  options,
+  onDone,
+}: {
+  admission: Admission;
+  options: StudentFormOptions | null;
+  onDone: () => void;
+}) {
+  const [firstName, ...rest] = admission.applicant_name.trim().split(/\s+/);
+  const matchingClass = options?.classes.find(
+    (c) => c.name.toLowerCase() === (admission.applying_for_class ?? "").toLowerCase()
+  );
+
+  const [form, setForm] = useState({
+    admission_no: options?.next_admission_no ?? "",
+    first_name: firstName ?? "",
+    last_name: rest.join(" "),
+    gender: "" as StudentGender | "",
+    class_id: matchingClass?.id ?? "",
+    section_id: "",
+    roll_no: "",
+  });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const year = options?.current_academic_year;
+  const sections = options?.classes.find((c) => c.id === form.class_id)?.sections ?? [];
+
+  async function handleEnroll(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!year) {
+      setError("Set a current academic year before enrolling students.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      await convertAdmission(admission.id, {
+        admission_no: form.admission_no.trim(),
+        first_name: form.first_name.trim(),
+        last_name: blankToNull(form.last_name),
+        date_of_birth: admission.date_of_birth?.slice(0, 10) ?? null,
+        gender: form.gender || null,
+        enrollment: {
+          academic_year_id: year.id,
+          class_id: form.class_id,
+          section_id: form.section_id,
+          roll_no: blankToNull(form.roll_no),
+        },
+      });
+      onDone();
+    } catch (err) {
+      setError(errorText(err, "Could not enroll the student"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleEnroll} className="space-y-3 rounded-lg border border-green-200 bg-green-50/50 p-4">
+      <div className="flex items-center gap-2">
+        <UserCheck size={18} className="text-green-700" />
+        <h3 className="font-medium text-gray-800">Enroll as student{year ? ` · ${year.name}` : ""}</h3>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="text-sm font-medium text-gray-700">
+          Admission No *
+          <input
+            required
+            value={form.admission_no}
+            onChange={(e) => setForm({ ...form, admission_no: e.target.value })}
+            className={inputClass}
+          />
+        </label>
+        <label className="text-sm font-medium text-gray-700">
+          Gender
+          <select
+            value={form.gender}
+            onChange={(e) => setForm({ ...form, gender: e.target.value as StudentGender | "" })}
+            className={inputClass}
+          >
+            <option value="">Select gender</option>
+            {(options?.genders ?? []).map((g) => (
+              <option key={g.value} value={g.value}>
+                {g.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm font-medium text-gray-700">
+          First Name *
+          <input
+            required
+            value={form.first_name}
+            onChange={(e) => setForm({ ...form, first_name: e.target.value })}
+            className={inputClass}
+          />
+        </label>
+        <label className="text-sm font-medium text-gray-700">
+          Last Name
+          <input
+            value={form.last_name}
+            onChange={(e) => setForm({ ...form, last_name: e.target.value })}
+            className={inputClass}
+          />
+        </label>
+        <label className="text-sm font-medium text-gray-700">
+          Class *
+          <select
+            required
+            value={form.class_id}
+            onChange={(e) => setForm({ ...form, class_id: e.target.value, section_id: "", roll_no: "" })}
+            className={inputClass}
+          >
+            <option value="">Select class</option>
+            {(options?.classes ?? []).map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm font-medium text-gray-700">
+          Section *
+          <select
+            required
+            value={form.section_id}
+            onChange={(e) => {
+              const section = sections.find((s) => s.id === e.target.value);
+              setForm({ ...form, section_id: e.target.value, roll_no: section?.next_roll_no ?? "" });
+            }}
+            className={inputClass}
+          >
+            <option value="">Select section</option>
+            {sections.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+                {s.capacity ? ` (${s.student_count}/${s.capacity})` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm font-medium text-gray-700">
+          Roll No
+          <input
+            value={form.roll_no}
+            onChange={(e) => setForm({ ...form, roll_no: e.target.value })}
+            className={inputClass}
+          />
+        </label>
+      </div>
+
+      {error && (
+        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+
+      <div className="flex justify-end">
+        <button
+          type="submit"
+          disabled={saving}
+          className="rounded-lg bg-green-700 px-4 py-2 text-sm font-medium text-white hover:bg-green-800 disabled:opacity-60"
+        >
+          {saving ? "Enrolling…" : "Enroll Student"}
+        </button>
+      </div>
+    </form>
   );
 }

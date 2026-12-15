@@ -18,6 +18,8 @@ import { useNavigate } from "react-router-dom";
 
 import { getAdminDashboard } from "../../api/dashboardApi";
 import type { AdminDashboardData } from "../../api/dashboardApi";
+import { getAccountantDashboard } from "../services/accountantDashboardApi";
+import type { AccountantDashboardData } from "../services/accountantDashboardApi";
 
 // The API also returns which modules are enabled for this school.
 // A missing value is treated as enabled (older API responses).
@@ -106,6 +108,166 @@ function AttendanceBlock({ group, onOpen }: { group: AttendanceGroup; onOpen: ()
   );
 }
 
+// Finance figures from the accountant side, read through GET /api/admin/finance-dashboard.
+// Loaded on its own so a finance error never blocks the rest of the dashboard.
+type FinanceState = { key: number; data: AccountantDashboardData | null; error: string };
+
+function FinanceOverview({
+  state,
+  loading,
+  onOpen,
+}: {
+  state: FinanceState;
+  loading: boolean;
+  onOpen: (to: string) => void;
+}) {
+  const data = state.data;
+  const expensesOn = data?.feature_access?.EXPENSE === true;
+  const payrollOn = data?.feature_access?.PAYROLL === true;
+  const monthLabel = data?.reporting_month
+    ? new Date(`${data.reporting_month.slice(0, 7)}-01T00:00:00`).toLocaleDateString("en-IN", {
+        month: "long",
+        year: "numeric",
+      })
+    : "This month";
+
+  const feeTiles = data
+    ? [
+        { label: "Total Billed", value: formatRupees(data.fee_overview.total_billed), note: `${data.fee_overview.invoice_count} invoices`, tone: "bg-blue-50 text-blue-700" },
+        { label: "Total Collected", value: formatRupees(data.fee_overview.total_collected), note: `${Number(data.fee_overview.collection_efficiency) || 0}% collected`, tone: "bg-green-50 text-green-700" },
+        { label: "Outstanding", value: formatRupees(data.fee_overview.total_outstanding), note: `${data.fee_overview.students_with_dues} students with dues`, tone: "bg-amber-50 text-amber-700" },
+        { label: "Overdue", value: formatRupees(data.fee_overview.total_overdue), note: `${data.fee_overview.overdue_student_count} students overdue`, tone: "bg-red-50 text-red-700" },
+      ]
+    : [];
+
+  const monthTiles = data
+    ? [
+        { label: "Today's Collection", value: formatRupees(data.collections.today_collection), note: `${data.collections.today_payment_count} payments` },
+        { label: `Collected in ${monthLabel}`, value: formatRupees(data.collections.monthly_collection), note: `${data.collections.monthly_payment_count} payments` },
+        ...(expensesOn
+          ? [{ label: "Expenses Paid", value: formatRupees(data.expenses.monthly_paid_expenses), note: `${data.expenses.pending_approval_count} awaiting approval` }]
+          : []),
+        ...(payrollOn
+          ? [{ label: "Salaries Paid", value: formatRupees(data.payroll.monthly_payroll_paid), note: `${formatRupees(data.payroll.monthly_payroll_outstanding)} still due` }]
+          : []),
+        ...(expensesOn || payrollOn
+          ? [{ label: "Net (In − Out)", value: formatRupees(data.financial_summary.collections_less_outflow), note: monthLabel }]
+          : []),
+      ]
+    : [];
+
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-semibold text-gray-900">Finance Overview</h2>
+          <p className="mt-1 text-sm text-gray-500">
+            {data?.academic_year ? `Academic year ${data.academic_year.name}` : "Fees, collections and payouts"}
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          {loading && <DotsLoader size="sm" />}
+          <button type="button" onClick={() => onOpen("/financeReports")} className="text-xs font-medium text-blue-600 hover:underline">
+            Finance reports
+          </button>
+          <IndianRupee className="h-6 w-6 text-blue-600" />
+        </div>
+      </div>
+
+      {state.error && (
+        <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          Could not load finance data: {state.error}
+        </p>
+      )}
+
+      {!data && !state.error && (
+        <div className="py-8">
+          <DotsLoader block label="Loading finance data" />
+        </div>
+      )}
+
+      {data && (
+        <>
+          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {feeTiles.map((t) => (
+              <div key={t.label} className={`rounded-lg p-4 ${t.tone}`}>
+                <p className="text-xs font-medium">{t.label}</p>
+                <p className="mt-1 text-xl font-semibold">{t.value}</p>
+                <p className="mt-0.5 text-[11px] opacity-80">{t.note}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            {monthTiles.map((t) => (
+              <div key={t.label} className="rounded-lg border border-gray-200 p-4">
+                <p className="text-xs font-medium text-gray-500">{t.label}</p>
+                <p className="mt-1 text-lg font-semibold text-gray-900">{t.value}</p>
+                <p className="mt-0.5 text-[11px] text-gray-500">{t.note}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-gray-700">Recent fee payments</h3>
+                <button type="button" onClick={() => onOpen("/feeCollection")} className="text-xs font-medium text-blue-600 hover:underline">
+                  View all
+                </button>
+              </div>
+              {data.recent_fee_payments.length === 0 ? (
+                <p className="text-sm text-gray-500">No payments yet.</p>
+              ) : (
+                <ul className="divide-y divide-gray-100">
+                  {data.recent_fee_payments.slice(0, 5).map((p) => (
+                    <li key={p.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium capitalize text-gray-800">{p.student_name}</p>
+                        <p className="text-xs text-gray-500">
+                          {formatDate(p.payment_date)}
+                          {p.payment_mode ? ` · ${p.payment_mode}` : ""}
+                          {p.receipt_no ? ` · ${p.receipt_no}` : ""}
+                        </p>
+                      </div>
+                      <span className="shrink-0 font-semibold text-green-700">{formatRupees(p.amount)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div>
+              <h3 className="mb-2 text-sm font-semibold text-gray-700">Highest pending dues</h3>
+              {data.top_pending_students.length === 0 ? (
+                <p className="text-sm text-gray-500">No pending dues.</p>
+              ) : (
+                <ul className="divide-y divide-gray-100">
+                  {data.top_pending_students.slice(0, 5).map((s) => (
+                    <li key={s.student_id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium capitalize text-gray-800">{s.student_name}</p>
+                        <p className="text-xs text-gray-500">
+                          {s.class_name ?? "—"}
+                          {s.admission_no ? ` · ${s.admission_no}` : ""}
+                          {s.earliest_due_date ? ` · due ${formatDate(s.earliest_due_date)}` : ""}
+                        </p>
+                      </div>
+                      <span className={`shrink-0 font-semibold ${s.is_overdue ? "text-red-600" : "text-amber-700"}`}>
+                        {formatRupees(s.outstanding_amount)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function AdminDashboard() {
   const navigate = useNavigate();
 
@@ -136,6 +298,26 @@ export default function AdminDashboard() {
     };
   }, [reloadKey]);
 
+  // Finance figures (same source as the accountant dashboard), loaded separately
+  // so a finance error never blocks the rest of the page.
+  const [finance, setFinance] = useState<FinanceState>({ key: -1, data: null, error: "" });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getAccountantDashboard({ as: "admin", recentLimit: 5, signal: controller.signal })
+      .then((data) => setFinance({ key: reloadKey, data, error: "" }))
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        setFinance((prev) => ({
+          key: reloadKey,
+          data: prev.data,
+          error: err instanceof Error ? err.message : "Could not load finance data",
+        }));
+      });
+    return () => controller.abort();
+  }, [reloadKey]);
+
+  const financeLoading = finance.key !== reloadKey;
   const loading = loaded.key !== reloadKey;
   const data = loaded.data as DashboardWithFeatures | null;
   const isEnabled = (code: string) => data?.feature_access?.[code] !== false;
@@ -196,9 +378,18 @@ export default function AdminDashboard() {
     feesOn
       ? {
           title: "Fee Collection",
-          value: formatRupees(data?.finance.year_collection ?? 0),
+          // Total collected against invoices, exactly as the accountant dashboard counts it
+          value: finance.data
+            ? formatRupees(finance.data.fee_overview.total_collected)
+            : finance.error
+              ? formatRupees(data?.finance.year_collection ?? 0)
+              : "…",
           icon: IndianRupee,
-          description: year ? `Academic year ${year}` : "This academic year",
+          description: finance.data
+            ? `${formatRupees(finance.data.fee_overview.total_outstanding)} pending${year ? ` · ${year}` : ""}`
+            : year
+              ? `Academic year ${year}`
+              : "This academic year",
           to: "/feeCollection",
         }
       : {
@@ -446,6 +637,9 @@ export default function AdminDashboard() {
           </div>
         </div>
       </div>
+
+      {/* Finance (same live data the accountant dashboard uses) */}
+      {feesOn && <FinanceOverview state={finance} loading={financeLoading} onOpen={(to) => navigate(to)} />}
 
       {/* Recent Admissions (students recently added in Admin > Students) */}
       <div className="rounded-xl border border-gray-200 bg-white shadow-sm">

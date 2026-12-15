@@ -23,6 +23,7 @@ import {
   getAttendanceSections,
   getSectionAttendance,
   saveSectionAttendance,
+  type AttendancePortal,
   type AttendanceSections,
   type SectionAttendanceDay,
   type SectionAttendanceRow,
@@ -58,7 +59,8 @@ const studentName = (r: SectionAttendanceRow) =>
 
 const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
-export default function TeacherMarkAttendance() {
+export default function TeacherMarkAttendance({ portal = "teacher" }: { portal?: AttendancePortal } = {}) {
+  const isAdmin = portal === "admin";
   const today = todayIso();
 
   const [setup, setSetup] = useState<AttendanceSections | null>(null);
@@ -98,7 +100,7 @@ export default function TeacherMarkAttendance() {
   // 1) The teacher's class-teacher sections
   useEffect(() => {
     let cancelled = false;
-    getAttendanceSections("teacher")
+    getAttendanceSections(portal)
       .then((data) => {
         if (cancelled) return;
         setSetup(data);
@@ -110,7 +112,7 @@ export default function TeacherMarkAttendance() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [portal]);
 
   // 2) The register for the chosen section and date
   const loadRegister = useCallback(async () => {
@@ -122,7 +124,7 @@ export default function TeacherMarkAttendance() {
     try {
       const data = await getSectionAttendance(
         { section_id: sectionId, academic_year_id: year.id, attendance_date: attendanceDate },
-        "teacher"
+        portal
       );
       if (seq !== requestSeq.current) return;
       setDay(data);
@@ -139,7 +141,7 @@ export default function TeacherMarkAttendance() {
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
-  }, [sectionId, year, attendanceDate]);
+  }, [sectionId, year, attendanceDate, portal]);
 
   useEffect(() => {
     void loadRegister();
@@ -258,7 +260,7 @@ export default function TeacherMarkAttendance() {
             remarks: drafts[r.student_id].remarks.trim() || null,
           })),
         },
-        "teacher"
+        portal
       );
       await loadRegister();
       setNotice({
@@ -275,10 +277,12 @@ export default function TeacherMarkAttendance() {
   // ---------- Page states before the register ----------
   const blocked =
     setupError ||
-    (setup && !year && "No current academic year is set. Ask the school admin to set one.") ||
+    (setup && !year && (isAdmin ? "No current academic year is set. Set one in Academic Years." : "No current academic year is set. Ask the school admin to set one.")) ||
     (setup &&
       sections.length === 0 &&
-      "You are not the class teacher of any section yet. Ask the school admin to assign you as class teacher (Classes & Sections or Teachers page).") ||
+      (isAdmin
+        ? "No active sections yet. Add classes and sections first (Classes & Sections page)."
+        : "You are not the class teacher of any section yet. Ask the school admin to assign you as class teacher (Classes & Sections or Teachers page).")) ||
     "";
 
   const presentPct =
@@ -304,11 +308,11 @@ export default function TeacherMarkAttendance() {
           <div>
             <div className="mb-2 flex items-center gap-2 text-sm font-medium text-indigo-600">
               <ClipboardCheck size={18} />
-              Teacher Portal
+              {isAdmin ? "Admin / Student Attendance" : "Teacher Portal"}
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Mark Attendance</h1>
             <p className="mt-1 text-sm text-slate-500">
-              Mark daily attendance for the classes you are class teacher of
+              {isAdmin ? "Mark daily attendance for any class and section" : "Mark daily attendance for the classes you are class teacher of"}
               {year ? ` · Academic year ${year.name}` : ""}.
             </p>
           </div>

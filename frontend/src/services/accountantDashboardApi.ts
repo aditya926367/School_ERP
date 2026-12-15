@@ -142,16 +142,22 @@ export class DashboardApiError extends Error {
 }
 
 export async function getAccountantDashboard(
-  options: { recentLimit?: number; signal?: AbortSignal } = {}
+  options: {
+    recentLimit?: number;
+    signal?: AbortSignal;
+    // "admin" reads the same data through GET /api/admin/finance-dashboard
+    as?: "accountant" | "admin";
+  } = {}
 ): Promise<AccountantDashboardData> {
   const params = new URLSearchParams();
   if (options.recentLimit) {
     params.set("recent_limit", String(options.recentLimit));
   }
   const query = params.toString();
+  const path = options.as === "admin" ? "admin/finance-dashboard" : "accountant/dashboard";
 
   const response = await schoolAuthFetch(
-    `${API_BASE_URL}/accountant/dashboard${query ? `?${query}` : ""}`,
+    `${API_BASE_URL}/${path}${query ? `?${query}` : ""}`,
     { cache: "no-store", signal: options.signal }
   );
 

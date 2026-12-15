@@ -33,3 +33,20 @@ export function markNotificationRead(id: string) {
 export function markAllNotificationsRead() {
   return apiClient.patch("/notifications/read-all", {});
 }
+
+export type NotificationPage = {
+  records: AppNotification[];
+  pagination: { page: number; limit: number; total: number; totalPages: number };
+};
+
+// Full list with filters (Admin > Notifications page)
+export async function getNotificationPage(
+  filters: { notification_type?: NotificationType; unread_only?: boolean; page?: number; limit?: number } = {}
+) {
+  const params = new URLSearchParams();
+  if (filters.notification_type) params.set("notification_type", filters.notification_type);
+  if (filters.unread_only) params.set("unread_only", "true");
+  params.set("page", String(filters.page ?? 1));
+  params.set("limit", String(filters.limit ?? 20));
+  return (await apiClient.get<Response<NotificationPage>>(`/notifications?${params}`)).data;
+}

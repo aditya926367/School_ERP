@@ -1,496 +1,424 @@
-import { useMemo, useState } from "react";
+// Admin > Attendance Reports: read from /api/admin/attendance-reports.
+// One academic year and date range at a time (at most 366 days).
+
+import { useEffect, useState, type ReactNode } from "react";
+import { CalendarDays, Download, Users, CheckCircle2, XCircle, FileBarChart, Clock, AlertTriangle } from "lucide-react";
+import DotsLoader from "../../components/common/DotsLoader";
+import Pagination from "../../components/common/Pagination";
+import { downloadCsv } from "../../utils/csvExport";
+import { getStudentFormOptions } from "../../../api/studentApi";
+import type { StudentFormOptions } from "../../../api/studentApi";
 import {
-  CalendarDays,
-  Download,
-  Search,
-  Users,
-  CheckCircle2,
-  XCircle,
-  FileBarChart,
-} from "lucide-react";
+  getAttendanceOverview,
+  getClassWiseAttendance,
+  getMonthlyAttendance,
+  getLowAttendance,
+  getStaffAttendanceReport,
+} from "../../../api/attendanceReportApi";
+import type {
+  AttendanceTotals,
+  ClassWiseReport,
+  LowAttendanceReport,
+  MonthlyReport,
+  OverviewReport,
+  ReportRange,
+  StaffAttendanceReport,
+} from "../../../api/attendanceReportApi";
 
-type ReportType = "Students" | "Teachers" | "Staff";
-type Status = "Present" | "Absent" | "Late" | "Leave";
+type Tab = "classes" | "monthly" | "low" | "staff";
 
-type AttendanceRecord = {
-  id: number;
-  personId: string;
-  name: string;
-  group: string;
-  type: ReportType;
-  date: string;
-  status: Status;
-};
+const TABS: { id: Tab; label: string }[] = [
+  { id: "classes", label: "Class-wise" },
+  { id: "monthly", label: "Day by day" },
+  { id: "low", label: "Low attendance" },
+  { id: "staff", label: "Staff" },
+];
 
-const sampleRecords: AttendanceRecord[] = [];
+const inputClass = "h-10 rounded-lg border border-gray-300 bg-white px-3 text-sm outline-none focus:border-[#27348b]";
 
-const statusStyles: Record<Status, string> = {
-  Present: "bg-green-100 text-green-700",
-  Absent: "bg-red-100 text-red-700",
-  Late: "bg-amber-100 text-amber-700",
-  Leave: "bg-blue-100 text-blue-700",
-};
+function todayIso() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 
-// Shared styling to match FinanceReports.tsx
-const cardClass =
-  "rounded-2xl border border-gray-200 bg-white p-5 shadow-sm";
+function minDate(...values: string[]) {
+  return [...values].sort()[0];
+}
 
-const labelClass = "mb-1 block text-sm font-medium text-gray-600";
+function pct(value: number | string | null | undefined) {
+  if (value === null || value === undefined || value === "") return "—";
+  const n = Number(value);
+  return Number.isFinite(n) ? `${Math.round(n * 10) / 10}%` : "—";
+}
 
-const inputClass =
-  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
+function formatDate(value: string) {
+  const date = new Date(`${value.slice(0, 10)}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short" });
+}
 
-function StatCard({
-  title,
-  value,
-  icon,
-  color,
-  description,
-}: {
-  title: string;
-  value: string | number;
-  icon: React.ReactNode;
-  color: string;
-  description: string;
-}) {
+function errorText(err: unknown, fallback: string) {
+  return err instanceof Error ? err.message : fallback;
+}
+
+// A request whose result belongs to the current filters only
+function useReport<T>(load: (() => Promise<T>) | null, key: string) {
+  const [state, setState] = useState<{ key: string; data: T | null; error: string }>({ key: "", data: null, error: "" });
+  useEffect(() => {
+    if (!load) return;
+    let cancelled = false;
+    load()
+      .then((data) => !cancelled && setState({ key, data, error: "" }))
+      .catch((err) => !cancelled && setState({ key, data: null, error: errorText(err, "Could not load the report") }));
+    return () => {
+      cancelled = true;
+    };
+    // `key` describes every input of `load`
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return { data: state.key === key ? state.data : null, error: state.key === key ? state.error : "", loading: Boolean(load) && state.key !== key };
+}
+
+export default function AttendanceReports() {
+  const [options, setOptions] = useState<StudentFormOptions | null>(null);
+  const [optionsError, setOptionsError] = useState("");
+
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [classId, setClassId] = useState("");
+  const [sectionId, setSectionId] = useState("");
+  const [month, setMonth] = useState(todayIso().slice(0, 7));
+  const [tab, setTab] = useState<Tab>("classes");
+  const [lowPage, setLowPage] = useState(1);
+  const [staffPage, setStaffPage] = useState(1);
+  const [staffType, setStaffType] = useState<"" | "teaching" | "non_teaching">("");
+  const pageSize = 20;
+
+  useEffect(() => {
+    getStudentFormOptions()
+      .then((data) => {
+        setOptions(data);
+        const year = data.current_academic_year;
+        if (year) {
+          // Default: this academic year up to today
+          setFromDate(year.start_date.slice(0, 10));
+          setToDate(minDate(todayIso(), year.end_date.slice(0, 10)));
+        }
+      })
+      .catch((err) => setOptionsError(errorText(err, "Could not load classes")));
+  }, []);
+
+  const year = options?.current_academic_year ?? null;
+  const sections = options?.classes.find((c) => c.id === classId)?.sections ?? [];
+  const rangeOk = Boolean(year && fromDate && toDate && fromDate <= toDate);
+
+  const range: ReportRange | null =
+    rangeOk && year
+      ? {
+          academic_year_id: year.id,
+          from_date: fromDate,
+          to_date: toDate,
+          class_id: classId || undefined,
+          section_id: classId && sectionId ? sectionId : undefined,
+        }
+      : null;
+  const rangeKey = JSON.stringify(range);
+
+  const overview = useReport<OverviewReport>(range ? () => getAttendanceOverview(range) : null, `ov${rangeKey}`);
+  const classWise = useReport<ClassWiseReport>(
+    range && tab === "classes" ? () => getClassWiseAttendance(range) : null,
+    `cw${rangeKey}${tab}`
+  );
+  const monthly = useReport<MonthlyReport>(
+    year && tab === "monthly"
+      ? () => getMonthlyAttendance({ academic_year_id: year.id, month: `${month}-01`, class_id: range?.class_id, section_id: range?.section_id })
+      : null,
+    `mo${year?.id}${month}${range?.class_id}${range?.section_id}${tab}`
+  );
+  const low = useReport<LowAttendanceReport>(
+    range && tab === "low" ? () => getLowAttendance({ ...range, page: lowPage, limit: pageSize }) : null,
+    `lo${rangeKey}${lowPage}${tab}`
+  );
+  const staff = useReport<StaffAttendanceReport>(
+    range && tab === "staff"
+      ? () =>
+          getStaffAttendanceReport({
+            academic_year_id: range.academic_year_id,
+            from_date: range.from_date,
+            to_date: range.to_date,
+            staff_type: staffType || undefined,
+            page: staffPage,
+            limit: pageSize,
+          })
+      : null,
+    `st${rangeKey}${staffType}${staffPage}${tab}`
+  );
+
+  const summary = overview.data?.summary;
+
+  function exportCurrent() {
+    const base = `attendance-${fromDate}-to-${toDate}`;
+    if (tab === "classes" && classWise.data) {
+      downloadCsv(
+        `${base}-sections.csv`,
+        ["Class", "Section", "Students", "Present", "Late", "Absent", "Leave", "Attendance %"],
+        classWise.data.section_wise.map((r) => [r.class_name, r.section_name, r.students_with_attendance, r.present_days, r.late_days, r.absent_days, r.leave_days, pct(r.attendance_percentage)])
+      );
+    } else if (tab === "monthly" && monthly.data) {
+      downloadCsv(
+        `attendance-${month}.csv`,
+        ["Date", "Recorded", "Present", "Late", "Absent", "Leave", "Attendance %"],
+        monthly.data.daily_records.map((r) => [r.attendance_date, r.recorded_count, r.present_count, r.late_count, r.absent_count, r.leave_count, pct(r.attendance_percentage)])
+      );
+    } else if (tab === "low" && low.data) {
+      downloadCsv(
+        `${base}-low.csv`,
+        ["Student", "Admission No", "Present", "Late", "Absent", "Leave", "Attendance %"],
+        low.data.records.map((r) => [r.student_name, r.admission_no, r.present_days, r.late_days, r.absent_days, r.leave_days, pct(r.attendance_percentage)])
+      );
+    } else if (tab === "staff" && staff.data) {
+      downloadCsv(
+        `${base}-staff.csv`,
+        ["Staff", "Code", "Type", "Designation", "Present", "Late", "Absent", "Leave", "Attendance %"],
+        staff.data.records.map((r) => [r.staff_name, r.staff_code ?? "", r.staff_type ?? "", r.designation ?? "", r.present_days, r.late_days, r.absent_days, r.leave_days, pct(r.attendance_percentage)])
+      );
+    }
+  }
+
+  const activeError = { classes: classWise.error, monthly: monthly.error, low: low.error, staff: staff.error }[tab];
+  const activeLoading = { classes: classWise.loading, monthly: monthly.loading, low: low.loading, staff: staff.loading }[tab];
+
   return (
-    <div className={cardClass}>
-      <div className="flex items-start justify-between">
+    <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div>
-          <p className="text-sm text-gray-500">{title}</p>
-          <p className="mt-2 text-2xl font-bold text-gray-800">{value}</p>
+          <p className="mb-1 flex items-center gap-2 text-sm font-medium text-gray-500">
+            <FileBarChart size={16} /> Reports / Attendance
+          </p>
+          <h1 className="text-2xl font-bold text-gray-900">Attendance Reports</h1>
+          <p className="mt-1 text-sm text-gray-500">{year ? `Academic year ${year.name}` : "Student and staff attendance summaries"}</p>
         </div>
-
-        <div className={`rounded-xl p-3 ${color}`}>{icon}</div>
+        <button
+          type="button"
+          onClick={exportCurrent}
+          disabled={activeLoading || Boolean(activeError)}
+          className="inline-flex items-center gap-2 self-start rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+        >
+          <Download size={16} /> Export CSV
+        </button>
       </div>
 
-      <p className="mt-3 text-xs text-gray-500">{description}</p>
+      {optionsError && <Alert>{optionsError}</Alert>}
+      {options && !year && <Alert>No current academic year is set. Set one in Academic Years to see attendance reports.</Alert>}
+
+      {/* Filters */}
+      <section className="grid grid-cols-1 gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+        <label className="text-sm font-medium text-gray-700">
+          From
+          <input
+            type="date"
+            value={fromDate}
+            min={year?.start_date.slice(0, 10)}
+            max={toDate || year?.end_date.slice(0, 10)}
+            onChange={(e) => { setFromDate(e.target.value); setLowPage(1); setStaffPage(1); }}
+            className={`${inputClass} mt-1 w-full`}
+          />
+        </label>
+        <label className="text-sm font-medium text-gray-700">
+          To
+          <input
+            type="date"
+            value={toDate}
+            min={fromDate || year?.start_date.slice(0, 10)}
+            max={year?.end_date.slice(0, 10)}
+            onChange={(e) => { setToDate(e.target.value); setLowPage(1); setStaffPage(1); }}
+            className={`${inputClass} mt-1 w-full`}
+          />
+        </label>
+        <label className="text-sm font-medium text-gray-700">
+          Class
+          <select value={classId} onChange={(e) => { setClassId(e.target.value); setSectionId(""); setLowPage(1); }} className={`${inputClass} mt-1 w-full`}>
+            <option value="">All classes</option>
+            {(options?.classes ?? []).map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm font-medium text-gray-700">
+          Section
+          <select disabled={!classId} value={sectionId} onChange={(e) => { setSectionId(e.target.value); setLowPage(1); }} className={`${inputClass} mt-1 w-full`}>
+            <option value="">All sections</option>
+            {sections.map((s) => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
+        </label>
+        {fromDate && toDate && fromDate > toDate && <p className="text-sm text-red-600 sm:col-span-2 lg:col-span-4">"From" must be on or before "To".</p>}
+      </section>
+
+      {/* Overview */}
+      {overview.error && <Alert>{overview.error}</Alert>}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <Tile label="Attendance" value={pct(summary?.attendance_percentage)} note="Present + late, leave not counted" icon={<CheckCircle2 size={20} />} tone="bg-emerald-50 text-emerald-700" loading={overview.loading} />
+        <Tile label="Present" value={summary?.present_days ?? 0} note="Student-days" icon={<Users size={20} />} tone="bg-blue-50 text-blue-700" loading={overview.loading} />
+        <Tile label="Late" value={summary?.late_days ?? 0} note="Student-days" icon={<Clock size={20} />} tone="bg-amber-50 text-amber-700" loading={overview.loading} />
+        <Tile label="Absent" value={summary?.absent_days ?? 0} note="Student-days" icon={<XCircle size={20} />} tone="bg-red-50 text-red-700" loading={overview.loading} />
+        <Tile
+          label="Days recorded"
+          value={summary?.dates_with_attendance ?? 0}
+          note={`${summary?.students_with_attendance ?? 0} students · ${summary?.classes_with_attendance ?? 0} classes`}
+          icon={<CalendarDays size={20} />}
+          tone="bg-violet-50 text-violet-700"
+          loading={overview.loading}
+        />
+      </div>
+
+      {/* Detail tabs */}
+      <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 p-4">
+          <div className="flex flex-wrap gap-2">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`rounded-lg px-3 py-2 text-sm font-medium ${tab === t.id ? "bg-[#27348b] text-white" : "text-gray-600 hover:bg-gray-100"}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-3">
+            {tab === "monthly" && <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className={inputClass} />}
+            {tab === "staff" && (
+              <select value={staffType} onChange={(e) => { setStaffType(e.target.value as "" | "teaching" | "non_teaching"); setStaffPage(1); }} className={inputClass}>
+                <option value="">All staff</option>
+                <option value="teaching">Teaching</option>
+                <option value="non_teaching">Non-teaching</option>
+              </select>
+            )}
+            {activeLoading && <DotsLoader size="sm" />}
+          </div>
+        </div>
+
+        {activeError && <div className="p-4"><Alert>{activeError}</Alert></div>}
+
+        {tab === "classes" && classWise.data && (
+          <Table
+            headers={["Class", "Section", "Students", "Present", "Late", "Absent", "Leave", "Attendance"]}
+            rows={classWise.data.section_wise.map((r) => [r.class_name, r.section_name, r.students_with_attendance, ...counts(r)])}
+            empty="No attendance recorded in this period."
+          />
+        )}
+
+        {tab === "monthly" && monthly.data && (
+          <Table
+            headers={["Date", "Recorded", "Present", "Late", "Absent", "Leave", "Attendance"]}
+            rows={monthly.data.daily_records.map((r) => [
+              formatDate(r.attendance_date),
+              r.recording_status === "not_recorded" ? <span className="text-gray-400">Not marked</span> : r.recorded_count,
+              r.present_count,
+              r.late_count,
+              r.absent_count,
+              r.leave_count,
+              pct(r.attendance_percentage),
+            ])}
+            empty="No school days in this month."
+          />
+        )}
+
+        {tab === "low" && low.data && (
+          <>
+            <p className="border-b border-gray-100 px-4 py-2 text-xs text-gray-500">
+              Students below {pct(low.data.threshold)} attendance
+              {low.data.threshold_source === "school_settings" ? " (minimum set in Admin Settings)" : ""}.
+            </p>
+            <Table
+              headers={["Student", "Admission No", "Present", "Late", "Absent", "Leave", "Attendance"]}
+              rows={low.data.records.map((r) => [r.student_name, r.admission_no, ...counts(r).slice(0, 4), <span className="font-semibold text-red-600">{pct(r.attendance_percentage)}</span>])}
+              empty="No student is below the minimum attendance."
+            />
+            <Pagination currentPage={lowPage} totalPages={Math.max(1, low.data.pagination.totalPages)} totalItems={low.data.pagination.total} pageSize={pageSize} onPageChange={setLowPage} itemLabel="students" />
+          </>
+        )}
+
+        {tab === "staff" && staff.data && (
+          <>
+            <p className="border-b border-gray-100 px-4 py-2 text-xs text-gray-500">
+              {staff.data.summary.total_staff} staff · overall {pct(staff.data.summary.attendance_percentage)}
+            </p>
+            <Table
+              headers={["Staff", "Type", "Designation", "Present", "Late", "Absent", "Leave", "Attendance"]}
+              rows={staff.data.records.map((r) => [
+                <span>
+                  <span className="font-medium text-gray-900">{r.staff_name}</span>
+                  {r.staff_code && <span className="block text-xs text-gray-500">{r.staff_code}</span>}
+                </span>,
+                <span className="capitalize">{(r.staff_type ?? "—").replace("_", " ")}</span>,
+                r.designation ?? "—",
+                ...counts(r),
+              ])}
+              empty="No staff attendance recorded in this period."
+            />
+            <Pagination currentPage={staffPage} totalPages={Math.max(1, staff.data.pagination.totalPages)} totalItems={staff.data.pagination.total} pageSize={pageSize} onPageChange={setStaffPage} itemLabel="staff" />
+          </>
+        )}
+      </section>
     </div>
   );
 }
 
-export default function AttendanceReports() {
-  const [records] = useState<AttendanceRecord[]>(sampleRecords);
+function counts(r: AttendanceTotals): ReactNode[] {
+  return [r.present_days, r.late_days, r.absent_days, r.leave_days, pct(r.attendance_percentage)];
+}
 
-  const [type, setType] = useState<"All" | ReportType>("All");
-  const [status, setStatus] = useState<"All" | Status>("All");
-  const [fromDate, setFromDate] = useState("2026-10-11");
-  const [toDate, setToDate] = useState("2026-10-12");
-  const [search, setSearch] = useState("");
-  const [group, setGroup] = useState("All");
-
-  const groups = useMemo(() => {
-    return [
-      ...new Set(
-        records
-          .filter((record) => type === "All" || record.type === type)
-          .map((record) => record.group),
-      ),
-    ].sort();
-  }, [records, type]);
-
-  const filteredRecords = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    return records.filter((record) => {
-      const matchesType = type === "All" || record.type === type;
-      const matchesStatus = status === "All" || record.status === status;
-      const matchesFrom = !fromDate || record.date >= fromDate;
-      const matchesTo = !toDate || record.date <= toDate;
-      const matchesGroup = group === "All" || record.group === group;
-
-      const matchesSearch = `${record.personId} ${record.name} ${record.group}`
-        .toLowerCase()
-        .includes(query);
-
-      return (
-        matchesType &&
-        matchesStatus &&
-        matchesFrom &&
-        matchesTo &&
-        matchesGroup &&
-        matchesSearch
-      );
-    });
-  }, [records, type, status, fromDate, toDate, group, search]);
-
-  const present = filteredRecords.filter(
-    (record) => record.status === "Present",
-  ).length;
-
-  const absent = filteredRecords.filter(
-    (record) => record.status === "Absent",
-  ).length;
-
-  const late = filteredRecords.filter(
-    (record) => record.status === "Late",
-  ).length;
-
-  const leave = filteredRecords.filter(
-    (record) => record.status === "Leave",
-  ).length;
-
-  const attendanceRate = filteredRecords.length
-    ? ((present + late) / filteredRecords.length) * 100
-    : 0;
-
-  function exportCSV() {
-    const rows = [
-      ["Date", "Type", "ID", "Name", "Class / Department", "Status"],
-      ...filteredRecords.map((record) => [
-        record.date,
-        record.type,
-        record.personId,
-        record.name,
-        record.group,
-        record.status,
-      ]),
-    ];
-
-    const csv = rows
-      .map((row) =>
-        row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(","),
-      )
-      .join("\r\n");
-
-    const blob = new Blob(["\uFEFF", csv], {
-      type: "text/csv;charset=utf-8;",
-    });
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = "attendance-report.csv";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-    URL.revokeObjectURL(url);
-  }
-
+function Table({ headers, rows, empty }: { headers: string[]; rows: ReactNode[][]; empty: string }) {
   return (
-    <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
-      {/* Page Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-800">
-            Attendance Reports
-          </h1>
-
-          <p className="mt-1 text-sm text-gray-500">
-            Review attendance trends and export filtered attendance records.
-          </p>
-        </div>
-
-        <button
-          onClick={exportCSV}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#202b75] focus:outline-none focus:ring-2 focus:ring-blue-300"
-        >
-          <Download size={17} />
-          Export Report
-        </button>
-      </div>
-
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          title="Total Records"
-          value={filteredRecords.length}
-          icon={<FileBarChart size={22} />}
-          color="bg-blue-100 text-blue-600"
-          description="Records matching your filters"
-        />
-
-        <StatCard
-          title="Present"
-          value={present}
-          icon={<CheckCircle2 size={22} />}
-          color="bg-green-100 text-green-600"
-          description="Marked present"
-        />
-
-        <StatCard
-          title="Absent"
-          value={absent}
-          icon={<XCircle size={22} />}
-          color="bg-red-100 text-red-600"
-          description="Marked absent"
-        />
-
-        <StatCard
-          title="Attendance Rate"
-          value={`${attendanceRate.toFixed(1)}%`}
-          icon={<Users size={22} />}
-          color="bg-purple-100 text-purple-600"
-          description="Present and late records ÷ all records"
-        />
-      </div>
-
-      {/* Report Filters */}
-      <div className={cardClass}>
-        <h2 className="mb-4 font-semibold text-gray-800">Report Filters</h2>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div>
-            <label htmlFor="reportType" className={labelClass}>
-              Report For
-            </label>
-
-            <select
-              id="reportType"
-              value={type}
-              onChange={(event) => {
-                setType(event.target.value as "All" | ReportType);
-                setGroup("All");
-              }}
-              className={inputClass}
-            >
-              <option value="All">Everyone</option>
-              <option value="Students">Students</option>
-              <option value="Teachers">Teachers</option>
-              <option value="Staff">Staff</option>
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="fromDate" className={labelClass}>
-              From Date
-            </label>
-
-            <div className="relative">
-              <CalendarDays
-                size={17}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-
-              <input
-                id="fromDate"
-                type="date"
-                value={fromDate}
-                onChange={(event) => setFromDate(event.target.value)}
-                className={`${inputClass} pl-10`}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="toDate" className={labelClass}>
-              To Date
-            </label>
-
-            <div className="relative">
-              <CalendarDays
-                size={17}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-
-              <input
-                id="toDate"
-                type="date"
-                value={toDate}
-                onChange={(event) => setToDate(event.target.value)}
-                className={`${inputClass} pl-10`}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="attendanceGroup" className={labelClass}>
-              Class / Department
-            </label>
-
-            <select
-              id="attendanceGroup"
-              value={group}
-              onChange={(event) => setGroup(event.target.value)}
-              className={inputClass}
-            >
-              <option value="All">All Classes / Departments</option>
-
-              {groups.map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[760px] text-left text-sm">
+        <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+          <tr>
+            {headers.map((h) => (
+              <th key={h} className="px-4 py-3 font-semibold">{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-gray-100">
+          {rows.map((row, i) => (
+            <tr key={i} className="hover:bg-gray-50">
+              {row.map((cell, j) => (
+                <td key={j} className="px-4 py-3 text-gray-700">{cell}</td>
               ))}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="attendanceStatus" className={labelClass}>
-              Attendance Status
-            </label>
-
-            <select
-              id="attendanceStatus"
-              value={status}
-              onChange={(event) =>
-                setStatus(event.target.value as "All" | Status)
-              }
-              className={inputClass}
-            >
-              <option value="All">All statuses</option>
-              <option value="Present">Present</option>
-              <option value="Absent">Absent</option>
-              <option value="Late">Late</option>
-              <option value="Leave">Leave</option>
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="attendanceSearch" className={labelClass}>
-              Search
-            </label>
-
-            <div className="relative">
-              <Search
-                size={17}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-
-              <input
-                id="attendanceSearch"
-                type="text"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search name or ID..."
-                className={`${inputClass} pl-10`}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Attendance Distribution */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[
-          { label: "Present", count: present, color: "bg-green-500" },
-          { label: "Absent", count: absent, color: "bg-red-500" },
-          { label: "Late", count: late, color: "bg-amber-500" },
-          { label: "Leave", count: leave, color: "bg-blue-500" },
-        ].map((item) => (
-          <div key={item.label} className={cardClass}>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-600">{item.label}</span>
-
-              <span className="text-lg font-bold text-gray-800">
-                {item.count}
-              </span>
-            </div>
-
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-gray-100">
-              <div
-                className={`h-full rounded-full ${item.color}`}
-                style={{
-                  width: `${
-                    filteredRecords.length
-                      ? (item.count / filteredRecords.length) * 100
-                      : 0
-                  }%`,
-                }}
-              />
-            </div>
-
-            <p className="mt-2 text-xs text-gray-500">
-              {filteredRecords.length
-                ? (
-                    (item.count / filteredRecords.length) *
-                    100
-                  ).toFixed(1)
-                : "0.0"}
-              % of filtered records
-            </p>
-          </div>
-        ))}
-      </div>
-
-      {/* Attendance Details Table */}
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-        <div className="border-b border-gray-200 px-5 py-4">
-          <h2 className="font-semibold text-gray-800">Attendance Details</h2>
-
-          <p className="mt-1 text-sm text-gray-500">
-            {filteredRecords.length} matching records
-          </p>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[850px] text-left text-sm">
-            <thead className="bg-gray-50 text-gray-600">
-              <tr>
-                <th className="px-5 py-4 text-xs font-semibold uppercase">
-                  Date
-                </th>
-
-                <th className="px-5 py-4 text-xs font-semibold uppercase">
-                  Person
-                </th>
-
-                <th className="px-5 py-4 text-xs font-semibold uppercase">
-                  Type
-                </th>
-
-                <th className="px-5 py-4 text-xs font-semibold uppercase">
-                  Class / Department
-                </th>
-
-                <th className="px-5 py-4 text-xs font-semibold uppercase">
-                  Status
-                </th>
-              </tr>
-            </thead>
-
-            <tbody className="divide-y divide-gray-100">
-              {filteredRecords.map((record) => (
-                <tr key={record.id} className="transition-colors hover:bg-gray-50">
-                  <td className="px-5 py-4 text-gray-600">{record.date}</td>
-
-                  <td className="px-5 py-4">
-                    <p className="font-semibold text-gray-800">
-                      {record.name}
-                    </p>
-
-                    <p className="mt-1 text-xs text-gray-500">
-                      {record.personId}
-                    </p>
-                  </td>
-
-                  <td className="px-5 py-4 text-gray-600">{record.type}</td>
-
-                  <td className="px-5 py-4 text-gray-600">{record.group}</td>
-
-                  <td className="px-5 py-4">
-                    <span
-                      className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${statusStyles[record.status]}`}
-                    >
-                      {record.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-
-              {filteredRecords.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={5}
-                    className="px-5 py-12 text-center text-gray-500"
-                  >
-                    <FileBarChart className="mx-auto mb-2" size={28} />
-
-                    <p className="font-medium text-gray-700">
-                      No records found
-                    </p>
-
-                    <p className="mt-1 text-sm">
-                      Try changing your filters or search query.
-                    </p>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+            </tr>
+          ))}
+          {rows.length === 0 && (
+            <tr>
+              <td colSpan={headers.length} className="px-4 py-12 text-center text-sm text-gray-500">{empty}</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
     </div>
+  );
+}
+
+function Tile({ label, value, note, icon, tone, loading }: { label: string; value: ReactNode; note: string; icon: ReactNode; tone: string; loading: boolean }) {
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-medium text-gray-500">{label}</p>
+        <span className={`rounded-lg p-2.5 ${tone}`}>{icon}</span>
+      </div>
+      <p className="mt-3 text-2xl font-bold text-gray-900">{loading ? "…" : value}</p>
+      <p className="mt-1 text-xs text-gray-500">{note}</p>
+    </div>
+  );
+}
+
+function Alert({ children }: { children: ReactNode }) {
+  return (
+    <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+      <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+      <span>{children}</span>
+    </p>
   );
 }

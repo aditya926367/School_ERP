@@ -1,62 +1,32 @@
-import { useEffect, useState, type FormEvent } from "react";
-import {
-  Settings2,
-  School,
-  CalendarDays,
-  Bell,
-  ShieldCheck,
-  Hash,
-  Save,
-  RotateCcw,
-  CheckCircle2,
-} from "lucide-react";
+// Admin > Settings: read from and saved to /api/admin/system-settings.
+// School name / contact details live in School Profile; the current academic year in Academic Years.
+
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
+import { Settings2, School, CalendarDays, Bell, ShieldCheck, Hash, Save, RotateCcw, CheckCircle2, ExternalLink } from "lucide-react";
 import PageHeader from "../../components/common/PageHeader";
+import DotsLoader from "../../components/common/DotsLoader";
+import { getSystemSettings, updateSystemSettings } from "../../../api/systemSettingApi";
+import type { DateFormat, SettingsUpdate, SystemSettings } from "../../../api/systemSettingApi";
 
 type SettingsTab = "general" | "academic" | "notifications" | "formats" | "security";
 
-type AdminSettingsForm = {
-  schoolName: string;
-  schoolEmail: string;
-  schoolPhone: string;
-  address: string;
-  timezone: string;
-  dateFormat: string;
-  currentAcademicYear: string;
-  termStart: string;
-  termEnd: string;
-  emailNotifications: boolean;
-  smsNotifications: boolean;
-  whatsappNotifications: boolean;
-  admissionPrefix: string;
-  receiptPrefix: string;
-  studentIdPrefix: string;
-  sessionTimeout: string;
-  requireStrongPasswords: boolean;
-  twoFactorForAdmins: boolean;
+type FormState = {
+  date_format: DateFormat;
+  term_start: string;
+  term_end: string;
+  minimum_attendance_percentage: string;
+  email_notifications: boolean;
+  sms_notifications: boolean;
+  whatsapp_notifications: boolean;
+  in_app_notifications: boolean;
+  admission_prefix: string;
+  student_id_prefix: string;
+  receipt_prefix: string;
+  invoice_prefix: string;
 };
 
-const STORAGE_KEY = "schoolerp:admin:settings:v1";
-
-const defaultSettings: AdminSettingsForm = {
-  schoolName: "",
-  schoolEmail: "",
-  schoolPhone: "",
-  address: "",
-  timezone: "Asia/Kolkata",
-  dateFormat: "DD/MM/YYYY",
-  currentAcademicYear: "",
-  termStart: "",
-  termEnd: "",
-  emailNotifications: true,
-  smsNotifications: false,
-  whatsappNotifications: false,
-  admissionPrefix: "ADM",
-  receiptPrefix: "REC",
-  studentIdPrefix: "STU",
-  sessionTimeout: "30",
-  requireStrongPasswords: true,
-  twoFactorForAdmins: false,
-};
+const DATE_FORMATS: DateFormat[] = ["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD", "DD-MM-YYYY"];
 
 const tabs: { id: SettingsTab; label: string; icon: typeof Settings2 }[] = [
   { id: "general", label: "General", icon: School },
@@ -67,23 +37,71 @@ const tabs: { id: SettingsTab; label: string; icon: typeof Settings2 }[] = [
 ];
 
 const inputClass =
-  "mt-1 h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-800 outline-none transition focus:border-[#27348b] focus:ring-2 focus:ring-[#27348b]/10";
+  "mt-1 h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-800 outline-none transition focus:border-[#27348b] focus:ring-2 focus:ring-[#27348b]/10 disabled:bg-gray-50 disabled:text-gray-500";
 const labelClass = "block text-sm font-medium text-gray-700";
 
-function loadSettings(): AdminSettingsForm {
-  if (typeof window === "undefined") return defaultSettings;
-  try {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
-    return saved ? { ...defaultSettings, ...(JSON.parse(saved) as Partial<AdminSettingsForm>) } : defaultSettings;
-  } catch {
-    return defaultSettings;
-  }
+function toForm(s: SystemSettings): FormState {
+  return {
+    date_format: (s.general.date_format as DateFormat) ?? "DD/MM/YYYY",
+    term_start: s.academic.term_start ?? "",
+    term_end: s.academic.term_end ?? "",
+    minimum_attendance_percentage: String(s.academic.minimum_attendance_percentage ?? 75),
+    email_notifications: s.communication.email_notifications,
+    sms_notifications: s.communication.sms_notifications,
+    whatsapp_notifications: s.communication.whatsapp_notifications,
+    in_app_notifications: s.communication.in_app_notifications,
+    admission_prefix: s.student.admission_prefix,
+    student_id_prefix: s.student.student_id_prefix,
+    receipt_prefix: s.finance.receipt_prefix,
+    invoice_prefix: s.finance.invoice_prefix,
+  };
 }
 
-export default function AdminSettings() {
+// Only the fields that changed are sent
+function changesBetween(before: FormState, after: FormState): SettingsUpdate {
+  const changes: SettingsUpdate = {};
+  if (after.date_format !== before.date_format) changes.date_format = after.date_format;
+  if (after.term_start !== before.term_start) changes.term_start = after.term_start || null;
+  if (after.term_end !== before.term_end) changes.term_end = after.term_end || null;
+  if (after.minimum_attendance_percentage !== before.minimum_attendance_percentage) {
+    changes.minimum_attendance_percentage = Math.round(Number(after.minimum_attendance_percentage) * 100) / 100;
+  }
+  (["email_notifications", "sms_notifications", "whatsapp_notifications", "in_app_notifications"] as const).forEach((key) => {
+    if (after[key] !== before[key]) changes[key] = after[key];
+  });
+  (["admission_prefix", "student_id_prefix", "receipt_prefix", "invoice_prefix"] as const).forEach((key) => {
+    if (after[key].trim().toUpperCase() !== before[key]) changes[key] = after[key].trim();
+  });
+  return changes;
+}
+
+export default function SystemSettingsPage() {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<SettingsTab>("general");
-  const [form, setForm] = useState<AdminSettingsForm>(loadSettings);
+  const [settings, setSettings] = useState<SystemSettings | null>(null);
+  const [form, setForm] = useState<FormState | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    getSystemSettings()
+      .then((data) => {
+        if (cancelled) return;
+        setSettings(data);
+        setForm(toForm(data));
+        setLoadError("");
+      })
+      .catch((err) => {
+        if (!cancelled) setLoadError(err instanceof Error ? err.message : "Could not load settings");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
 
   useEffect(() => {
     if (!saved) return;
@@ -91,29 +109,52 @@ export default function AdminSettings() {
     return () => window.clearTimeout(timer);
   }, [saved]);
 
-  function update<K extends keyof AdminSettingsForm>(key: K, value: AdminSettingsForm[K]) {
-    setForm((current) => ({ ...current, [key]: value }));
+  const original = useMemo(() => (settings ? toForm(settings) : null), [settings]);
+  const changes = original && form ? changesBetween(original, form) : {};
+  const dirty = Object.keys(changes).length > 0;
+
+  function update<K extends keyof FormState>(key: K, value: FormState[K]) {
+    setForm((current) => (current ? { ...current, [key]: value } : current));
     setSaved(false);
+    setSaveError("");
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!settings || !dirty) return;
+    if (form && form.term_start && form.term_end && form.term_end < form.term_start) {
+      setSaveError("Term end cannot be before term start.");
+      return;
+    }
+    setSaving(true);
+    setSaveError("");
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
+      await updateSystemSettings(settings.version, changes);
+      const fresh = await getSystemSettings();
+      setSettings(fresh);
+      setForm(toForm(fresh));
       setSaved(true);
-    } catch {
-      window.alert("Unable to save settings in this browser. Please check your browser storage.");
+    } catch (err) {
+      setSaveError(
+        err instanceof Error
+          ? `${err.message}${/version|changed|conflict/i.test(err.message) ? " Reload to see the latest settings." : ""}`
+          : "Could not save settings"
+      );
+    } finally {
+      setSaving(false);
     }
   }
 
-  function resetSettings() {
-    if (!window.confirm("Reset all settings to their default values?")) return;
-    setForm(defaultSettings);
-    window.localStorage.removeItem(STORAGE_KEY);
-    setSaved(false);
+  function discardChanges() {
+    if (original) setForm(original);
+    setSaveError("");
   }
 
-  const toggle = (key: "emailNotifications" | "smsNotifications" | "whatsappNotifications" | "requireStrongPasswords" | "twoFactorForAdmins", title: string, description: string) => (
+  const toggle = (
+    key: "email_notifications" | "sms_notifications" | "whatsapp_notifications" | "in_app_notifications",
+    title: string,
+    description: string
+  ) => (
     <label key={key} className="flex cursor-pointer items-start justify-between gap-4 rounded-lg border border-gray-200 p-4">
       <span>
         <span className="block text-sm font-semibold text-gray-800">{title}</span>
@@ -121,132 +162,232 @@ export default function AdminSettings() {
       </span>
       <input
         type="checkbox"
-        checked={form[key]}
+        checked={form?.[key] ?? false}
         onChange={(event) => update(key, event.target.checked)}
         className="mt-1 h-4 w-4 accent-[#27348b]"
       />
     </label>
   );
 
+  const prefixInput = (key: "admission_prefix" | "student_id_prefix" | "receipt_prefix" | "invoice_prefix", label: string) => (
+    <label className={labelClass}>
+      {label}
+      <input
+        required
+        maxLength={30}
+        pattern="[A-Za-z0-9_\-]+"
+        title="Letters, numbers, hyphens and underscores"
+        value={form?.[key] ?? ""}
+        onChange={(e) => update(key, e.target.value.toUpperCase())}
+        className={inputClass}
+      />
+    </label>
+  );
+
+  if (!form && !loadError) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center bg-slate-50 p-6">
+        <DotsLoader block size="lg" label="Loading settings" />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
-      <PageHeader
-        title="Admin Settings"
-        description="Manage school information, academic settings, notifications and system preferences"
-      />
+      <PageHeader title="Admin Settings" description="Academic settings, notification channels and number formats for your school" />
 
-      <form onSubmit={handleSubmit} className="space-y-5">
-        <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-          <div className="flex flex-col gap-4 border-b border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-50 text-[#27348b]">
-                <Settings2 size={20} />
+      {loadError && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          Could not load settings: {loadError}{" "}
+          <button type="button" onClick={() => setReloadKey((k) => k + 1)} className="font-medium underline">
+            Try again
+          </button>
+        </div>
+      )}
+
+      {form && settings && (
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+            <div className="flex flex-col gap-4 border-b border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+              <div className="flex flex-wrap gap-2">
+                {tabs.map((tab) => {
+                  const Icon = tab.icon;
+                  const on = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
+                        on ? "bg-[#27348b] text-white" : "text-gray-600 hover:bg-gray-100"
+                      }`}
+                    >
+                      <Icon size={16} />
+                      {tab.label}
+                    </button>
+                  );
+                })}
               </div>
-              <div>
-                <h2 className="font-semibold text-gray-900">System configuration</h2>
-                <p className="text-sm text-gray-500">Settings are stored in this browser for this demo.</p>
-              </div>
+              <p className="text-xs text-gray-500">
+                Last saved {new Date(settings.updated_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+              </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={resetSettings} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-gray-300 px-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50">
-                <RotateCcw size={16} /> Reset
-              </button>
-              <button type="submit" className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 text-sm font-semibold text-white transition hover:bg-[#1f2a73]">
-                <Save size={16} /> Save settings
-              </button>
-            </div>
-          </div>
 
-          <div className="border-b border-gray-200 px-4 pt-3 sm:px-5">
-            <div className="flex gap-1 overflow-x-auto" role="tablist" aria-label="Settings sections">
-              {tabs.map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === id}
-                  onClick={() => setActiveTab(id)}
-                  className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition ${activeTab === id ? "border-[#27348b] text-[#27348b]" : "border-transparent text-gray-500 hover:text-gray-800"}`}
-                >
-                  <Icon size={16} /> {label}
-                </button>
-              ))}
-            </div>
-          </div>
+            <div className="space-y-5 p-4 sm:p-5">
+              {activeTab === "general" && (
+                <>
+                  <LinkCard
+                    title="School name, logo and contact details"
+                    description="Edit these on the School Profile page."
+                    onClick={() => navigate("/admin/school-profile")}
+                  />
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className={labelClass}>
+                      Timezone
+                      <input disabled value={settings.general.timezone} className={inputClass} />
+                      <span className="mt-1 block text-xs text-gray-500">Set for the school; cannot be changed here.</span>
+                    </label>
+                    <label className={labelClass}>
+                      Date format
+                      <select
+                        value={form.date_format}
+                        onChange={(e) => update("date_format", e.target.value as DateFormat)}
+                        className={inputClass}
+                      >
+                        {DATE_FORMATS.map((f) => (
+                          <option key={f}>{f}</option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                </>
+              )}
 
-          <div className="space-y-5 p-4 sm:p-5">
-            {activeTab === "general" && (
-              <>
-                <div>
-                  <h3 className="font-semibold text-gray-900">School profile</h3>
-                  <p className="mt-1 text-sm text-gray-500">Basic information used across the school ERP.</p>
+              {activeTab === "academic" && (
+                <>
+                  <LinkCard
+                    title="Current academic year"
+                    description="Create years and choose the current one on the Academic Years page."
+                    onClick={() => navigate("/admin/academic-years")}
+                  />
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <label className={labelClass}>
+                      Term start
+                      <input type="date" value={form.term_start} onChange={(e) => update("term_start", e.target.value)} className={inputClass} />
+                    </label>
+                    <label className={labelClass}>
+                      Term end
+                      <input
+                        type="date"
+                        min={form.term_start || undefined}
+                        value={form.term_end}
+                        onChange={(e) => update("term_end", e.target.value)}
+                        className={inputClass}
+                      />
+                    </label>
+                    <label className={labelClass}>
+                      Minimum attendance (%)
+                      <input
+                        type="number"
+                        required
+                        min={0}
+                        max={100}
+                        step={0.01}
+                        value={form.minimum_attendance_percentage}
+                        onChange={(e) => update("minimum_attendance_percentage", e.target.value)}
+                        className={inputClass}
+                      />
+                    </label>
+                  </div>
+                </>
+              )}
+
+              {activeTab === "notifications" && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {toggle("in_app_notifications", "In-app notifications", "Show alerts in the notification bell for every portal.")}
+                  {toggle("email_notifications", "Email notifications", "Send important updates to registered email addresses.")}
+                  {toggle("sms_notifications", "SMS notifications", "Send short alerts by SMS to registered phone numbers.")}
+                  {toggle("whatsapp_notifications", "WhatsApp notifications", "Send alerts on WhatsApp to registered phone numbers.")}
                 </div>
+              )}
+
+              {activeTab === "formats" && (
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <label className={labelClass}>School name<input required maxLength={150} value={form.schoolName} onChange={(e) => update("schoolName", e.target.value)} className={inputClass} /></label>
-                  <label className={labelClass}>School email<input type="email" value={form.schoolEmail} onChange={(e) => update("schoolEmail", e.target.value)} className={inputClass} /></label>
-                  <label className={labelClass}>Contact number<input type="tel" maxLength={25} value={form.schoolPhone} onChange={(e) => update("schoolPhone", e.target.value)} className={inputClass} placeholder="Enter school phone number" /></label>
-                  <label className={labelClass}>Timezone<select value={form.timezone} onChange={(e) => update("timezone", e.target.value)} className={inputClass}><option value="Asia/Kolkata">India (Asia/Kolkata)</option><option value="UTC">UTC</option><option value="Asia/Dubai">Dubai (Asia/Dubai)</option><option value="Europe/London">London (Europe/London)</option></select></label>
-                  <label className={`${labelClass} sm:col-span-2`}>School address<textarea rows={3} maxLength={500} value={form.address} onChange={(e) => update("address", e.target.value)} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#27348b] focus:ring-2 focus:ring-[#27348b]/10" placeholder="Enter full school address" /></label>
-                  <label className={labelClass}>Date format<select value={form.dateFormat} onChange={(e) => update("dateFormat", e.target.value)} className={inputClass}><option>DD/MM/YYYY</option><option>MM/DD/YYYY</option><option>YYYY-MM-DD</option></select></label>
+                  {prefixInput("admission_prefix", "Admission number prefix")}
+                  {prefixInput("student_id_prefix", "Student ID prefix")}
+                  {prefixInput("receipt_prefix", "Fee receipt prefix")}
+                  {prefixInput("invoice_prefix", "Invoice prefix")}
                 </div>
-              </>
-            )}
+              )}
 
-            {activeTab === "academic" && (
-              <>
-                <div><h3 className="font-semibold text-gray-900">Academic year</h3><p className="mt-1 text-sm text-gray-500">Set the active school year and its date range.</p></div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className={labelClass}>Current academic year<input required value={form.currentAcademicYear} onChange={(e) => update("currentAcademicYear", e.target.value)} className={inputClass} placeholder="2026-2027" /></label>
-                  <div />
-                  <label className={labelClass}>Academic year start<input type="date" value={form.termStart} onChange={(e) => update("termStart", e.target.value)} className={inputClass} /></label>
-                  <label className={labelClass}>Academic year end<input type="date" value={form.termEnd} min={form.termStart || undefined} onChange={(e) => update("termEnd", e.target.value)} className={inputClass} /></label>
-                </div>
-              </>
-            )}
-
-            {activeTab === "notifications" && (
-              <>
-                <div><h3 className="font-semibold text-gray-900">Notification channels</h3><p className="mt-1 text-sm text-gray-500">Choose which channels the school intends to use.</p></div>
+              {activeTab === "security" && (
                 <div className="space-y-3">
-                  {toggle("emailNotifications", "Email notifications", "Send school updates and alerts by email.")}
-                  {toggle("smsNotifications", "SMS notifications", "Send attendance, fee and urgent alerts by SMS. An SMS provider must be configured.")}
-                  {toggle("whatsappNotifications", "WhatsApp notifications", "Send updates through an approved WhatsApp provider.")}
+                  <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
+                    Security settings are managed by the platform and shown here for reference.
+                  </p>
+                  <ReadOnlyRow label="Session timeout" value={`${settings.security.session_timeout_mins} minutes`} />
+                  <ReadOnlyRow label="Strong passwords required" value={settings.security.require_strong_passwords ? "Yes" : "No"} />
+                  <ReadOnlyRow label="Two-factor sign-in for admins" value={settings.security.two_factor_for_admins ? "Yes" : "No"} />
                 </div>
-                <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Enabling a channel here records the preference only. Actual delivery requires backend integration and provider credentials.</p>
-              </>
-            )}
-
-            {activeTab === "formats" && (
-              <>
-                <div><h3 className="font-semibold text-gray-900">Numbering formats</h3><p className="mt-1 text-sm text-gray-500">Configure prefixes for IDs and receipts generated by the system.</p></div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className={labelClass}>Admission number prefix<input required maxLength={12} pattern="[A-Za-z0-9-]+" value={form.admissionPrefix} onChange={(e) => update("admissionPrefix", e.target.value.toUpperCase())} className={inputClass} /><span className="mt-1 block text-xs font-normal text-gray-500">Example: {form.admissionPrefix || "ADM"}-0001</span></label>
-                  <label className={labelClass}>Fee receipt prefix<input required maxLength={12} pattern="[A-Za-z0-9-]+" value={form.receiptPrefix} onChange={(e) => update("receiptPrefix", e.target.value.toUpperCase())} className={inputClass} /><span className="mt-1 block text-xs font-normal text-gray-500">Example: {form.receiptPrefix || "REC"}-0001</span></label>
-                  <label className={labelClass}>Student ID prefix<input required maxLength={12} pattern="[A-Za-z0-9-]+" value={form.studentIdPrefix} onChange={(e) => update("studentIdPrefix", e.target.value.toUpperCase())} className={inputClass} /><span className="mt-1 block text-xs font-normal text-gray-500">Example: {form.studentIdPrefix || "STU"}-0001</span></label>
-                </div>
-              </>
-            )}
-
-            {activeTab === "security" && (
-              <>
-                <div><h3 className="font-semibold text-gray-900">Security preferences</h3><p className="mt-1 text-sm text-gray-500">Set basic account and session preferences.</p></div>
-                <label className={labelClass}>Session timeout<select value={form.sessionTimeout} onChange={(e) => update("sessionTimeout", e.target.value)} className={inputClass}><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option><option value="120">2 hours</option></select></label>
-                <div className="space-y-3">
-                  {toggle("requireStrongPasswords", "Require strong passwords", "Recommend strong passwords for school accounts. Enforce this in the backend authentication logic.")}
-                  {toggle("twoFactorForAdmins", "Two-factor authentication for admins", "Enable this only after an authentication provider is implemented.")}
-                </div>
-                <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-800">These controls save preferences in the browser; security policies must also be enforced by your backend.</p>
-              </>
-            )}
-          </div>
-
-          {saved && (
-            <div role="status" className="flex items-center gap-2 border-t border-green-200 bg-green-50 px-5 py-3 text-sm font-medium text-green-800">
-              <CheckCircle2 size={17} /> Settings saved successfully.
+              )}
             </div>
+          </section>
+
+          {saveError && (
+            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              {saveError}
+            </p>
           )}
-        </section>
-      </form>
+
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end">
+            {saved && (
+              <span className="inline-flex items-center gap-2 text-sm font-medium text-green-700">
+                <CheckCircle2 size={16} /> Settings saved
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={discardChanges}
+              disabled={!dirty || saving}
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            >
+              <RotateCcw size={16} /> Discard changes
+            </button>
+            <button
+              type="submit"
+              disabled={!dirty || saving}
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+            >
+              <Save size={16} /> {saving ? "Saving…" : "Save settings"}
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
+function LinkCard({ title, description, onClick }: { title: string; description: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-center justify-between gap-4 rounded-lg border border-dashed border-gray-300 p-4 text-left hover:bg-gray-50"
+    >
+      <span>
+        <span className="block text-sm font-semibold text-gray-800">{title}</span>
+        <span className="mt-1 block text-sm text-gray-500">{description}</span>
+      </span>
+      <ExternalLink size={16} className="shrink-0 text-gray-400" />
+    </button>
+  );
+}
+
+function ReadOnlyRow({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between rounded-lg border border-gray-200 p-4 text-sm">
+      <span className="text-gray-600">{label}</span>
+      <span className="font-semibold text-gray-900">{value}</span>
     </div>
   );
 }
