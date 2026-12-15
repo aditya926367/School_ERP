@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { assignFeeStructure, generateInvoice, getFeeAssignments, getFeeStudents } from "../../../api/accountantApi";
+import { assignFeeStructure, generateInvoice, getFeeAssignments, getFeeStudents, getInvoices } from "../../../api/accountantApi";
 import type { FeeStudent, Invoice } from "../../../api/accountantApi";
 import { getFeeOptions, getFeeStructures } from "../../../api/feeApi";
 import { money, todayISO } from "./feeFormat";
@@ -52,13 +52,18 @@ export default function InvoiceGeneration({ onCreated }: { onCreated: (invoice: 
   const available = structures.data?.filter(row => !assignments.data?.some(assignment => assignment.fee_structure_id === row.id));
 
   const assignment = assignments.data?.find(row => row.id === assignmentId);
+  // Bills already made for this assignment: one bill per billing period (the server enforces it too)
+  const existing = useAccountantData(async () => assignmentId ?
+    (await getInvoices({ assignment_id: assignmentId, limit: 100 })).invoices : undefined, [assignmentId]);
+  const billed = new Map((existing.data ?? []).filter(row => row.billing_cycle !== null).map(row => [row.billing_cycle, row.invoice_no]));
   const year = assignment && options.data?.academic_years.find(row => row.id === assignment.fee_structures.academic_year_id);
   const periods = assignment && year ? billingPeriods(year.start_date, year.end_date, assignment.fee_structures.frequency).map(period => ({
-    ...period, closed: period.end < assignment.assigned_date.slice(0, 10),
+    ...period, closed: period.end < assignment.assigned_date.slice(0, 10), billedAs: billed.get(period.cycle),
   })) : [];
   const today = todayISO();
-  const open = periods.filter(period => !period.closed);
+  const open = periods.filter(period => !period.closed && !period.billedAs);
   const defaultCycle = (open.find(period => period.start <= today && today <= period.end) ?? open[0])?.cycle;
+  const allBilled = !!assignment && !!existing.data && periods.some(period => !period.closed) && !open.length;
 
   async function save(action: () => Promise<void>) {
     setBusy(true);
@@ -85,12 +90,21 @@ export default function InvoiceGeneration({ onCreated }: { onCreated: (invoice: 
       {assignments.data?.length ? <form className="flex flex-wrap gap-3" onSubmit={event => {
         event.preventDefault();
         const fields = new FormData(event.currentTarget);
-        const dueDate = String(fields.get("due_date"));
+        const dueDate = String(fields.get("due_date") ?? "").trim();
+        const cycle = Number(fields.get("cycle"));
+        if (!dueDate) { setError("Due date is required."); return; }
+        const already = billed.get(cycle);
+        if (already) { setError(`A bill for this period already exists: ${already}.`); return; }
         void save(async () => {
-          const result = await generateInvoice({
-            assignment_id: String(fields.get("assignment_id")), billing_cycle: Number(fields.get("cycle")), due_date: dueDate || undefined,
-          });
-          onCreated(result);
+          try {
+            const result = await generateInvoice({
+              assignment_id: String(fields.get("assignment_id")), billing_cycle: cycle, due_date: dueDate,
+            });
+            onCreated(result);
+          } finally {
+            // Someone else may have billed the period meanwhile; refresh what is billed
+            existing.reload();
+          }
         });
       }}>
         <label>Fee assignment <select className={inputCls} name="assignment_id" required disabled={busy} value={assignmentId}
@@ -100,15 +114,20 @@ export default function InvoiceGeneration({ onCreated }: { onCreated: (invoice: 
             {row.fee_structures.name} · {row.fee_structures.academic_years.name} · {money(row.net_amount)}
           </option>)}
         </select></label>
-        {assignment && <label>Billing period <select key={assignment.id} className={inputCls} name="cycle" required disabled={busy || !periods.length}
-          defaultValue={defaultCycle}>
-          {periods.map(period => <option key={period.cycle} value={period.cycle} disabled={period.closed}>
-            {shortDate(period.start)} – {shortDate(period.end)}{period.closed ? " (before fees were assigned)" : ""}
+        {assignment && <label>Billing period <select key={`${assignment.id}:${defaultCycle}`} className={inputCls} name="cycle" required
+          disabled={busy || !periods.length || !existing.data} defaultValue={defaultCycle}>
+          {periods.map(period => <option key={period.cycle} value={period.cycle} disabled={period.closed || !!period.billedAs}>
+            {shortDate(period.start)} – {shortDate(period.end)}
+            {period.billedAs ? ` (already billed: ${period.billedAs})` : period.closed ? " (before fees were assigned)" : ""}
           </option>)}
         </select></label>}
         {assignment && !year && <RequestStatus {...options} />}
-        <label>Due date <input className={inputCls} type="date" name="due_date" min={today} disabled={busy} /></label>
-        <button className={btn} disabled={busy || !assignment || defaultCycle === undefined}>Generate bill</button>
+        {assignment && <RequestStatus {...existing} />}
+        <label>Due date * <input className={inputCls} type="date" name="due_date" min={today} required disabled={busy} /></label>
+        <button className={btn} disabled={busy || !assignment || !existing.data || defaultCycle === undefined}>Generate bill</button>
+        {allBilled && <p role="status" className="w-full rounded-lg border border-amber-200 bg-amber-50 p-2 text-sm text-amber-800">
+          Every billing period for this fee assignment already has a bill. Open it from the list below instead of generating a new one.
+        </p>}
       </form> : assignments.data && <p>This student has no active fee assignments.</p>}
       {assignments.data && !!available?.length && <form className="space-y-3" onSubmit={event => {
         event.preventDefault();
