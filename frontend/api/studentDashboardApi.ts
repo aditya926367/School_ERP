@@ -116,9 +116,14 @@ export type StudentDashboardData = {
   generated_at: string;
 };
 
-export async function getStudentDashboard(recentLimit = 5) {
+// The server works out which student it is from the signed-in session.
+export async function getStudentDashboard(options: { recentLimit?: number; signal?: AbortSignal } = {}) {
   const res = await apiClient.get<ApiResponse<StudentDashboardData>>(
-    `/student/dashboard?recent_limit=${recentLimit}`
+    `/student/dashboard?recent_limit=${options.recentLimit ?? 5}`,
+    { signal: options.signal }
   );
+  if (!res?.success || !res.data?.student || !res.data.feature_access || !res.data.communication) {
+    throw new Error("Invalid student dashboard response");
+  }
   return res.data;
 }
