@@ -3,47 +3,32 @@
 // Loaded from GET /api/student/timetable: the backend finds the student and
 // their class/section from the login session, so nothing is kept in the browser.
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { BookOpen, CalendarDays, Clock, GraduationCap } from "lucide-react";
 
-import DotsLoader from "../../components/common/DotsLoader";
+import StudentAcademicRequest from "../../components/student/StudentAcademicRequest";
 import TimetableDayList from "../../components/common/TimetableDayList";
-import { getMyStudentTimetable } from "../../../api/timetableApi";
+import { loadStudentTimetable } from "../../../api/studentExamsApi";
 import type { TimetableEntry } from "../../../api/timetableApi";
 import {
   entriesForDay,
-  errorText,
   isTeachingPeriod,
   schoolHours,
-  todayDayOfWeek,
   visibleDays,
 } from "../../utils/timetable";
 
 export default function MyTimetable() {
-  const [entries, setEntries] = useState<TimetableEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [refresh, setRefresh] = useState(0);
+  return <StudentAcademicRequest key={refresh} load={loadStudentTimetable} label="Loading your timetable">{entries => <TimetableBody entries={entries} refresh={() => setRefresh(v=>v+1)} />}</StudentAcademicRequest>;
+}
+function todayDayOfWeek() {
+  const day = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'Asia/Kolkata' }).format(new Date());
+  return ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].indexOf(day)+1;
+}
+function TimetableBody({entries, refresh}: {entries: TimetableEntry[]; refresh: () => void}) {
   const [selectedDay, setSelectedDay] = useState(() => todayDayOfWeek());
-
-  useEffect(() => {
-    let cancelled = false;
-    getMyStudentTimetable()
-      .then((data) => {
-        if (!cancelled) setEntries(data);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(errorText(err, "Could not load your timetable."));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const days = useMemo(() => visibleDays(entries), [entries]);
+  const days = useMemo(() => { const list = visibleDays(entries); return selectedDay === 7 && !list.some(d => d.value === 7) ? [...list, { value: 7, short: "Sun", label: "Sunday" }] : list; }, [entries, selectedDay]);
   const today = todayDayOfWeek();
   const dayEntries = useMemo(() => entriesForDay(entries, selectedDay), [entries, selectedDay]);
 
@@ -51,14 +36,6 @@ export default function MyTimetable() {
   const daysScheduled = new Set(entries.map((e) => e.day_of_week)).size;
   const teachingPerWeek = entries.filter(isTeachingPeriod).length;
   const selectedLabel = days.find((d) => d.value === selectedDay)?.label ?? "Sunday";
-
-  if (loading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <DotsLoader block size="lg" label="Loading your timetable" />
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-gray-50 p-4 sm:p-6 lg:p-8">
@@ -75,11 +52,7 @@ export default function MyTimetable() {
           </p>
         </div>
 
-        {error && (
-          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
-          </div>
-        )}
+        <button type="button" onClick={refresh} className="rounded-lg border bg-white px-4 py-2 text-sm">Refresh</button>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
           <Summary icon={<GraduationCap size={22} />} label="Class" value={section ? `${section.classes.name} – ${section.name}` : "—"} />
@@ -128,7 +101,6 @@ export default function MyTimetable() {
           <p className="mt-1 text-sm text-gray-500">Your classes for the selected day.</p>
         </div>
 
-        {!error && (
           <TimetableDayList
             entries={dayEntries}
             emptyText={
@@ -137,7 +109,6 @@ export default function MyTimetable() {
                 : `Nothing is scheduled on ${selectedLabel}.`
             }
           />
-        )}
       </div>
     </div>
   );
@@ -149,7 +120,7 @@ function Summary({ icon, label, value }: { icon: ReactNode; label: string; value
       <div className="rounded-lg bg-[#27348b]/10 p-3 text-[#27348b]">{icon}</div>
       <div className="min-w-0">
         <p className="text-sm text-gray-500">{label}</p>
-        <p className="mt-1 truncate text-lg font-bold text-gray-900">{value}</p>
+        <p className="mt-1 break-words text-lg font-bold text-gray-900">{value}</p>
       </div>
     </div>
   );

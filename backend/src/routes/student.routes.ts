@@ -22,7 +22,14 @@ import { studentCertificateRoutes } from "./certificate.routes";
 import { studentAwardRoutes } from "./award.routes";
 import studentDashboardRoutes from "./student-dashboard.routes";
 
+import { myAttendance, myClasses } from "../controllers/student/academics.controller";
+
+import { myLibrary } from "../controllers/student/library.controller";
+
 const router = express.Router();
+router.get("/library", requireFeature("LIBRARY"), myLibrary);
+router.get("/attendance", requireFeature("ATTENDANCE"), myAttendance);
+router.get("/classes", myClasses);
 
 
 

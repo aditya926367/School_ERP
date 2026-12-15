@@ -1,8 +1,9 @@
+import StudentAcademicRequest from "../../components/student/StudentAcademicRequest";
+import { getMyClasses, type ClassesData } from "../../../api/studentAcademicsApi";
 import { useState } from "react";
 import {
   BookOpen,
   Clock,
-  GraduationCap,
   MapPin,
   UserRound,
   X,
@@ -10,19 +11,23 @@ import {
 } from "lucide-react";
 
 type Subject = {
-  id: number;
+  id: string;
   name: string;
   code: string;
   teacher: string;
   room: string;
-  periodsPerWeek: number;
+  periodsPerWeek: number | null;
+  teacherId: string | null;
   description: string;
   color: string;
 };
 
-const subjects: Subject[] = [];
 
 export default function MyClasses() {
+  return <StudentAcademicRequest load={getMyClasses} label="Loading classes">{data => <ClassesBody data={data} />}</StudentAcademicRequest>;
+}
+function ClassesBody({ data }: { data: ClassesData }) {
+  const subjects: Subject[] = data.subjects.map(s => ({ id: s.id, name: s.name, code: s.code, teacher: s.teacher ?? "Not assigned", teacherId: s.teacher_id, room: s.rooms.join(", ") || "Room not available", periodsPerWeek: s.periods_per_week, description: s.description ?? "No subject description available.", color: "bg-blue-50 text-blue-600" }));
   const [search, setSearch] = useState("");
   const [selectedSubject, setSelectedSubject] =
     useState<Subject | null>(null);
@@ -42,7 +47,7 @@ export default function MyClasses() {
             My Classes
           </h1>
           <p className="mt-1 text-sm text-gray-500">
-            View your enrolled subjects, teachers, and classroom details.
+            {data.class_name ? `Class ${data.class_name}${data.section_name ? ` – ${data.section_name}` : ""} · ${data.academic_year ?? ""}` : "No active enrollment in the current academic year."}
           </p>
         </div>
 
@@ -56,14 +61,12 @@ export default function MyClasses() {
           <SummaryCard
             icon={<UserRound size={22} />}
             label="Teachers"
-            value={String(new Set(subjects.map((s) => s.teacher)).size)}
+            value={String(new Set(subjects.flatMap(s => s.teacherId ? [s.teacherId] : [])).size)}
           />
           <SummaryCard
             icon={<Clock size={22} />}
             label="Weekly Periods"
-            value={String(
-              subjects.reduce((total, subject) => total + subject.periodsPerWeek, 0)
-            )}
+            value={data.timetable_enabled && data.section_name ? String(subjects.reduce((total, subject) => total + (subject.periodsPerWeek ?? 0), 0)) : "—"}
           />
         </div>
 
@@ -113,7 +116,7 @@ export default function MyClasses() {
                 />
                 <InfoRow
                   icon={<Clock size={16} />}
-                  text={`${subject.periodsPerWeek} periods per week`}
+                  text={subject.periodsPerWeek == null ? "Weekly periods unavailable" : `${subject.periodsPerWeek} periods per week`}
                 />
               </div>
 
@@ -191,7 +194,7 @@ export default function MyClasses() {
               />
               <InfoRow
                 icon={<Clock size={18} />}
-                text={`${selectedSubject.periodsPerWeek} periods per week`}
+                text={selectedSubject.periodsPerWeek == null ? "Weekly periods unavailable" : `${selectedSubject.periodsPerWeek} periods per week`}
               />
             </div>
 

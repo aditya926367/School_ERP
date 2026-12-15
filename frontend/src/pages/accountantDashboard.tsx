@@ -27,7 +27,6 @@ import type {
   FinanceFeature,
 } from "../services/accountantDashboardApi";
 
-
 // Number of rows for the "Highest Pending Fees" and "Latest Payments" panels
 const PANEL_ROWS = 5;
 

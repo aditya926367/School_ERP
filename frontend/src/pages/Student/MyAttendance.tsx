@@ -1,3 +1,5 @@
+import StudentAcademicRequest from "../../components/student/StudentAcademicRequest";
+import { getMyAttendance, type AttendanceData } from "../../../api/studentAcademicsApi";
 import { useMemo, useState } from "react";
 import {
   CalendarDays,
@@ -9,15 +11,13 @@ import {
   ClipboardCheck,
 } from "lucide-react";
 
-type AttendanceStatus = "Present" | "Absent" | "Late" | "Holiday";
+type AttendanceStatus = "Present" | "Absent" | "Late" | "Leave" | "Unknown";
 
 type AttendanceRecord = {
   date: string;
   status: AttendanceStatus;
-  remark?: string;
 };
 
-const today = new Date();
 
 function dateKey(date: Date) {
   const year = date.getFullYear();
@@ -25,63 +25,6 @@ function dateKey(date: Date) {
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
-
-function shiftDate(date: Date, days: number) {
-  const result = new Date(date);
-  result.setDate(result.getDate() + days);
-  return result;
-}
-
-function createDemoRecords(): AttendanceRecord[] {
-  const records: AttendanceRecord[] = [];
-  const start = new Date(today.getFullYear(), today.getMonth() - 2, 1);
-  const end = new Date(today.getFullYear(), today.getMonth() + 1, 0);
-
-  for (
-    let date = new Date(start);
-    date <= end && date <= today;
-    date = shiftDate(date, 1)
-  ) {
-    const day = date.getDay();
-
-    if (day === 0) continue;
-
-    if (day === 6) {
-      records.push({
-        date: dateKey(date),
-        status: "Holiday",
-        remark: "Saturday holiday",
-      });
-      continue;
-    }
-
-    const dayOfMonth = date.getDate();
-
-    // Deterministic sample data for demonstration.
-    let status: AttendanceStatus = "Present";
-
-    if (dayOfMonth % 13 === 0) {
-      status = "Absent";
-    } else if (dayOfMonth % 9 === 0) {
-      status = "Late";
-    }
-
-    records.push({
-      date: dateKey(date),
-      status,
-      remark:
-        status === "Absent"
-          ? "Absent for the school day"
-          : status === "Late"
-            ? "Arrived after the scheduled time"
-            : "Attendance recorded",
-    });
-  }
-
-  return records;
-}
-
-const initialRecords: AttendanceRecord[] = [];
 
 function formatDate(dateString: string) {
   return new Date(`${dateString}T00:00:00`).toLocaleDateString("en-IN", {
@@ -99,7 +42,8 @@ function getStatusStyle(status: AttendanceStatus) {
       return "bg-red-100 text-red-700";
     case "Late":
       return "bg-amber-100 text-amber-700";
-    case "Holiday":
+    case "Leave":
+    case "Unknown":
       return "bg-gray-100 text-gray-500";
   }
 }
@@ -112,7 +56,7 @@ function getCalendarDot(status?: AttendanceStatus) {
       return "bg-red-500";
     case "Late":
       return "bg-amber-500";
-    case "Holiday":
+    case "Leave":
       return "bg-gray-400";
     default:
       return "";
@@ -120,12 +64,19 @@ function getCalendarDot(status?: AttendanceStatus) {
 }
 
 export default function MyAttendance() {
-  const [records] = useState<AttendanceRecord[]>(initialRecords);
+  return <StudentAcademicRequest load={getMyAttendance} label="Loading attendance">{data => data.academic_year ? <AttendanceBody data={data} year={data.academic_year} /> : <div className="p-6">No current academic year configured.</div>}</StudentAcademicRequest>;
+}
+function AttendanceBody({ data, year }: { data: AttendanceData; year: NonNullable<AttendanceData["academic_year"]> }) {
+  const today = new Date(`${data.school_today}T00:00:00`);
+  const minMonth = year.start_date.slice(0, 7);
+  const maxMonth = (year.end_date < data.school_today ? year.end_date : data.school_today).slice(0, 7);
+  const defaultMonth = maxMonth < minMonth ? minMonth : maxMonth;
+  const records = useMemo<AttendanceRecord[]>(() => data.records.map(row => ({ date: row.date, status: ({ present: "Present", absent: "Absent", late: "Late", leave: "Leave" } as Record<string, AttendanceStatus>)[row.status] ?? "Unknown" })), [data.records]);
   const [month, setMonth] = useState(
-    () => new Date(today.getFullYear(), today.getMonth(), 1)
+    () => new Date(`${defaultMonth}-01T00:00:00`)
   );
   const [selectedDate, setSelectedDate] = useState<string | null>(
-    dateKey(today)
+    null
   );
   const [filter, setFilter] = useState<"All" | AttendanceStatus>("All");
 
@@ -135,9 +86,7 @@ export default function MyAttendance() {
   );
 
   const stats = useMemo(() => {
-    const schoolDays = records.filter(
-      (record) => record.status !== "Holiday"
-    );
+    const schoolDays = records.filter(record => record.date.slice(0, 7) === dateKey(month).slice(0, 7));
     const present = schoolDays.filter(
       (record) => record.status === "Present"
     ).length;
@@ -155,10 +104,10 @@ export default function MyAttendance() {
       total: schoolDays.length,
       percentage:
         schoolDays.length > 0
-          ? Math.round(((present + late) / schoolDays.length) * 100)
-          : 0,
+          ? Number(((present + late) / schoolDays.length * 100).toFixed(2))
+          : null,
     };
-  }, [records]);
+  }, [records, month]);
 
   const monthRecords = useMemo(
     () =>
@@ -214,8 +163,8 @@ export default function MyAttendance() {
   }
 
   function goToCurrentMonth() {
-    setMonth(new Date(today.getFullYear(), today.getMonth(), 1));
-    setSelectedDate(dateKey(today));
+    setMonth(new Date(`${defaultMonth}-01T00:00:00`));
+    setSelectedDate(null);
     setFilter("All");
   }
 
@@ -237,8 +186,7 @@ export default function MyAttendance() {
             My Attendance
           </h1>
           <p className="mt-1 text-sm text-gray-500">
-            Track your attendance, view your monthly calendar, and review
-            daily records.
+            Track your attendance for {year.name}. Leave days are included in marked days.
           </p>
         </div>
 
@@ -247,8 +195,8 @@ export default function MyAttendance() {
           <SummaryCard
             icon={<ClipboardCheck size={22} />}
             title="Attendance Rate"
-            value={`${stats.percentage}%`}
-            subtitle="Present and late days"
+            value={stats.percentage == null ? "—" : `${stats.percentage}%`}
+            subtitle="Present + late / all marked days"
             color="blue"
           />
           <SummaryCard
@@ -279,14 +227,14 @@ export default function MyAttendance() {
           <div className="flex items-center justify-between gap-4">
             <div>
               <h2 className="font-semibold text-gray-900">
-                Overall Attendance
+                Monthly Attendance
               </h2>
               <p className="mt-1 text-sm text-gray-500">
-                {stats.present + stats.late} attended out of {stats.total} school days
+                {stats.present + stats.late} attended out of {stats.total} marked days
               </p>
             </div>
             <span className="text-2xl font-bold text-blue-700">
-              {stats.percentage}%
+              {stats.percentage == null ? "—" : `${stats.percentage}%`}
             </span>
           </div>
 
@@ -294,13 +242,13 @@ export default function MyAttendance() {
             className="mt-4 h-3 overflow-hidden rounded-full bg-gray-100"
             role="progressbar"
             aria-label="Overall attendance"
-            aria-valuenow={stats.percentage}
+            aria-valuenow={stats.percentage ?? undefined}
             aria-valuemin={0}
             aria-valuemax={100}
           >
             <div
               className="h-full rounded-full bg-blue-600 transition-all"
-              style={{ width: `${stats.percentage}%` }}
+              style={{ width: `${stats.percentage ?? 0}%` }}
             />
           </div>
 
@@ -324,6 +272,7 @@ export default function MyAttendance() {
                 type="button"
                 onClick={() => changeMonth(-1)}
                 aria-label="Previous month"
+                disabled={dateKey(month).slice(0, 7) <= minMonth}
                 className="rounded-lg border border-gray-200 p-2 hover:bg-gray-100"
               >
                 <ChevronLeft size={18} />
@@ -339,6 +288,7 @@ export default function MyAttendance() {
                 type="button"
                 onClick={() => changeMonth(1)}
                 aria-label="Next month"
+                disabled={dateKey(month).slice(0, 7) >= maxMonth}
                 className="rounded-lg border border-gray-200 p-2 hover:bg-gray-100"
               >
                 <ChevronRight size={18} />
@@ -382,6 +332,7 @@ export default function MyAttendance() {
                   key={date}
                   type="button"
                   onClick={() => selectCalendarDay(day)}
+                  disabled={date < year.start_date || date > year.end_date || date > data.school_today}
                   aria-label={`${formatDate(date)}${record ? `, ${record.status}` : ", no attendance record"}`}
                   className={`flex min-h-[58px] flex-col items-center justify-center rounded-lg border p-1 transition sm:min-h-[70px] ${
                     selected
@@ -418,7 +369,7 @@ export default function MyAttendance() {
                 ["Present", "bg-emerald-500"],
                 ["Absent", "bg-red-500"],
                 ["Late", "bg-amber-500"],
-                ["Holiday", "bg-gray-400"],
+                ["Leave", "bg-gray-400"],
               ] as const
             ).map(([label, color]) => (
               <span
@@ -458,7 +409,7 @@ export default function MyAttendance() {
               <option value="Present">Present</option>
               <option value="Absent">Absent</option>
               <option value="Late">Late</option>
-              <option value="Holiday">Holiday</option>
+              <option value="Leave">Leave</option>
             </select>
           </div>
 
@@ -492,7 +443,7 @@ export default function MyAttendance() {
                           <StatusBadge status={record.status} />
                         </td>
                         <td className="px-5 py-4 text-gray-500">
-                          {record.remark ?? "—"}
+                          —
                         </td>
                       </tr>
                     ))}
@@ -512,7 +463,7 @@ export default function MyAttendance() {
                         {formatDate(record.date)}
                       </p>
                       <p className="mt-1 text-xs text-gray-500">
-                        {record.remark ?? "No remarks"}
+                        Remarks not available in this portal
                       </p>
                     </div>
                     <StatusBadge status={record.status} />
