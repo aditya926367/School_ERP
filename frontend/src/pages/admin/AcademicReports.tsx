@@ -1,502 +1,288 @@
-import { useMemo, useState, useEffect } from "react";
-import {
-  Download,
-  Search,
-  GraduationCap,
-  Users,
-  TrendingUp,
-  Award,
-  BookOpen,
-} from "lucide-react";
+// Admin > Academic Reports: read from /api/admin/academic-reports.
+// Exam reports only include published marks.
+
+import { useEffect, useState, type ReactNode } from "react";
+import { BookOpen, Download, GraduationCap, Trophy, Users, FileBarChart, ClipboardList, AlertTriangle } from "lucide-react";
+import DotsLoader from "../../components/common/DotsLoader";
 import Pagination from "../../components/common/Pagination";
+import { downloadCsv } from "../../utils/csvExport";
+import { getStudentFormOptions } from "../../../api/studentApi";
+import type { StudentFormOptions } from "../../../api/studentApi";
+import { getAcademicOverview, getClassPerformance, getSubjectPerformance, getRankReport } from "../../../api/academicReportApi";
+import type { AcademicOverview, ClassPerformance, ExamFilter, RankReport, SubjectPerformance } from "../../../api/academicReportApi";
 
-type AcademicRecord = {
-  id: number;
-  studentName: string;
-  admissionNo: string;
-  className: string;
-  section: string;
-  subject: string;
-  marksObtained: number;
-  totalMarks: number;
-};
+type Tab = "classes" | "subjects" | "ranks";
 
-const demoRecords: AcademicRecord[] = [];
+const TABS: { id: Tab; label: string }[] = [
+  { id: "classes", label: "Class-wise" },
+  { id: "subjects", label: "Subject-wise" },
+  { id: "ranks", label: "Ranks" },
+];
 
-const currencyPercent = (value: number) => `${value.toFixed(1)}%`;
+const inputClass = "h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm outline-none focus:border-[#27348b]";
+
+function pct(value: string | number | null | undefined) {
+  if (value === null || value === undefined || value === "") return "—";
+  const n = Number(value);
+  return Number.isFinite(n) ? `${Math.round(n * 100) / 100}%` : "—";
+}
+
+function errorText(err: unknown, fallback: string) {
+  return err instanceof Error ? err.message : fallback;
+}
+
+function useReport<T>(load: (() => Promise<T>) | null, key: string) {
+  const [state, setState] = useState<{ key: string; data: T | null; error: string }>({ key: "", data: null, error: "" });
+  useEffect(() => {
+    if (!load) return;
+    let cancelled = false;
+    load()
+      .then((data) => !cancelled && setState({ key, data, error: "" }))
+      .catch((err) => !cancelled && setState({ key, data: null, error: errorText(err, "Could not load the report") }));
+    return () => {
+      cancelled = true;
+    };
+    // `key` describes every input of `load`
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return { data: state.key === key ? state.data : null, error: state.key === key ? state.error : "", loading: Boolean(load) && state.key !== key };
+}
 
 export default function AcademicReports() {
-  const [records] = useState<AcademicRecord[]>(demoRecords);
-  const [search, setSearch] = useState("");
-  const [classFilter, setClassFilter] = useState("All");
-  const [subjectFilter, setSubjectFilter] = useState("All");
-  const [sectionFilter, setSectionFilter] = useState("All");
-
-  // Pagination states
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
-
-  const filteredRecords = useMemo(() => {
-    return records.filter((record) => {
-      const query = search.toLowerCase();
-
-      return (
-        (record.studentName.toLowerCase().includes(query) ||
-          record.admissionNo.toLowerCase().includes(query)) &&
-        (classFilter === "All" || record.className === classFilter) &&
-        (subjectFilter === "All" || record.subject === subjectFilter) &&
-        (sectionFilter === "All" || record.section === sectionFilter)
-      );
-    });
-  }, [records, search, classFilter, subjectFilter, sectionFilter]);
-
-  // Reset page to 1 when filters or search change
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [search, classFilter, subjectFilter, sectionFilter]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
-
-  const paginatedRecords = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return filteredRecords.slice(start, start + pageSize);
-  }, [filteredRecords, currentPage, pageSize]);
+  const [options, setOptions] = useState<StudentFormOptions | null>(null);
+  const [optionsError, setOptionsError] = useState("");
+  const [examId, setExamId] = useState("");
+  const [classId, setClassId] = useState("");
+  const [sectionId, setSectionId] = useState("");
+  const [tab, setTab] = useState<Tab>("classes");
+  const [rankPage, setRankPage] = useState(1);
+  const pageSize = 25;
 
   useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
+    getStudentFormOptions()
+      .then(setOptions)
+      .catch((err) => setOptionsError(errorText(err, "Could not load classes")));
+  }, []);
+
+  const year = options?.current_academic_year ?? null;
+  const sections = options?.classes.find((c) => c.id === classId)?.sections ?? [];
+
+  const overview = useReport<AcademicOverview>(year ? () => getAcademicOverview(year.id) : null, `ov${year?.id}`);
+  const exams = overview.data?.examinations ?? [];
+
+  // Until the admin picks one, show the latest published exam (or the latest exam)
+  const defaultExamId = (exams.find((e) => e.status === "published") ?? exams[0])?.id ?? "";
+  const activeExamId = exams.some((e) => e.id === examId) ? examId : defaultExamId;
+
+  const filter: ExamFilter | null =
+    year && activeExamId
+      ? { academic_year_id: year.id, exam_id: activeExamId, class_id: classId || undefined, section_id: classId && sectionId ? sectionId : undefined }
+      : null;
+  const filterKey = JSON.stringify(filter);
+
+  const classes = useReport<ClassPerformance>(filter && tab === "classes" ? () => getClassPerformance(filter) : null, `c${filterKey}${tab}`);
+  const subjects = useReport<SubjectPerformance>(filter && tab === "subjects" ? () => getSubjectPerformance(filter) : null, `s${filterKey}${tab}`);
+  const ranks = useReport<RankReport>(
+    filter && tab === "ranks" ? () => getRankReport({ ...filter, page: rankPage, limit: pageSize }) : null,
+    `r${filterKey}${rankPage}${tab}`
+  );
+
+  const summary = overview.data?.summary;
+  const selectedExam = exams.find((e) => e.id === activeExamId);
+  const activeError = { classes: classes.error, subjects: subjects.error, ranks: ranks.error }[tab];
+  const activeLoading = { classes: classes.loading, subjects: subjects.loading, ranks: ranks.loading }[tab];
+
+  function exportCurrent() {
+    const name = (selectedExam?.name ?? "exam").replace(/\s+/g, "-").toLowerCase();
+    if (tab === "classes" && classes.data) {
+      downloadCsv(`${name}-class-wise.csv`, ["Class", "Results", "Passed", "Failed", "Incomplete", "Average %", "Highest %", "Pass %"],
+        classes.data.records.map((r) => [r.class_name, r.total_results, r.passed_students, r.failed_students, r.incomplete_results, pct(r.average_percentage), pct(r.highest_percentage), pct(r.pass_percentage)]));
+    } else if (tab === "subjects" && subjects.data) {
+      downloadCsv(`${name}-subject-wise.csv`, ["Class", "Subject", "Students", "Appeared", "Absent", "Passed", "Failed", "Average %", "Highest %", "Pass %"],
+        subjects.data.records.map((r) => [r.class_name, r.subject_name, r.total_students, r.appeared_students, r.absent_students, r.passed_students, r.failed_students, pct(r.average_percentage), pct(r.highest_percentage), pct(r.pass_percentage)]));
+    } else if (tab === "ranks" && ranks.data) {
+      downloadCsv(`${name}-ranks.csv`, ["Class", "Section", "Rank", "Student", "Admission No", "Marks", "Percentage"],
+        ranks.data.records.map((r) => [r.class_name, r.section_name, r.rank, r.student_name, r.admission_no, `${r.obtained_marks ?? ""}/${r.maximum_marks ?? ""}`, pct(r.percentage)]));
     }
-  }, [currentPage, totalPages]);
-
-  const students = useMemo(() => {
-    const map = new Map<string, {
-      studentName: string;
-      admissionNo: string;
-      className: string;
-      section: string;
-      marks: number;
-      total: number;
-    }>();
-
-    filteredRecords.forEach((record) => {
-      const key = record.admissionNo;
-      const existing = map.get(key);
-
-      if (existing) {
-        existing.marks += record.marksObtained;
-        existing.total += record.totalMarks;
-      } else {
-        map.set(key, {
-          studentName: record.studentName,
-          admissionNo: record.admissionNo,
-          className: record.className,
-          section: record.section,
-          marks: record.marksObtained,
-          total: record.totalMarks,
-        });
-      }
-    });
-
-    return Array.from(map.values()).map((student) => ({
-      ...student,
-      percentage: student.total
-        ? (student.marks / student.total) * 100
-        : 0,
-    }));
-  }, [filteredRecords]);
-
-  const averagePercentage = students.length
-    ? students.reduce((sum, student) => sum + student.percentage, 0) /
-      students.length
-    : 0;
-
-  const passCount = students.filter((student) => student.percentage >= 33).length;
-  const passPercentage = students.length
-    ? (passCount / students.length) * 100
-    : 0;
-
-  const subjectStats = useMemo(() => {
-    const map = new Map<string, { marks: number; total: number; count: number }>();
-
-    filteredRecords.forEach((record) => {
-      const current = map.get(record.subject) || {
-        marks: 0,
-        total: 0,
-        count: 0,
-      };
-
-      current.marks += record.marksObtained;
-      current.total += record.totalMarks;
-      current.count += 1;
-      map.set(record.subject, current);
-    });
-
-    return Array.from(map.entries()).map(([subject, data]) => ({
-      subject,
-      average: data.total ? (data.marks / data.total) * 100 : 0,
-      count: data.count,
-    }));
-  }, [filteredRecords]);
-
-  const exportCSV = () => {
-    const headers = [
-      "Admission No",
-      "Student Name",
-      "Class",
-      "Section",
-      "Subject",
-      "Marks Obtained",
-      "Total Marks",
-      "Percentage",
-      "Result",
-    ];
-
-    const rows = filteredRecords.map((record) => {
-      const percentage = (record.marksObtained / record.totalMarks) * 100;
-
-      return [
-        record.admissionNo,
-        record.studentName,
-        record.className,
-        record.section,
-        record.subject,
-        record.marksObtained,
-        record.totalMarks,
-        percentage.toFixed(1) + "%",
-        percentage >= 33 ? "Pass" : "Fail",
-      ];
-    });
-
-    const csv = [headers, ...rows]
-      .map((row) =>
-        row
-          .map((value) => `"${String(value).replace(/"/g, '""')}"`)
-          .join(",")
-      )
-      .join("\n");
-
-    const blob = new Blob(["\uFEFF" + csv], {
-      type: "text/csv;charset=utf-8;",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "academic-report.csv";
-    link.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const cardClass =
-    "rounded-2xl border border-gray-200 bg-white p-5 shadow-sm";
-  const labelClass = "mb-1 block text-sm font-medium text-gray-600";
-  const inputClass =
-    "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
+  }
 
   return (
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800">
-            Academic Reports
-          </h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Analyze student performance, class results and subject averages.
+          <p className="mb-1 flex items-center gap-2 text-sm font-medium text-gray-500">
+            <FileBarChart size={16} /> Reports / Academic
           </p>
+          <h1 className="text-2xl font-bold text-gray-900">Academic Reports</h1>
+          <p className="mt-1 text-sm text-gray-500">{year ? `Academic year ${year.name} · published results only` : "Exam performance by class, subject and student"}</p>
         </div>
-
         <button
-          onClick={exportCSV}
           type="button"
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white"
+          onClick={exportCurrent}
+          disabled={activeLoading || Boolean(activeError) || !filter}
+          className="inline-flex items-center gap-2 self-start rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
         >
-          <Download size={18} />
-          Export CSV
+          <Download size={16} /> Export CSV
         </button>
       </div>
 
-      <div className={cardClass}>
-        <h2 className="mb-4 font-semibold text-gray-800">Report Filters</h2>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <label className={labelClass}>Search Student</label>
-            <div className="relative">
-              <Search
-                size={17}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Name or admission no."
-                className={`${inputClass} pl-9`}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className={labelClass}>Class</label>
-            <select
-              value={classFilter}
-              onChange={(e) => setClassFilter(e.target.value)}
-              className={inputClass}
-            >
-              <option value="All">All Classes</option>
-            </select>
-          </div>
-
-          <div>
-            <label className={labelClass}>Section</label>
-            <select
-              value={sectionFilter}
-              onChange={(e) => setSectionFilter(e.target.value)}
-              className={inputClass}
-            >
-              <option value="All">All Sections</option>
-            </select>
-          </div>
-
-          <div>
-            <label className={labelClass}>Subject</label>
-            <select
-              value={subjectFilter}
-              onChange={(e) => setSubjectFilter(e.target.value)}
-              className={inputClass}
-            >
-              <option value="All">All Subjects</option>
-            </select>
-          </div>
-        </div>
-      </div>
+      {optionsError && <Alert>{optionsError}</Alert>}
+      {options && !year && <Alert>No current academic year is set. Set one in Academic Years to see academic reports.</Alert>}
+      {overview.error && <Alert>{overview.error}</Alert>}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className={cardClass}>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-500">Students Included</p>
-              <p className="mt-2 text-2xl font-bold text-gray-800">
-                {students.length}
-              </p>
-            </div>
-            <div className="rounded-xl bg-blue-100 p-3 text-blue-700">
-              <Users size={22} />
-            </div>
-          </div>
-        </div>
-
-        <div className={cardClass}>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-500">Average Performance</p>
-              <p className="mt-2 text-2xl font-bold text-gray-800">
-                {currencyPercent(averagePercentage)}
-              </p>
-            </div>
-            <div className="rounded-xl bg-green-100 p-3 text-green-700">
-              <TrendingUp size={22} />
-            </div>
-          </div>
-        </div>
-
-        <div className={cardClass}>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-500">Pass Percentage</p>
-              <p className="mt-2 text-2xl font-bold text-gray-800">
-                {currencyPercent(passPercentage)}
-              </p>
-            </div>
-            <div className="rounded-xl bg-purple-100 p-3 text-purple-700">
-              <GraduationCap size={22} />
-            </div>
-          </div>
-        </div>
-
-        <div className={cardClass}>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-500">Subjects Included</p>
-              <p className="mt-2 text-2xl font-bold text-gray-800">
-                {subjectStats.length}
-              </p>
-            </div>
-            <div className="rounded-xl bg-amber-100 p-3 text-amber-700">
-              <BookOpen size={22} />
-            </div>
-          </div>
-        </div>
+        <Tile label="Students enrolled" value={summary?.active_enrollments ?? 0} note={`${summary?.total_enrolled_students ?? 0} enrolled this year`} icon={<Users size={20} />} tone="bg-blue-50 text-blue-700" loading={overview.loading} />
+        <Tile label="Classes" value={summary?.enrolled_classes ?? 0} note={`${summary?.enrolled_sections ?? 0} sections`} icon={<GraduationCap size={20} />} tone="bg-violet-50 text-violet-700" loading={overview.loading} />
+        <Tile label="Subjects assigned" value={summary?.assigned_subjects ?? 0} note="Across all classes" icon={<BookOpen size={20} />} tone="bg-amber-50 text-amber-700" loading={overview.loading} />
+        <Tile label="Exams" value={summary?.total_exams ?? 0} note={`${summary?.published_exams ?? 0} published`} icon={<ClipboardList size={20} />} tone="bg-emerald-50 text-emerald-700" loading={overview.loading} />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <div className={cardClass}>
-          <h2 className="mb-4 flex items-center gap-2 font-semibold text-gray-800">
-            <Award size={19} className="text-blue-600" />
-            Subject Performance
-          </h2>
+      <section className="grid grid-cols-1 gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:grid-cols-3">
+        <label className="text-sm font-medium text-gray-700">
+          Exam
+          <select value={activeExamId} onChange={(e) => { setExamId(e.target.value); setRankPage(1); }} className={`${inputClass} mt-1`}>
+            {exams.length === 0 && <option value="">No exams this year</option>}
+            {exams.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+                {e.status !== "published" ? ` (${e.status})` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm font-medium text-gray-700">
+          Class
+          <select value={classId} onChange={(e) => { setClassId(e.target.value); setSectionId(""); setRankPage(1); }} className={`${inputClass} mt-1`}>
+            <option value="">All classes</option>
+            {(options?.classes ?? []).map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm font-medium text-gray-700">
+          Section
+          <select disabled={!classId} value={sectionId} onChange={(e) => { setSectionId(e.target.value); setRankPage(1); }} className={`${inputClass} mt-1`}>
+            <option value="">All sections</option>
+            {sections.map((s) => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
+        </label>
+        {selectedExam && selectedExam.status !== "published" && (
+          <p className="text-sm text-amber-700 sm:col-span-3">This exam's results are not published yet, so the report may be empty.</p>
+        )}
+      </section>
 
-          {subjectStats.length === 0 ? (
-            <p className="py-6 text-center text-sm text-gray-500">
-              No subject records found.
-            </p>
-          ) : (
-            <div className="space-y-5">
-              {subjectStats.map((subject) => (
-                <div key={subject.subject}>
-                  <div className="mb-2 flex justify-between gap-3 text-sm">
-                    <span className="font-medium text-gray-700">
-                      {subject.subject}
-                    </span>
-                    <span className="font-semibold text-gray-800">
-                      {currencyPercent(subject.average)}
-                    </span>
-                  </div>
-                  <div className="h-2.5 overflow-hidden rounded-full bg-gray-100">
-                    <div
-                      className="h-full rounded-full bg-blue-600"
-                      style={{ width: `${Math.min(subject.average, 100)}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className={cardClass}>
-          <h2 className="mb-4 font-semibold text-gray-800">
-            Class Performance Summary
-          </h2>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-gray-50 text-gray-600">
-                <tr>
-                  <th className="px-3 py-3 font-semibold">Class</th>
-                  <th className="px-3 py-3 font-semibold">Students</th>
-                  <th className="px-3 py-3 font-semibold">Average</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {Array.from(
-                  students.reduce((map, student) => {
-                    const current = map.get(student.className) || {
-                      count: 0,
-                      total: 0,
-                    };
-                    current.count += 1;
-                    current.total += student.percentage;
-                    map.set(student.className, current);
-                    return map;
-                  }, new Map<string, { count: number; total: number }>())
-                ).map(([className, data]) => (
-                  <tr key={className}>
-                    <td className="px-3 py-3 font-medium text-gray-800">
-                      {className}
-                    </td>
-                    <td className="px-3 py-3 text-gray-600">{data.count}</td>
-                    <td className="px-3 py-3 font-semibold text-gray-800">
-                      {currencyPercent(data.total / data.count)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 p-4">
+          <div className="flex flex-wrap gap-2">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`rounded-lg px-3 py-2 text-sm font-medium ${tab === t.id ? "bg-[#27348b] text-white" : "text-gray-600 hover:bg-gray-100"}`}
+              >
+                {t.label}
+              </button>
+            ))}
           </div>
-        </div>
-      </div>
-
-      <div className={`${cardClass} overflow-hidden`}>
-        <div className="mb-4">
-          <h2 className="font-semibold text-gray-800">
-            Student Marks Details
-          </h2>
-          <p className="mt-1 text-sm text-gray-500">
-            {filteredRecords.length} subject record(s) found
-          </p>
+          {activeLoading && <DotsLoader size="sm" />}
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[850px] text-left text-sm">
-            <thead className="bg-gray-50 text-gray-600">
-              <tr>
-                <th className="px-4 py-3 font-semibold">Student</th>
-                <th className="px-4 py-3 font-semibold">Admission No.</th>
-                <th className="px-4 py-3 font-semibold">Class</th>
-                <th className="px-4 py-3 font-semibold">Subject</th>
-                <th className="px-4 py-3 font-semibold">Marks</th>
-                <th className="px-4 py-3 font-semibold">Percentage</th>
-                <th className="px-4 py-3 font-semibold">Result</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {paginatedRecords.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="px-4 py-10 text-center text-gray-500"
-                  >
-                    No records match your filters.
-                  </td>
-                </tr>
-              ) : (
-                paginatedRecords.map((record) => {
-                  const percentage =
-                    (record.marksObtained / record.totalMarks) * 100;
-                  const passed = percentage >= 33;
+        {activeError && <div className="p-4"><Alert>{activeError}</Alert></div>}
+        {!filter && !overview.loading && <p className="p-6 text-center text-sm text-gray-500">Choose an exam to see results.</p>}
 
-                  return (
-                    <tr key={record.id} className="hover:bg-gray-50">
-                      <td className="px-4 py-3 font-medium text-gray-800">
-                        {record.studentName}
-                      </td>
-                      <td className="px-4 py-3 text-gray-600">
-                        {record.admissionNo}
-                      </td>
-                      <td className="px-4 py-3 text-gray-600">
-                        {record.className} - {record.section}
-                      </td>
-                      <td className="px-4 py-3 text-gray-600">
-                        {record.subject}
-                      </td>
-                      <td className="px-4 py-3 text-gray-700">
-                        {record.marksObtained}/{record.totalMarks}
-                      </td>
-                      <td className="px-4 py-3 font-semibold text-gray-800">
-                        {currencyPercent(percentage)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                            passed
-                              ? "bg-green-100 text-green-700"
-                              : "bg-red-100 text-red-700"
-                          }`}
-                        >
-                          {passed ? "Pass" : "Fail"}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+        {tab === "classes" && classes.data && (
+          <Table
+            headers={["Class", "Results", "Passed", "Failed", "Incomplete", "Average", "Highest", "Pass rate"]}
+            rows={classes.data.records.map((r) => [r.class_name, r.total_results, r.passed_students, r.failed_students, r.incomplete_results, pct(r.average_percentage), pct(r.highest_percentage), <strong>{pct(r.pass_percentage)}</strong>])}
+            empty="No published results for this exam."
+          />
+        )}
 
-        <Pagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          totalItems={filteredRecords.length}
-          pageSize={pageSize}
-          onPageChange={setCurrentPage}
-          onPageSizeChange={(size) => {
-            setPageSize(size);
-            setCurrentPage(1);
-          }}
-          pageSizes={[5, 10, 20, 50]}
-          itemLabel="records"
-        />
-      </div>
+        {tab === "subjects" && subjects.data && (
+          <Table
+            headers={["Class", "Subject", "Students", "Appeared", "Absent", "Passed", "Failed", "Average", "Highest", "Pass rate"]}
+            rows={subjects.data.records.map((r) => [r.class_name, r.subject_name, r.total_students, r.appeared_students, r.absent_students, r.passed_students, r.failed_students, pct(r.average_percentage), pct(r.highest_percentage), <strong>{pct(r.pass_percentage)}</strong>])}
+            empty="No published marks for this exam."
+          />
+        )}
+
+        {tab === "ranks" && ranks.data && (
+          <>
+            <p className="border-b border-gray-100 px-4 py-2 text-xs text-gray-500">Ranked within each section; only students who passed every subject are ranked.</p>
+            <Table
+              headers={["Rank", "Student", "Admission No", "Class", "Section", "Marks", "Percentage"]}
+              rows={ranks.data.records.map((r) => [
+                <span className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${r.rank <= 3 ? "bg-amber-100 text-amber-800" : "bg-gray-100 text-gray-700"}`}>
+                  {r.rank <= 3 ? <Trophy size={13} /> : r.rank}
+                </span>,
+                <span className="font-medium capitalize text-gray-900">{r.student_name}</span>,
+                r.admission_no,
+                r.class_name,
+                r.section_name,
+                `${r.obtained_marks ?? "—"} / ${r.maximum_marks ?? "—"}`,
+                <strong>{pct(r.percentage)}</strong>,
+              ])}
+              empty="No ranked students for this exam."
+            />
+            <Pagination currentPage={rankPage} totalPages={Math.max(1, ranks.data.pagination.totalPages)} totalItems={ranks.data.pagination.total} pageSize={pageSize} onPageChange={setRankPage} itemLabel="students" />
+          </>
+        )}
+      </section>
     </div>
+  );
+}
+
+function Table({ headers, rows, empty }: { headers: string[]; rows: ReactNode[][]; empty: string }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[760px] text-left text-sm">
+        <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+          <tr>
+            {headers.map((h) => (
+              <th key={h} className="px-4 py-3 font-semibold">{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-gray-100">
+          {rows.map((row, i) => (
+            <tr key={i} className="hover:bg-gray-50">
+              {row.map((cell, j) => (
+                <td key={j} className="px-4 py-3 text-gray-700">{cell}</td>
+              ))}
+            </tr>
+          ))}
+          {rows.length === 0 && (
+            <tr>
+              <td colSpan={headers.length} className="px-4 py-12 text-center text-sm text-gray-500">{empty}</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Tile({ label, value, note, icon, tone, loading }: { label: string; value: ReactNode; note: string; icon: ReactNode; tone: string; loading: boolean }) {
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-medium text-gray-500">{label}</p>
+        <span className={`rounded-lg p-2.5 ${tone}`}>{icon}</span>
+      </div>
+      <p className="mt-3 text-2xl font-bold text-gray-900">{loading ? "…" : value}</p>
+      <p className="mt-1 text-xs text-gray-500">{note}</p>
+    </div>
+  );
+}
+
+function Alert({ children }: { children: ReactNode }) {
+  return (
+    <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+      <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+      <span>{children}</span>
+    </p>
   );
 }

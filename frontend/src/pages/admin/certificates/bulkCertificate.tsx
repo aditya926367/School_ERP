@@ -1,660 +1,253 @@
+// Admin > Certificates > Bulk: issue one template to many students of a class / section.
+// Each student gets a draft via POST /api/admin/certificates/issue; lock them from Manage / Lock.
 
-import { useRef, useState } from "react";
-import Pagination from "../../../components/common/Pagination";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Users, CheckCircle2, XCircle, FileCheck2 } from "lucide-react";
+import DotsLoader from "../../../components/common/DotsLoader";
+import { getCertificateTemplates, issueCertificate } from "../../../../api/certificateApi";
+import type { CertificateTemplate } from "../../../../api/certificateApi";
+import { getAllStudentRecords, getStudentFormOptions } from "../../../../api/studentApi";
+import type { StudentFormOptions, StudentRecord } from "../../../../api/studentApi";
+import { errorText, inputClass, studentName } from "../../../components/admin/certificates/utils";
 
-// ---------- School Details ----------
-
-const SCHOOL = {
-  name: "",
-  address: "",
-};
-
-// ---------- Student Type ----------
-
-type Student = {
-  id: string;
-  name: string;
-  fatherName: string;
-  className: string;
-  dob: string;
-};
-
-// ---------- Demo Data ----------
-// Replace this array with data from your backend API later.
-
-const students: Student[] = [];
-
-const classNames = ["All Classes"];
-
-const generalTypes = [
-  "Bonafide",
-  "Merit",
-  "Participation",
-  "Sports",
-  "Other",
-];
-
-// ---------- Certificate Templates ----------
-
-const defaultBodies: Record<string, string> = {
-  Bonafide:
-    "This is to certify that {{name}}, ward of {{father}}, is a bonafide student of {{school}}, studying in Class {{class}} (Admission No. {{admission}}) in the current academic session.",
-
-  Merit:
-    "This Certificate of Merit is proudly awarded to {{name}} of Class {{class}} in recognition of outstanding academic performance and dedication.",
-
-  Participation:
-    "This is to certify that {{name}} of Class {{class}} has actively participated in the event organised by {{school}}. We appreciate the enthusiasm shown.",
-
-  Sports:
-    "This certificate is awarded to {{name}} of Class {{class}} for excellent sportsmanship and achievement in sports at {{school}}.",
-
-  Other:
-    "This is to certify that {{name}}, ward of {{father}}, a student of Class {{class}} at {{school}}, has been issued this certificate.",
-};
-
-// ---------- Helpers ----------
-
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function formatDate(iso: string): string {
-  if (!iso) return "";
-
-  return new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-}
-
-function fillTemplate(text: string, student: Student): string {
-  return text
-    .replace(/\{\{name\}\}/g, student.name)
-    .replace(/\{\{father\}\}/g, student.fatherName)
-    .replace(/\{\{class\}\}/g, student.className)
-    .replace(/\{\{admission\}\}/g, student.id)
-    .replace(/\{\{school\}\}/g, SCHOOL.name);
-}
-
-function buildBody(type: string, student: Student): string {
-  return fillTemplate(
-    defaultBodies[type] ?? defaultBodies.Other,
-    student
-  );
-}
-
-function idsOfClass(className: string): string[] {
-  if (className === "All Classes") {
-    return students.map((student) => student.id);
-  }
-
-  return students
-    .filter((student) => student.className === className)
-    .map((student) => student.id);
-}
-
-// ---------- Print Helper ----------
-
-function printElement(
-  element: HTMLElement | null,
-  orientation: "landscape" | "portrait" = "landscape"
-) {
-  if (!element) return;
-
-  const printWindow = window.open(
-    "",
-    "_blank",
-    "width=900,height=700"
-  );
-
-  if (!printWindow) {
-    alert("Please allow pop-ups to print certificates.");
-    return;
-  }
-
-  printWindow.document.write(`
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <title>Print Certificates</title>
-        <style>
-          @page {
-            size: A4 ${orientation};
-            margin: 10mm;
-          }
-
-          body {
-            margin: 0;
-            padding: 12px;
-            font-family: sans-serif;
-            background: white;
-          }
-
-          .certificate {
-            page-break-after: always;
-            break-after: page;
-          }
-
-          .certificate:last-child {
-            page-break-after: auto;
-            break-after: auto;
-          }
-
-          @media print {
-            body {
-              padding: 0;
-            }
-          }
-        </style>
-      </head>
-      <body>
-        ${element.innerHTML}
-      </body>
-    </html>
-  `);
-
-  printWindow.document.close();
-  printWindow.focus();
-
-  printWindow.onload = () => {
-    printWindow.print();
-  };
-}
-
-// ---------- Certificate Paper ----------
-
-type PaperProps = {
-  title: string;
-  body: string;
-  date: string;
-  serial?: string;
-};
-
-function CertificatePaper({
-  title,
-  body,
-  date,
-  serial,
-}: PaperProps) {
-  const accent = "#27348b";
-
-  const signLine = {
-    borderTop: "1px solid #6b7280",
-    marginTop: 4,
-    paddingTop: 2,
-  };
-
-  return (
-    <div
-      className="certificate"
-      style={{
-        border: `6px double ${accent}`,
-        padding: 28,
-        background: "#fff",
-        color: "#1f2937",
-        fontFamily: "Georgia, 'Times New Roman', serif",
-        textAlign: "center",
-        maxWidth: 820,
-        margin: "0 auto 16px",
-        boxSizing: "border-box",
-        pageBreakAfter: "always",
-        breakAfter: "page",
-      }}
-    >
-      {serial && (
-        <div
-          style={{
-            textAlign: "right",
-            fontSize: 12,
-            color: "#6b7280",
-          }}
-        >
-          No. {serial}
-        </div>
-      )}
-
-      <div
-        style={{
-          fontSize: 26,
-          fontWeight: 700,
-          color: accent,
-          letterSpacing: 1,
-        }}
-      >
-        {SCHOOL.name.toUpperCase()}
-      </div>
-
-      <div
-        style={{
-          fontSize: 12,
-          color: "#6b7280",
-          marginTop: 2,
-        }}
-      >
-        {SCHOOL.address}
-      </div>
-
-      <div
-        style={{
-          height: 2,
-          background: accent,
-          width: 120,
-          margin: "16px auto",
-        }}
-      />
-
-      <div
-        style={{
-          fontSize: 30,
-          fontWeight: 700,
-          letterSpacing: 2,
-          textTransform: "uppercase",
-          color: accent,
-          margin: "8px 0 20px",
-        }}
-      >
-        {title}
-      </div>
-
-      <div
-        style={{
-          fontSize: 17,
-          lineHeight: 1.9,
-          padding: "0 24px",
-          whiteSpace: "pre-wrap",
-        }}
-      >
-        {body}
-      </div>
-
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          marginTop: 64,
-          padding: "0 24px",
-          fontSize: 14,
-        }}
-      >
-        <div>
-          <div style={{ fontWeight: 600 }}>{date}</div>
-          <div style={signLine}>Date</div>
-        </div>
-
-        <div>
-          <div style={{ height: 20 }} />
-          <div style={{ ...signLine, minWidth: 140 }}>
-            Principal
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ---------- Styles ----------
-
-const inputStyle =
-  "h-10 w-full rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-[#27348b] focus:ring-2 focus:ring-blue-100";
-
-const labelStyle =
-  "mb-1 block text-xs font-semibold uppercase text-gray-500";
-
-// ---------- Bulk Certificate Component ----------
+type Outcome = { ok: boolean; message: string };
 
 export default function BulkCertificate() {
-  // All hooks must stay inside this component.
-  const [className, setClassName] = useState(classNames[0]);
-  const [type, setType] = useState(generalTypes[0]);
-  const [date, setDate] = useState(todayIso());
-  const [selected, setSelected] = useState<string[]>(
-    idsOfClass(classNames[0])
-  );
-  const [message, setMessage] = useState("");
+  const navigate = useNavigate();
+  const [templates, setTemplates] = useState<CertificateTemplate[]>([]);
+  const [options, setOptions] = useState<StudentFormOptions | null>(null);
+  const [setupError, setSetupError] = useState("");
 
-  const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 5;
+  const [templateId, setTemplateId] = useState("");
+  const [classId, setClassId] = useState("");
+  const [sectionId, setSectionId] = useState("");
+  const [remarks, setRemarks] = useState("");
 
-  const printRef = useRef<HTMLDivElement>(null);
+  // Students of the chosen class / section; `key` says which choice they belong to
+  const [loaded, setLoaded] = useState<{ key: string; students: StudentRecord[] }>({ key: "", students: [] });
+  const [selected, setSelected] = useState<Set<string>>(new Set());
 
-  // ---------- Filter Students ----------
+  const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
 
-  const classStudents =
-    className === "All Classes"
-      ? students
-      : students.filter(
-          (student) => student.className === className
-        );
+  useEffect(() => {
+    Promise.all([getCertificateTemplates({ active_only: true }), getStudentFormOptions()])
+      .then(([t, o]) => {
+        setTemplates(t.records);
+        if (t.records[0]) setTemplateId(t.records[0].id);
+        setOptions(o);
+      })
+      .catch((err) => setSetupError(errorText(err, "Could not load templates and classes")));
+  }, []);
 
-  const selectedStudents = classStudents.filter((student) =>
-    selected.includes(student.id)
-  );
+  const studentsKey = classId ? `${classId}|${sectionId}` : "";
+  const students = loaded.key === studentsKey ? loaded.students : [];
+  const loadingStudents = Boolean(classId) && loaded.key !== studentsKey;
 
-  const allChecked =
-    classStudents.length > 0 &&
-    classStudents.every((student) =>
-      selected.includes(student.id)
-    );
+  useEffect(() => {
+    if (!studentsKey) return;
+    let cancelled = false;
+    getAllStudentRecords({ class_id: classId, section_id: sectionId || undefined, status: "active" })
+      .then((list) => {
+        if (cancelled) return;
+        setLoaded({ key: studentsKey, students: list });
+        setSelected(new Set(list.map((s) => s.id)));
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setLoaded({ key: studentsKey, students: [] });
+        setSetupError(errorText(err, "Could not load students"));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [studentsKey, classId, sectionId]);
 
-  // ---------- Pagination ----------
-
-  const totalPages = Math.max(
-    1,
-    Math.ceil(classStudents.length / pageSize)
-  );
-
-  const safeCurrentPage = Math.min(currentPage, totalPages);
-
-  const startIndex = (safeCurrentPage - 1) * pageSize;
-
-  const paginatedStudents = classStudents.slice(
-    startIndex,
-    startIndex + pageSize
-  );
-
-  // ---------- Event Handlers ----------
-
-  function changeClass(newClass: string) {
-    setClassName(newClass);
-    setCurrentPage(1);
-    setSelected(idsOfClass(newClass));
-    setMessage("");
+  // A new class or section starts with a clean slate
+  function chooseGroup(nextClassId: string, nextSectionId: string) {
+    setClassId(nextClassId);
+    setSectionId(nextSectionId);
+    setSelected(new Set());
+    setOutcomes({});
   }
 
-  function toggleStudent(id: string) {
-    setMessage("");
+  const sections = options?.classes.find((c) => c.id === classId)?.sections ?? [];
+  const allSelected = students.length > 0 && selected.size === students.length;
 
-    setSelected((previous) =>
-      previous.includes(id)
-        ? previous.filter((studentId) => studentId !== id)
-        : [...previous, id]
-    );
-  }
-
-  function toggleAll() {
-    setMessage("");
-
-    const currentClassIds = classStudents.map(
-      (student) => student.id
-    );
-
-    setSelected((previous) => {
-      if (allChecked) {
-        return previous.filter(
-          (id) => !currentClassIds.includes(id)
-        );
-      }
-
-      return [
-        ...previous,
-        ...currentClassIds.filter(
-          (id) => !previous.includes(id)
-        ),
-      ];
+  function toggle(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
     });
   }
 
-  function handleIssue() {
-    if (selectedStudents.length === 0) {
-      setMessage("Please select at least one student.");
-      return;
+  async function runBulk() {
+    const targets = students.filter((s) => selected.has(s.id));
+    if (!templateId || targets.length === 0) return;
+    if (!window.confirm(`Create ${targets.length} draft certificate(s)?`)) return;
+    setRunning(true);
+    setProgress(0);
+    setOutcomes({});
+    // One at a time so the server is not flooded and each result is shown
+    for (const [i, s] of targets.entries()) {
+      let outcome: Outcome;
+      if (!s.enrollment?.academic_year_id) {
+        outcome = { ok: false, message: "Not enrolled this year" };
+      } else {
+        try {
+          const cert = await issueCertificate({
+            template_id: templateId,
+            student_id: s.id,
+            academic_year_id: s.enrollment.academic_year_id,
+            remarks: remarks.trim() || null,
+          });
+          outcome = { ok: true, message: cert.certificate_no };
+        } catch (err) {
+          outcome = { ok: false, message: errorText(err, "Failed") };
+        }
+      }
+      setOutcomes((prev) => ({ ...prev, [s.id]: outcome }));
+      setProgress(i + 1);
     }
-
-    // Demo only: this does not save certificates to the database.
-    setMessage(
-      `${selectedStudents.length} certificates prepared for ${className}.`
-    );
+    setRunning(false);
   }
 
-  // ---------- UI ----------
+  const done = Object.values(outcomes);
+  const succeeded = done.filter((o) => o.ok).length;
+  const failed = done.length - succeeded;
 
   return (
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
-      {/* Page Header */}
-
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">
-          Bulk Certificate
-        </h1>
-
-        <p className="mt-1 text-sm text-gray-500">
-          Create and print certificates for multiple students at once.
-        </p>
-      </div>
-
-      {/* Certificate Settings */}
-
-      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div>
-            <label className={labelStyle}>Class</label>
-
-            <select
-              value={className}
-              onChange={(event) => changeClass(event.target.value)}
-              className={inputStyle}
-            >
-              {classNames.map((classItem) => (
-                <option key={classItem} value={classItem}>
-                  {classItem}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className={labelStyle}>
-              Certificate Type
-            </label>
-
-            <select
-              value={type}
-              onChange={(event) => {
-                setType(event.target.value);
-                setMessage("");
-              }}
-              className={inputStyle}
-            >
-              {generalTypes.map((certificateType) => (
-                <option
-                  key={certificateType}
-                  value={certificateType}
-                >
-                  {certificateType}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className={labelStyle}>Issue Date</label>
-
-            <input
-              type="date"
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-              className={inputStyle}
-            />
-          </div>
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Bulk Certificates</h1>
+          <p className="mt-1 text-sm text-gray-500">Create draft certificates for a whole class or section in one go.</p>
         </div>
+        <button
+          type="button"
+          onClick={() => navigate("/lockUnlockCertificate")}
+          className="inline-flex items-center gap-2 self-start rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+        >
+          <FileCheck2 size={16} /> Review & lock drafts
+        </button>
       </div>
 
-      {/* Student Directory */}
+      {setupError && <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{setupError}</p>}
 
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="flex flex-col gap-3 border-b border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-base font-semibold text-gray-900">
-              Students of {className}
-            </h2>
+      <section className="grid grid-cols-1 gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+        <label className="text-sm font-medium text-gray-700">
+          Template *
+          <select value={templateId} onChange={(e) => setTemplateId(e.target.value)} disabled={running} className={`${inputClass} mt-1`}>
+            {templates.length === 0 && <option value="">No active templates</option>}
+            {templates.map((t) => (
+              <option key={t.id} value={t.id}>{t.title}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm font-medium text-gray-700">
+          Class *
+          <select value={classId} onChange={(e) => chooseGroup(e.target.value, "")} disabled={running} className={`${inputClass} mt-1`}>
+            <option value="">Select class</option>
+            {(options?.classes ?? []).map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm font-medium text-gray-700">
+          Section
+          <select value={sectionId} onChange={(e) => chooseGroup(classId, e.target.value)} disabled={!classId || running} className={`${inputClass} mt-1`}>
+            <option value="">All sections</option>
+            {sections.map((s) => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm font-medium text-gray-700">
+          Remarks
+          <input value={remarks} maxLength={2000} onChange={(e) => setRemarks(e.target.value)} disabled={running} className={`${inputClass} mt-1`} placeholder="Optional, same for all" />
+        </label>
+      </section>
 
-            <p className="mt-1 text-sm text-gray-500">
-              {selectedStudents.length} of {classStudents.length}{" "}
-              students selected
-            </p>
+      <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 p-4">
+          <div className="flex items-center gap-2 text-sm text-gray-700">
+            <Users size={16} />
+            {classId ? `${selected.size} of ${students.length} students selected` : "Choose a class to list its students"}
+            {loadingStudents && <DotsLoader size="sm" />}
           </div>
-
-          <div className="flex flex-wrap gap-2">
+          <div className="flex items-center gap-3">
+            {done.length > 0 && (
+              <span className="text-sm text-gray-600">
+                {running ? `Working… ${progress}/${selected.size}` : `${succeeded} created${failed ? `, ${failed} failed` : ""}`}
+              </span>
+            )}
             <button
               type="button"
-              onClick={handleIssue}
-              disabled={selectedStudents.length === 0}
-              className="h-10 rounded-lg border border-[#27348b] px-4 text-sm font-semibold text-[#27348b] hover:bg-[#27348b] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+              onClick={runBulk}
+              disabled={running || !templateId || selected.size === 0}
+              className="rounded-lg bg-[#27348b] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
             >
-              Issue {selectedStudents.length}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => printElement(printRef.current)}
-              disabled={selectedStudents.length === 0}
-              className="h-10 rounded-lg bg-[#27348b] px-4 text-sm font-semibold text-white hover:bg-[#1f2a73] disabled:cursor-not-allowed disabled:bg-gray-300"
-            >
-              Print {selectedStudents.length}
+              {running ? "Creating…" : `Create ${selected.size} certificate${selected.size === 1 ? "" : "s"}`}
             </button>
           </div>
         </div>
-
-        {message && (
-          <p
-            role="status"
-            className="border-b border-gray-200 px-4 py-3 text-sm font-semibold text-green-700"
-          >
-            {message}
-          </p>
-        )}
-
-        {/* Responsive Table */}
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[650px] text-left text-sm text-gray-800">
-            <thead className="bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500">
+          <table className="w-full min-w-[700px] text-left text-sm">
+            <thead className="bg-gray-50 text-xs uppercase text-gray-500">
               <tr>
-                <th className="w-12 px-4 py-3">
+                <th className="w-10 px-4 py-3">
                   <input
                     type="checkbox"
-                    checked={allChecked}
-                    onChange={toggleAll}
-                    aria-label="Select all students"
-                    className="h-4 w-4 rounded border-gray-300 accent-[#27348b]"
+                    aria-label="Select all"
+                    checked={allSelected}
+                    disabled={running || students.length === 0}
+                    onChange={() => setSelected(allSelected ? new Set() : new Set(students.map((s) => s.id)))}
                   />
                 </th>
-
-                <th className="px-4 py-3">
-                  Admission No.
-                </th>
-
-                <th className="px-4 py-3">Student</th>
-
-                <th className="px-4 py-3">
-                  Father&apos;s Name
-                </th>
-
-                <th className="px-4 py-3">Class</th>
+                <th className="px-4 py-3 font-semibold">Student</th>
+                <th className="px-4 py-3 font-semibold">Admission No</th>
+                <th className="px-4 py-3 font-semibold">Class</th>
+                <th className="px-4 py-3 font-semibold">Result</th>
               </tr>
             </thead>
-
-            <tbody>
-              {paginatedStudents.map((student) => (
-                <tr
-                  key={student.id}
-                  className="border-t border-gray-200 hover:bg-gray-50"
-                >
-                  <td className="px-4 py-3">
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(student.id)}
-                      onChange={() => toggleStudent(student.id)}
-                      aria-label={`Select ${student.name}`}
-                      className="h-4 w-4 rounded border-gray-300 accent-[#27348b]"
-                    />
-                  </td>
-
-                  <td className="px-4 py-3 text-gray-500">
-                    {student.id}
-                  </td>
-
-                  <td className="px-4 py-3 font-semibold text-gray-900">
-                    {student.name}
-                  </td>
-
-                  <td className="px-4 py-3">
-                    {student.fatherName}
-                  </td>
-
-                  <td className="px-4 py-3">
-                    {student.className}
-                  </td>
-                </tr>
-              ))}
-
-              {paginatedStudents.length === 0 && (
+            <tbody className="divide-y divide-gray-100">
+              {students.map((s) => {
+                const o = outcomes[s.id];
+                return (
+                  <tr key={s.id} className="hover:bg-gray-50">
+                    <td className="px-4 py-3">
+                      <input type="checkbox" checked={selected.has(s.id)} disabled={running} onChange={() => toggle(s.id)} aria-label={`Select ${studentName(s)}`} />
+                    </td>
+                    <td className="px-4 py-3 font-medium capitalize text-gray-900">{studentName(s)}</td>
+                    <td className="px-4 py-3 text-gray-600">{s.admission_no}</td>
+                    <td className="px-4 py-3 text-gray-600">
+                      {s.enrollment ? `${s.enrollment.class_name}${s.enrollment.section_name ? ` ${s.enrollment.section_name}` : ""}` : "—"}
+                    </td>
+                    <td className="px-4 py-3">
+                      {o && (
+                        <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${o.ok ? "text-emerald-700" : "text-red-600"}`}>
+                          {o.ok ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+                          {o.message}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+              {classId && !loadingStudents && students.length === 0 && (
                 <tr>
-                  <td
-                    colSpan={5}
-                    className="px-4 py-10 text-center text-sm text-gray-500"
-                  >
-                    No students found.
-                  </td>
+                  <td colSpan={5} className="px-4 py-12 text-center text-sm text-gray-500">No active students in this class.</td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
-
-        {/* Reusable Pagination: same component as Student Management */}
-
-        <div className="border-t border-gray-200">
-          <Pagination
-            currentPage={safeCurrentPage}
-            totalPages={totalPages}
-            totalItems={classStudents.length}
-            pageSize={pageSize}
-            onPageChange={setCurrentPage}
-            itemLabel="students"
-          />
-        </div>
-      </div>
-
-      {/* Certificate Preview */}
-
-      {selectedStudents.length > 0 && (
-        <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 shadow-sm">
-          <h2 className="mb-3 text-base font-semibold text-gray-900">
-            Certificate Preview{" "}
-            <span className="text-sm font-normal text-gray-500">
-              (first of {selectedStudents.length} selected)
-            </span>
-          </h2>
-
-          <CertificatePaper
-            title={`${type} Certificate`}
-            body={buildBody(type, selectedStudents[0])}
-            date={formatDate(date)}
-            serial={`${type.slice(0, 3).toUpperCase()}-${selectedStudents[0].id}`}
-          />
-        </div>
-      )}
-
-      {/* Hidden Certificates Used for Bulk Printing */}
-
-      <div
-        ref={printRef}
-        aria-hidden="true"
-        style={{ display: "none" }}
-      >
-        {selectedStudents.map((student) => (
-          <CertificatePaper
-            key={student.id}
-            title={`${type} Certificate`}
-            body={buildBody(type, student)}
-            date={formatDate(date)}
-            serial={`${type.slice(0, 3).toUpperCase()}-${student.id}`}
-          />
-        ))}
-      </div>
+      </section>
     </div>
   );
 }

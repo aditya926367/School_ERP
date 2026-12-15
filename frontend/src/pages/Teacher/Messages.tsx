@@ -24,13 +24,14 @@ import {
   markMessageRead,
   sendMessage,
   type Message,
+  type MessagePortal,
   type MessageContact,
   type RecipientSummary,
 } from "../../../api/messageApi";
 
 type MessageFolder = "Inbox" | "Sent";
 
-const PORTAL = "teacher" as const;
+// Default portal; Admin > Messages renders this page with portal="admin"
 
 const ROLE_LABELS: Record<string, string> = {
   admin: "Admin",
@@ -110,7 +111,9 @@ type Compose = {
 
 const emptyCompose: Compose = { receiverId: "", receiverName: "", subject: "", body: "", replyToId: null };
 
-export default function TeacherMessages() {
+export default function TeacherMessages({ portal = "teacher" }: { portal?: Extract<MessagePortal, "teacher" | "admin"> } = {}) {
+  const PORTAL = portal;
+  const isAdmin = portal === "admin";
   const [reloadKey, setReloadKey] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [folder, setFolder] = useState<MessageFolder>("Inbox");
@@ -165,7 +168,7 @@ export default function TeacherMessages() {
     return () => {
       cancelled = true;
     };
-  }, [reloadKey]);
+  }, [reloadKey, PORTAL]);
 
   const reload = () => setReloadKey((k) => k + 1);
   const inbox = useMemo(() => loaded?.inbox ?? [], [loaded]);
@@ -279,7 +282,7 @@ export default function TeacherMessages() {
           <div>
             <div className="mb-2 flex items-center gap-2 text-sm font-medium text-indigo-600">
               <MessageSquare size={18} />
-              Teacher Portal
+              {isAdmin ? "Admin / Communication" : "Teacher Portal"}
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Messages</h1>
             <p className="mt-1 text-sm text-slate-500">
@@ -501,7 +504,7 @@ export default function TeacherMessages() {
                     {compose.replyToId ? "Reply" : "Compose Message"}
                   </h2>
                   <p className="mt-1 text-sm text-slate-500">
-                    You can message school staff, and the students / parents of your class.
+                    {isAdmin ? "You can message staff, students and parents of the school." : "You can message school staff, and the students / parents of your class."}
                   </p>
                 </div>
                 <button onClick={() => setShowCompose(false)} disabled={sending} aria-label="Close compose window" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
@@ -545,7 +548,7 @@ export default function TeacherMessages() {
                           </option>
                         ))}
                       </select>
-                      {recipientHint(loaded?.recipientSummary ?? null, contacts) && (
+                      {!isAdmin && recipientHint(loaded?.recipientSummary ?? null, contacts) && (
                         <p className="mt-1.5 text-xs text-slate-500">
                           {recipientHint(loaded?.recipientSummary ?? null, contacts)}
                         </p>
