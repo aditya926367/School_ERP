@@ -1,7 +1,6 @@
 
 import { useEffect, useState } from "react";
 import type { Dispatch, FormEvent, SetStateAction } from "react";
-import { useStudents, type Student } from "../../store/studentStore";
 import DataTable from "../../components/common/DataTable";
 import FilterSelect from "../../components/common/FilterSelect";
 import PageHeader from "../../components/common/PageHeader";
@@ -89,7 +88,6 @@ const emptyForm = {
 };
 
 export default function Admissions() {
-  const [students, setStudents] = useStudents();
   const [admissions, setAdmissions] = usePersistentState<Admission[]>(    
     'schoolerp:pages_admin_admissions_tsx:admissions',  
     initialAdmissions,  );
@@ -203,80 +201,7 @@ export default function Admissions() {
     closeForm();
   }
 
-  // function updateStatus(id: number, status: AdmissionStatus) {
-  //   setAdmissions((previous) =>
-  //     previous.map((a) => (a.id === id ? { ...a, status } : a))
-  //   );
-  //   setSelected((previous) =>
-  //     previous?.id === id ? { ...previous, status } : previous
-  //   );
-  // }
-
-  
 function updateStatus(id: number, status: AdmissionStatus) {
-  const admission = admissions.find((a) => a.id === id);
-
-  if (!admission) return;
-
-  // Approved hone par hi student record create karo.
-  if (status === "Approved" && admission.status !== "Approved") {
-    const admissionNo = admission.applicationNo.replace(/-/g, "");
-
-    // Duplicate student record mat banao.
-    const alreadyExists = students.some(
-      (student) => student.admissionNo === admissionNo
-    );
-
-    if (!alreadyExists) {
-      const nextStudentId =
-        Math.max(0, ...students.map((student) => student.id)) + 1;
-
-      const newStudent: Student = {
-        id: nextStudentId,
-        admissionNo,
-        name: admission.studentName,
-        className: admission.classApplied,
-        section: "",
-        rollNo: "",
-        parentName: admission.parentName,
-        fatherName: admission.parentName,
-        fatherPhone: admission.phone,
-        fatherOccupation: "",
-        motherName: "",
-        motherPhone: "",
-        motherOccupation: "",
-        guardianEmail: admission.email,
-        phone: admission.phone,
-        email: admission.email,
-        address: "",
-        dateOfBirth: admission.dateOfBirth,
-        gender: admission.gender === "Female" ? "Female" : "Male",
-        bloodGroup: "",
-        admissionDate: new Date().toISOString().slice(0, 10),
-        academicYear: "2026-2027",
-        status: "Active",
-        attendance: 0,
-        presentDays: 0,
-        absentDays: 0,
-        totalFee: 0,
-        paidFee: 0,
-        previousResult: "",
-        previousPercentage: 0,
-        documents: [
-          ...(admission.documents.birthCertificate
-            ? ["Birth Certificate"]
-            : []),
-          ...(admission.documents.transferCertificate
-            ? ["Transfer Certificate"]
-            : []),
-          ...(admission.documents.photograph ? ["Photograph"] : []),
-        ],
-      };
-
-      setStudents((previous) => [...previous, newStudent]);
-    }
-  }
-
   setAdmissions((previous) =>
     previous.map((a) => (a.id === id ? { ...a, status } : a))
   );
