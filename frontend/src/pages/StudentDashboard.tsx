@@ -16,15 +16,17 @@ import {
   UserRound,
 } from "lucide-react";
 
-const student = { name: "Student", admissionNo: "", className: "Not assigned", section: "—", rollNo: "—", academicYear: "—" };
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import DotsLoader from "../components/common/DotsLoader";
+import { getStudentDashboard, type StudentDashboardData } from "../../api/studentPortalApi";
+import { ApiError } from "../../api/apiClient";
+import { SCHOOL_SESSION_CHANGED, getAccessToken } from "../utils/schoolAuth";
 
-const attendance = { percentage: 0, present: 0, absent: 0, total: 0 };
-
-const subjects: { name: string; marks: number; grade: string }[] = [];
-
-const timetable: { time: string; subject: string; teacher: string; room: string }[] = [];
-
-const notices: { title: string; description: string; date: string; type: string }[] = [];
+const displayPercent = (value: number | null) => value == null ? "—" : `${value}%`;
+const money = (value: string | null) => value == null || value.trim() === "" || !Number.isFinite(Number(value)) ? "—" : new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(Number(value));
+const date = (value: string | null) => value ? new Date(value).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) : "—";
+const time = (value: string | null) => value?.slice(0, 5) ?? "—";
 
 const quickLinks = [
   { label: "My Attendance", description: "View attendance history", icon: ClipboardCheck, href: "/student/attendance", color: "text-emerald-600 bg-emerald-50" },
@@ -34,7 +36,7 @@ const quickLinks = [
 ];
 
 function getGreeting() {
-  const hour = new Date().getHours();
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Asia/Kolkata" }).format(new Date()));
 
   if (hour < 12) return "Good morning";
   if (hour < 17) return "Good afternoon";
@@ -42,7 +44,61 @@ function getGreeting() {
 }
 
 export default function StudentDashboard() {
+  const [version, setVersion] = useState(0);
+  // Remount the data owner on session changes, clearing all old responses.
+  useEffect(() => {
+    const reset = () => setVersion(v => v + 1);
+    const storage = (event: StorageEvent) => {
+      if (event.key === null || event.key === "logged_in_user" || event.key === "role" || (event.key === "token" && !event.newValue)) reset();
+    };
+    window.addEventListener(SCHOOL_SESSION_CHANGED, reset);
+    window.addEventListener("storage", storage);
+    return () => {
+      window.removeEventListener(SCHOOL_SESSION_CHANGED, reset);
+      window.removeEventListener("storage", storage);
+    };
+  }, []);
+  return <DashboardRequest key={version} />;
+}
+
+function DashboardRequest() {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ attempt: number; data?: StudentDashboardData; error?: string }>();
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    const session = localStorage.getItem("logged_in_user");
+    const sameSession = () => active && session === localStorage.getItem("logged_in_user") && !!getAccessToken();
+    const timer = window.setTimeout(() => {
+      if (active) setResult({ attempt, error: "The server is taking too long. Please retry." });
+      active = false;
+      controller.abort();
+    }, 30000);
+    getStudentDashboard(controller.signal).then(data => {
+      if (sameSession()) setResult({ attempt, data });
+      else if (active) setResult({ attempt, error: "Session changed. Please sign in again or retry." });
+    }).catch(error => {
+      if (!active) return;
+      const status = error instanceof ApiError ? error.status : undefined;
+      setResult({ attempt, error: status === 401 ? "Please sign in again." : status === 403 ? "Access denied." : status === 404 ? "No authorized active student profile found." : "Could not load your dashboard. Please retry." });
+    }).finally(() => window.clearTimeout(timer));
+    return () => { active = false; window.clearTimeout(timer); controller.abort(); };
+  }, [attempt]);
+  if (!result || result.attempt !== attempt) return <DotsLoader block size="lg" label="Loading your dashboard" />;
+  if (!result.data) return <div className="m-6 rounded-xl border border-red-200 bg-white p-6" role="alert"><p>{result.error}</p><button type="button" className="mt-4 rounded-lg bg-indigo-700 px-4 py-2 text-white" onClick={() => setAttempt(v => v + 1)}>Retry</button></div>;
+  return <DashboardBody data={result.data} refresh={() => setAttempt(v => v + 1)} />;
+}
+
+function DashboardBody({ data, refresh }: { data: StudentDashboardData; refresh: () => void }) {
+  const on = (code: string) => data.feature_access[code] === true;
+  const student = { name: data.student.full_name, admissionNo: data.student.admission_no ?? "—", className: data.enrollment?.class_name ?? "Not assigned", section: data.enrollment?.section_name ?? "—", rollNo: data.enrollment?.roll_no ?? "—", academicYear: data.academic_year?.name ?? "—" };
+  const attendance = { percentage: on("ATTENDANCE") && data.academic_year ? data.attendance.attendance_percentage : null, present: data.attendance.present_days, absent: data.attendance.absent_days, total: data.attendance.recorded_days };
+  const results = on("EXAMINATION") ? data.recent_results : [];
+  const timetable = on("TIMETABLE") ? data.today_timetable : [];
+  const notices = [...(on("ANNOUNCEMENT") ? data.communication.recent_announcements.map(a => ({ ...a, description: a.content, type: a.priority })) : []), ...(on("NOTICE") ? data.communication.recent_notices.map(n => ({ ...n, description: n.notice_type, type: n.priority })) : [])];
+
   const today = new Date().toLocaleDateString("en-IN", {
+    timeZone: "Asia/Kolkata",
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -51,6 +107,7 @@ export default function StudentDashboard() {
 
   return (
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
+      <div className="flex justify-end"><button type="button" onClick={refresh} className="rounded-lg border bg-white px-4 py-2 text-sm font-medium text-indigo-700">Refresh</button></div>
       {/* Welcome banner */}
       <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-700 via-indigo-600 to-violet-600 p-6 text-white shadow-sm sm:p-8">
         <div className="pointer-events-none absolute -right-10 -top-16 h-64 w-64 rounded-full border-[35px] border-white/10" />
@@ -104,7 +161,7 @@ export default function StudentDashboard() {
 
         <span className="inline-flex w-fit items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
           <CheckCircle2 size={15} />
-          No enrollment data
+          {data.setup_required ? "Enrollment setup required" : "Enrolled"}
         </span>
       </section>
 
@@ -112,26 +169,26 @@ export default function StudentDashboard() {
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryCard
           title="Attendance"
-          value={`${attendance.percentage}%`}
-          subtitle={`${attendance.present} classes attended`}
+          value={displayPercent(attendance.percentage)}
+          subtitle={on("ATTENDANCE") && data.academic_year ? `${attendance.present} days present` : "Attendance unavailable"}
           icon={<ClipboardCheck size={22} />}
           color="bg-emerald-50 text-emerald-600"
-          trend="No attendance data"
+          trend={attendance.percentage == null ? "No attendance percentage available" : "Current academic year"}
         />
 
         <SummaryCard
-          title="Average Marks"
-          value="0%"
-          subtitle="No results available"
+          title="Latest Result"
+          value={displayPercent(results[0]?.percentage ?? null)}
+          subtitle={results[0]?.exam_name ?? "No published results available"}
           icon={<TrendingUp size={22} />}
           color="bg-blue-50 text-blue-600"
-          trend="No results"
+          trend="Published examinations only"
         />
 
         <SummaryCard
-          title="Subjects"
-          value={String(subjects.length)}
-          subtitle="Subjects this academic year"
+          title="Homework Pending"
+          value={on("HOMEWORK") && !data.setup_required ? String(data.homework.summary.pending_homework) : "—"}
+          subtitle={on("HOMEWORK") && !data.setup_required ? `${data.homework.summary.overdue_homework} overdue` : "Homework unavailable"}
           icon={<BookOpen size={22} />}
           color="bg-violet-50 text-violet-600"
           trend="Current session"
@@ -139,11 +196,11 @@ export default function StudentDashboard() {
 
         <SummaryCard
           title="Pending Fees"
-          value="—"
-          subtitle="Fee data unavailable"
+          value={on("FEES") && data.academic_year ? money(data.finance.summary.total_outstanding) : "—"}
+          subtitle={on("FEES") && data.academic_year ? `${data.finance.summary.pending_invoices} pending invoices` : "Fee data unavailable"}
           icon={<Wallet size={22} />}
           color="bg-amber-50 text-amber-600"
-          trend="Check fee details"
+          trend="Current academic year"
         />
       </section>
 
@@ -164,23 +221,23 @@ export default function StudentDashboard() {
               </div>
             </div>
 
-            <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-center">
+            {!on("ATTENDANCE") || !data.academic_year || attendance.total === 0 ? <p className="mt-6 text-sm text-slate-500">{!on("ATTENDANCE") ? "Attendance is not enabled." : "No attendance records available."}</p> : <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-center">
               <div className="flex shrink-0 flex-col items-center justify-center sm:w-40">
                 <div
                   className="relative flex h-36 w-36 items-center justify-center rounded-full"
                   style={{
-                    background: `conic-gradient(#10b981 ${attendance.percentage}%, #e2e8f0 ${attendance.percentage}% 100%)`,
+                    background: `conic-gradient(#10b981 ${attendance.percentage ?? 0}%, #e2e8f0 ${attendance.percentage ?? 0}% 100%)`,
                   }}
                 >
                   <div className="flex h-28 w-28 flex-col items-center justify-center rounded-full bg-white">
                     <span className="text-3xl font-bold text-slate-900">
-                      {attendance.percentage}%
+                      {displayPercent(attendance.percentage)}
                     </span>
                     <span className="mt-1 text-xs text-slate-500">Attendance</span>
                   </div>
                 </div>
                 <p className="mt-3 text-sm font-medium text-emerald-600">
-                  Keep it up!
+                  Current academic year
                 </p>
               </div>
 
@@ -198,17 +255,16 @@ export default function StudentDashboard() {
                   color="bg-red-500"
                 />
                 <AttendanceRow
-                  label="Other / Not recorded"
+                  label="Late / Leave / Other recorded"
                   count={attendance.total - attendance.present - attendance.absent}
                   total={attendance.total}
                   color="bg-slate-400"
                 />
                 <p className="border-t border-slate-100 pt-3 text-xs leading-5 text-slate-500">
-                  No student records are available yet. Actual
-                  attendance will come from your school records.
+                  Attendance percentage counts present and late days; leave is excluded from the percentage denominator.
                 </p>
               </div>
-            </div>
+            </div>}
           </section>
 
           {/* Academic performance */}
@@ -217,44 +273,28 @@ export default function StudentDashboard() {
               <div>
                 <h2 className="font-bold text-slate-900">Academic Performance</h2>
                 <p className="mt-1 text-sm text-slate-500">
-                  Latest subject-wise marks
+                  Recent published examination results
                 </p>
               </div>
               <TrendingUp size={21} className="text-indigo-600" />
             </div>
 
             <div className="mt-5 space-y-5">
-              {subjects.map((subject) => (
-                <div key={subject.name}>
-                  <div className="mb-2 flex items-center justify-between gap-3">
-                    <span className="text-sm font-medium text-slate-700">
-                      {subject.name}
-                    </span>
-                    <div className="flex items-center gap-3">
-                      <span className="text-sm font-bold text-slate-900">
-                        {subject.marks}%
-                      </span>
-                      <span className="min-w-8 rounded-md bg-indigo-50 px-2 py-1 text-center text-xs font-bold text-indigo-700">
-                        {subject.grade}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-                    <div
-                      className="h-full rounded-full bg-indigo-500 transition-all"
-                      style={{ width: `${subject.marks}%` }}
-                    />
-                  </div>
+              {!results.length && <p className="text-sm text-slate-500">{on("EXAMINATION") ? "No published results yet." : "Examination is not enabled."}</p>}
+              {results.map(result => (
+                <div key={`${result.exam_id}:${result.section_id}`} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3">
+                  <span className="text-sm font-medium text-slate-700">{result.exam_name}</span>
+                  <span className="text-sm font-semibold text-slate-900">{displayPercent(result.percentage)} · {result.result_status}</span>
                 </div>
               ))}
             </div>
 
-            <a
-              href="/student/results"
+            {on("EXAMINATION") && <Link
+              to="/student/results"
               className="mt-6 flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
             >
               View My Results <ChevronRight size={17} />
-            </a>
+            </Link>}
           </section>
         </div>
 
@@ -271,11 +311,12 @@ export default function StudentDashboard() {
             </div>
 
             <div className="mt-5 space-y-4">
+              {!timetable.length && <p className="text-sm text-slate-500">{on("TIMETABLE") ? "No periods scheduled today." : "Timetable is not enabled."}</p>}
               {timetable.map((item, index) => (
-                <div key={item.subject} className="flex gap-3">
+                <div key={item.id} className="flex gap-3">
                   <div className="flex w-[76px] shrink-0 flex-col items-center">
                     <span className="text-xs font-semibold text-slate-700">
-                      {item.time}
+                      {time(item.start_time)}{item.end_time ? `–${time(item.end_time)}` : ""}
                     </span>
                     <div className="mt-2 flex flex-1 flex-col items-center">
                       <span
@@ -291,24 +332,24 @@ export default function StudentDashboard() {
 
                   <div className="mb-1 flex-1 rounded-xl bg-slate-50 p-3">
                     <p className="text-sm font-semibold text-slate-800">
-                      {item.subject}
+                      {item.subject_name ?? item.title ?? item.period_type ?? "Period"}
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">{item.teacher}</p>
+                    <p className="mt-1 text-xs text-slate-500">{item.teacher_name ?? "—"}</p>
                     <p className="mt-2 flex items-center gap-1 text-xs text-slate-400">
                       <MapPin size={12} />
-                      {item.room}
+                      {item.room_no ?? "—"}
                     </p>
                   </div>
                 </div>
               ))}
             </div>
 
-            <a
-              href="/student/timetable"
+            {on("TIMETABLE") && <Link
+              to="/student/timetable"
               className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
               Full Timetable <ChevronRight size={16} />
-            </a>
+            </Link>}
           </section>
 
           {/* Notices */}
@@ -326,9 +367,10 @@ export default function StudentDashboard() {
             </div>
 
             <div className="mt-4 space-y-4">
+              {!notices.length && <p className="text-sm text-slate-500">{on("ANNOUNCEMENT") || on("NOTICE") ? "No announcements or notices available." : "Announcements and notices are not enabled."}</p>}
               {notices.map((notice) => (
                 <div
-                  key={notice.title}
+                  key={notice.id}
                   className="border-b border-slate-100 pb-4 last:border-0 last:pb-0"
                 >
                   <div className="flex items-start gap-2.5">
@@ -357,7 +399,7 @@ export default function StudentDashboard() {
                         {notice.description}
                       </p>
                       <p className="mt-2 text-xs font-medium text-slate-400">
-                        {notice.date}
+                        {date(notice.published_at)}
                       </p>
                     </div>
                   </div>
@@ -378,13 +420,13 @@ export default function StudentDashboard() {
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {quickLinks.map((link) => {
+          {quickLinks.filter(link => on(({ "/student/attendance": "ATTENDANCE", "/student/results": "EXAMINATION", "/student/timetable": "TIMETABLE", "/student/homework": "HOMEWORK" } as Record<string, string>)[link.href])).map((link) => {
             const Icon = link.icon;
 
             return (
-              <a
+              <Link
                 key={link.label}
-                href={link.href}
+                to={link.href}
                 className="group flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md"
               >
                 <div className={`rounded-xl p-3 ${link.color}`}>
@@ -402,7 +444,7 @@ export default function StudentDashboard() {
                   size={18}
                   className="shrink-0 text-slate-400 transition group-hover:translate-x-1 group-hover:text-indigo-600"
                 />
-              </a>
+              </Link>
             );
           })}
         </div>

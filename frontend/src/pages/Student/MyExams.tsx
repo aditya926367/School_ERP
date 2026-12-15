@@ -9,42 +9,16 @@ import {
   AlertCircle,
 } from "lucide-react";
 
-type ExamStatus = "Upcoming" | "Completed";
+import StudentAcademicRequest from "../../components/student/StudentAcademicRequest";
+import { loadExamSchedule, examDate, examTimeRange, type ExamSlot } from "../../../api/studentExamsApi";
 
-type Exam = {
-  id: number;
-  name: string;
-  subject: string;
-  examDate: string;
-  startTime: string;
-  endTime: string;
-  room: string;
-  totalMarks: number;
-  status: ExamStatus;
-  marks?: number;
-  resultPublished: boolean;
-};
-
-function dateOffset(days: number) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-function formatDate(date: string) {
-  return new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
-
-const initialExams: Exam[] = [];
-
-type Filter = "All" | ExamStatus;
-
+type Filter = "All" | "Upcoming" | "Ongoing" | "Completed";
 export default function MyExams() {
-  const [exams] = useState<Exam[]>(initialExams);
+  const [refresh, setRefresh] = useState(0);
+  return <StudentAcademicRequest key={refresh} load={loadExamSchedule} label="Loading exams">{rows => <ExamList rows={rows} refresh={() => setRefresh(v => v+1)} />}</StudentAcademicRequest>;
+}
+function ExamList({ rows, refresh }: { rows: ExamSlot[]; refresh: () => void }) {
+  const exams = useMemo(() => rows.map(row => ({ id: row.id, name: row.exams.name, subject: row.subjects.name, examDate: row.exam_date, time: examTimeRange(row.start_time,row.end_time), room: row.room_no ?? "—", totalMarks: row.max_marks, status: row.exams.status === "scheduled" ? "Upcoming" : row.exams.status === "ongoing" ? "Ongoing" : "Completed", resultPublished: row.exams.status === "published", instructions: row.instructions })), [rows]);
   const [filter, setFilter] = useState<Filter>("All");
   const [search, setSearch] = useState("");
 
@@ -63,7 +37,7 @@ export default function MyExams() {
     .filter((exam) =>
       `${exam.name} ${exam.subject}`.toLowerCase().includes(search.toLowerCase())
     )
-    .sort((a, b) => a.examDate.localeCompare(b.examDate));
+    .sort((a, b) => (a.examDate ?? "9999").localeCompare(b.examDate ?? "9999"));
 
   return (
     <div className="min-h-screen bg-gray-50 p-4 sm:p-6 lg:p-8">
@@ -71,15 +45,16 @@ export default function MyExams() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">My Exams</h1>
           <p className="mt-1 text-sm text-gray-500">
-            View your examination schedule and check published results.
+            View your examination schedule and check published results. Status follows the school’s exam status.
           </p>
         </div>
 
+        <button type="button" onClick={refresh} className="rounded-lg border bg-white px-4 py-2 text-sm">Refresh</button>
         {/* Summary cards */}
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <SummaryCard
             icon={<ClipboardList size={22} />}
-            title="Total Exams"
+            title="Scheduled Papers"
             value={counts.all}
             color="blue"
           />
@@ -97,7 +72,7 @@ export default function MyExams() {
           />
           <SummaryCard
             icon={<BookOpen size={22} />}
-            title="Results Published"
+            title="Published Papers"
             value={counts.results}
             color="purple"
           />
@@ -119,7 +94,7 @@ export default function MyExams() {
           </div>
 
           <div className="mt-4 flex flex-wrap gap-2">
-            {(["All", "Upcoming", "Completed"] as Filter[]).map((item) => (
+            {(["All", "Upcoming", "Ongoing", "Completed"] as Filter[]).map((item) => (
               <button
                 key={item}
                 type="button"
@@ -172,11 +147,11 @@ export default function MyExams() {
                     <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-500">
                       <span className="flex items-center gap-2">
                         <CalendarDays size={16} />
-                        {formatDate(exam.examDate)}
+                        {examDate(exam.examDate)}
                       </span>
                       <span className="flex items-center gap-2">
                         <Clock size={16} />
-                        {exam.startTime} - {exam.endTime}
+                        {exam.time}
                       </span>
                     </div>
                   </div>
@@ -194,11 +169,12 @@ export default function MyExams() {
                 </div>
               </div>
 
+              {exam.instructions && <p className="mt-4 whitespace-pre-wrap text-sm text-gray-600">{exam.instructions}</p>}
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
                 <div className="text-sm">
                   {exam.resultPublished ? (
                     <span className="font-medium text-emerald-700">
-                      Result published: {exam.marks ?? "—"} / {exam.totalMarks}
+                      Exam published — see My Results
                     </span>
                   ) : exam.status === "Completed" ? (
                     <span className="flex items-center gap-2 text-amber-700">
@@ -231,7 +207,7 @@ export default function MyExams() {
                 No exams found
               </h2>
               <p className="mt-1 text-sm text-gray-500">
-                Try changing your search or filter.
+                No scheduled papers match your current search or filter.
               </p>
             </div>
           )}

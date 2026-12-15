@@ -22,6 +22,23 @@ import { childGate, errorMessage, formatDate, titleCase } from "../../utils/pare
 
 const marks = (value: string | null | undefined) => (value == null ? "—" : String(Number(value)));
 
+// Exam times are wall-clock values, including Prisma's ISO serialization.
+// Preserve the stored clock without applying a browser timezone offset.
+function formatExamClock(value: string | null | undefined): string | null {
+  const match = /^(?:\d{4}-\d{2}-\d{2}T)?([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d(?:\.\d+)?)?Z?$/.exec(value?.trim() ?? "");
+  if (!match) return null;
+  const hour = Number(match[1]);
+  return `${String(hour % 12 || 12).padStart(2, "0")}:${match[2]} ${hour < 12 ? "AM" : "PM"}`;
+}
+function formatExamTimeRange(start: string | null, end: string | null): string {
+  const from = formatExamClock(start);
+  const to = formatExamClock(end);
+  if (from && to) return `${from} – ${to}`;
+  if (from) return `Starts ${from}`;
+  if (to) return `Ends ${to}`;
+  return "Time TBD";
+}
+
 export default function ParentResults() {
   const selection = useParentChildren();
   const [tab, setTab] = useState<"results" | "schedule">("results");
@@ -147,7 +164,7 @@ export default function ParentResults() {
                           <tr key={row.id}>
                             <td className="px-5 py-3 font-medium text-gray-800">{row.subjects?.name ?? "—"}</td>
                             <td className="px-5 py-3">{row.exam_date ? formatDate(row.exam_date) : "To be announced"}</td>
-                            <td className="px-5 py-3">{row.start_time ? `${row.start_time.slice(0, 5)}${row.end_time ? `–${row.end_time.slice(0, 5)}` : ""}` : "—"}</td>
+                            <td className="px-5 py-3">{formatExamTimeRange(row.start_time, row.end_time)}</td>
                             <td className="px-5 py-3">{row.room_no ?? "—"}</td>
                             <td className="px-5 py-3">{marks(row.max_marks)}</td>
                           </tr>

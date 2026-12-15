@@ -60,6 +60,7 @@ import MyTimetable from "./pages/Student/MyTimetable";
 import MyHomework from "./pages/Student/MyHomework";
 import MyAttendance from "./pages/Student/MyAttendance";
 import MyExams from "./pages/Student/MyExams";
+import { MyFeeDetails, MyPaymentHistory, MyLibrary } from "./pages/Student/MyFinanceLibrary";
 import MyResults from "./pages/Student/MyResults.tsx";
 import MyAnnouncements from "./pages/Student/MyAnnouncements.tsx";
 import MyMessages from "./pages/Student/MyMessages.tsx";
@@ -217,6 +218,9 @@ function App() {
           <Route path="/student/attendance" element={<MyAttendance />} />
           <Route path="/student/exams" element={<MyExams />} />
           <Route path="/student/results" element={<MyResults />} />
+          <Route path="/student/fee-details" element={<MyFeeDetails />} />
+          <Route path="/student/payment-history" element={<MyPaymentHistory />} />
+          <Route path="/student/library" element={<MyLibrary />} />
           <Route path="/student/announcements" element={<MyAnnouncements />} />
           <Route path="/student/MyMessages" element={<MyMessages />} />
 

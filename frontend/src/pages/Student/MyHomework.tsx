@@ -1,67 +1,71 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   CalendarDays,
   CheckCircle2,
   Clock,
   FileText,
-  Paperclip,
   Search,
   Send,
-  Upload,
   UserRound,
   X,
   AlertCircle,
 } from "lucide-react";
 
-type HomeworkStatus = "Pending" | "Submitted" | "Overdue";
+import StudentAcademicRequest from "../../components/student/StudentAcademicRequest";
+import { loadStudentHomework, submitStudentHomework, type HomeworkRecord, type Submission } from "../../../api/studentHomeworkApi";
+import { ApiError } from "../../../api/apiClient";
+import { SCHOOL_SESSION_CHANGED } from "../../utils/schoolAuth";
+
+type HomeworkStatus = "Pending" | "Submitted" | "Overdue" | "Closed" | "Evaluated";
 
 type Homework = {
-  id: number;
+  id: string;
   title: string;
   subject: string;
   teacher: string;
   assignedDate: string;
-  dueDate: string;
+  dueDate: string | null;
   instructions: string;
   status: HomeworkStatus;
   marks?: number;
   feedback?: string;
   submittedAnswer?: string;
-  submittedFileName?: string;
   submittedAt?: string;
 };
 
 type FilterType = "All" | HomeworkStatus;
 
-function dateOffset(days: number): string {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+function today(): string {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  return ["year", "month", "day"].map(type => parts.find(p => p.type === type)?.value ?? "").join("-");
 }
-
-function formatDate(dateString: string): string {
-  return new Date(`${dateString}T00:00:00`).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+function formatDate(value: string | null): string {
+  if (!value) return "Not set";
+  const date = new Date(value.slice(0, 10) + "T00:00:00Z");
+  return Number.isNaN(date.getTime()) ? "Not set" : date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
-
-function getInitialHomework(): Homework[] { return []; }
-
+function withSubmission(item: Homework, submission: Submission): Homework {
+  return { ...item, status: submission.status === "evaluated" ? "Evaluated" : "Submitted", submittedAnswer: submission.submission_text ?? undefined, submittedAt: submission.submitted_at ?? undefined, marks: submission.marks == null ? undefined : Number(submission.marks), feedback: submission.feedback ?? undefined };
+}
+function mapHomework(row: HomeworkRecord): Homework {
+  const item: Homework = { id: row.id, title: row.title, subject: row.subjects?.name ?? "Subject not recorded", teacher: [row.staff?.first_name, row.staff?.last_name].filter(Boolean).join(" ") || "Teacher not recorded", assignedDate: row.assigned_date, dueDate: row.due_date, instructions: row.instructions ?? "No instructions provided.", status: row.status === "published" ? "Pending" : "Closed" };
+  if (row.submission && ["submitted", "evaluated"].includes(row.submission.status)) return withSubmission(item, row.submission);
+  return item;
+}
 function getEffectiveStatus(homework: Homework): HomeworkStatus {
-  if (homework.status === "Submitted") return "Submitted";
-
-  if (homework.dueDate < dateOffset(0)) return "Overdue";
-
-  return "Pending";
+  if (homework.status !== "Pending") return homework.status;
+  return homework.dueDate && homework.dueDate.slice(0, 10) < today() ? "Overdue" : "Pending";
 }
+function isSubmitted(status: HomeworkStatus) { return status === "Submitted" || status === "Evaluated"; }
 
 function statusStyles(status: HomeworkStatus): string {
   switch (status) {
+    case "Evaluated":
     case "Submitted":
       return "bg-emerald-50 text-emerald-700 ring-emerald-200";
+    case "Closed":
+      return "bg-gray-100 text-gray-700 ring-gray-200";
     case "Overdue":
       return "bg-red-50 text-red-700 ring-red-200";
     default:
@@ -70,18 +74,32 @@ function statusStyles(status: HomeworkStatus): string {
 }
 
 export default function MyHomework() {
-  const [homeworkList, setHomeworkList] = useState<Homework[]>(
-    getInitialHomework
-  );
+  const [version, setVersion] = useState(0);
+  return <StudentAcademicRequest key={version} load={loadStudentHomework} label="Loading homework...">
+    {data => data.unavailable ? <div className="m-6 rounded-xl bg-white p-6">No active academic year or enrollment found.</div> : <HomeworkBody rows={data.rows} refresh={() => setVersion(v => v + 1)} />}
+  </StudentAcademicRequest>;
+}
+function HomeworkBody({ rows, refresh }: { rows: readonly HomeworkRecord[]; refresh: () => void }) {
+  const [homeworkList, setHomeworkList] = useState<Homework[]>(() => rows.map(mapHomework));
+  const [busy, setBusy] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
+  const inFlight = useRef(false);
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    const invalidate = () => { active.current = false; };
+    const storage = (event: StorageEvent) => { if (event.key === null || event.key === "logged_in_user" || event.key === "role" || (event.key === "token" && !event.newValue)) invalidate(); };
+    window.addEventListener(SCHOOL_SESSION_CHANGED, invalidate);
+    window.addEventListener("storage", storage);
+    return () => { invalidate(); window.removeEventListener(SCHOOL_SESSION_CHANGED, invalidate); window.removeEventListener("storage", storage); };
+  }, []);
   const [activeFilter, setActiveFilter] = useState<FilterType>("All");
   const [search, setSearch] = useState("");
   const [selectedHomework, setSelectedHomework] =
     useState<Homework | null>(null);
   const [answer, setAnswer] = useState("");
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [formError, setFormError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const homeworkWithStatus = useMemo(
     () =>
@@ -98,7 +116,7 @@ export default function MyHomework() {
       (item) => item.status === "Pending"
     ).length;
     const submitted = homeworkWithStatus.filter(
-      (item) => item.status === "Submitted"
+      (item) => isSubmitted(item.status)
     ).length;
     const overdue = homeworkWithStatus.filter(
       (item) => item.status === "Overdue"
@@ -109,7 +127,7 @@ export default function MyHomework() {
 
   const filteredHomework = homeworkWithStatus.filter((item) => {
     const matchesFilter =
-      activeFilter === "All" || item.status === activeFilter;
+      activeFilter === "All" || (activeFilter === "Submitted" ? isSubmitted(item.status) : item.status === activeFilter);
 
     const searchText =
       `${item.title} ${item.subject} ${item.teacher}`.toLowerCase();
@@ -120,72 +138,42 @@ export default function MyHomework() {
   function openHomework(homework: Homework) {
     setSelectedHomework(homework);
     setAnswer(homework.submittedAnswer ?? "");
-    setSelectedFile(null);
-    setFormError("");
+    setFormError(uncertain ? "Refresh homework to verify the previous submission before trying again." : "");
     setSuccessMessage("");
   }
 
   function closeHomework() {
+    if (inFlight.current) return;
     setSelectedHomework(null);
-    setSelectedFile(null);
     setFormError("");
     setSuccessMessage("");
   }
 
-  function handleSubmit() {
-    if (!selectedHomework) return;
-
-    const current = homeworkWithStatus.find(
-      (item) => item.id === selectedHomework.id
-    );
-
-    if (current?.status === "Submitted") {
-      setFormError("This homework has already been submitted.");
-      return;
-    }
-
-    if (current?.status === "Overdue") {
-      setFormError(
-        "The due date has passed. Please contact your teacher to request permission to submit."
-      );
-      return;
-    }
-
-    if (!answer.trim() && !selectedFile) {
-      setFormError("Enter your answer or attach a file before submitting.");
-      return;
-    }
-
-    const submittedAt = dateOffset(0);
-
-    setHomeworkList((previous) =>
-      previous.map((item) =>
-        item.id === selectedHomework.id
-          ? {
-              ...item,
-              status: "Submitted",
-              submittedAnswer: answer.trim(),
-              submittedFileName: selectedFile?.name,
-              submittedAt,
-            }
-          : item
-      )
-    );
-
-    setSelectedHomework((previous) =>
-      previous
-        ? {
-            ...previous,
-            status: "Submitted",
-            submittedAnswer: answer.trim(),
-            submittedFileName: selectedFile?.name,
-            submittedAt,
-          }
-        : null
-    );
-
+  async function handleSubmit() {
+    if (!selectedHomework || inFlight.current || uncertain || !active.current) return;
+    if (getEffectiveStatus(selectedHomework) !== "Pending") { setFormError("This assignment is not open for submission."); return; }
+    if (!answer.trim() || answer.trim().length > 20000) { setFormError("Enter an answer of 1–20000 characters."); return; }
+    const id = selectedHomework.id;
+    const session = localStorage.getItem("logged_in_user");
+    const sameSession = () => active.current && session === localStorage.getItem("logged_in_user");
+    inFlight.current = true;
+    setBusy(true);
     setFormError("");
-    setSuccessMessage("Homework submitted successfully.");
+    try {
+      const submission = await submitStudentHomework(id, answer);
+      if (!sameSession()) return;
+      setHomeworkList(previous => previous.map(item => item.id === id ? withSubmission(item, submission) : item));
+      setSelectedHomework(previous => previous?.id === id ? withSubmission(previous, submission) : previous);
+      setSuccessMessage("Homework submitted successfully.");
+    } catch (error) {
+      if (!sameSession()) return;
+      setUncertain(true);
+      if (error instanceof ApiError && [401, 403].includes(error.status)) { refresh(); return; }
+      setFormError("Submission could not be confirmed. Refresh homework to check the server before trying again.");
+    } finally {
+      inFlight.current = false;
+      if (sameSession()) setBusy(false);
+    }
   }
 
   const filters: { label: FilterType; count: number }[] = [
@@ -200,6 +188,7 @@ export default function MyHomework() {
       <div className="mx-auto max-w-7xl space-y-6">
         {/* Page heading */}
         <div>
+          <button type="button" disabled={busy} onClick={refresh} className="float-right rounded-lg border bg-white px-4 py-2 text-sm disabled:opacity-50">Refresh</button>
           <h1 className="text-2xl font-bold text-gray-900">
             My Homework
           </h1>
@@ -370,11 +359,11 @@ export default function MyHomework() {
                 </p>
               </div>
 
-              {selectedHomework.status === "Submitted" ? (
+              {isSubmitted(selectedHomework.status) ? (
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
                   <div className="flex items-center gap-2 font-semibold text-emerald-800">
                     <CheckCircle2 size={20} />
-                    Homework submitted
+                    {selectedHomework.status === "Evaluated" ? "Homework evaluated" : "Homework submitted"}
                   </div>
                   <p className="mt-2 text-sm text-emerald-800">
                     Submitted on{" "}
@@ -394,13 +383,6 @@ export default function MyHomework() {
                     </div>
                   )}
 
-                  {selectedHomework.submittedFileName && (
-                    <p className="mt-3 flex items-center gap-2 break-all text-sm text-gray-700">
-                      <Paperclip size={16} />
-                      {selectedHomework.submittedFileName}
-                    </p>
-                  )}
-
                   {selectedHomework.marks !== undefined && (
                     <p className="mt-3 text-sm font-medium text-emerald-800">
                       Marks: {selectedHomework.marks}
@@ -413,10 +395,10 @@ export default function MyHomework() {
                     </p>
                   )}
                 </div>
-              ) : getEffectiveStatus(selectedHomework) === "Overdue" ? (
+              ) : getEffectiveStatus(selectedHomework) !== "Pending" ? (
                 <div className="rounded-xl border border-red-200 bg-red-50 p-4">
                   <p className="font-semibold text-red-800">
-                    Submission deadline has passed
+                    {getEffectiveStatus(selectedHomework) === "Closed" ? "Assignment closed" : "Submission deadline has passed"}
                   </p>
                   <p className="mt-1 text-sm text-red-700">
                     Contact your teacher to ask whether a late submission is
@@ -437,64 +419,15 @@ export default function MyHomework() {
                       value={answer}
                       onChange={(event) => setAnswer(event.target.value)}
                       rows={5}
+                      maxLength={20000}
+                      disabled={busy || uncertain}
                       placeholder="Type your answer here..."
                       className="mt-2 w-full rounded-lg border border-gray-200 p-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                     />
                   </div>
 
-                  <div>
-                    <span className="block text-sm font-semibold text-gray-800">
-                      Attach a file (optional)
-                    </span>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.txt"
-                      onChange={(event) =>
-                        setSelectedFile(event.target.files?.[0] ?? null)
-                      }
-                      className="sr-only"
-                      aria-label="Choose homework attachment"
-                    />
-
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-gray-300 p-4 text-sm text-gray-600 transition hover:border-blue-400 hover:bg-blue-50"
-                    >
-                      <Upload size={18} />
-                      Choose file
-                    </button>
-
-                    {selectedFile && (
-                      <div className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-gray-50 p-3">
-                        <span className="flex min-w-0 items-center gap-2 text-sm text-gray-700">
-                          <Paperclip
-                            size={16}
-                            className="shrink-0"
-                          />
-                          <span className="truncate">{selectedFile.name}</span>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedFile(null);
-                            if (fileInputRef.current) {
-                              fileInputRef.current.value = "";
-                            }
-                          }}
-                          aria-label="Remove selected file"
-                          className="rounded p-1 text-gray-500 hover:bg-gray-200"
-                        >
-                          <X size={16} />
-                        </button>
-                      </div>
-                    )}
-
-                    <p className="mt-2 text-xs text-gray-400">
-                      Accepted: PDF, Word, images, or TXT. 
-                    </p>
-                  </div>
+                  <p className="text-xs text-gray-500">Text submissions only. File upload is not supported by the current homework API.</p>
+                  {uncertain && <button type="button" onClick={refresh} className="rounded-lg border px-4 py-2 text-sm">Refresh to check submission</button>}
 
                   {formError && (
                     <p role="alert" className="text-sm text-red-600">
@@ -514,16 +447,17 @@ export default function MyHomework() {
                   <button
                     type="button"
                     onClick={handleSubmit}
+                    disabled={busy || uncertain}
                     className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 font-semibold text-white transition hover:bg-blue-700"
                   >
                     <Send size={17} />
-                    Submit Homework
+                    {busy ? "Submitting..." : "Submit Homework"}
                   </button>
                 </div>
               )}
 
               {successMessage &&
-                selectedHomework.status !== "Submitted" && (
+                !isSubmitted(selectedHomework.status) && (
                   <p role="status" className="text-sm text-emerald-700">
                     {successMessage}
                   </p>
@@ -634,7 +568,7 @@ function HomeworkCard({
             onClick={onView}
             className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
           >
-            {status === "Submitted" ? "View Submission" : "View / Submit"}
+            {isSubmitted(status) ? "View Submission" : status === "Pending" ? "View / Submit" : "View Details"}
           </button>
         </div>
       </div>
