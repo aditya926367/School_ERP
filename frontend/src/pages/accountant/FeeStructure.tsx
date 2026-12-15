@@ -95,52 +95,69 @@ function isAdmissionFee({ fee_heads }: FeeStructureRow["fee_structure_items"][nu
   );
 }
 
+// Same layout for every structure: what each fee head costs per year, and its monthly average.
+// Amounts are stored per instalment, so per year = amount x instalments in a year
+// (monthly 12, quarterly 4, half-yearly 2, yearly 1). One-time charges (one-time structures
+// and the admission fee) count once in the year and have no monthly average.
 function FeeBreakdown({ structure }: { structure: FeeStructureRow }) {
   const { frequency } = structure;
-  const months = monthsPerInstallment[frequency] ?? 1;
+  const months = monthsPerInstallment[frequency];
+  const installmentsPerYear = months ? 12 / months : 1;
   const items = structure.fee_structure_items.filter(item =>
     frequency === "yearly" || frequency === "one_time" || !isAdmissionFee(item)
   );
-  const recurring = items.filter(item => !isAdmissionFee(item));
-  const showMonthlyAverage = months > 1 && recurring.length > 0;
-  const sum = (rows: typeof items) => rows.reduce((total, item) => total + Math.round(Number(item.amount) * 100), 0) / 100;
+  const isOneTime = (item: (typeof items)[number]) => months === null || isAdmissionFee(item);
+  const toPaise = (value: number) => Math.round(value * 100);
+  const perYear = (item: (typeof items)[number]) =>
+    isOneTime(item) ? Number(item.amount) : Number(item.amount) * installmentsPerYear;
+  const yearTotal = items.reduce((total, item) => total + toPaise(perYear(item)), 0) / 100;
+  const recurringYearTotal = items.filter(item => !isOneTime(item))
+    .reduce((total, item) => total + toPaise(perYear(item)), 0) / 100;
+  const hasRecurring = items.some(item => !isOneTime(item));
+  const instalmentTotal = items.reduce((total, item) => total + toPaise(Number(item.amount)), 0) / 100;
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-      <table className="w-full text-sm tabular-nums [&_td]:py-3 [&_th]:py-3" aria-label={`Fee breakdown for ${structure.name}`}>
-        <thead className="bg-slate-50 text-slate-600">
-          <tr>
-            <th scope="col" className="px-3 py-2 text-left font-semibold">Fee head</th>
-            <th scope="col" className="whitespace-nowrap px-3 py-2 text-right font-semibold">{billingAmountLabels[frequency]}</th>
-            {showMonthlyAverage && <th scope="col" className="whitespace-nowrap bg-indigo-50 px-3 py-2 text-right font-semibold text-indigo-800">Monthly average</th>}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {items.length === 0 && <tr><td colSpan={2} className="px-3 text-slate-500">No recurring fees</td></tr>}
-          {items.map(item => (
-            <tr key={item.id}>
-              <th scope="row" className="px-3 py-2 text-left font-medium text-slate-700">
-                {item.fee_heads.name}
-                {isAdmissionFee(item) && <span className="ml-2 inline-block rounded-full bg-amber-50 px-2 py-1 text-xs text-amber-800">One-time</span>}
-                {item.fee_heads.is_optional && <span className="block text-slate-500">Optional</span>}
-              </th>
-              <td className="whitespace-nowrap px-3 py-2 text-right text-slate-700">{money(item.amount)}</td>
-              {showMonthlyAverage && (
-                <td className="whitespace-nowrap bg-indigo-50/50 px-3 text-right font-medium text-indigo-800">
-                  {isAdmissionFee(item) ? "—" : money(Number(item.amount) / months)}
-                </td>
-              )}
+    <div className="space-y-2">
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <table className="w-full text-sm tabular-nums [&_td]:py-3 [&_th]:py-3" aria-label={`Fee breakdown for ${structure.name}`}>
+          <thead className="bg-slate-50 text-slate-600">
+            <tr>
+              <th scope="col" className="px-3 py-2 text-left font-semibold">Fee head</th>
+              <th scope="col" className="whitespace-nowrap px-3 py-2 text-right font-semibold">Per year</th>
+              <th scope="col" className="whitespace-nowrap bg-indigo-50 px-3 py-2 text-right font-semibold text-indigo-800">Monthly average</th>
             </tr>
-          ))}
-        </tbody>
-        <tfoot className="bg-slate-900 font-semibold text-white">
-          <tr>
-            <th scope="row" className="px-3 py-2 text-left">Total</th>
-            <td className="whitespace-nowrap px-3 text-right">{money(sum(items))}</td>
-            {showMonthlyAverage && <td className="whitespace-nowrap bg-indigo-700 px-3 text-right">{money(sum(recurring) / months)}</td>}
-          </tr>
-        </tfoot>
-      </table>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {items.length === 0 && <tr><td colSpan={3} className="px-3 text-slate-500">No fee heads</td></tr>}
+            {items.map(item => (
+              <tr key={item.id}>
+                <th scope="row" className="px-3 py-2 text-left font-medium text-slate-700">
+                  {item.fee_heads.name}
+                  {isOneTime(item) && <span className="ml-2 inline-block rounded-full bg-amber-50 px-2 py-1 text-xs text-amber-800">One-time</span>}
+                  {item.fee_heads.is_optional && <span className="block text-slate-500">Optional</span>}
+                </th>
+                <td className="whitespace-nowrap px-3 py-2 text-right text-slate-700">{money(perYear(item))}</td>
+                <td className="whitespace-nowrap bg-indigo-50/50 px-3 text-right font-medium text-indigo-800">
+                  {isOneTime(item) ? "—" : money(perYear(item) / 12)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot className="bg-slate-900 font-semibold text-white">
+            <tr>
+              <th scope="row" className="px-3 py-2 text-left">Total</th>
+              <td className="whitespace-nowrap px-3 text-right">{money(yearTotal)}</td>
+              <td className="whitespace-nowrap bg-indigo-700 px-3 text-right">{hasRecurring ? money(recurringYearTotal / 12) : "—"}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      {frequency !== "yearly" && items.length > 0 && (
+        <p className="text-xs text-slate-500">
+          {months ? `Billed ${billingAmountLabels[frequency].toLowerCase()}` : "Billed once"}: {money(instalmentTotal)}
+          {months ? ` × ${installmentsPerYear} instalment${installmentsPerYear > 1 ? "s" : ""} a year` : ""}
+        </p>
+      )}
     </div>
   );
 }
