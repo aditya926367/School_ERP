@@ -1,332 +1,241 @@
-
+// Parent > Attendance
+// GET /api/parent/attendance/children/:id?academic_year_id&from_date&to_date
+// - The month list and default month come from the school's calendar
+//   (GET /api/parent/calendar: school today in the school's timezone and the
+//   current academic year), not the browser clock.
+// - Counts and percentage are the server's for the whole month. Days with no
+//   attendance record are not counted, and never shown as absences.
+// - Read only: parents cannot mark attendance.
 import { useMemo, useState } from "react";
-import {
-  CalendarDays,
-  CheckCircle2,
-  XCircle,
-  Clock,
-  Search,
-  ClipboardCheck,
-  TrendingUp,
-} from "lucide-react";
+import { CalendarCheck, Download } from "lucide-react";
 
-type AttendanceStatus = "Present" | "Absent" | "Late" | "Leave";
+import DotsLoader from "../../components/common/DotsLoader";
+import { getChildAttendance, type ChildAttendance } from "../../../api/parentPortalApi";
+import { PARENT_POLICIES, useParentCalendar, useParentChildren, useParentResource } from "../../utils/parentChildSelection";
+import { downloadCsv } from "../../utils/csvExport";
+import { ChildPicker, EmptyState, ErrorBox, InfoBox, PageTitle, ResourceStatus, StatCard, StatusPill } from "../../components/parent/ParentPortalUi";
+import { childGate, dateOnly, errorMessage, formatDate } from "../../utils/parentFormat";
 
-type AttendanceRecord = {
-  id: number;
-  date: string;
-  day: string;
-  subject: string;
-  status: AttendanceStatus;
-  remarks: string;
-};
+const STATUSES = ["present", "absent", "late", "leave"] as const;
+const DAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-const demoAttendance: AttendanceRecord[] = [];
+// Months (YYYY-MM) from the year start up to the school's current month
+function monthsBetween(start: string, end: string) {
+  const out: string[] = [];
+  let [y, m] = start.slice(0, 7).split("-").map(Number);
+  const [ey, em] = end.slice(0, 7).split("-").map(Number);
+  while (y < ey || (y === ey && m <= em)) {
+    out.push(`${y}-${String(m).padStart(2, "0")}`);
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+    if (out.length > 36) break;
+  }
+  return out;
+}
 
-const statusStyles: Record<AttendanceStatus, string> = {
-  Present: "bg-green-100 text-green-700",
-  Absent: "bg-red-100 text-red-700",
-  Late: "bg-amber-100 text-amber-700",
-  Leave: "bg-blue-100 text-blue-700",
-};
+// First/last calendar day of a month, clamped to [min, max]
+function monthRange(month: string, min: string, max: string) {
+  const [y, m] = month.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const from = `${month}-01`;
+  const to = `${month}-${String(last).padStart(2, "0")}`;
+  return { from: from < min ? min : from, to: to > max ? max : to };
+}
 
-const formatDate = (date: string) =>
-  new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+function monthLabel(month: string) {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+function weekday(date: string) {
+  const [y, m, d] = date.split("-").map(Number);
+  return DAY[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+}
 
 export default function ParentAttendance() {
-  const [records] = useState<AttendanceRecord[]>(demoAttendance);
-  const [monthFilter, setMonthFilter] = useState("2026-10");
-  const [statusFilter, setStatusFilter] = useState("All");
-  const [search, setSearch] = useState("");
+  const selection = useParentChildren();
+  const { calendar, error: calendarError, retry: retryCalendar, pending: calendarPending } = useParentCalendar();
+  const [chosenMonth, setChosenMonth] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
 
-  const filteredRecords = useMemo(() => {
-    return records.filter((record) => {
-      const matchesMonth = record.date.startsWith(monthFilter);
-      const matchesStatus =
-        statusFilter === "All" || record.status === statusFilter;
-      const matchesSearch =
-        record.date.toLowerCase().includes(search.toLowerCase()) ||
-        record.day.toLowerCase().includes(search.toLowerCase()) ||
-        record.remarks.toLowerCase().includes(search.toLowerCase());
+  const child = selection.selected;
+  const year = calendar?.academic_year ?? null;
+  const yearId = child?.enrollment?.academic_year_id ?? null;
+  const today = calendar?.school_today ?? "";
+  // Months of the current academic year up to the school's today
+  const lastDay = year ? (today && today < year.end_date ? today : year.end_date) : "";
+  const months = useMemo(() => (year && lastDay >= year.start_date ? monthsBetween(year.start_date, lastDay) : []), [year, lastDay]);
+  const month = months.includes(chosenMonth) ? chosenMonth : months[months.length - 1] ?? "";
+  const range = year && month ? monthRange(month, year.start_date, lastDay) : null;
 
-      return matchesMonth && matchesStatus && matchesSearch;
-    });
-  }, [records, monthFilter, statusFilter, search]);
-
-  const monthRecords = records.filter((record) =>
-    record.date.startsWith(monthFilter)
+  const childId = child?.id ?? "";
+  const attendance = useParentResource<ChildAttendance>(
+    "attendance",
+    PARENT_POLICIES.academic,
+    [childId, yearId, range?.from, range?.to],
+    childId && yearId && range && yearId === year?.id
+      ? (signal) => getChildAttendance(childId, { academic_year_id: yearId, from_date: range.from, to_date: range.to }, signal)
+      : null,
+    [childId]
   );
 
-  const presentCount = monthRecords.filter(
-    (record) => record.status === "Present" || record.status === "Late"
-  ).length;
+  const records = useMemo(
+    () => (attendance.data?.records ?? []).filter((r) => statusFilter === "all" || r.status === statusFilter),
+    [attendance.data, statusFilter]
+  );
 
-  const absentCount = monthRecords.filter(
-    (record) => record.status === "Absent"
-  ).length;
+  function exportCsv() {
+    if (!attendance.data || !child || !month) return;
+    const rows = records.map((r) => [dateOnly(r.attendance_date), weekday(dateOnly(r.attendance_date)), r.status]);
+    downloadCsv(
+      `attendance_${child.admission_no || child.first_name}_${month}${statusFilter === "all" ? "" : `_${statusFilter}`}`,
+      ["Student", "Admission No", "Date", "Day", "Status"],
+      rows.map((r) => [child.name, child.admission_no ?? "", ...r])
+    );
+  }
 
-  const leaveCount = monthRecords.filter(
-    (record) => record.status === "Leave"
-  ).length;
-
-  const attendancePercentage = monthRecords.length
-    ? (presentCount / monthRecords.length) * 100
-    : 0;
-
-  const exportCSV = () => {
-    const headers = ["Date", "Day", "Session", "Status", "Remarks"];
-    const rows = filteredRecords.map((record) => [
-      record.date,
-      record.day,
-      record.subject,
-      record.status,
-      record.remarks,
-    ]);
-
-    const csv = [headers, ...rows]
-      .map((row) =>
-        row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(",")
-      )
-      .join("\n");
-
-    const blob = new Blob(["\uFEFF" + csv], {
-      type: "text/csv;charset=utf-8;",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "child-attendance-report.csv";
-    link.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const cardClass =
-    "rounded-xl border border-gray-200 bg-white p-5 shadow-sm";
-  const inputClass =
-    "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#27348b] focus:ring-2 focus:ring-indigo-100";
+  const gate = childGate(selection, "attendance");
+  const s = attendance.data?.summary;
 
   return (
-        <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-800">
-            Attendance
-          </h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Monitor your child's attendance and daily records.
-          </p>
-        </div>
+    <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
+      <PageTitle title="Attendance" subtitle="Daily attendance recorded by your child's class teacher.">
+        <ChildPicker selection={selection} />
+      </PageTitle>
 
-        <button
-          type="button"
-          onClick={exportCSV}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white "
-        >
-          <ClipboardCheck size={18} />
-          Export Report
-        </button>
-      </div>
-
-      {/* Child Profile */}
-      <div className={`${cardClass} flex flex-col justify-between gap-4 sm:flex-row sm:items-center`}>
-        <div className="flex items-center gap-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#27348b] font-bold text-white">
-
-            —
-          </div>
-          <div>
-            <h2 className="font-semibold text-gray-800">No child selected</h2>
-            <p className="mt-1 text-sm text-gray-500">
-              No student details available
-            </p>
-          </div>
-        </div>
-
-        <span className="w-fit rounded-full bg-green-100 px-3 py-1.5 text-xs font-semibold text-green-700">
-          Academic Year —
-        </span>
-      </div>
-
-      {/* Filters */}
-      <div className={cardClass}>
-        <h2 className="mb-4 font-semibold text-gray-800">
-          Attendance Filters
-        </h2>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-gray-700">
-              Month
-            </label>
-            <input
-              type="month"
-              value={monthFilter}
-              onChange={(e) => setMonthFilter(e.target.value)}
-              className={inputClass}
-            />
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-gray-700">
-              Status
-            </label>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className={inputClass}
-            >
-              <option value="All">All Statuses</option>
-              <option value="Present">Present</option>
-              <option value="Absent">Absent</option>
-              <option value="Late">Late</option>
-              <option value="Leave">Leave</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-gray-700">
-              Search Records
-            </label>
-            <div className="relative">
-              <Search
-                size={17}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search date or remarks"
-                className={`${inputClass} pl-9`}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Statistics */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className={cardClass}>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-500">Attendance Rate</p>
-              <p className="mt-2 text-2xl font-bold text-gray-800">
-                {attendancePercentage.toFixed(1)}%
-              </p>
-              <p className="mt-1 text-xs text-gray-500">Selected month</p>
-            </div>
-            <div className="rounded-xl bg-indigo-50 p-3 text-[#27348b]">
-              <TrendingUp size={22} />
-            </div>
-          </div>
-        </div>
-
-        <div className={cardClass}>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-500">Present / Late</p>
-              <p className="mt-2 text-2xl font-bold text-green-700">
-                {presentCount}
-              </p>
-              <p className="mt-1 text-xs text-gray-500">Days attended</p>
-            </div>
-            <CheckCircle2 size={22} className="text-green-600" />
-          </div>
-        </div>
-
-        <div className={cardClass}>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-500">Absent</p>
-              <p className="mt-2 text-2xl font-bold text-red-600">
-                {absentCount}
-              </p>
-              <p className="mt-1 text-xs text-gray-500">Days absent</p>
-            </div>
-            <XCircle size={22} className="text-red-600" />
-          </div>
-        </div>
-
-        <div className={cardClass}>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-500">Leave</p>
-              <p className="mt-2 text-2xl font-bold text-blue-700">
-                {leaveCount}
-              </p>
-              <p className="mt-1 text-xs text-gray-500">Leave records</p>
-            </div>
-            <CalendarDays size={22} className="text-blue-600" />
-          </div>
-        </div>
-      </div>
-
-      {/* Attendance Table */}
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="border-b border-gray-100 px-5 py-4">
-          <h2 className="font-semibold text-gray-800">
-            Daily Attendance Records
-          </h2>
-          <p className="mt-1 text-xs text-gray-500">
-            {filteredRecords.length} record(s) found
-          </p>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[700px] text-left text-sm">
-            <thead className="bg-gray-50 text-gray-600">
-              <tr>
-                <th className="px-5 py-3 font-semibold">Date</th>
-                <th className="px-5 py-3 font-semibold">Day</th>
-                <th className="px-5 py-3 font-semibold">Session</th>
-                <th className="px-5 py-3 font-semibold">Status</th>
-                <th className="px-5 py-3 font-semibold">Remarks</th>
-              </tr>
-            </thead>
-
-            <tbody className="divide-y divide-gray-100">
-              {filteredRecords.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={5}
-                    className="px-5 py-10 text-center text-gray-500"
+      {gate ??
+        (calendarError ? (
+          <ErrorBox message={errorMessage(calendarError, "Could not load the school calendar.")} onRetry={retryCalendar} pending={calendarPending} />
+        ) : !calendar ? (
+          <DotsLoader block label="Loading attendance" />
+        ) : !year ? (
+          <InfoBox>The school has not set a current academic year yet.</InfoBox>
+        ) : !child?.enrollment || yearId !== year.id ? (
+          <InfoBox>{child?.name ?? "This child"} is not enrolled in a class for {year.name}, so there is no attendance to show.</InfoBox>
+        ) : months.length === 0 ? (
+          <InfoBox>The {year.name} academic year has not started yet.</InfoBox>
+        ) : (
+          <>
+            <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+                <div>
+                  <label htmlFor="att-month" className="mb-1 block text-xs font-medium text-gray-500">
+                    Month
+                  </label>
+                  <select
+                    id="att-month"
+                    value={month}
+                    onChange={(e) => setChosenMonth(e.target.value)}
+                    className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
                   >
-                    No attendance records found for these filters.
-                  </td>
-                </tr>
-              ) : (
-                filteredRecords.map((record) => (
-                  <tr key={record.id} className="hover:bg-gray-50">
-                    <td className="whitespace-nowrap px-5 py-4 font-medium text-gray-800">
-                      {formatDate(record.date)}
-                    </td>
-                    <td className="px-5 py-4 text-gray-600">{record.day}</td>
-                    <td className="px-5 py-4 text-gray-600">
-                      {record.subject}
-                    </td>
-                    <td className="px-5 py-4">
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[record.status]}`}
-                      >
-                        {record.status}
-                      </span>
-                    </td>
-                    <td className="px-5 py-4 text-gray-600">
-                      {record.remarks}
-                    </td>
-                  </tr>
-                ))
+                    {months.map((m) => (
+                      <option key={m} value={m}>
+                        {monthLabel(m)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="att-status" className="mb-1 block text-xs font-medium text-gray-500">
+                    Status
+                  </label>
+                  <select
+                    id="att-status"
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                  >
+                    <option value="all">All statuses</option>
+                    {STATUSES.map((st) => (
+                      <option key={st} value={st}>
+                        {st[0].toUpperCase() + st.slice(1)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  onClick={exportCsv}
+                  disabled={!attendance.data || records.length === 0}
+                  className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 sm:ml-auto"
+                >
+                  <Download size={16} /> Export CSV
+                </button>
+              </div>
+              {range && (
+                <p className="mt-3 text-xs text-gray-500">
+                  Showing {formatDate(range.from)} to {formatDate(range.to)}. The export contains the{" "}
+                  {statusFilter === "all" ? "" : `${statusFilter} `}records listed below for this month.
+                </p>
               )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+            </section>
 
-     
+            {attendance.loading ? (
+              <DotsLoader block label="Loading attendance" />
+            ) : !attendance.data ? (
+              <ErrorBox message={errorMessage(attendance.error, "Could not load attendance.")} onRetry={attendance.retry} pending={attendance.pending} />
+            ) : (
+              <>
+                <ResourceStatus r={attendance} />
+                <div className="grid grid-cols-2 gap-5 xl:grid-cols-5">
+                  <StatCard
+                    label="Attendance"
+                    value={s && s.total_marked_days > 0 && s.attendance_percentage != null ? `${s.attendance_percentage}%` : "—"}
+                    hint="Present + late of marked days"
+                    icon={<CalendarCheck size={21} className="text-[#27348b]" />}
+                  />
+                  <StatCard label="Marked days" value={s?.total_marked_days ?? 0} />
+                  <StatCard label="Present" value={s?.present ?? 0} tone="green" hint={s?.late ? `+ ${s.late} late` : undefined} />
+                  <StatCard label="Absent" value={s?.absent ?? 0} tone="red" />
+                  <StatCard label="Leave" value={s?.leave ?? 0} tone="blue" />
+                </div>
+                <p className="text-xs text-gray-500">
+                  Days without an attendance record (holidays, weekends or days not yet marked) are not counted. The summary covers the whole month; the status filter only changes the list.
+                </p>
+
+                <section className="rounded-xl border border-gray-200 bg-white shadow-sm">
+                  {records.length === 0 ? (
+                    <div className="p-5">
+                      <EmptyState
+                        text={
+                          attendance.data.records.length === 0
+                            ? `No attendance has been recorded for ${monthLabel(month)}.`
+                            : "No records match this status."
+                        }
+                      />
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+                          <tr>
+                            <th className="px-5 py-3">Date</th>
+                            <th className="px-5 py-3">Day</th>
+                            <th className="px-5 py-3">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y">
+                          {records.map((r) => (
+                            <tr key={r.id}>
+                              <td className="px-5 py-3 font-medium text-gray-800">{formatDate(r.attendance_date)}</td>
+                              <td className="px-5 py-3 text-gray-600">{weekday(dateOnly(r.attendance_date))}</td>
+                              <td className="px-5 py-3">
+                                <StatusPill status={r.status} />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </section>
+              </>
+            )}
+          </>
+        ))}
     </div>
   );
 }

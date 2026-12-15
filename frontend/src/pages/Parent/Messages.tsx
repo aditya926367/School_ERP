@@ -1,485 +1,274 @@
-import { useMemo, useState, useEffect } from "react";
+// Parent > Messages
+// Real messages through /api/parent/messages (see api/messageApi.ts).
+// - Who a parent may write to is decided by the server (their children's
+//   class teachers and school staff); the list shown is the server's.
+// - Nothing is kept in the browser. The old browser-only message
+//   simulation is removed from this browser and never sent.
+// - A send is never retried automatically. If the result is unknown (the
+//   connection dropped), the parent is asked to check Sent first.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Inbox, Mail, MailOpen, PenSquare, Send, X } from "lucide-react";
+
+import DotsLoader from "../../components/common/DotsLoader";
+import { ApiError } from "../../../api/apiClient";
 import {
-  MessageSquare,
-  Search,
-  Send,
-  UserRound,
-  Clock,
-  Plus,
-  ArrowLeft,
-  CheckCheck,
-} from "lucide-react";
+  getMessageContacts,
+  getMessages,
+  markMessageRead,
+  sendMessage,
+  type Message,
+} from "../../../api/messageApi";
+import { PARENT_POLICIES, useParentResource } from "../../utils/parentChildSelection";
+import { EmptyState, ErrorBox, PageTitle } from "../../components/parent/ParentPortalUi";
+import { errorMessage, formatDateTime } from "../../utils/parentFormat";
 
-type Message = {
-  id: number;
-  sender: "parent" | "teacher";
-  text: string;
-  time: string;
-};
+const PORTAL = "parent" as const;
+const LEGACY_KEY = "schoolerp:pages_parent_messages_tsx:conversations";
 
-type Conversation = {
-  id: number;
-  teacher: string;
-  subject: string;
-  initials: string;
-  lastMessage: string;
-  time: string;
-  unread: number;
-  messages: Message[];
-};
-
-const initialConversations: Conversation[] = [];
-
-function usePersistentState<T>(key: string, initialValue: T) {
-  const [state, setState] = useState<T>(() => {
-    try {
-      const savedValue = localStorage.getItem(key);
-
-      return savedValue !== null
-        ? (JSON.parse(savedValue) as T)
-        : initialValue;
-    } catch (error) {
-      console.error("Error reading localStorage:", error);
-      return initialValue;
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(key, JSON.stringify(state));
-    } catch (error) {
-      console.error("Error saving to localStorage:", error);
-    }
-  }, [key, state]);
-
-  return [state, setState] as const;
-}
+type Compose = { to: string; subject: string; body: string; replyTo: string | null };
+const EMPTY: Compose = { to: "", subject: "", body: "", replyTo: null };
 
 export default function ParentMessages() {
-const [conversations, setConversations] =
-  usePersistentState<Conversation[]>(
-    "schoolerp:pages_parent_messages_tsx:conversations",
-    initialConversations
-  );
-    const [selectedId, setSelectedId] = useState<number>(1);
-  const [search, setSearch] = useState("");
-  const [reply, setReply] = useState("");
-  const [showNewMessage, setShowNewMessage] = useState(false);
-  const [newTeacher, setNewTeacher] = useState("");
-  const [newSubject, setNewSubject] = useState("");
-  const [newText, setNewText] = useState("");
-  const [mobileChatOpen, setMobileChatOpen] = useState(false);
+  const [folder, setFolder] = useState<"inbox" | "sent">("inbox");
+  const [openId, setOpenId] = useState("");
+  const [compose, setCompose] = useState<Compose | null>(null);
+  const [sending, setSending] = useState(false);
+  // Set synchronously so a double click cannot start a second send
+  const sendingRef = useRef(false);
+  const [sendError, setSendError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [readIds, setReadIds] = useState<Set<string>>(() => new Set());
 
-  const filteredConversations = useMemo(() => {
-    const query = search.trim().toLowerCase();
+  // Old simulated conversations were stored for every account on this
+  // browser; remove them (they were never real messages).
+  useEffect(() => {
+    try {
+      localStorage.removeItem(LEGACY_KEY);
+    } catch {
+      // storage blocked: nothing stored
+    }
+  }, []);
 
-    return conversations.filter(
-      (conversation) =>
-        conversation.teacher.toLowerCase().includes(query) ||
-        conversation.subject.toLowerCase().includes(query) ||
-        conversation.lastMessage.toLowerCase().includes(query),
-    );
-  }, [conversations, search]);
-
-  const selectedConversation = conversations.find(
-    (conversation) => conversation.id === selectedId,
-  );
-
-  const totalUnread = conversations.reduce(
-    (total, conversation) => total + conversation.unread,
-    0,
+  // Messages are always asked again (never shown from the cache)
+  const list = useParentResource("messages", PARENT_POLICIES.messages, [folder], (signal) => getMessages(PORTAL, folder, signal));
+  const contacts = useParentResource(
+    "message-contacts",
+    PARENT_POLICIES.messages,
+    [],
+    compose ? (signal) => getMessageContacts(PORTAL, signal) : null
   );
 
-  function openConversation(id: number) {
-    setSelectedId(id);
-    setMobileChatOpen(true);
+  const messages = useMemo(() => list.data?.records ?? [], [list.data]);
+  const open = messages.find((m) => m.id === openId) ?? null;
 
-    setConversations((previous) =>
-      previous.map((conversation) =>
-        conversation.id === id ? { ...conversation, unread: 0 } : conversation,
-      ),
-    );
+  function openMessage(m: Message) {
+    setOpenId(m.id);
+    if (folder === "inbox" && !m.is_read && !readIds.has(m.id)) {
+      // Read receipts are best effort; a failure leaves it unread
+      markMessageRead(PORTAL, m.id)
+        .then(() => setReadIds((prev) => new Set(prev).add(m.id)))
+        .catch(() => undefined);
+    }
   }
 
-  function sendReply() {
-    const text = reply.trim();
-
-    if (!text || !selectedConversation) return;
-
-    const message: Message = {
-      id: Date.now(),
-      sender: "parent",
-      text,
-      time: new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-    };
-
-    setConversations((previous) =>
-      previous.map((conversation) =>
-        conversation.id === selectedConversation.id
-          ? {
-              ...conversation,
-              lastMessage: text,
-              time: "Just now",
-              messages: [...conversation.messages, message],
-            }
-          : conversation,
-      ),
-    );
-
-    setReply("");
+  function startReply(m: Message) {
+    setSendError("");
+    setCompose({
+      to: m.sender_user_id,
+      subject: m.subject ? (/^re:/i.test(m.subject) ? m.subject : `Re: ${m.subject}`) : "",
+      body: "",
+      replyTo: m.id,
+    });
   }
 
-  function startConversation() {
-    const teacher = newTeacher.trim();
-    const subject = newSubject.trim();
-    const text = newText.trim();
-
-    if (!teacher || !subject || !text) return;
-
-    const id = Date.now();
-
-    const conversation: Conversation = {
-      id,
-      teacher,
-      subject,
-      initials: teacher
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((part) => part[0]?.toUpperCase() ?? "")
-        .join(""),
-      lastMessage: text,
-      time: "Just now",
-      unread: 0,
-      messages: [
-        {
-          id,
-          sender: "parent",
-          text,
-          time: new Date().toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit",
-          }),
-        },
-      ],
-    };
-
-    setConversations((previous) => [conversation, ...previous]);
-    setSelectedId(id);
-    setReply("");
-    setNewTeacher("");
-    setNewSubject("");
-    setNewText("");
-    setShowNewMessage(false);
-    setMobileChatOpen(true);
+  async function submit() {
+    if (!compose || sendingRef.current) return;
+    if (!compose.to || !compose.body.trim()) {
+      setSendError("Choose who to write to and type a message.");
+      return;
+    }
+    sendingRef.current = true;
+    setSending(true);
+    setSendError("");
+    try {
+      await sendMessage(PORTAL, {
+        receiver_user_id: compose.to,
+        body: compose.body.trim(),
+        ...(compose.subject.trim() ? { subject: compose.subject.trim() } : {}),
+        ...(compose.replyTo ? { reply_to_message_id: compose.replyTo } : {}),
+      });
+      setCompose(null);
+      setNotice("Message sent.");
+      setFolder("sent");
+      list.retry();
+    } catch (error) {
+      if (error instanceof ApiError && error.status < 500) {
+        // Refused by the server: not sent, the draft stays for editing
+        setSendError(errorMessage(error, "The message could not be sent."));
+      } else {
+        // Unknown outcome: do not retry automatically
+        setSendError(
+          "We could not confirm whether the message was sent. Check your Sent folder before sending it again."
+        );
+      }
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
+    }
   }
+
+  const contactName = (userId: string) => contacts.data?.records.find((c) => c.id === userId)?.full_name;
 
   return (
-        <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Messages</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Communicate with teachers and school staff.
-          </p>
-        </div>
-
+    <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
+      <PageTitle title="Messages" subtitle="Write to your child's class teacher or the school office.">
         <button
-          onClick={() => setShowNewMessage(true)}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#202b75]"
+          type="button"
+          onClick={() => {
+            setSendError("");
+            setCompose({ ...EMPTY });
+          }}
+          className="inline-flex items-center gap-2 rounded-lg bg-[#27348b] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1f2a73]"
         >
-          <Plus size={18} />
-          New Message
+          <PenSquare size={16} /> New message
         </button>
-      </div>
+      </PageTitle>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        {/* Conversation list */}
-        <section
-          className={`overflow-hidden rounded-xl border border-gray-200 bg-white ${
-            mobileChatOpen ? "hidden lg:block" : "block"
-          }`}
-        >
-          <div className="border-b border-gray-200 p-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-semibold text-gray-900">Conversations</h2>
-              {totalUnread > 0 && (
-                <span className="rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-700">
-                  {totalUnread} unread
-                </span>
-              )}
-            </div>
+      {notice && (
+        <div role="status" className="flex items-center justify-between rounded-lg bg-green-50 px-4 py-3 text-sm text-green-700">
+          {notice}
+          <button type="button" onClick={() => setNotice("")} aria-label="Dismiss"><X size={16} /></button>
+        </div>
+      )}
 
-            <div className="relative mt-4">
-              <Search
-                size={18}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search conversations..."
-                className="w-full rounded-lg border border-gray-200 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              />
-            </div>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[22rem_1fr]">
+        <section className="rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex gap-2 border-b p-3" role="tablist">
+            {(["inbox", "sent"] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                role="tab"
+                aria-selected={folder === f}
+                onClick={() => {
+                  setFolder(f);
+                  setOpenId("");
+                }}
+                className={`inline-flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${folder === f ? "bg-[#27348b] text-white" : "text-gray-600 hover:bg-gray-50"}`}
+              >
+                {f === "inbox" ? <Inbox size={16} /> : <Send size={16} />} {f === "inbox" ? "Inbox" : "Sent"}
+              </button>
+            ))}
           </div>
-
-          <div className="max-h-[600px] overflow-y-auto">
-            {filteredConversations.length === 0 ? (
-              <div className="p-8 text-center text-sm text-gray-500">
-                No conversations found.
-              </div>
-            ) : (
-              filteredConversations.map((conversation) => (
-                <button
-                  key={conversation.id}
-                  onClick={() => openConversation(conversation.id)}
-                  className={`flex w-full gap-3 border-b border-gray-100 p-4 text-left transition hover:bg-gray-50 ${
-                    selectedId === conversation.id ? "bg-blue-50" : ""
-                  }`}
-                >
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-100 font-semibold text-blue-700">
-                    {conversation.initials || <UserRound size={20} />}
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="truncate text-sm font-semibold text-gray-900">
-                        {conversation.teacher}
-                      </p>
-                      <span className="shrink-0 text-xs text-gray-400">
-                        {conversation.time}
-                      </span>
-                    </div>
-
-                    <p className="mt-1 truncate text-xs text-gray-500">
-                      {conversation.subject}
-                    </p>
-
-                    <div className="mt-2 flex items-center justify-between gap-2">
-                      <p className="truncate text-sm text-gray-600">
-                        {conversation.lastMessage}
-                      </p>
-                      {conversation.unread > 0 && (
-                        <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-blue-600 px-1.5 text-xs text-white">
-                          {conversation.unread}
+          {list.loading ? (
+            <DotsLoader block label="Loading messages" />
+          ) : !list.data ? (
+            <div className="p-3"><ErrorBox message={errorMessage(list.error, "Could not load messages.")} onRetry={list.retry} pending={list.pending} /></div>
+          ) : messages.length === 0 ? (
+            <div className="p-3"><EmptyState text={folder === "inbox" ? "No messages yet." : "You haven't sent any messages."} /></div>
+          ) : (
+            <ul className="max-h-[60vh] divide-y overflow-y-auto">
+              {messages.map((m) => {
+                const unread = folder === "inbox" && !m.is_read && !readIds.has(m.id);
+                return (
+                  <li key={m.id}>
+                    <button
+                      type="button"
+                      onClick={() => openMessage(m)}
+                      className={`w-full px-4 py-3 text-left hover:bg-gray-50 ${openId === m.id ? "bg-blue-50" : ""}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`truncate text-sm ${unread ? "font-bold text-gray-900" : "font-medium text-gray-700"}`}>
+                          {folder === "inbox" ? m.sender_name : `To: ${m.receiver_name}`}
                         </span>
-                      )}
-                    </div>
-                  </div>
-                </button>
-              ))
-            )}
-          </div>
+                        {unread ? <Mail size={15} className="shrink-0 text-[#27348b]" /> : <MailOpen size={15} className="shrink-0 text-gray-300" />}
+                      </div>
+                      <p className="truncate text-xs text-gray-500">{m.subject || m.body}</p>
+                      <p className="mt-0.5 text-[11px] text-gray-400">{formatDateTime(m.sent_at)}</p>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
 
-        {/* Active conversation */}
-        <section
-          className={`overflow-hidden rounded-xl border border-gray-200 bg-white lg:col-span-2 ${
-            mobileChatOpen ? "block" : "hidden lg:block"
-          }`}
-        >
-          {selectedConversation ? (
-            <>
-              <div className="flex items-center gap-3 border-b border-gray-200 p-4">
-                <button
-                  onClick={() => setMobileChatOpen(false)}
-                  className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 lg:hidden"
-                  aria-label="Back to conversations"
-                >
-                  <ArrowLeft size={20} />
-                </button>
-
-                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-100 font-semibold text-blue-700">
-                  {selectedConversation.initials}
-                </div>
-
-                <div className="min-w-0">
-                  <h2 className="truncate font-semibold text-gray-900">
-                    {selectedConversation.teacher}
-                  </h2>
-                  <p className="text-sm text-gray-500">
-                    {selectedConversation.subject}
-                  </p>
-                </div>
-
-                <div className="ml-auto hidden items-center gap-1 text-xs text-green-600 sm:flex">
-                  <span className="h-2 w-2 rounded-full bg-green-500" />
-                  Conversation
-                </div>
-              </div>
-
-              <div className="flex h-[420px] flex-col gap-4 overflow-y-auto bg-gray-50 p-4 sm:p-6">
-                <div className="mx-auto flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs text-gray-500 shadow-sm">
-                  <Clock size={13} />
-                  Conversation history
-                </div>
-
-                {selectedConversation.messages.map((message) => {
-                  const isParent = message.sender === "parent";
-
-                  return (
-                    <div
-                      key={message.id}
-                      className={`flex ${isParent ? "justify-end" : "justify-start"}`}
-                    >
-                      <div
-                        className={`max-w-[85%] rounded-2xl px-4 py-3 sm:max-w-[75%] ${
-                          isParent
-                            ? "rounded-br-sm bg-blue-600 text-white"
-                            : "rounded-bl-sm border border-gray-200 bg-white text-gray-800"
-                        }`}
-                      >
-                        <p className="whitespace-pre-wrap break-words text-sm leading-6">
-                          {message.text}
-                        </p>
-                        <div
-                          className={`mt-2 flex items-center justify-end gap-1 text-xs ${
-                            isParent ? "text-blue-100" : "text-gray-400"
-                          }`}
-                        >
-                          {message.time}
-                          {isParent && <CheckCheck size={14} />}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  sendReply();
-                }}
-                className="border-t border-gray-200 bg-white p-4"
-              >
-                <div className="flex items-end gap-3">
-                  <textarea
-                    value={reply}
-                    onChange={(event) => setReply(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === "Enter" &&
-                        !event.shiftKey &&
-                        !event.nativeEvent.isComposing
-                      ) {
-                        event.preventDefault();
-                        sendReply();
-                      }
-                    }}
-                    rows={2}
-                    placeholder="Type your message..."
-                    className="min-h-[48px] flex-1 resize-none rounded-lg border border-gray-200 px-3 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                  />
-                  <button
-                    type="submit"
-                    disabled={!reply.trim()}
-                    className="flex h-12 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <Send size={17} />
-                    <span className="hidden sm:inline">Send</span>
-                  </button>
-                </div>
-               
-              </form>
-            </>
+        <section className="min-h-[20rem] rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          {!open ? (
+            <EmptyState text="Select a message to read it." />
           ) : (
-            <div className="flex h-full min-h-[400px] flex-col items-center justify-center p-8 text-center">
-              <MessageSquare size={40} className="text-gray-300" />
-              <h3 className="mt-4 font-semibold text-gray-900">
-                Select a conversation
-              </h3>
+            <article>
+              <h2 className="text-lg font-semibold text-gray-900">{open.subject || "(No subject)"}</h2>
               <p className="mt-1 text-sm text-gray-500">
-                Choose a teacher or staff member to view messages.
+                {folder === "inbox" ? `From ${open.sender_name}` : `To ${open.receiver_name}`} · {formatDateTime(open.sent_at)}
               </p>
-            </div>
+              <p className="mt-4 whitespace-pre-wrap text-sm text-gray-800">{open.body}</p>
+              {folder === "inbox" && (
+                <button type="button" onClick={() => startReply(open)} className="mt-5 inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                  <Send size={15} /> Reply
+                </button>
+              )}
+            </article>
           )}
         </section>
       </div>
 
-      {/* New message modal */}
-      {showNewMessage && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-gray-900">New Message</h2>
-              <button
-                onClick={() => setShowNewMessage(false)}
-                className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
-                aria-label="Close new message"
-              >
-                ×
+      {compose && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="compose-title">
+          <form
+            className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-6 shadow-xl"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submit();
+            }}
+          >
+            <div className="flex items-start justify-between">
+              <h2 id="compose-title" className="text-lg font-bold text-gray-900">{compose.replyTo ? "Reply" : "New message"}</h2>
+              <button type="button" onClick={() => setCompose(null)} disabled={sending} className="rounded-lg p-1 text-gray-500 hover:bg-gray-100 disabled:opacity-40" aria-label="Close">
+                <X size={20} />
               </button>
             </div>
 
-            <form
-              className="mt-5 space-y-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                startConversation();
-              }}
-            >
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                  Teacher or Staff Name
-                </label>
-                <input
-                  value={newTeacher}
-                  onChange={(event) => setNewTeacher(event.target.value)}
-                  required
-                  placeholder="e.g. Priya Sharma"
-                  className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
-                />
-              </div>
+            <div>
+              <label htmlFor="msg-to" className="mb-1 block text-xs font-medium text-gray-500">To</label>
+              {contacts.loading ? (
+                <DotsLoader size="sm" label="Loading contacts" />
+              ) : contacts.error ? (
+                <ErrorBox message={errorMessage(contacts.error, "Could not load contacts.")} onRetry={contacts.retry} pending={contacts.pending} />
+              ) : compose.replyTo ? (
+                <p className="rounded-lg bg-gray-50 px-3 py-2 text-sm">{contactName(compose.to) ?? messages.find((m) => m.id === compose.replyTo)?.sender_name ?? "Sender"}</p>
+              ) : (contacts.data?.records.length ?? 0) === 0 ? (
+                <p className="text-sm text-gray-500">There is no one you can message yet. Please contact the school office.</p>
+              ) : (
+                <select id="msg-to" value={compose.to} onChange={(e) => setCompose({ ...compose, to: e.target.value })} className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm" required>
+                  <option value="">Choose a recipient</option>
+                  {contacts.data?.records.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.full_name} ({c.roles.map((r) => r[0].toUpperCase() + r.slice(1)).join(", ")})
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
 
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                  Subject
-                </label>
-                <input
-                  value={newSubject}
-                  onChange={(event) => setNewSubject(event.target.value)}
-                  required
-                  placeholder="e.g. Homework enquiry"
-                  className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
-                />
-              </div>
+            <div>
+              <label htmlFor="msg-subject" className="mb-1 block text-xs font-medium text-gray-500">Subject (optional)</label>
+              <input id="msg-subject" maxLength={200} value={compose.subject} onChange={(e) => setCompose({ ...compose, subject: e.target.value })} className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label htmlFor="msg-body" className="mb-1 block text-xs font-medium text-gray-500">Message</label>
+              <textarea id="msg-body" rows={6} maxLength={5000} value={compose.body} onChange={(e) => setCompose({ ...compose, body: e.target.value })} className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm" required />
+            </div>
 
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                  Message
-                </label>
-                <textarea
-                  value={newText}
-                  onChange={(event) => setNewText(event.target.value)}
-                  required
-                  rows={4}
-                  placeholder="Write your message..."
-                  className="w-full resize-none rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
-                />
-              </div>
+            {sendError && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{sendError}</p>}
 
-              <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowNewMessage(false)}
-                  className="rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
-                >
-                  <Send size={16} />
-                  Create Message
-                </button>
-              </div>
-            </form>
-          </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setCompose(null)} disabled={sending} className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 disabled:opacity-40">Cancel</button>
+              <button type="submit" disabled={sending || !compose.to || !compose.body.trim()} className="inline-flex items-center gap-2 rounded-lg bg-[#27348b] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60">
+                {sending ? <DotsLoader size="sm" tone="inherit" decorative /> : <Send size={15} />} {sending ? "Sending" : "Send"}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

@@ -7,6 +7,13 @@ import {
   validateFile,
 } from "./student.service";
 
+import {
+  loadSchoolTimeZone,
+  schoolDateString,
+} from "./attendance.service";
+import * as parentRead from "./parent-read.service";
+import { isJsonQueryReady } from "../lib/prisma-json-query";
+
 import type {
   CreateParentInput,
   UpdateParentInput,
@@ -495,6 +502,11 @@ export async function getMyParentProfile(
   schoolId: string,
   userId: string
 ) {
+  // Single statement when available (Parent V1.1); otherwise the query below
+  if (isJsonQueryReady()) {
+    return parentRead.getMyParentProfile(schoolId, userId);
+  }
+
   const parent =
     await prisma.parents_guardians.findFirst({
       where: {
@@ -535,12 +547,90 @@ export async function getMyChildren(
   schoolId: string,
   userId: string
 ) {
+  // Single statement when available (Parent V1.1); otherwise the query below
+  if (isJsonQueryReady()) {
+    return parentRead.getMyChildren(schoolId, userId);
+  }
+
   const parent = await getMyParentProfile(
     schoolId,
     userId
   );
 
   return parent.student_guardians;
+}
+
+// ==========================================
+// 9b. LOGGED-IN PARENT'S SCHOOL CALENDAR
+// ==========================================
+// The school's today (in the school's timezone) and the current academic
+// year, so the Parent portal picks default months and query ranges from
+// the server's calendar, not the browser clock. Contains no child data.
+
+export async function getMyParentCalendar(
+  schoolId: string,
+  userId: string
+) {
+  // Single statement when available (Parent V1.1); otherwise the query below
+  if (isJsonQueryReady()) {
+    return parentRead.getMyParentCalendar(schoolId, userId);
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const parent = await tx.parents_guardians.findFirst({
+      where: {
+        school_id: schoolId,
+        user_id: userId,
+
+        users: {
+          status: "active",
+
+          user_roles: {
+            some: {
+              roles: {
+                role_code: "parent",
+              },
+            },
+          },
+        },
+      },
+
+      select: {
+        id: true,
+      },
+    });
+
+    if (!parent) {
+      throw new StudentError(
+        404,
+        "Parent profile is not linked to this account"
+      );
+    }
+
+    const timeZone = await loadSchoolTimeZone(tx, schoolId);
+
+    const years = await tx.$queryRaw<
+      {
+        id: string;
+        name: string;
+        start_date: string;
+        end_date: string;
+        status: string;
+      }[]
+    >(Prisma.sql`
+      SELECT id, name, start_date::text, end_date::text, status
+      FROM school_erp.academic_years
+      WHERE school_id = ${schoolId}::uuid
+        AND is_current = true
+      LIMIT 1
+    `);
+
+    return {
+      school_today: schoolDateString(timeZone),
+      school_timezone: timeZone,
+      academic_year: years[0] ?? null,
+    };
+  });
 }
 
 // ==========================================
@@ -552,6 +642,11 @@ export async function getMyChildById(
   userId: string,
   studentId: string
 ) {
+  // Single statement when available (Parent V1.1); otherwise the query below
+  if (isJsonQueryReady()) {
+    return parentRead.getMyChildById(schoolId, userId, studentId);
+  }
+
   const child =
     await prisma.student_guardians.findFirst({
       where: {

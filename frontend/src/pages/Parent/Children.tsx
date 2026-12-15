@@ -1,327 +1,164 @@
+// Parent > My Children
+// List: GET /api/parent/children (only children linked to this parent).
+// Details: GET /api/parent/children/:studentId (checked again on the server).
+// Shows only fields the school records; nothing is invented.
+import { useState } from "react";
+import { GraduationCap, Search, UserRound, X } from "lucide-react";
 
-import { useMemo, useState } from "react";
-import {
-  Search,
-  Users,
-  UserRound,
-  GraduationCap,
-  CalendarDays,
-  Eye,
-  X,
-} from "lucide-react";
-
-type Child = {
-  id: number;
-  name: string;
-  admissionNo: string;
-  className: string;
-  section: string;
-  rollNo: number;
-  academicYear: string;
-  dateOfBirth: string;
-  bloodGroup: string;
-  classTeacher: string;
-  email: string;
-  attendance: number;
-  status: "Active" | "Inactive";
-};
-
-const demoChildren: Child[] = [];
+import DotsLoader from "../../components/common/DotsLoader";
+import { getParentChild, type ParentChildSummary } from "../../../api/parentPortalApi";
+import { PARENT_POLICIES, useParentChildren, useParentResource } from "../../utils/parentChildSelection";
+import { ErrorBox, PageTitle, StatCard, StatusPill } from "../../components/parent/ParentPortalUi";
+import { NOT_RECORDED, childGate, errorMessage, plural } from "../../utils/parentFormat";
 
 export default function Children() {
-  const [children] = useState<Child[]>(demoChildren);
+  const selection = useParentChildren();
   const [search, setSearch] = useState("");
-  const [classFilter, setClassFilter] = useState("All");
-  const [selectedChild, setSelectedChild] = useState<Child | null>(null);
+  const [openId, setOpenId] = useState("");
+  const details = useParentResource(
+    "child",
+    PARENT_POLICIES.children,
+    [openId],
+    openId ? (signal) => getParentChild(openId, signal) : null,
+    [openId]
+  );
 
-  const filteredChildren = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    return children.filter((child) => {
-      const matchesSearch =
-        child.name.toLowerCase().includes(query) ||
-        child.admissionNo.toLowerCase().includes(query);
-
-      const matchesClass =
-        classFilter === "All" || child.className === classFilter;
-
-      return matchesSearch && matchesClass;
-    });
-  }, [children, search, classFilter]);
-
-  const inputClass =
-    "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#27348b] focus:ring-2 focus:ring-indigo-100";
+  const gate = childGate(selection, "children");
+  const children = selection.children ?? [];
+  const query = search.trim().toLowerCase();
+  const shown = children.filter(
+    (c) => !query || c.name.toLowerCase().includes(query) || (c.admission_no ?? "").toLowerCase().includes(query)
+  );
+  const enrolled = children.filter((c) => c.enrollment).length;
 
   return (
-        <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-gray-800">My Children</h1>
-        <p className="mt-1 text-sm text-gray-500">
-          View your children's profiles and academic information.
-        </p>
-      </div>
+    <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
+      <PageTitle
+        title="My Children"
+        subtitle={
+          children.length > 0
+            ? `${plural(children.length, "child is", "children are")} linked to your account.`
+            : "Children linked to your account."
+        }
+      />
 
-      {/* Summary */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-500">Linked Children</p>
-              <p className="mt-2 text-2xl font-bold text-gray-800">
-                {children.length}
-              </p>
-              <p className="mt-1 text-xs text-gray-500">
-                Children linked to your account
-              </p>
-            </div>
-            <div className="rounded-xl bg-indigo-50 p-3 text-[#27348b]">
-              <Users size={23} />
-            </div>
+      {gate ?? (
+        <>
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <StatCard label="Linked children" value={children.length} icon={<UserRound size={21} className="text-[#27348b]" />} />
+            <StatCard
+              label="Enrolled this year"
+              value={enrolled}
+              hint={enrolled < children.length ? `${plural(children.length - enrolled, "child is", "children are")} not enrolled in a class` : undefined}
+              icon={<GraduationCap size={21} className="text-[#27348b]" />}
+            />
           </div>
-        </div>
 
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-500">Active Enrollments</p>
-              <p className="mt-2 text-2xl font-bold text-gray-800">
-                {children.filter((child) => child.status === "Active").length}
-              </p>
-              <p className="mt-1 text-xs text-gray-500">
-                Currently enrolled
-              </p>
-            </div>
-            <div className="rounded-xl bg-green-50 p-3 text-green-700">
-              <GraduationCap size={23} />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Filters */}
-      <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-gray-700">
-              Search Child
-            </label>
-            <div className="relative">
-              <Search
-                size={18}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-              />
+          {children.length > 3 && (
+            <div className="relative max-w-md">
+              <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search by name or admission number"
-                className={`${inputClass} pl-10`}
+                aria-label="Search children"
+                className="w-full rounded-lg border border-gray-200 bg-white py-2.5 pl-9 pr-3 text-sm outline-none focus:border-[#27348b]"
               />
             </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {shown.map((child) => (
+              <ChildCard
+                key={child.id}
+                child={child}
+                selected={child.id === selection.selectedId}
+                onSelect={() => selection.select(child.id)}
+                onOpen={() => setOpenId(child.id)}
+              />
+            ))}
           </div>
-
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-gray-700">
-              Class
-            </label>
-            <select
-              value={classFilter}
-              onChange={(e) => setClassFilter(e.target.value)}
-              className={inputClass}
-            >
-              <option value="All">All Classes</option>
-              {Array.from(
-                new Set(children.map((child) => child.className))
-              ).map((className) => (
-                <option key={className} value={className}>
-                  {className}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* Child Cards */}
-      {filteredChildren.length === 0 ? (
-        <div className="rounded-xl border border-gray-200 bg-white px-6 py-12 text-center shadow-sm">
-          <Users size={36} className="mx-auto text-gray-300" />
-          <h2 className="mt-3 font-semibold text-gray-800">
-            No children found
-          </h2>
-          <p className="mt-1 text-sm text-gray-500">
-            Try changing your search or class filter.
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-          {filteredChildren.map((child) => (
-            <div
-              key={child.id}
-              className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm"
-            >
-              <div className="flex items-center gap-4 border-b border-gray-100 bg-gray-50 p-5">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#27348b] text-lg font-bold text-white">
-                  {child.name
-                    .split(" ")
-                    .map((part) => part[0])
-                    .slice(0, 2)
-                    .join("")}
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <h2 className="truncate text-lg font-semibold text-gray-800">
-                    {child.name}
-                  </h2>
-                  <p className="mt-1 text-sm text-gray-500">
-                    {child.className}-{child.section} · Roll No. {child.rollNo}
-                  </p>
-                </div>
-
-                <span
-                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                    child.status === "Active"
-                      ? "bg-green-100 text-green-700"
-                      : "bg-gray-200 text-gray-600"
-                  }`}
-                >
-                  {child.status}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4 p-5">
-                <div>
-                  <p className="text-xs text-gray-500">Admission Number</p>
-                  <p className="mt-1 break-words text-sm font-medium text-gray-800">
-                    {child.admissionNo}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-xs text-gray-500">Academic Year</p>
-                  <p className="mt-1 text-sm font-medium text-gray-800">
-                    {child.academicYear}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-xs text-gray-500">Attendance</p>
-                  <p className="mt-1 text-sm font-semibold text-green-700">
-                    {child.attendance}%
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-xs text-gray-500">Class Teacher</p>
-                  <p className="mt-1 text-sm font-medium text-gray-800">
-                    {child.classTeacher}
-                  </p>
-                </div>
-              </div>
-
-              <div className="border-t border-gray-100 p-4">
-                <button
-                  type="button"
-                  onClick={() => setSelectedChild(child)}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#27348b] px-4 py-2.5 text-sm font-semibold text-[#27348b] transition hover:bg-indigo-50"
-                >
-                  <Eye size={17} />
-                  View Full Profile
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
+          {shown.length === 0 && <p className="text-sm text-gray-500">No child matches your search.</p>}
+        </>
       )}
 
-      {/* Profile Modal */}
-      {selectedChild && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          onClick={() => setSelectedChild(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="child-profile-title"
-            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b p-5">
-              <h2
-                id="child-profile-title"
-                className="text-lg font-bold text-gray-800"
-              >
-                Child Profile
+      {openId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="child-details-title">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4">
+              <h2 id="child-details-title" className="text-lg font-bold text-gray-900">
+                Child Details
               </h2>
-              <button
-                type="button"
-                onClick={() => setSelectedChild(null)}
-                aria-label="Close profile"
-                className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
-              >
+              <button type="button" onClick={() => setOpenId("")} className="rounded-lg p-1 text-gray-500 hover:bg-gray-100" aria-label="Close">
                 <X size={20} />
               </button>
             </div>
-
-            <div className="p-5">
-              <div className="flex items-center gap-4">
-                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#27348b] text-lg font-bold text-white">
-                  {selectedChild.name
-                    .split(" ")
-                    .map((part) => part[0])
-                    .slice(0, 2)
-                    .join("")}
-                </div>
-                <div>
-                  <h3 className="font-semibold text-gray-800">
-                    {selectedChild.name}
-                  </h3>
-                  <p className="text-sm text-gray-500">
-                    {selectedChild.className}-{selectedChild.section}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {[
-                  ["Admission Number", selectedChild.admissionNo],
-                  ["Roll Number", String(selectedChild.rollNo)],
-                  ["Academic Year", selectedChild.academicYear],
-                  ["Date of Birth", selectedChild.dateOfBirth],
-                  ["Blood Group", selectedChild.bloodGroup],
-                  ["Class Teacher", selectedChild.classTeacher],
-                  ["Attendance", `${selectedChild.attendance}%`],
-                  ["Status", selectedChild.status],
-                ].map(([label, value]) => (
-                  <div
-                    key={label}
-                    className="rounded-lg bg-gray-50 p-3"
-                  >
-                    <p className="text-xs text-gray-500">{label}</p>
-                    <p className="mt-1 break-words text-sm font-medium text-gray-800">
-                      {value}
-                    </p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-4 flex items-center gap-2 rounded-lg bg-indigo-50 p-3 text-sm text-[#27348b]">
-                <CalendarDays size={18} />
-                Academic year {selectedChild.academicYear}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setSelectedChild(null)}
-                className="mt-5 w-full rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#202b75]"
-              >
-                Close Profile
-              </button>
+            <div className="mt-4">
+              {details.loading ? (
+                <DotsLoader block label="Loading details" />
+              ) : !details.data ? (
+                <ErrorBox message={errorMessage(details.error, "Could not load the details.")} onRetry={details.retry} pending={details.pending} />
+              ) : (
+                <dl className="grid grid-cols-2 gap-4 text-sm">
+                  <Item label="Name" value={details.data.name} />
+                  <Item label="Admission No." value={details.data.admission_no} />
+                  <Item label="Class" value={details.data.enrollment?.class_name} />
+                  <Item label="Section" value={details.data.enrollment?.section_name} />
+                  <Item label="Roll No." value={details.data.enrollment?.roll_no} />
+                  <Item label="Academic Year" value={details.data.enrollment?.academic_year_name} />
+                  <Item label="Student Status" value={details.data.status.replace(/_/g, " ")} />
+                  <Item label="Your Link" value={details.data.is_primary ? "Primary guardian" : "Guardian"} />
+                </dl>
+              )}
             </div>
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function Item({ label, value }: { label: string; value: string | null | undefined }) {
+  return (
+    <div>
+      <dt className="text-xs text-gray-500">{label}</dt>
+      <dd className="mt-1 font-semibold text-gray-900">{value || NOT_RECORDED}</dd>
+    </div>
+  );
+}
+
+function ChildCard({ child, selected, onSelect, onOpen }: { child: ParentChildSummary; selected: boolean; onSelect: () => void; onOpen: () => void }) {
+  const e = child.enrollment;
+  return (
+    <div className={`rounded-xl border bg-white p-5 shadow-sm ${selected ? "border-[#27348b]" : "border-gray-200"}`}>
+      <div className="flex items-start gap-4">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#27348b] text-lg font-bold text-white">
+          {child.first_name.slice(0, 1).toUpperCase()}
+        </div>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-lg font-semibold text-gray-800">{child.name}</h2>
+          <p className="mt-1 text-sm text-gray-500">
+            {e?.class_name ? `Class ${e.class_name}${e.section_name ? ` – ${e.section_name}` : ""}` : "Not enrolled in a class this year"}
+          </p>
+          <p className="mt-1 text-xs text-gray-500">
+            Adm. {child.admission_no || NOT_RECORDED}
+            {e?.roll_no ? ` · Roll ${e.roll_no}` : ""}
+          </p>
+        </div>
+        {child.status !== "active" && <StatusPill status={child.status} />}
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" onClick={onOpen} className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
+          View details
+        </button>
+        {selected ? (
+          <span className="rounded-lg bg-[#27348b]/10 px-3 py-1.5 text-sm font-medium text-[#27348b]">Selected</span>
+        ) : (
+          <button type="button" onClick={onSelect} className="rounded-lg bg-[#27348b] px-3 py-1.5 text-sm font-medium text-white hover:bg-[#1f2a73]">
+            Show this child
+          </button>
+        )}
+      </div>
     </div>
   );
 }

@@ -210,6 +210,28 @@ export async function getMyParentProfileController(
 }
 
 // ==========================================
+// PARENT: SCHOOL CALENDAR (school today + current year)
+// ==========================================
+
+export async function getMyParentCalendarController(
+  req: Request,
+  res: Response
+) {
+  try {
+    const data = await service.getMyParentCalendar(
+      getSchoolId(req),
+      getUserId(req)
+    );
+
+    return sendSuccess(
+      res, 200, "Calendar retrieved successfully", data
+    );
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
+
+// ==========================================
 // PARENT: MY CHILDREN
 // ==========================================
 

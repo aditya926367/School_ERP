@@ -28,7 +28,7 @@ export type HomeworkActor = {
 // COMMON RESPONSE
 // ==========================================
 
-const homeworkInclude = {
+export const homeworkInclude = {
   subjects: {
     select: {
       id: true,

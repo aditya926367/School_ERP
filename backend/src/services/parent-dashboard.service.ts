@@ -26,6 +26,8 @@ import type {
 import type {
   ParentDashboardQuery,
 } from "../validations/parent-dashboard.validation";
+import { runBatched } from "../lib/sql-batch-replay";
+import { PARENT_DASHBOARD_COLUMN_TYPES } from "./parent-dashboard.sql-types";
 
 export interface DashboardParent {
   id: string;
@@ -166,7 +168,11 @@ export async function getParentDashboard(
     STUDENT_DASHBOARD_FEATURES
   );
 
-  return prisma.$transaction(async tx => {
+  // Parent V1.1: the queries below are unchanged, but they are run through
+  // runBatched, which executes the independent ones together (a few
+  // statements inside the transaction instead of twenty-two).
+  return prisma.$transaction(realTx => runBatched(realTx, PARENT_DASHBOARD_COLUMN_TYPES, async (batchTx) => {
+    const tx = batchTx as unknown as Prisma.TransactionClient;
     const schoolId = actor.schoolId;
 
     const parent = await requireParent(
@@ -396,8 +402,11 @@ export async function getParentDashboard(
       generated_at: new Date().toISOString(),
     };
 
-  }, {
+  }), {
     isolationLevel: "RepeatableRead",
+    // Remote database: allow time to get a pooled connection (Prisma's 2 s
+    // default fails with P2028 when a new connection must be opened)
+    maxWait: 10000,
     timeout: 30000,
   });
 }

@@ -19,7 +19,7 @@ import type {
   ResultQueryInput,
 } from "../validations/result.validation";
 
-const resultInclude = {
+export const resultInclude = {
   students: {
     select: {
       id: true,
@@ -63,7 +63,7 @@ type ResultRow = Prisma.exam_resultsGetPayload<{
 // CALCULATE OVERALL RESULT
 // ==========================================
 
-function buildReportCard(
+export function buildReportCard(
   records: ResultRow[],
   grades: {
     grade: string;

@@ -43,9 +43,10 @@ export type SendMessageInput = {
   reply_to_message_id?: string;
 };
 
-export async function getMessages(portal: MessagePortal, folder: "inbox" | "sent") {
+export async function getMessages(portal: MessagePortal, folder: "inbox" | "sent", signal?: AbortSignal) {
   const res = await apiClient.get<ApiResponse<{ records: Message[]; pagination: Pagination }>>(
-    `/${portal}/messages?folder=${folder}&limit=100`
+    `/${portal}/messages?folder=${folder}&limit=100`,
+    { signal }
   );
   return res.data;
 }
@@ -64,11 +65,12 @@ export type RecipientSummary = {
   guardians_with_login: number;
 };
 
-export async function getMessageContacts(portal: MessagePortal) {
+export async function getMessageContacts(portal: MessagePortal, signal?: AbortSignal) {
   const res = await apiClient.get<
     ApiResponse<{ records: MessageContact[]; pagination: Pagination; recipient_summary?: RecipientSummary | null }>
   >(
-    `/${portal}/messages/contacts?limit=100`
+    `/${portal}/messages/contacts?limit=100`,
+    { signal }
   );
   return res.data;
 }

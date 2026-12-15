@@ -259,7 +259,7 @@ function generateInvoiceNumber(
 // RESPONSE INCLUDE
 // ==========================================
 
-const invoiceInclude = {
+export const invoiceInclude = {
   students: {
     select: {
       id: true,

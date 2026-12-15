@@ -1,507 +1,192 @@
-
+// Parent > Homework
+// GET /api/parent/homework/children/:id?academic_year_id=<child's current year>
+// The server returns only published or closed homework of the child's own
+// section (never drafts), with the child's own submission. Read only:
+// parents cannot submit homework.
+// Overdue = not submitted and the due date is before the school's today.
 import { useMemo, useState } from "react";
-import {
-  BookOpen,
-  CalendarDays,
-  Clock,
-  Search,
-  ClipboardCheck,
-  AlertCircle,
-  CheckCircle2,
-  Download,
-} from "lucide-react";
+import { BookOpen, CheckCircle2, Clock, Paperclip, X } from "lucide-react";
 
-type HomeworkStatus = "Pending" | "Submitted" | "Overdue";
+import DotsLoader from "../../components/common/DotsLoader";
+import { getChildHomework, type ChildHomework } from "../../../api/parentPortalApi";
+import { PARENT_POLICIES, useParentCalendar, useParentChildren, useParentResource } from "../../utils/parentChildSelection";
+import { ChildPicker, EmptyState, ErrorBox, InfoBox, PageTitle, ResourceStatus, StatCard, StatusPill } from "../../components/parent/ParentPortalUi";
+import { childGate, dateOnly, errorMessage, formatDate, formatDateTime } from "../../utils/parentFormat";
 
-type HomeworkItem = {
-  id: number;
-  title: string;
-  subject: string;
-  teacher: string;
-  assignedDate: string;
-  dueDate: string;
-  description: string;
-  status: HomeworkStatus;
-  priority: "High" | "Medium" | "Low";
+type View = "pending" | "overdue" | "submitted" | "evaluated" | "closed";
+
+// Not yet handed in: no submission, or one still marked pending
+const notSubmitted = (h: ChildHomework) => !h.submission || h.submission_status === "pending";
+
+function homeworkView(h: ChildHomework, today: string): View {
+  if (!notSubmitted(h)) return h.submission_status === "evaluated" ? "evaluated" : "submitted";
+  if (today && dateOnly(h.due_date) < today) return "overdue";
+  if (h.status === "closed") return "closed";
+  return "pending";
+}
+
+const VIEW_LABEL: Record<View, string> = {
+  pending: "Pending",
+  overdue: "Overdue",
+  submitted: "Submitted",
+  evaluated: "Evaluated",
+  closed: "Closed",
 };
 
-const demoHomework: HomeworkItem[] = [];
-
-const statusStyles: Record<HomeworkStatus, string> = {
-  Pending: "bg-amber-100 text-amber-700",
-  Submitted: "bg-green-100 text-green-700",
-  Overdue: "bg-red-100 text-red-700",
-};
-
-const priorityStyles = {
-  High: "bg-red-50 text-red-700",
-  Medium: "bg-amber-50 text-amber-700",
-  Low: "bg-gray-100 text-gray-600",
-};
-
-const formatDate = (date: string) =>
-  new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+// Only open web links; never internal storage paths
+const safeLink = (url: string | null) => (url && /^https:\/\//i.test(url) ? url : null);
 
 export default function ParentHomework() {
-  const [homework] = useState<HomeworkItem[]>(demoHomework);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All");
-  const [subjectFilter, setSubjectFilter] = useState("All");
-  const [selectedHomework, setSelectedHomework] =
-    useState<HomeworkItem | null>(null);
+  const selection = useParentChildren();
+  const { calendar, error: calendarError, retry: retryCalendar, pending: calendarPending } = useParentCalendar();
+  const [filter, setFilter] = useState<"all" | View>("all");
+  const [subject, setSubject] = useState("all");
+  const [openId, setOpenId] = useState("");
 
-  const filteredHomework = useMemo(() => {
-    const query = search.trim().toLowerCase();
+  const child = selection.selected;
+  const yearId = child?.enrollment?.academic_year_id ?? null;
+  const today = calendar?.school_today ?? "";
+  const childId = child?.id ?? "";
+  const homework = useParentResource(
+    "homework",
+    PARENT_POLICIES.academic,
+    [childId, yearId],
+    childId && yearId ? (signal) => getChildHomework(childId, yearId, signal) : null,
+    [childId]
+  );
 
-    return homework.filter((item) => {
-      const matchesSearch =
-        item.title.toLowerCase().includes(query) ||
-        item.subject.toLowerCase().includes(query) ||
-        item.teacher.toLowerCase().includes(query);
+  const items = useMemo(() => (homework.data ?? []).map((h) => ({ h, view: homeworkView(h, today) })), [homework.data, today]);
+  const subjects = useMemo(
+    () => [...new Map(items.filter((i) => i.h.subjects).map((i) => [i.h.subjects!.id, i.h.subjects!.name])).entries()],
+    [items]
+  );
+  const shown = items.filter((i) => (filter === "all" || i.view === filter) && (subject === "all" || i.h.subjects?.id === subject));
+  const count = (v: View) => items.filter((i) => i.view === v).length;
+  const open = items.find((i) => i.h.id === openId) ?? null;
 
-      const matchesStatus =
-        statusFilter === "All" || item.status === statusFilter;
-
-      const matchesSubject =
-        subjectFilter === "All" || item.subject === subjectFilter;
-
-      return matchesSearch && matchesStatus && matchesSubject;
-    });
-  }, [homework, search, statusFilter, subjectFilter]);
-
-  const pendingCount = homework.filter(
-    (item) => item.status === "Pending"
-  ).length;
-
-  const submittedCount = homework.filter(
-    (item) => item.status === "Submitted"
-  ).length;
-
-  const overdueCount = homework.filter(
-    (item) => item.status === "Overdue"
-  ).length;
-
-  const exportCSV = () => {
-    const headers = [
-      "Title",
-      "Subject",
-      "Teacher",
-      "Assigned Date",
-      "Due Date",
-      "Priority",
-      "Status",
-      "Description",
-    ];
-
-    const rows = filteredHomework.map((item) => [
-      item.title,
-      item.subject,
-      item.teacher,
-      item.assignedDate,
-      item.dueDate,
-      item.priority,
-      item.status,
-      item.description,
-    ]);
-
-    const csv = [headers, ...rows]
-      .map((row) =>
-        row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(",")
-      )
-      .join("\n");
-
-    const blob = new Blob(["\uFEFF" + csv], {
-      type: "text/csv;charset=utf-8;",
-    });
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "parent-homework-report.csv";
-    link.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const cardClass =
-    "rounded-xl border border-gray-200 bg-white p-5 shadow-sm";
-
-  const inputClass =
-    "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#27348b] focus:ring-2 focus:ring-indigo-100";
+  const gate = childGate(selection, "homework");
 
   return (
-        <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-800">Homework</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Track your child's assignments, deadlines and submission status.
-          </p>
-        </div>
+    <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
+      <PageTitle title="Homework" subtitle="Homework set for your child's class and its submission status.">
+        <ChildPicker selection={selection} />
+      </PageTitle>
 
-        <button
-          type="button"
-          onClick={exportCSV}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#202b75]"
-        >
-          <Download size={18} />
-          Export Report
-        </button>
-      </div>
-
-      {/* Child Information */}
-      <div className={`${cardClass} flex flex-col justify-between gap-4 sm:flex-row sm:items-center`}>
-        <div className="flex items-center gap-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#27348b] font-bold text-white">
-
-            —
-          </div>
-          <div>
-            <h2 className="font-semibold text-gray-800">No child selected</h2>
-            <p className="mt-1 text-sm text-gray-500">
-              No student details available
-            </p>
-          </div>
-        </div>
-        <span className="w-fit rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-[#27348b]">
-          Academic Year —
-        </span>
-      </div>
-
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className={cardClass}>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-500">Pending Homework</p>
-              <p className="mt-2 text-2xl font-bold text-amber-700">
-                {pendingCount}
-              </p>
-              <p className="mt-1 text-xs text-gray-500">
-                Awaiting completion
-              </p>
-            </div>
-            <div className="rounded-xl bg-amber-50 p-3 text-amber-700">
-              <Clock size={22} />
-            </div>
-          </div>
-        </div>
-
-        <div className={cardClass}>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-500">Submitted</p>
-              <p className="mt-2 text-2xl font-bold text-green-700">
-                {submittedCount}
-              </p>
-              <p className="mt-1 text-xs text-gray-500">
-                Completed assignments
-              </p>
-            </div>
-            <div className="rounded-xl bg-green-50 p-3 text-green-700">
-              <CheckCircle2 size={22} />
-            </div>
-          </div>
-        </div>
-
-        <div className={cardClass}>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-500">Overdue</p>
-              <p className="mt-2 text-2xl font-bold text-red-600">
-                {overdueCount}
-              </p>
-              <p className="mt-1 text-xs text-gray-500">
-                Past the due date
-              </p>
-            </div>
-            <div className="rounded-xl bg-red-50 p-3 text-red-600">
-              <AlertCircle size={22} />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Filters */}
-      <div className={cardClass}>
-        <h2 className="mb-4 font-semibold text-gray-800">
-          Filter Assignments
-        </h2>
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-gray-700">
-              Search
-            </label>
-            <div className="relative">
-              <Search
-                size={17}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Title, subject or teacher"
-                className={`${inputClass} pl-9`}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-gray-700">
-              Subject
-            </label>
-            <select
-              value={subjectFilter}
-              onChange={(e) => setSubjectFilter(e.target.value)}
-              className={inputClass}
-            >
-              <option value="All">All Subjects</option>
-              {Array.from(
-                new Set(homework.map((item) => item.subject))
-              ).map((subject) => (
-                <option key={subject} value={subject}>
-                  {subject}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-gray-700">
-              Status
-            </label>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className={inputClass}
-            >
-              <option value="All">All Statuses</option>
-              <option value="Pending">Pending</option>
-              <option value="Submitted">Submitted</option>
-              <option value="Overdue">Overdue</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* Homework Cards */}
-      <div>
-        <div className="mb-4 flex items-center gap-2">
-          <BookOpen size={20} className="text-[#27348b]" />
-          <h2 className="font-semibold text-gray-800">
-            Assignment List
-          </h2>
-          <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
-            {filteredHomework.length}
-          </span>
-        </div>
-
-        {filteredHomework.length === 0 ? (
-          <div className="rounded-xl border border-gray-200 bg-white p-10 text-center shadow-sm">
-            <ClipboardCheck size={36} className="mx-auto text-gray-300" />
-            <p className="mt-3 font-semibold text-gray-800">
-              No assignments found
-            </p>
-            <p className="mt-1 text-sm text-gray-500">
-              Try changing your search or filters.
-            </p>
-          </div>
+      {gate ??
+        (calendarError ? (
+          <ErrorBox message={errorMessage(calendarError, "Could not load the school calendar.")} onRetry={retryCalendar} pending={calendarPending} />
+        ) : !yearId ? (
+          <InfoBox>{child?.name ?? "This child"} is not enrolled in a class for the current academic year, so there is no homework to show.</InfoBox>
+        ) : homework.loading || !calendar ? (
+          <DotsLoader block label="Loading homework" />
+        ) : !homework.data ? (
+          <ErrorBox message={errorMessage(homework.error, "Could not load homework.")} onRetry={homework.retry} pending={homework.pending} />
         ) : (
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-            {filteredHomework.map((item) => (
-              <div
-                key={item.id}
-                className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:shadow-md"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3">
-                    <div className="rounded-lg bg-indigo-50 p-2.5 text-[#27348b]">
-                      <BookOpen size={21} />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-gray-800">
-                        {item.title}
-                      </h3>
-                      <p className="mt-1 text-sm text-gray-500">
-                        {item.subject}
-                      </p>
-                    </div>
-                  </div>
-
-                  <span
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[item.status]}`}
-                  >
-                    {item.status}
-                  </span>
-                </div>
-
-                <p className="mt-4 text-sm leading-6 text-gray-600">
-                  {item.description}
-                </p>
-
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-xs font-semibold ${priorityStyles[item.priority]}`}
-                  >
-                    {item.priority} Priority
-                  </span>
-                </div>
-
-                <div className="mt-4 grid grid-cols-1 gap-3 border-t border-gray-100 pt-4 sm:grid-cols-2">
-                  <div className="flex items-start gap-2">
-                    <CalendarDays
-                      size={17}
-                      className="mt-0.5 shrink-0 text-gray-400"
-                    />
-                    <div>
-                      <p className="text-xs text-gray-500">Assigned Date</p>
-                      <p className="mt-1 text-sm font-medium text-gray-700">
-                        {formatDate(item.assignedDate)}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-2">
-                    <Clock
-                      size={17}
-                      className="mt-0.5 shrink-0 text-gray-400"
-                    />
-                    <div>
-                      <p className="text-xs text-gray-500">Due Date</p>
-                      <p
-                        className={`mt-1 text-sm font-medium ${
-                          item.status === "Overdue"
-                            ? "text-red-600"
-                            : "text-gray-700"
-                        }`}
-                      >
-                        {formatDate(item.dueDate)}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-4 border-t border-gray-100 pt-3">
-                  <p className="text-xs text-gray-500">
-                    Assigned by{" "}
-                    <span className="font-medium text-gray-700">
-                      {item.teacher}
-                    </span>
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedHomework(item)}
-                    className="mt-3 w-full rounded-lg border border-[#27348b] px-4 py-2 text-sm font-semibold text-[#27348b] transition hover:bg-indigo-50"
-                  >
-                    View Assignment
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Assignment Details Modal */}
-      {selectedHomework && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          onClick={() => setSelectedHomework(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="homework-title"
-            className="w-full max-w-lg rounded-2xl bg-white shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="border-b border-gray-100 p-5">
-              <h2
-                id="homework-title"
-                className="text-lg font-bold text-gray-800"
-              >
-                Assignment Details
-              </h2>
+          <>
+            <ResourceStatus r={homework} />
+            <div className="grid grid-cols-2 gap-5 xl:grid-cols-4">
+              <StatCard label="Pending" value={count("pending")} tone="amber" icon={<Clock size={21} className="text-amber-600" />} />
+              <StatCard label="Overdue" value={count("overdue")} tone="red" hint="Not submitted, due date passed" />
+              <StatCard label="Submitted" value={count("submitted")} tone="blue" />
+              <StatCard label="Evaluated" value={count("evaluated")} tone="green" icon={<CheckCircle2 size={21} className="text-green-600" />} />
             </div>
 
-            <div className="space-y-4 p-5">
+            <section className="flex flex-col gap-4 rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:flex-row">
               <div>
-                <p className="text-xs text-gray-500">Assignment</p>
-                <h3 className="mt-1 font-semibold text-gray-800">
-                  {selectedHomework.title}
-                </h3>
+                <label htmlFor="hw-status" className="mb-1 block text-xs font-medium text-gray-500">Status</label>
+                <select id="hw-status" value={filter} onChange={(e) => setFilter(e.target.value as "all" | View)} className="rounded-lg border border-gray-200 px-3 py-2 text-sm">
+                  <option value="all">All</option>
+                  {(Object.keys(VIEW_LABEL) as View[]).map((v) => (
+                    <option key={v} value={v}>{VIEW_LABEL[v]}</option>
+                  ))}
+                </select>
               </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="rounded-lg bg-gray-50 p-3">
-                  <p className="text-xs text-gray-500">Subject</p>
-                  <p className="mt-1 text-sm font-medium text-gray-800">
-                    {selectedHomework.subject}
-                  </p>
-                </div>
-                <div className="rounded-lg bg-gray-50 p-3">
-                  <p className="text-xs text-gray-500">Priority</p>
-                  <p className="mt-1 text-sm font-medium text-gray-800">
-                    {selectedHomework.priority}
-                  </p>
-                </div>
-                <div className="rounded-lg bg-gray-50 p-3">
-                  <p className="text-xs text-gray-500">Assigned Date</p>
-                  <p className="mt-1 text-sm font-medium text-gray-800">
-                    {formatDate(selectedHomework.assignedDate)}
-                  </p>
-                </div>
-                <div className="rounded-lg bg-gray-50 p-3">
-                  <p className="text-xs text-gray-500">Due Date</p>
-                  <p className="mt-1 text-sm font-medium text-gray-800">
-                    {formatDate(selectedHomework.dueDate)}
-                  </p>
-                </div>
-              </div>
-
               <div>
-                <p className="text-xs text-gray-500">Instructions</p>
-                <p className="mt-1 text-sm leading-6 text-gray-700">
-                  {selectedHomework.description}
-                </p>
+                <label htmlFor="hw-subject" className="mb-1 block text-xs font-medium text-gray-500">Subject</label>
+                <select id="hw-subject" value={subject} onChange={(e) => setSubject(e.target.value)} className="rounded-lg border border-gray-200 px-3 py-2 text-sm">
+                  <option value="all">All subjects</option>
+                  {subjects.map(([sid, name]) => (
+                    <option key={sid} value={sid}>{name}</option>
+                  ))}
+                </select>
               </div>
+            </section>
 
-              <div>
-                <p className="text-xs text-gray-500">Teacher</p>
-                <p className="mt-1 text-sm font-medium text-gray-800">
-                  {selectedHomework.teacher}
-                </p>
-              </div>
+            <section className="space-y-3">
+              {shown.length === 0 ? (
+                <EmptyState text={items.length === 0 ? "No homework has been set for this class yet." : "No homework matches these filters."} />
+              ) : (
+                shown.map(({ h, view }) => (
+                  <button
+                    key={h.id}
+                    type="button"
+                    onClick={() => setOpenId(h.id)}
+                    className="flex w-full flex-col gap-2 rounded-xl border border-gray-200 bg-white p-5 text-left shadow-sm hover:border-[#27348b] sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-2 font-semibold text-gray-900">
+                        <BookOpen size={17} className="shrink-0 text-[#27348b]" />
+                        <span className="truncate">{h.title}</span>
+                      </p>
+                      <p className="mt-1 text-sm text-gray-500">
+                        {h.subjects?.name ?? "General"} · Assigned {formatDate(h.assigned_date)} · Due {formatDate(h.due_date)}
+                      </p>
+                    </div>
+                    <StatusPill status={VIEW_LABEL[view]} />
+                  </button>
+                ))
+              )}
+            </section>
+          </>
+        ))}
 
-              <div>
-                <p className="text-xs text-gray-500">Submission Status</p>
-                <span
-                  className={`mt-2 inline-block rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[selectedHomework.status]}`}
-                >
-                  {selectedHomework.status}
-                </span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setSelectedHomework(null)}
-                className="w-full rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#202b75]"
-              >
-                Close
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="hw-title">
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4">
+              <h2 id="hw-title" className="text-lg font-bold text-gray-900">{open.h.title}</h2>
+              <button type="button" onClick={() => setOpenId("")} className="rounded-lg p-1 text-gray-500 hover:bg-gray-100" aria-label="Close">
+                <X size={20} />
               </button>
+            </div>
+            <p className="mt-1 text-sm text-gray-500">
+              {open.h.subjects?.name ?? "General"}
+              {open.h.staff ? ` · ${[open.h.staff.first_name, open.h.staff.last_name].filter(Boolean).join(" ")}` : ""}
+            </p>
+            <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
+              <div><dt className="text-xs text-gray-500">Assigned</dt><dd className="font-semibold">{formatDate(open.h.assigned_date)}</dd></div>
+              <div><dt className="text-xs text-gray-500">Due</dt><dd className="font-semibold">{formatDate(open.h.due_date)}</dd></div>
+              <div><dt className="text-xs text-gray-500">Status</dt><dd><StatusPill status={VIEW_LABEL[open.view]} /></dd></div>
+              <div><dt className="text-xs text-gray-500">Maximum marks</dt><dd className="font-semibold">{open.h.max_marks ?? "Not graded"}</dd></div>
+            </dl>
+            {open.h.instructions && <p className="mt-4 whitespace-pre-wrap rounded-lg bg-gray-50 p-4 text-sm text-gray-700">{open.h.instructions}</p>}
+            {(open.h.homework_documents.length > 0 || safeLink(open.h.attachment_url)) && (
+              <p className="mt-3 flex items-center gap-2 text-sm text-gray-600">
+                <Paperclip size={15} />
+                {safeLink(open.h.attachment_url) ? (
+                  <a href={safeLink(open.h.attachment_url)!} target="_blank" rel="noopener noreferrer" className="text-[#27348b] underline">Open attachment</a>
+                ) : (
+                  `${open.h.homework_documents.length} attachment(s) — available from the class teacher`
+                )}
+              </p>
+            )}
+            <div className="mt-5 rounded-lg border border-gray-200 p-4 text-sm">
+              <h3 className="font-semibold text-gray-900">Submission</h3>
+              {notSubmitted(open.h) ? (
+                <p className="mt-1 text-gray-500">Not submitted yet.</p>
+              ) : (
+                <dl className="mt-2 grid grid-cols-2 gap-3">
+                  <div><dt className="text-xs text-gray-500">Submitted</dt><dd className="font-medium">{formatDateTime(open.h.submission?.submitted_at, calendar?.school_timezone)}</dd></div>
+                  <div><dt className="text-xs text-gray-500">Marks</dt><dd className="font-medium">{open.h.submission?.marks != null ? `${open.h.submission.marks}${open.h.max_marks ? ` / ${open.h.max_marks}` : ""}` : "Not evaluated yet"}</dd></div>
+                  {open.h.submission?.feedback && (
+                    <div className="col-span-2"><dt className="text-xs text-gray-500">Teacher feedback</dt><dd className="whitespace-pre-wrap">{open.h.submission.feedback}</dd></div>
+                  )}
+                </dl>
+              )}
             </div>
           </div>
         </div>
       )}
-
-      <div className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-800">
-       
-      </div>
     </div>
   );
 }
