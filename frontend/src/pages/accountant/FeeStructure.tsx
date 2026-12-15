@@ -16,6 +16,7 @@ import {
   Plus,
   Search,
   X,
+  Eye,
   WalletCards,
   Users,
   IndianRupee,
@@ -88,18 +89,25 @@ const billingAmountLabels: Record<FeeFrequency, string> = {
   one_time: "One-time charge",
 };
 
-function monthlyEquivalent(amount: string, frequency: FeeFrequency) {
-  const months = monthsPerInstallment[frequency];
-  return months ? money(Number(amount) / months) : null;
+function isAdmissionFee({ fee_heads }: FeeStructureRow["fee_structure_items"][number]) {
+  return [fee_heads.name, fee_heads.code].some(value =>
+    /^admission(?:fees?)?$/i.test(value.replace(/[\s_-]/g, ""))
+  );
 }
 
 function FeeBreakdown({ structure }: { structure: FeeStructureRow }) {
   const { frequency } = structure;
-  const showMonthlyAverage = (monthsPerInstallment[frequency] ?? 0) > 1;
+  const months = monthsPerInstallment[frequency] ?? 1;
+  const items = structure.fee_structure_items.filter(item =>
+    frequency === "yearly" || frequency === "one_time" || !isAdmissionFee(item)
+  );
+  const recurring = items.filter(item => !isAdmissionFee(item));
+  const showMonthlyAverage = months > 1 && recurring.length > 0;
+  const sum = (rows: typeof items) => rows.reduce((total, item) => total + Math.round(Number(item.amount) * 100), 0) / 100;
 
   return (
-    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-      <table className="w-full text-xs tabular-nums" aria-label={`Fee breakdown for ${structure.name}`}>
+    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <table className="w-full text-sm tabular-nums [&_td]:py-3 [&_th]:py-3" aria-label={`Fee breakdown for ${structure.name}`}>
         <thead className="bg-slate-50 text-slate-600">
           <tr>
             <th scope="col" className="px-3 py-2 text-left font-semibold">Fee head</th>
@@ -108,22 +116,28 @@ function FeeBreakdown({ structure }: { structure: FeeStructureRow }) {
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {structure.fee_structure_items.map(item => (
+          {items.length === 0 && <tr><td colSpan={2} className="px-3 text-slate-500">No recurring fees</td></tr>}
+          {items.map(item => (
             <tr key={item.id}>
               <th scope="row" className="px-3 py-2 text-left font-medium text-slate-700">
                 {item.fee_heads.name}
+                {isAdmissionFee(item) && <span className="ml-2 inline-block rounded-full bg-amber-50 px-2 py-1 text-xs text-amber-800">One-time</span>}
                 {item.fee_heads.is_optional && <span className="block text-slate-500">Optional</span>}
               </th>
               <td className="whitespace-nowrap px-3 py-2 text-right text-slate-700">{money(item.amount)}</td>
-              {showMonthlyAverage && <td className="whitespace-nowrap bg-indigo-50/50 px-3 py-2 text-right font-medium text-indigo-800">{monthlyEquivalent(item.amount, frequency)}</td>}
+              {showMonthlyAverage && (
+                <td className="whitespace-nowrap bg-indigo-50/50 px-3 text-right font-medium text-indigo-800">
+                  {isAdmissionFee(item) ? "—" : money(Number(item.amount) / months)}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
-        <tfoot className="border-t border-slate-200 bg-slate-50 font-semibold text-slate-900">
+        <tfoot className="bg-slate-900 font-semibold text-white">
           <tr>
             <th scope="row" className="px-3 py-2 text-left">Total</th>
-            <td className="whitespace-nowrap px-3 py-2 text-right">{money(structure.total_amount)}</td>
-            {showMonthlyAverage && <td className="whitespace-nowrap bg-indigo-50 px-3 py-2 text-right text-indigo-800">{monthlyEquivalent(structure.total_amount, frequency)}</td>}
+            <td className="whitespace-nowrap px-3 text-right">{money(sum(items))}</td>
+            {showMonthlyAverage && <td className="whitespace-nowrap bg-indigo-700 px-3 text-right">{money(sum(recurring) / months)}</td>}
           </tr>
         </tfoot>
       </table>
@@ -170,6 +184,7 @@ export default function FeeStructure() {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   // ---------- Dialogs ----------
+  const [breakdown, setBreakdown] = useState<FeeStructureRow | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [addForm, setAddForm] = useState(emptyAddForm);
   const [editing, setEditing] = useState<FeeStructureRow | null>(null);
@@ -841,7 +856,7 @@ export default function FeeStructure() {
                 <th className="px-4 py-3">Class</th>
                 <th className="px-4 py-3">Academic Year</th>
                 <th className="px-4 py-3">Name</th>
-                <th className="min-w-[360px] px-4 py-3">Fee breakdown</th>
+                <th className="px-4 py-3 text-center">Fee breakdown</th>
                 <th className="px-4 py-3">Frequency</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-right">Actions</th>
@@ -869,8 +884,17 @@ export default function FeeStructure() {
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-4">
-                      <FeeBreakdown structure={row} />
+                    <td className="px-4 py-4 text-center">
+                      <button
+                        type="button"
+                        title="View fee breakdown"
+                        aria-label={`View fee breakdown for ${row.classes.name} · ${row.name}`}
+                        aria-haspopup="dialog"
+                        onClick={() => setBreakdown(row)}
+                        className="inline-flex rounded-lg bg-indigo-50 p-2 text-indigo-700 hover:bg-indigo-100 focus-visible:ring-2 focus-visible:ring-indigo-500"
+                      >
+                        <Eye size={18} />
+                      </button>
                     </td>
                     <td className="px-4 py-4 text-gray-600">
                       {FREQUENCY_LABEL[row.frequency] ?? row.frequency}
@@ -922,12 +946,19 @@ export default function FeeStructure() {
             </tbody>
           </table>
         </div>
-        {!loading && filtered.length > 0 && (
-          <p className="mt-3 text-xs text-gray-500">
-            Monthly averages show the cost spread over the billing period. Bills follow the listed frequency.
-          </p>
-        )}
       </div>
+
+      {breakdown && (
+        <Modal
+          title="Fee breakdown"
+          subtitle={`${breakdown.classes.name} · ${breakdown.name} · ${breakdown.academic_years.name}`}
+          onClose={() => setBreakdown(null)}
+        >
+          <div className="max-h-[65vh] overflow-y-auto p-5">
+            <FeeBreakdown structure={breakdown} />
+          </div>
+        </Modal>
+      )}
 
       {/* ---------- Add fee structure ---------- */}
       {addOpen && (

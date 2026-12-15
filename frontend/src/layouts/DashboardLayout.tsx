@@ -178,6 +178,7 @@ const roleMenus: Record<UserRole, MenuGroup[]> = {
       items: [
         { label: "Admissions", path: "/admin/admissions", icon: UserRound },
         { label: "Students", path: "/admin/students", icon: Users },
+        { label: "Parents", path: "/admin/parents", icon: UserRound },
         { label: "Documents", path: "/admin/student-documents", icon: FileText },
       ],
     },

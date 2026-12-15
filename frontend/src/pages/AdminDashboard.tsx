@@ -409,6 +409,14 @@ export default function AdminDashboard() {
             </button>
 
             <button
+              onClick={() => navigate("/admin/parents?add=1")}
+              className="flex w-full items-center gap-3 rounded-lg border border-gray-200 p-3 text-left hover:bg-gray-50"
+            >
+              <Users className="h-5 w-5 text-blue-600" />
+              <span className="text-sm font-medium text-gray-700">Add Parent</span>
+            </button>
+
+            <button
               onClick={() => navigate("/admin/classes-sections")}
               className="flex w-full items-center gap-3 rounded-lg border border-gray-200 p-3 text-left hover:bg-gray-50"
             >
