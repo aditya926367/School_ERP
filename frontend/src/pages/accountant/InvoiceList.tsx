@@ -31,7 +31,7 @@ export default function InvoiceList({ challans = false }: { challans?: boolean }
     </> : <>
       {!challans && <button className={btn} onClick={() => setGenerating(value => !value)}>{generating ? "Close bill form" : "Generate bill"}</button>}
       {generating && <InvoiceGeneration onCreated={invoice => { setGenerating(false); setSelected(invoice); request.reload(); }} />}
-      <input className={inputCls} aria-label="Search invoices" placeholder="Search invoices" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
+      <input className={inputCls} aria-label="Search invoices" placeholder="Search by student name, admission no. or invoice no." value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
       <RequestStatus {...request} />
       {request.data && <RecordsTable columns={["Invoice", "Student", "Academic year", "Due date", "Total", "Outstanding", "Status", "Action"]} rows={request.data.invoices.map(invoice => ({
         id: invoice.id,

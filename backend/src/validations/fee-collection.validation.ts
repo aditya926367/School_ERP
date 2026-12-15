@@ -33,10 +33,12 @@ export const collectPaymentSchema = z.object({
   amount: paymentMoneySchema,
   payment_mode: paymentModeSchema,
 
+  // Blank / spaces-only counts as "no reference", so the rule below
+  // answers with a clear message for non-cash modes.
   transaction_reference: z.string()
     .trim()
-    .min(1)
     .max(120)
+    .transform((value) => value || null)
     .nullable()
     .optional(),
 

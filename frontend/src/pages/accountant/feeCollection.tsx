@@ -50,6 +50,15 @@ export default function FeeCollection() {
   </div>;
 }
 
+// Every mode except cash needs a reference (the server rejects it otherwise)
+const REFERENCE_LABELS: Record<Exclude<PaymentMode, "cash">, string> = {
+  upi: "UPI transaction ID",
+  bank_transfer: "Bank UTR / reference no.",
+  cheque: "Cheque no.",
+  card: "Card transaction / approval no.",
+  dd: "Demand draft no.",
+};
+
 function PaymentForm({ invoice, studentId, onSuccess }: {
   invoice: OutstandingInvoice; studentId: string; onSuccess: (receipt: string, amount: string) => void;
 }) {
@@ -62,9 +71,14 @@ function PaymentForm({ invoice, studentId, onSuccess }: {
     if (busy) return;
     const fields = new FormData(event.currentTarget);
     const amount = String(fields.get("amount"));
+    const reference = String(fields.get("reference") ?? "").trim();
+    if (mode !== "cash" && !reference) {
+      setError(`${REFERENCE_LABELS[mode]} is required for ${PAYMENT_MODES.find(option => option.value === mode)?.label ?? mode} payments.`);
+      return;
+    }
     const input = {
       student_id: studentId, payment_date: String(fields.get("date")), amount,
-      payment_mode: mode, transaction_reference: String(fields.get("reference") ?? "").trim() || null,
+      payment_mode: mode, transaction_reference: mode === "cash" ? reference || null : reference,
       allocations: [{ invoice_id: invoice.id, amount }],
     };
     const signature = JSON.stringify(input);
@@ -86,7 +100,8 @@ function PaymentForm({ invoice, studentId, onSuccess }: {
     <label>Payment mode <select className={inputCls} value={mode} onChange={event => setMode(event.target.value as PaymentMode)} disabled={busy}>
       {PAYMENT_MODES.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select></label>
-    {mode !== "cash" && <label>Reference <input className={inputCls} name="reference" maxLength={120} required disabled={busy} /></label>}
+    {mode !== "cash" && <label>{REFERENCE_LABELS[mode]} * <input key={mode} className={inputCls} name="reference" maxLength={120} required
+      pattern=".*\S.*" title="Enter the transaction reference" disabled={busy} /></label>}
     <button className={btn} disabled={busy}>{busy ? "Saving…" : "Record payment"}</button>
     {error && <p role="alert" className="w-full text-red-700">{error}</p>}
   </form>;
