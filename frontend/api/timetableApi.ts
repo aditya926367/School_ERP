@@ -172,9 +172,10 @@ export async function getMyChildren(): Promise<ParentChild[]> {
 }
 
 // One child's class timetable. The backend checks the child belongs to this parent.
-export async function getChildTimetable(studentId: string) {
+export async function getChildTimetable(studentId: string, signal?: AbortSignal) {
   const res = await apiClient.get<ApiResponse<TimetableEntry[]>>(
-    `/parent/timetable/children/${encodeURIComponent(studentId)}`
+    `/parent/timetable/children/${encodeURIComponent(studentId)}`,
+    { signal }
   );
   return res.data;
 }

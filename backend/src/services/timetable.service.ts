@@ -19,7 +19,7 @@ function toTime(value: string): Date {
   return new Date(`1970-01-01T${value}:00.000Z`);
 }
 
-function formatTime(value: Date | null) {
+export function formatTime(value: Date | null) {
   return value
     ? value.toISOString().slice(11, 16)
     : null;
@@ -29,7 +29,7 @@ function formatTime(value: Date | null) {
 // HELPER: SAFE TIMETABLE RESPONSE
 // ==========================================
 
-const timetableInclude = {
+export const timetableInclude = {
   sections: {
     select: {
       id: true,

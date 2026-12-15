@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { getCurrentUser, loadSaved, saveValue } from "../../utils/currentUser";
 import { getTeacherProfile, type TeacherProfile } from "../../../api/teacherPortalApi";
+import { getParentProfile, toChildSummary, type ParentProfile } from "../../../api/parentPortalApi";
 import DotsLoader from "../../components/common/DotsLoader";
 
 // Local profile edits are kept per school + user, so another account on
@@ -75,6 +76,27 @@ export default function MyProfile() {
     };
   }, [isTeacher]);
 
+  // Parents: guardian record from the server (read only; there is no
+  // profile update API for parents, so nothing is edited or saved here)
+  const isParent = user.role === "parent";
+  const [parent, setParent] = useState<ParentProfile | null>(null);
+  const [parentError, setParentError] = useState("");
+
+  useEffect(() => {
+    if (!isParent) return;
+    let active = true;
+    getParentProfile()
+      .then((data) => {
+        if (active) setParent(data);
+      })
+      .catch((error) => {
+        if (active) setParentError(error instanceof Error ? error.message : "Could not load your details");
+      });
+    return () => {
+      active = false;
+    };
+  }, [isParent]);
+
   const startProfile: Profile = loadSaved<Profile>(storageKey, {
     name: user.name,
     email: user.email,
@@ -102,6 +124,10 @@ export default function MyProfile() {
   function cancel() {
     setDraft(profile);
     setEditing(false);
+  }
+
+  if (isParent) {
+    return <ParentProfileView title={user.title} parent={parent} error={parentError} />;
   }
 
   const initials = profile.name
@@ -268,6 +294,77 @@ export default function MyProfile() {
             </>
           )}
         </div>
+      )}
+    </div>
+  );
+}
+// Parent: read-only details from GET /api/parent/profile
+function ParentProfileView({ title, parent, error }: { title: string; parent: ParentProfile | null; error: string }) {
+  const name = parent ? [parent.first_name, parent.last_name].filter(Boolean).join(" ") : "";
+  const children = parent ? parent.student_guardians.map(toChildSummary) : [];
+  return (
+    <div className="max-w-3xl">
+      <h1 className="text-[32px] font-bold leading-tight text-gray-900">My Profile</h1>
+      <p className="mb-6 mt-1 text-[17px] text-gray-500">Your details as recorded by the school</p>
+
+      {error ? (
+        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-700">{error}</p>
+      ) : !parent ? (
+        <div className="rounded-2xl bg-white p-6 shadow-sm">
+          <DotsLoader block label="Loading your details" />
+        </div>
+      ) : (
+        <>
+          <div className="mb-6 flex items-center gap-4 rounded-2xl bg-white p-6 shadow-sm">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#27348b] text-[22px] font-bold text-white">
+              {name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}
+            </div>
+            <div className="min-w-0">
+              <div className="truncate text-[20px] font-bold text-gray-900">{name}</div>
+              <div className="text-[15px] text-gray-500">
+                {title}
+                {parent.relationship ? ` · ${parent.relationship[0].toUpperCase()}${parent.relationship.slice(1)}` : ""}
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-white p-6 shadow-sm">
+            <h2 className="mb-1 text-[20px] font-bold text-gray-900">Guardian Details</h2>
+            <p className="mb-5 text-[14px] text-gray-500">To correct anything here, please contact the school office.</p>
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+              <Field label="Full Name"><input className={inputStyle} value={name || NOT_RECORDED} disabled /></Field>
+              <Field label="Username"><input className={inputStyle} value={parent.users?.username ?? NOT_RECORDED} disabled /></Field>
+              <Field label="Email"><input className={inputStyle} value={parent.email ?? parent.users?.email ?? NOT_RECORDED} disabled /></Field>
+              <Field label="Phone"><input className={inputStyle} value={parent.phone ?? NOT_RECORDED} disabled /></Field>
+              <Field label="Alternate Phone"><input className={inputStyle} value={parent.alternate_phone ?? NOT_RECORDED} disabled /></Field>
+              <Field label="Occupation"><input className={inputStyle} value={parent.occupation ?? NOT_RECORDED} disabled /></Field>
+              <div className="sm:col-span-2">
+                <Field label="Address"><input className={inputStyle} value={parent.address ?? NOT_RECORDED} disabled /></Field>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-6 rounded-2xl bg-white p-6 shadow-sm">
+            <h2 className="mb-4 text-[20px] font-bold text-gray-900">Linked Children</h2>
+            {children.length === 0 ? (
+              <p className="text-[14px] text-gray-500">No children are linked to your account yet.</p>
+            ) : (
+              <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200">
+                {children.map((child) => (
+                  <li key={child.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[14px]">
+                    <span className="font-semibold text-gray-900">{child.name}</span>
+                    <span className="text-gray-600">
+                      {child.enrollment?.class_name
+                        ? `Class ${child.enrollment.class_name}${child.enrollment.section_name ? `-${child.enrollment.section_name}` : ""}`
+                        : "Not enrolled this year"}
+                      {child.is_primary ? " · Primary guardian" : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </>
       )}
     </div>
   );

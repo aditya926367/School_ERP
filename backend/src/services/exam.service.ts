@@ -26,7 +26,7 @@ function toTime(value: string) {
   return new Date(`1970-01-01T${value}:00.000Z`);
 }
 
-const examSubjectInclude = {
+export const examSubjectInclude = {
   subjects: {
     select: {
       id: true,

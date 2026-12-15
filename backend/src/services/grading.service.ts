@@ -8,7 +8,7 @@ import type {
   UpdateGradingInput,
 } from "../validations/grading.validation";
 
-const gradingInclude = {
+export const gradingInclude = {
   grading_scale_items: {
     orderBy: {
       min_percentage: "desc",

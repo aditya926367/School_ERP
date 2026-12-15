@@ -25,6 +25,7 @@ import type {
   AccountantDashboardData,
   FinanceFeature,
 } from "../services/accountantDashboardApi";
+import DotsLoader from "../components/common/DotsLoader";
 
 // Number of rows for the "Highest Pending Fees" and "Latest Payments" panels
 const PANEL_ROWS = 5;

@@ -4,6 +4,9 @@ import { API_BASE_URL } from "../src/config/api";
 type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
+  // Optional: lets a caller cancel a read (for example on timeout or when
+  // nothing on screen needs the answer any more). Not used for mutations.
+  signal?: AbortSignal;
 };
 
 // Error thrown for an HTTP error response. It is still an Error, so
@@ -31,7 +34,7 @@ async function request<T>(
   endpoint: string,
   options: RequestOptions = {}
 ): Promise<T> {
-  const { method = "GET", body } = options;
+  const { method = "GET", body, signal } = options;
 
   // Attaches the access token and silently refreshes it when it expires.
   const response = await schoolAuthFetch(
@@ -44,6 +47,7 @@ async function request<T>(
       ...(body !== undefined
         ? { body: JSON.stringify(body) }
         : {}),
+      ...(signal ? { signal } : {}),
     }
   );
 
@@ -69,8 +73,8 @@ const data = parseJson(responseText);
 }
 
 const apiClient = {
-  get: <T>(endpoint: string) =>
-    request<T>(endpoint),
+  get: <T>(endpoint: string, options: { signal?: AbortSignal } = {}) =>
+    request<T>(endpoint, { signal: options.signal }),
 
   post: <T>(endpoint: string, body: unknown) =>
     request<T>(endpoint, {

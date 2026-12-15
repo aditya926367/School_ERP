@@ -170,11 +170,16 @@ export function clearSchoolSession(): void {
   localStorage.removeItem("username");
   localStorage.removeItem("logged_in_user");
   localStorage.removeItem("demoLoggedIn");
-  // Remembered header campus of any account (see utils/campusSelection.ts)
+  // Remembered header campus and Parent selected child of any account
+  // (see utils/campusSelection.ts and utils/parentChildSelection.ts)
   for (let i = localStorage.length - 1; i >= 0; i -= 1) {
     const key = localStorage.key(i);
-    if (key?.startsWith("erp:selected_campus:")) localStorage.removeItem(key);
+    if (key?.startsWith("erp:selected_campus:") || key?.startsWith("erp:parent_selected_child:")) {
+      localStorage.removeItem(key);
+    }
   }
+  // Old browser-only Parent message simulation (not scoped to an account)
+  localStorage.removeItem("schoolerp:pages_parent_messages_tsx:conversations");
   window.dispatchEvent(new Event(SCHOOL_SESSION_CHANGED));
 }
 

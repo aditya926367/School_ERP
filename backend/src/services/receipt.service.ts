@@ -38,7 +38,7 @@ function requireFinanceAccess(
 // PAYMENT INCLUDE
 // ==========================================
 
-const receiptInclude = {
+export const receiptInclude = {
   students: {
     select: {
       id: true,
@@ -79,7 +79,7 @@ type ReceiptRecord =
 // FORMAT PAYMENT RECORD
 // ==========================================
 
-function formatPayment(
+export function formatPayment(
   payment: ReceiptRecord,
   personal = false
 ) {
@@ -161,7 +161,7 @@ function formatPayment(
 // BUILD PAYMENT FILTERS
 // ==========================================
 
-function buildPaymentWhere(
+export function buildPaymentWhere(
   schoolId: string,
   filters: PaymentHistoryQuery,
   personal = false

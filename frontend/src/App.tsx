@@ -11,6 +11,7 @@ import Register from "./pages/Register";
 import ForgotPassword from "./pages/forgot-password";
 import DashboardLayout from "./layouts/DashboardLayout";
 import SchoolSessionGuard from "./layouts/SchoolSessionGuard";
+import NotFound from "./components/common/NotFound";
 
 
 // Dashboards
@@ -468,6 +469,9 @@ function App() {
   <Route path="settings" element={<SuperAdminSettings />} />
 
 </Route>
+
+        {/* Any other address: 404 page instead of a blank screen */}
+        <Route path="*" element={<NotFound />} />
 
       </Routes>
     </BrowserRouter>
