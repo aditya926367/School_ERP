@@ -1,34 +1,20 @@
 // src/pages/common/myProfile.tsx
+// The signed-in user's own profile, for every role. Account details come from
+// GET /api/auth/account and are saved with PATCH /api/auth/account; nothing is
+// kept in the browser. Teachers and parents also see their school record
+// (read only, from the server).
 import { useEffect, useState } from "react";
-import { getCurrentUser, loadSaved, saveValue } from "../../utils/currentUser";
+import { Link } from "react-router-dom";
+import { formatDateTime, updateMyAccount, type MyAccount, type MyAccountUpdate } from "../../../api/accountApi";
 import { getTeacherProfile, type TeacherProfile } from "../../../api/teacherPortalApi";
 import { getParentProfile, toChildSummary, type ParentProfile } from "../../../api/parentPortalApi";
+import { getSchoolProfile } from "../../utils/schoolAuth";
 import DotsLoader from "../../components/common/DotsLoader";
-
-// Local profile edits are kept per school + user, so another account on
-// the same browser never sees them.
-function accountKey() {
-  try {
-    const user = JSON.parse(localStorage.getItem("logged_in_user") || "{}");
-    return user.id && user.schoolId ? `${user.schoolId}:${user.id}` : "anonymous";
-  } catch {
-    return "anonymous";
-  }
-}
+import { AccountHeader } from "./AccountHeader";
+import { roleTitle, useMyAccount } from "./useMyAccount";
 
 // Shown for a missing value instead of an invented one
 const NOT_RECORDED = "Not recorded";
-
-function classSectionLabel(item: TeacherProfile["classes"][number]) {
-  const name = /^class\b/i.test(item.class_name) ? item.class_name : `Class ${item.class_name}`;
-  return `${name}-${item.section_name}`;
-}
-
-type Profile = {
-  name: string;
-  email: string;
-  phone: string;
-};
 
 const labelStyle =
   "mb-2 block text-[13px] font-semibold uppercase tracking-wide text-gray-500";
@@ -37,105 +23,82 @@ const inputStyle =
   "h-[46px] w-full rounded-xl border border-gray-300 bg-white px-4 text-[15px] text-gray-900 outline-none focus:border-[#27348b] focus:ring-2 focus:ring-[#27348b]/15 disabled:bg-gray-50 disabled:text-gray-500";
 
 const primaryBtn =
-  "h-[44px] rounded-xl bg-[#27348b] px-6 text-[15px] font-semibold text-white hover:bg-[#1f2a73]";
+  "h-[44px] rounded-xl bg-[#27348b] px-6 text-[15px] font-semibold text-white hover:bg-[#1f2a73] disabled:cursor-not-allowed disabled:opacity-60";
 
 const secondaryBtn =
   "h-[44px] rounded-xl border border-gray-300 bg-white px-6 text-[15px] font-semibold text-gray-700 hover:bg-gray-50";
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ id, label, children }: { id?: string; label: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className={labelStyle}>{label}</label>
+      <label htmlFor={id} className={labelStyle}>{label}</label>
       {children}
     </div>
   );
 }
 
+type Draft = { full_name: string; email: string; phone: string };
+
+const draftOf = (account: MyAccount): Draft => ({
+  full_name: account.full_name,
+  email: account.email,
+  phone: account.phone ?? "",
+});
+
 export default function MyProfile() {
-  // Who is logged in (role decides name, title and the extra detail)
-  const user = getCurrentUser();
-  const storageKey = `profile_${user.role}:${accountKey()}`;
+  const account = useMyAccount();
+  const user = account.data;
+  const roleCodes = user?.roles.map((r) => r.code.toLowerCase()) ?? [];
+  const isTeacher = roleCodes.includes("teacher");
+  const isParent = roleCodes.includes("parent");
 
-  // Teachers: staff details from the server (read only)
-  const isTeacher = user.role === "teacher";
-  const [teacher, setTeacher] = useState<TeacherProfile | null>(null);
-  const [teacherError, setTeacherError] = useState("");
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState("");
 
-  useEffect(() => {
-    if (!isTeacher) return;
-    let active = true;
-    getTeacherProfile()
-      .then((data) => {
-        if (active) setTeacher(data);
-      })
-      .catch((error) => {
-        if (active) setTeacherError(error instanceof Error ? error.message : "Could not load staff details");
-      });
-    return () => {
-      active = false;
-    };
-  }, [isTeacher]);
+  const editing = draft !== null;
 
-  // Parents: guardian record from the server (read only; there is no
-  // profile update API for parents, so nothing is edited or saved here)
-  const isParent = user.role === "parent";
-  const [parent, setParent] = useState<ParentProfile | null>(null);
-  const [parentError, setParentError] = useState("");
-
-  useEffect(() => {
-    if (!isParent) return;
-    let active = true;
-    getParentProfile()
-      .then((data) => {
-        if (active) setParent(data);
-      })
-      .catch((error) => {
-        if (active) setParentError(error instanceof Error ? error.message : "Could not load your details");
-      });
-    return () => {
-      active = false;
-    };
-  }, [isParent]);
-
-  const startProfile: Profile = loadSaved<Profile>(storageKey, {
-    name: user.name,
-    email: user.email,
-    phone: user.phone,
-  });
-
-  const [profile, setProfile] = useState<Profile>(startProfile);
-  const [draft, setDraft] = useState<Profile>(startProfile);
-  const [editing, setEditing] = useState(false);
-  const [saved, setSaved] = useState(false);
-
-  function update(key: keyof Profile, value: string) {
-    setDraft({ ...draft, [key]: value });
+  function update(key: keyof Draft, value: string) {
+    if (draft) setDraft({ ...draft, [key]: value });
   }
 
-  function save() {
-    // TODO: call your API here (e.g. PUT /api/profile)
-    saveValue(storageKey, draft);
-    setProfile(draft);
-    setEditing(false);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 3000);
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    if (!user || !draft) return;
+
+    // Send only what changed
+    const changes: MyAccountUpdate = {};
+    if (draft.full_name.trim() !== user.full_name) changes.full_name = draft.full_name.trim();
+    if (draft.email.trim().toLowerCase() !== user.email) changes.email = draft.email.trim();
+    if (draft.phone.trim() !== (user.phone ?? "")) changes.phone = draft.phone.trim() || null;
+
+    if (Object.keys(changes).length === 0) {
+      setDraft(null);
+      return;
+    }
+    if (changes.full_name === "") {
+      setError("Name is required.");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    try {
+      account.replace(await updateMyAccount(changes));
+      setDraft(null);
+      setSaved("Profile updated successfully.");
+      window.setTimeout(() => setSaved(""), 3000);
+      // Refresh the signed-in user's name/email held for this session
+      getSchoolProfile().catch(() => undefined);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save your profile.");
+    } finally {
+      setSaving(false);
+    }
   }
 
-  function cancel() {
-    setDraft(profile);
-    setEditing(false);
-  }
-
-  if (isParent) {
-    return <ParentProfileView title={user.title} parent={parent} error={parentError} />;
-  }
-
-  const initials = profile.name
-    .split(" ")
-    .map((w) => w[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
+  const values = draft ?? (user ? draftOf(user) : { full_name: "", email: "", phone: "" });
 
   return (
     <div className="max-w-3xl">
@@ -145,219 +108,170 @@ export default function MyProfile() {
       </p>
 
       {saved && (
-        <div className="mb-4 rounded-xl bg-green-50 px-4 py-3 text-[14px] font-medium text-green-700">
-          Profile updated successfully.
+        <div role="status" className="mb-4 rounded-xl bg-green-50 px-4 py-3 text-[14px] font-medium text-green-700">
+          {saved}
         </div>
       )}
 
-      {/* Card: identity */}
-      <div className="mb-6 flex items-center gap-4 rounded-2xl bg-white p-6 shadow-sm">
-        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#27348b] text-[22px] font-bold text-white">
-          {initials}
-        </div>
-        <div className="min-w-0">
-          <div className="truncate text-[20px] font-bold text-gray-900">
-            {profile.name}
+      <AccountHeader account={account} large />
+
+      {user && (
+        <form onSubmit={save} className="rounded-2xl bg-white p-6 shadow-sm">
+          <h2 className="mb-5 text-[20px] font-bold text-gray-900">Account Details</h2>
+
+          {error && (
+            <div role="alert" className="mb-5 rounded-xl bg-red-50 px-4 py-3 text-[14px] font-medium text-red-700">
+              {error}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <Field id="profile-name" label="Full Name">
+              <input
+                id="profile-name"
+                className={inputStyle}
+                value={values.full_name}
+                maxLength={180}
+                disabled={!editing}
+                autoComplete="name"
+                onChange={(e) => update("full_name", e.target.value)}
+              />
+            </Field>
+            <Field id="profile-email" label="Email">
+              <input
+                id="profile-email"
+                type="email"
+                className={inputStyle}
+                value={values.email}
+                maxLength={254}
+                disabled={!editing}
+                autoComplete="email"
+                onChange={(e) => update("email", e.target.value)}
+              />
+            </Field>
+            <Field id="profile-phone" label="Phone">
+              <input
+                id="profile-phone"
+                type="tel"
+                className={inputStyle}
+                value={editing ? values.phone : values.phone || NOT_RECORDED}
+                maxLength={30}
+                disabled={!editing}
+                autoComplete="tel"
+                onChange={(e) => update("phone", e.target.value)}
+              />
+            </Field>
+            <Field id="profile-username" label="Username">
+              <input id="profile-username" className={inputStyle} value={user.username} disabled />
+            </Field>
+            <Field id="profile-role" label="Role">
+              <input id="profile-role" className={inputStyle} value={roleTitle(user)} disabled />
+            </Field>
+            <Field id="profile-campus" label="Campus">
+              <input id="profile-campus" className={inputStyle} value={user.campus?.name ?? "All campuses"} disabled />
+            </Field>
+            <Field id="profile-school" label="School">
+              <input id="profile-school" className={inputStyle} value={`${user.school.name} (${user.school.school_code})`} disabled />
+            </Field>
+            <Field id="profile-last-login" label="Last Sign-in">
+              <input id="profile-last-login" className={inputStyle} value={formatDateTime(user.last_login_at)} disabled />
+            </Field>
           </div>
-          <div className="text-[15px] text-gray-500">{user.title}</div>
-        </div>
-      </div>
 
-      {/* Card: details */}
-      <div className="rounded-2xl bg-white p-6 shadow-sm">
-        <h2 className="mb-5 text-[20px] font-bold text-gray-900">Personal Details</h2>
-
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-          <Field label="Full Name">
-            <input
-              className={inputStyle}
-              value={draft.name}
-              disabled={!editing}
-              onChange={(e) => update("name", e.target.value)}
-            />
-          </Field>
-          <Field label="Email">
-            <input
-              type="email"
-              className={inputStyle}
-              value={draft.email}
-              disabled={!editing}
-              onChange={(e) => update("email", e.target.value)}
-            />
-          </Field>
-          <Field label="Phone">
-            <input
-              className={inputStyle}
-              value={draft.phone}
-              disabled={!editing}
-              onChange={(e) => update("phone", e.target.value)}
-            />
-          </Field>
-          <Field label="Role">
-            <input className={inputStyle} value={user.title} disabled />
-          </Field>
-          <Field label="Campus">
-            <input
-              className={inputStyle}
-              value={isTeacher ? (teacher ? teacher.campus?.name ?? NOT_RECORDED : "") : user.campus}
-              disabled
-            />
-          </Field>
-          <Field label={isTeacher ? "Department" : user.extraLabel}>
-            <input
-              className={inputStyle}
-              value={isTeacher ? (teacher ? teacher.department ?? NOT_RECORDED : "") : user.extraValue}
-              disabled
-            />
-          </Field>
-        </div>
-
-        <div className="mt-6 flex justify-end gap-3">
-          {editing ? (
-            <>
-              <button onClick={cancel} className={secondaryBtn}>
-                Cancel
-              </button>
-              <button onClick={save} className={primaryBtn}>
-                Save Changes
-              </button>
-            </>
-          ) : (
-            <button onClick={() => setEditing(true)} className={primaryBtn}>
-              Edit Profile
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Card: teaching details (teachers, read only, from the staff record) */}
-      {isTeacher && (
-        <div className="mt-6 rounded-2xl bg-white p-6 shadow-sm">
-          <h2 className="mb-1 text-[20px] font-bold text-gray-900">Staff Details</h2>
-          <p className="mb-5 text-[14px] text-gray-500">
-            From your staff record. Ask the school admin to correct anything here.
-          </p>
-
-          {teacherError ? (
-            <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-700">
-              {teacherError}
-            </p>
-          ) : !teacher ? (
-            <p className="text-[14px] text-gray-500"><DotsLoader size="sm" label="Loading staff details..." /></p>
-          ) : (
-            <>
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <Field label="Staff Code">
-                  <input className={inputStyle} value={teacher.staff_code || NOT_RECORDED} disabled />
-                </Field>
-                <Field label="Designation">
-                  <input className={inputStyle} value={teacher.designation ?? NOT_RECORDED} disabled />
-                </Field>
-                <Field label="Department">
-                  <input className={inputStyle} value={teacher.department ?? NOT_RECORDED} disabled />
-                </Field>
-                <Field label="Assigned Campus">
-                  <input className={inputStyle} value={teacher.campus?.name ?? NOT_RECORDED} disabled />
-                </Field>
-                <Field label="Staff Phone">
-                  <input className={inputStyle} value={teacher.phone ?? NOT_RECORDED} disabled />
-                </Field>
-                <Field label="Staff Email">
-                  <input className={inputStyle} value={teacher.email ?? NOT_RECORDED} disabled />
-                </Field>
-              </div>
-
-              <div className="mt-6">
-                <h3 className={labelStyle}>
-                  Classes and Subjects{teacher.academic_year ? ` (${teacher.academic_year.name})` : ""}
-                </h3>
-                {teacher.classes.length === 0 ? (
-                  <p className="text-[14px] text-gray-500">
-                    {teacher.academic_year
-                      ? "No classes or subjects are assigned to you yet."
-                      : "No current academic year is set."}
-                  </p>
-                ) : (
-                  <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200">
-                    {teacher.classes.map((item) => (
-                      <li key={item.section_id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[14px]">
-                        <span className="font-semibold text-gray-900">{classSectionLabel(item)}</span>
-                        <span className="text-gray-600">
-                          {item.subjects.length > 0 ? item.subjects.join(", ") : "No subject"}
-                          {item.is_class_teacher ? " · Class teacher" : ""}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </>
-          )}
-        </div>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+            <Link to="/myProChangePassword" className="text-[14px] font-semibold text-[#27348b] hover:underline">
+              Change password
+            </Link>
+            <div className="flex gap-3">
+              {editing ? (
+                <>
+                  <button type="button" onClick={() => { setDraft(null); setError(""); }} className={secondaryBtn}>
+                    Cancel
+                  </button>
+                  <button type="submit" disabled={saving} className={primaryBtn}>
+                    {saving ? "Saving…" : "Save Changes"}
+                  </button>
+                </>
+              ) : (
+                <button type="button" onClick={() => setDraft(draftOf(user))} className={primaryBtn}>
+                  Edit Profile
+                </button>
+              )}
+            </div>
+          </div>
+        </form>
       )}
+
+      {isTeacher && <TeacherRecord />}
+      {isParent && <ParentRecord />}
     </div>
   );
 }
-// Parent: read-only details from GET /api/parent/profile
-function ParentProfileView({ title, parent, error }: { title: string; parent: ParentProfile | null; error: string }) {
-  const name = parent ? [parent.first_name, parent.last_name].filter(Boolean).join(" ") : "";
-  const children = parent ? parent.student_guardians.map(toChildSummary) : [];
+
+function useServerRecord<T>(load: () => Promise<T>, failure: string) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    load()
+      .then((value) => { if (active) setData(value); })
+      .catch((err) => { if (active) setError(err instanceof Error ? err.message : failure); });
+    return () => { active = false; };
+    // load and failure are fixed for each caller
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return { data, error };
+}
+
+function classSectionLabel(item: TeacherProfile["classes"][number]) {
+  const name = /^class\b/i.test(item.class_name) ? item.class_name : `Class ${item.class_name}`;
+  return `${name}-${item.section_name}`;
+}
+
+// Teachers: staff record (read only)
+function TeacherRecord() {
+  const { data: teacher, error } = useServerRecord(getTeacherProfile, "Could not load staff details");
+
   return (
-    <div className="max-w-3xl">
-      <h1 className="text-[32px] font-bold leading-tight text-gray-900">My Profile</h1>
-      <p className="mb-6 mt-1 text-[17px] text-gray-500">Your details as recorded by the school</p>
+    <div className="mt-6 rounded-2xl bg-white p-6 shadow-sm">
+      <h2 className="mb-1 text-[20px] font-bold text-gray-900">Staff Details</h2>
+      <p className="mb-5 text-[14px] text-gray-500">
+        From your staff record. Ask the school admin to correct anything here.
+      </p>
 
       {error ? (
         <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-700">{error}</p>
-      ) : !parent ? (
-        <div className="rounded-2xl bg-white p-6 shadow-sm">
-          <DotsLoader block label="Loading your details" />
-        </div>
+      ) : !teacher ? (
+        <DotsLoader size="sm" label="Loading staff details..." />
       ) : (
         <>
-          <div className="mb-6 flex items-center gap-4 rounded-2xl bg-white p-6 shadow-sm">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#27348b] text-[22px] font-bold text-white">
-              {name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}
-            </div>
-            <div className="min-w-0">
-              <div className="truncate text-[20px] font-bold text-gray-900">{name}</div>
-              <div className="text-[15px] text-gray-500">
-                {title}
-                {parent.relationship ? ` · ${parent.relationship[0].toUpperCase()}${parent.relationship.slice(1)}` : ""}
-              </div>
-            </div>
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <Field label="Staff Code"><input className={inputStyle} value={teacher.staff_code || NOT_RECORDED} disabled /></Field>
+            <Field label="Designation"><input className={inputStyle} value={teacher.designation ?? NOT_RECORDED} disabled /></Field>
+            <Field label="Department"><input className={inputStyle} value={teacher.department ?? NOT_RECORDED} disabled /></Field>
+            <Field label="Assigned Campus"><input className={inputStyle} value={teacher.campus?.name ?? NOT_RECORDED} disabled /></Field>
+            <Field label="Staff Phone"><input className={inputStyle} value={teacher.phone ?? NOT_RECORDED} disabled /></Field>
+            <Field label="Staff Email"><input className={inputStyle} value={teacher.email ?? NOT_RECORDED} disabled /></Field>
           </div>
 
-          <div className="rounded-2xl bg-white p-6 shadow-sm">
-            <h2 className="mb-1 text-[20px] font-bold text-gray-900">Guardian Details</h2>
-            <p className="mb-5 text-[14px] text-gray-500">To correct anything here, please contact the school office.</p>
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <Field label="Full Name"><input className={inputStyle} value={name || NOT_RECORDED} disabled /></Field>
-              <Field label="Username"><input className={inputStyle} value={parent.users?.username ?? NOT_RECORDED} disabled /></Field>
-              <Field label="Email"><input className={inputStyle} value={parent.email ?? parent.users?.email ?? NOT_RECORDED} disabled /></Field>
-              <Field label="Phone"><input className={inputStyle} value={parent.phone ?? NOT_RECORDED} disabled /></Field>
-              <Field label="Alternate Phone"><input className={inputStyle} value={parent.alternate_phone ?? NOT_RECORDED} disabled /></Field>
-              <Field label="Occupation"><input className={inputStyle} value={parent.occupation ?? NOT_RECORDED} disabled /></Field>
-              <div className="sm:col-span-2">
-                <Field label="Address"><input className={inputStyle} value={parent.address ?? NOT_RECORDED} disabled /></Field>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-6 rounded-2xl bg-white p-6 shadow-sm">
-            <h2 className="mb-4 text-[20px] font-bold text-gray-900">Linked Children</h2>
-            {children.length === 0 ? (
-              <p className="text-[14px] text-gray-500">No children are linked to your account yet.</p>
+          <div className="mt-6">
+            <h3 className={labelStyle}>
+              Classes and Subjects{teacher.academic_year ? ` (${teacher.academic_year.name})` : ""}
+            </h3>
+            {teacher.classes.length === 0 ? (
+              <p className="text-[14px] text-gray-500">
+                {teacher.academic_year
+                  ? "No classes or subjects are assigned to you yet."
+                  : "No current academic year is set."}
+              </p>
             ) : (
               <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200">
-                {children.map((child) => (
-                  <li key={child.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[14px]">
-                    <span className="font-semibold text-gray-900">{child.name}</span>
+                {teacher.classes.map((item) => (
+                  <li key={item.section_id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[14px]">
+                    <span className="font-semibold text-gray-900">{classSectionLabel(item)}</span>
                     <span className="text-gray-600">
-                      {child.enrollment?.class_name
-                        ? `Class ${child.enrollment.class_name}${child.enrollment.section_name ? `-${child.enrollment.section_name}` : ""}`
-                        : "Not enrolled this year"}
-                      {child.is_primary ? " · Primary guardian" : ""}
+                      {item.subjects.length > 0 ? item.subjects.join(", ") : "No subject"}
+                      {item.is_class_teacher ? " · Class teacher" : ""}
                     </span>
                   </li>
                 ))}
@@ -367,5 +281,64 @@ function ParentProfileView({ title, parent, error }: { title: string; parent: Pa
         </>
       )}
     </div>
+  );
+}
+
+// Parents: guardian record and linked children (read only)
+function ParentRecord() {
+  const { data: parent, error } = useServerRecord<ParentProfile>(getParentProfile, "Could not load your details");
+  const children = parent ? parent.student_guardians.map(toChildSummary) : [];
+
+  return (
+    <>
+      <div className="mt-6 rounded-2xl bg-white p-6 shadow-sm">
+        <h2 className="mb-1 text-[20px] font-bold text-gray-900">Guardian Details</h2>
+        <p className="mb-5 text-[14px] text-gray-500">From the school&apos;s records. To correct anything here, please contact the school office.</p>
+        {error ? (
+          <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[14px] text-red-700">{error}</p>
+        ) : !parent ? (
+          <DotsLoader size="sm" label="Loading your details" />
+        ) : (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <Field label="Relationship">
+              <input
+                className={inputStyle}
+                value={parent.relationship ? `${parent.relationship[0].toUpperCase()}${parent.relationship.slice(1)}` : NOT_RECORDED}
+                disabled
+              />
+            </Field>
+            <Field label="Phone"><input className={inputStyle} value={parent.phone ?? NOT_RECORDED} disabled /></Field>
+            <Field label="Alternate Phone"><input className={inputStyle} value={parent.alternate_phone ?? NOT_RECORDED} disabled /></Field>
+            <Field label="Occupation"><input className={inputStyle} value={parent.occupation ?? NOT_RECORDED} disabled /></Field>
+            <div className="sm:col-span-2">
+              <Field label="Address"><input className={inputStyle} value={parent.address ?? NOT_RECORDED} disabled /></Field>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {parent && (
+        <div className="mt-6 rounded-2xl bg-white p-6 shadow-sm">
+          <h2 className="mb-4 text-[20px] font-bold text-gray-900">Linked Children</h2>
+          {children.length === 0 ? (
+            <p className="text-[14px] text-gray-500">No children are linked to your account yet.</p>
+          ) : (
+            <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200">
+              {children.map((child) => (
+                <li key={child.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[14px]">
+                  <span className="font-semibold text-gray-900">{child.name}</span>
+                  <span className="text-gray-600">
+                    {child.enrollment?.class_name
+                      ? `Class ${child.enrollment.class_name}${child.enrollment.section_name ? `-${child.enrollment.section_name}` : ""}`
+                      : "Not enrolled this year"}
+                    {child.is_primary ? " · Primary guardian" : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </>
   );
 }

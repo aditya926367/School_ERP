@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { schoolLogout } from "../utils/schoolAuth";
 import { useCampusSelection } from "../utils/campusSelection";
 import NotificationBell from "./NotificationBell";
+import { useIdleLogout } from "../utils/useIdleLogout";
 import {
   fetchSchoolLogo,
   getSchoolHeader,
@@ -233,6 +234,8 @@ const adminList = ["My Profile", "Change Password", "Settings"];
 
 export default function MainHeader({ onMenuClick }: Props) {
   const navigate = useNavigate();
+  // Auto logout after the inactivity time chosen in Settings (school users only)
+  useIdleLogout();
 
   const userRole = getUserRole();
 

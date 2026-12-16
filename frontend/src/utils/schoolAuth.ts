@@ -191,8 +191,15 @@ const OLD_BROWSER_ONLY_KEYS = [
   "schoolerp:pages_student_announcements_tsx:announcements",
 ];
 
+// Profile and settings used to be kept only in this browser
+// ("profile_<role>:...", "settings_<role>"); they now live on the server.
+const OLD_BROWSER_ONLY_PREFIXES = ["profile_", "settings_"];
+
 function removeOldBrowserOnlyData(): void {
   for (const key of OLD_BROWSER_ONLY_KEYS) localStorage.removeItem(key);
+  for (const key of Object.keys(localStorage)) {
+    if (OLD_BROWSER_ONLY_PREFIXES.some((prefix) => key.startsWith(prefix))) localStorage.removeItem(key);
+  }
 }
 
 function expireSession(): void {
