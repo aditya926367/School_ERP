@@ -3,8 +3,6 @@
 // Pass load = null to wait (e.g. until the academic year is known).
 import { useEffect, useState } from "react";
 import type { DependencyList } from "react";
-import { getStudentContext, type StudentContext } from "../../api/studentPortalApi";
-import { getAccessToken } from "./schoolAuth";
 
 export type StudentResource<T> = {
   data: T | null;
@@ -40,23 +38,4 @@ export function useStudentData<T>(load: ((signal: AbortSignal) => Promise<T>) | 
     pending: enabled && !current,
     retry: () => setVersion((v) => v + 1),
   };
-}
-
-// Student, class and academic year (from the student dashboard), shared by the pages.
-// Kept for a few minutes so moving between pages does not reload it; tied to the
-// login token so another student signing in on this tab never sees the old one.
-let contextCache: { at: number; login: string | null; value: Promise<StudentContext> } | null = null;
-const CONTEXT_TTL_MS = 5 * 60_000;
-
-export function useStudentContext() {
-  return useStudentData(() => {
-    const login = getAccessToken();
-    if (!contextCache || contextCache.login !== login || Date.now() - contextCache.at > CONTEXT_TTL_MS) {
-      // Shared by every page, so it is not tied to one page's AbortSignal
-      const value = getStudentContext();
-      contextCache = { at: Date.now(), login, value };
-      value.catch(() => { contextCache = null; });
-    }
-    return contextCache.value;
-  }, []);
 }

@@ -5,7 +5,6 @@ import { studentResultRoutes } from "./result.routes";
 import { personalExamRoutes } from "./exam.routes";
 import { studentHomeworkRoutes } from "./homework.routes";
 import { studentTimetableRoutes } from "./timetable.routes";
-import { studentAttendanceRoutes } from "./attendance.routes";
 
 import express from "express";
 
@@ -23,7 +22,14 @@ import { studentCertificateRoutes } from "./certificate.routes";
 import { studentAwardRoutes } from "./award.routes";
 import studentDashboardRoutes from "./student-dashboard.routes";
 
+import { myAttendance, myClasses } from "../controllers/student/academics.controller";
+
+import { myLibrary } from "../controllers/student/library.controller";
+
 const router = express.Router();
+router.get("/library", requireFeature("LIBRARY"), myLibrary);
+router.get("/attendance", requireFeature("ATTENDANCE"), myAttendance);
+router.get("/classes", myClasses);
 
 
 
@@ -47,5 +53,4 @@ router.use("/notifications", requireFeature("NOTIFICATION"), notificationRoutes)
 router.use("/certificates", requireFeature("CERTIFICATE"), studentCertificateRoutes);
 router.use("/awards", requireFeature("AWARD"), studentAwardRoutes);
 router.use("/dashboard", studentDashboardRoutes);
-router.use("/attendance", requireFeature("ATTENDANCE"), studentAttendanceRoutes);
 export default router;

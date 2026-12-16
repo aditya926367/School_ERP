@@ -1,130 +1,47 @@
-// api/studentPortalApi.ts
-// Student portal: typed calls to the /api/student/* endpoints.
-// The backend finds the student from the login session; no student id is
-// ever sent from the browser. The responses have the same shape as the
-// parent portal's child views (same backend services), so those types are reused.
-// Dashboard: studentDashboardApi.ts · Timetable: timetableApi.ts · Messages: messageApi.ts
-
 import apiClient from "./apiClient";
-import { getStudentDashboard } from "./studentDashboardApi";
-import type {
-  ChildAttendance,
-  ChildExamSubject,
-  ChildHomework,
-  Pagination,
-  ParentAnnouncement,
-  ParentNotice,
-  PublishedExam,
-  ReportCard,
-} from "./parentPortalApi";
+import type { Pagination, ParentAnnouncement, ParentNotice } from "./parentPortalApi";
 
-export type {
-  ChildAttendance as StudentAttendance,
-  ChildExamSubject as StudentExamSubject,
-  ChildHomework as StudentHomework,
-  PublishedExam,
-  ReportCard,
-};
-
-type ApiResponse<T> = { success: boolean; message?: string; data: T };
-
-const q = (params: Record<string, string | number | undefined | null>) => {
-  const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== null && value !== "") search.set(key, String(value));
-  }
-  const text = search.toString();
-  return text ? `?${text}` : "";
-};
-
-// ---------- Context: who the student is, their class and the academic year ----------
-
-export type StudentContext = {
-  student: { id: string; admission_no: string; full_name: string };
-  enrollment: {
-    class_name: string;
-    section_name: string | null;
-    roll_no: string | null;
-    class_teacher_name: string | null;
-  } | null;
-  // The dashboard sends the year's dates too (see resolveDashboardYear on the server)
-  academic_year: { id: string; name: string; start_date: string; end_date: string } | null;
-  // Today in the school's timezone (the server uses Asia/Kolkata for students)
-  school_today: string;
-};
-
-const SCHOOL_TIMEZONE = "Asia/Kolkata";
-
-export function schoolToday() {
-  // en-CA formats as YYYY-MM-DD
-  return new Date().toLocaleDateString("en-CA", { timeZone: SCHOOL_TIMEZONE });
-}
-
-export async function getStudentContext(signal?: AbortSignal): Promise<StudentContext> {
-  const data = await getStudentDashboard({ recentLimit: 1, signal });
-  const year = data.academic_year as StudentContext["academic_year"];
-  return {
-    student: data.student,
-    enrollment: data.enrollment,
-    academic_year: year && year.start_date ? year : null,
-    school_today: schoolToday(),
+export type StudentDashboardData = {
+  student: { id: string; full_name: string; admission_no: string | null; status: string };
+  enrollment: { class_name: string; section_name: string | null; roll_no: string | null; class_teacher_name: string | null } | null;
+  academic_year: { id: string; name: string } | null;
+  setup_required: boolean;
+  attendance: { recorded_days: number; present_days: number; absent_days: number; late_days: number; leave_days: number; attendance_percentage: number | null; minimum_required_percentage: number };
+  homework: { summary: { pending_homework: number; overdue_homework: number } };
+  finance: { summary: { total_outstanding: string; pending_invoices: number; overdue_amount: string } };
+  today_timetable: { id: string; title: string | null; period_type: string | null; start_time: string | null; end_time: string | null; subject_name: string | null; teacher_name: string | null; room_no: string | null }[];
+  recent_results: { exam_id: string; section_id: string; exam_name: string; percentage: number | null; result_status: string }[];
+  communication: {
+    recent_announcements: { id: string; title: string; content: string; priority: string; published_at: string | null }[];
+    recent_notices: { id: string; title: string; notice_type: string; priority: string; published_at: string | null }[];
   };
-}
+  feature_access: Record<string, boolean>;
+};
 
-// ---------- Attendance ----------
-
-export async function getMyAttendance(
-  params: { academic_year_id: string; from_date: string; to_date: string },
-  signal?: AbortSignal
-) {
-  const res = await apiClient.get<ApiResponse<ChildAttendance>>(`/student/attendance${q(params)}`, { signal });
-  return res.data;
-}
-
-// ---------- Homework ----------
-
-export async function getMyHomework(academicYearId: string, signal?: AbortSignal) {
-  const res = await apiClient.get<ApiResponse<ChildHomework[]>>(`/student/homework${q({ academic_year_id: academicYearId })}`, { signal });
-  return res.data;
-}
-
-export async function submitHomework(homeworkId: string, submissionText: string) {
-  const res = await apiClient.post<ApiResponse<unknown>>(
-    `/student/homework/${encodeURIComponent(homeworkId)}/submit`,
-    { submission_text: submissionText }
-  );
-  return res.data;
-}
-
-// ---------- Exams and results ----------
-
-export async function getMyExamSchedule(academicYearId?: string, signal?: AbortSignal) {
-  const res = await apiClient.get<ApiResponse<ChildExamSubject[]>>(`/student/exams${q({ academic_year_id: academicYearId })}`, { signal });
-  return res.data;
-}
-
-export async function getMyResults(academicYearId: string, signal?: AbortSignal) {
-  const res = await apiClient.get<ApiResponse<PublishedExam[]>>(`/student/results${q({ academic_year_id: academicYearId })}`, { signal });
-  return res.data;
-}
-
-export async function getMyReportCard(examId: string, signal?: AbortSignal) {
-  const res = await apiClient.get<ApiResponse<ReportCard>>(`/student/results/exams/${encodeURIComponent(examId)}`, { signal });
-  return res.data;
+// The server derives student identity from the authenticated session.
+export async function getStudentDashboard(signal?: AbortSignal): Promise<StudentDashboardData> {
+  const response = await apiClient.get<{ success: boolean; data: StudentDashboardData }>("/student/dashboard", { signal });
+  if (!response?.success || !response.data?.student || !response.data.feature_access || !response.data.communication) {
+    throw new Error("Invalid student dashboard response");
+  }
+  return response.data;
 }
 
 // ---------- Announcements and notices (published, for students) ----------
+// Same response shape as the parent portal (same backend services).
+
+type ApiResponse<T> = { success: boolean; message?: string; data: T };
 
 export async function getStudentAnnouncements(page = 1, signal?: AbortSignal) {
   const res = await apiClient.get<ApiResponse<{ records: ParentAnnouncement[]; pagination: Pagination }>>(
-    `/student/announcements${q({ page, limit: 20 })}`, { signal }
+    `/student/announcements?${new URLSearchParams({ page: String(page), limit: "20" })}`, { signal }
   );
   return res.data;
 }
 
 export async function getStudentNotices(page = 1, signal?: AbortSignal) {
   const res = await apiClient.get<ApiResponse<{ records: ParentNotice[]; pagination: Pagination }>>(
-    `/student/notices${q({ page, limit: 20 })}`, { signal }
+    `/student/notices?${new URLSearchParams({ page: String(page), limit: "20" })}`, { signal }
   );
   return res.data;
 }

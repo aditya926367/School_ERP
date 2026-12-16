@@ -311,6 +311,14 @@ const roleMenus: Record<UserRole, MenuGroup[]> = {
       ],
     },
     {
+      title: "Fees & Library",
+      items: [
+        { label: "Fee Details", path: "/student/fee-details", icon: WalletCards },
+        { label: "Payment History", path: "/student/payment-history", icon: Receipt },
+        { label: "My Library", path: "/student/library", icon: BookOpen },
+      ],
+    },
+    {
       title: "Communication",
       items: [
         { label: "Announcements", path: "/student/announcements", icon: Megaphone },

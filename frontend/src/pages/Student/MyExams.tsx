@@ -1,118 +1,251 @@
-// Student > Exams
-// GET /api/student/exams?academic_year_id=<current year>
-// The server returns the scheduled / ongoing / completed / published exam
-// subjects the student sits (draft and cancelled exams are never sent).
 import { useMemo, useState } from "react";
-import { CalendarDays, Search } from "lucide-react";
+import {
+  CalendarDays,
+  Clock,
+  BookOpen,
+  Search,
+  ClipboardList,
+  CheckCircle2,
+  AlertCircle,
+} from "lucide-react";
 
-import DotsLoader from "../../components/common/DotsLoader";
-import { getMyExamSchedule, type StudentExamSubject } from "../../../api/studentPortalApi";
-import { EmptyState, ErrorBox, InfoBox, PageTitle, StatCard, StatusPill } from "../../components/parent/ParentPortalUi";
-import { dateOnly, errorMessage, formatDate } from "../../utils/parentFormat";
-import { useStudentContext, useStudentData } from "../../utils/useStudentData";
+import StudentAcademicRequest from "../../components/student/StudentAcademicRequest";
+import { loadExamSchedule, examDate, examTimeRange, type ExamSlot } from "../../../api/studentExamsApi";
 
-const marks = (value: string | null | undefined) => (value == null ? "—" : String(Number(value)));
-const time = (row: StudentExamSubject) =>
-  row.start_time ? `${row.start_time.slice(0, 5)}${row.end_time ? `–${row.end_time.slice(0, 5)}` : ""}` : "—";
-
+type Filter = "All" | "Upcoming" | "Ongoing" | "Completed";
 export default function MyExams() {
-  const context = useStudentContext();
+  const [refresh, setRefresh] = useState(0);
+  return <StudentAcademicRequest key={refresh} load={loadExamSchedule} label="Loading exams">{rows => <ExamList rows={rows} refresh={() => setRefresh(v => v+1)} />}</StudentAcademicRequest>;
+}
+function ExamList({ rows, refresh }: { rows: ExamSlot[]; refresh: () => void }) {
+  const exams = useMemo(() => rows.map(row => ({ id: row.id, name: row.exams.name, subject: row.subjects.name, examDate: row.exam_date, time: examTimeRange(row.start_time,row.end_time), room: row.room_no ?? "—", totalMarks: row.max_marks, status: row.exams.status === "scheduled" ? "Upcoming" : row.exams.status === "ongoing" ? "Ongoing" : "Completed", resultPublished: row.exams.status === "published", instructions: row.instructions })), [rows]);
+  const [filter, setFilter] = useState<Filter>("All");
   const [search, setSearch] = useState("");
 
-  const ctx = context.data;
-  const yearId = ctx?.academic_year?.id ?? null;
-  const today = ctx?.school_today ?? "";
-  const schedule = useStudentData(ctx ? (signal) => getMyExamSchedule(yearId ?? undefined, signal) : null, [Boolean(ctx), yearId]);
+  const counts = useMemo(
+    () => ({
+      all: exams.length,
+      upcoming: exams.filter((exam) => exam.status === "Upcoming").length,
+      completed: exams.filter((exam) => exam.status === "Completed").length,
+      results: exams.filter((exam) => exam.resultPublished).length,
+    }),
+    [exams]
+  );
 
-  // Group subjects by exam, keeping the server's date order
-  const exams = useMemo(() => {
-    const map = new Map<string, { id: string; name: string; status: string; rows: StudentExamSubject[] }>();
-    for (const row of schedule.data ?? []) {
-      const key = row.exams?.id ?? "unknown";
-      if (!map.has(key)) map.set(key, { id: key, name: row.exams?.name ?? "Exam", status: row.exams?.status ?? "", rows: [] });
-      map.get(key)!.rows.push(row);
-    }
-    return [...map.values()];
-  }, [schedule.data]);
-
-  const query = search.trim().toLowerCase();
-  const shown = exams
-    .map((e) => ({ ...e, rows: e.rows.filter((r) => !query || `${e.name} ${r.subjects?.name ?? ""}`.toLowerCase().includes(query)) }))
-    .filter((e) => e.rows.length > 0);
-
-  const papers = schedule.data ?? [];
-  const upcoming = papers.filter((r) => r.exam_date && dateOnly(r.exam_date) >= today).length;
-  const done = papers.filter((r) => r.exam_date && dateOnly(r.exam_date) < today).length;
+  const filteredExams = exams
+    .filter((exam) => filter === "All" || exam.status === filter)
+    .filter((exam) =>
+      `${exam.name} ${exam.subject}`.toLowerCase().includes(search.toLowerCase())
+    )
+    .sort((a, b) => (a.examDate ?? "9999").localeCompare(b.examDate ?? "9999"));
 
   return (
-    <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
-      <PageTitle title="My Exams" subtitle="Your exam timetable for the current academic year. Results are under My Results." />
+    <div className="min-h-screen bg-gray-50 p-4 sm:p-6 lg:p-8">
+      <div className="mx-auto max-w-7xl space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">My Exams</h1>
+          <p className="mt-1 text-sm text-gray-500">
+            View your examination schedule and check published results. Status follows the school’s exam status.
+          </p>
+        </div>
 
-      {context.loading ? (
-        <DotsLoader block label="Loading exams" />
-      ) : !ctx ? (
-        <ErrorBox message={errorMessage(context.error, "Could not load your class details.")} onRetry={context.retry} pending={context.pending} />
-      ) : !ctx.academic_year ? (
-        <InfoBox>The school has not set a current academic year yet.</InfoBox>
-      ) : schedule.loading ? (
-        <DotsLoader block label="Loading exams" />
-      ) : !schedule.data ? (
-        <ErrorBox message={errorMessage(schedule.error, "Could not load the exam schedule.")} onRetry={schedule.retry} pending={schedule.pending} />
-      ) : (
-        <>
-          <div className="grid grid-cols-2 gap-5 xl:grid-cols-4">
-            <StatCard label="Exams" value={exams.length} icon={<CalendarDays size={21} className="text-[#27348b]" />} />
-            <StatCard label="Papers" value={papers.length} />
-            <StatCard label="Upcoming papers" value={upcoming} tone="amber" />
-            <StatCard label="Papers done" value={done} tone="green" />
+        <button type="button" onClick={refresh} className="rounded-lg border bg-white px-4 py-2 text-sm">Refresh</button>
+        {/* Summary cards */}
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <SummaryCard
+            icon={<ClipboardList size={22} />}
+            title="Scheduled Papers"
+            value={counts.all}
+            color="blue"
+          />
+          <SummaryCard
+            icon={<CalendarDays size={22} />}
+            title="Upcoming"
+            value={counts.upcoming}
+            color="amber"
+          />
+          <SummaryCard
+            icon={<CheckCircle2 size={22} />}
+            title="Completed"
+            value={counts.completed}
+            color="green"
+          />
+          <SummaryCard
+            icon={<BookOpen size={22} />}
+            title="Published Papers"
+            value={counts.results}
+            color="purple"
+          />
+        </div>
+
+        {/* Search and filters */}
+        <div className="rounded-xl border border-gray-200 bg-white p-4">
+          <div className="relative max-w-md">
+            <Search
+              size={18}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+            />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search exams or subjects..."
+              className="w-full rounded-lg border border-gray-200 py-3 pl-10 pr-4 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            />
           </div>
 
-          <div className="relative sm:max-w-xs">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search exams or subjects" aria-label="Search exams"
-              className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-[#27348b]" />
+          <div className="mt-4 flex flex-wrap gap-2">
+            {(["All", "Upcoming", "Ongoing", "Completed"] as Filter[]).map((item) => (
+              <button
+                key={item}
+                type="button"
+                onClick={() => setFilter(item)}
+                className={`rounded-lg px-4 py-2 text-sm font-medium ${
+                  filter === item
+                    ? "bg-[#27348b] text-white"
+                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                }`}
+              >
+                {item}
+              </button>
+            ))}
           </div>
+        </div>
 
-          {shown.length === 0 ? (
-            <EmptyState text={exams.length === 0 ? "No exams have been scheduled for your class yet." : "Nothing matches your search."} />
-          ) : (
-            shown.map((exam) => (
-              <section key={exam.id} className="rounded-xl border border-gray-200 bg-white shadow-sm">
-                <div className="flex items-center justify-between border-b px-5 py-4">
-                  <h2 className="flex items-center gap-2 font-semibold text-gray-900">
-                    <CalendarDays size={18} className="text-[#27348b]" /> {exam.name}
-                  </h2>
-                  <StatusPill status={exam.status} />
+        {/* Exam list */}
+        <div className="space-y-4">
+          {filteredExams.map((exam) => (
+            <article
+              key={exam.id}
+              className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:shadow-md"
+            >
+              <div className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
+                <div className="flex gap-4">
+                  <div className="h-fit rounded-lg bg-blue-50 p-3 text-blue-600">
+                    <BookOpen size={24} />
+                  </div>
+
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-semibold uppercase text-blue-600">
+                        {exam.subject}
+                      </span>
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                          exam.status === "Upcoming"
+                            ? "bg-amber-50 text-amber-700"
+                            : "bg-emerald-50 text-emerald-700"
+                        }`}
+                      >
+                        {exam.status}
+                      </span>
+                    </div>
+
+                    <h2 className="mt-2 text-lg font-bold text-gray-900">
+                      {exam.name}
+                    </h2>
+
+                    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-500">
+                      <span className="flex items-center gap-2">
+                        <CalendarDays size={16} />
+                        {examDate(exam.examDate)}
+                      </span>
+                      <span className="flex items-center gap-2">
+                        <Clock size={16} />
+                        {exam.time}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="bg-gray-50 text-xs uppercase text-gray-500">
-                      <tr>
-                        <th className="px-5 py-3">Subject</th>
-                        <th className="px-5 py-3">Date</th>
-                        <th className="px-5 py-3">Time</th>
-                        <th className="px-5 py-3">Room</th>
-                        <th className="px-5 py-3">Max marks</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {exam.rows.map((row) => (
-                        <tr key={row.id}>
-                          <td className="px-5 py-3 font-medium text-gray-800">{row.subjects?.name ?? "—"}</td>
-                          <td className="px-5 py-3">{row.exam_date ? formatDate(row.exam_date) : "To be announced"}</td>
-                          <td className="px-5 py-3">{time(row)}</td>
-                          <td className="px-5 py-3">{row.room_no ?? "—"}</td>
-                          <td className="px-5 py-3">{marks(row.max_marks)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+
+                <div className="min-w-40 rounded-lg bg-gray-50 p-4">
+                  <p className="text-xs text-gray-500">Total Marks</p>
+                  <p className="mt-1 text-xl font-bold text-gray-900">
+                    {exam.totalMarks}
+                  </p>
+                  <p className="mt-3 text-xs text-gray-500">Room</p>
+                  <p className="mt-1 text-sm font-medium text-gray-800">
+                    {exam.room}
+                  </p>
                 </div>
-              </section>
-            ))
+              </div>
+
+              {exam.instructions && <p className="mt-4 whitespace-pre-wrap text-sm text-gray-600">{exam.instructions}</p>}
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
+                <div className="text-sm">
+                  {exam.resultPublished ? (
+                    <span className="font-medium text-emerald-700">
+                      Exam published — see My Results
+                    </span>
+                  ) : exam.status === "Completed" ? (
+                    <span className="flex items-center gap-2 text-amber-700">
+                      <AlertCircle size={16} />
+                      Result not yet published
+                    </span>
+                  ) : (
+                    <span className="text-gray-500">
+                      Be prepared for your upcoming exam.
+                    </span>
+                  )}
+                </div>
+
+                {exam.status === "Upcoming" && (
+                  <span className="rounded-lg bg-blue-50 px-3 py-2 text-sm font-medium text-blue-700">
+                    Scheduled
+                  </span>
+                )}
+              </div>
+            </article>
+          ))}
+
+          {filteredExams.length === 0 && (
+            <div className="rounded-xl border border-dashed border-gray-300 bg-white p-10 text-center">
+              <CalendarDays
+                size={34}
+                className="mx-auto text-gray-400"
+              />
+              <h2 className="mt-3 font-semibold text-gray-900">
+                No exams found
+              </h2>
+              <p className="mt-1 text-sm text-gray-500">
+                No scheduled papers match your current search or filter.
+              </p>
+            </div>
           )}
-        </>
-      )}
+        </div>
+
+        
+      </div>
+    </div>
+  );
+}
+
+function SummaryCard({
+  icon,
+  title,
+  value,
+  color,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  value: number;
+  color: "blue" | "amber" | "green" | "purple";
+}) {
+  const colors = {
+    blue: "bg-blue-50 text-blue-600",
+    amber: "bg-amber-50 text-amber-600",
+    green: "bg-emerald-50 text-emerald-600",
+    purple: "bg-purple-50 text-purple-600",
+  };
+
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
+      <div className="flex items-center gap-3">
+        <div className={`rounded-lg p-3 ${colors[color]}`}>{icon}</div>
+        <div>
+          <p className="text-xs text-gray-500 sm:text-sm">{title}</p>
+          <p className="mt-1 text-2xl font-bold text-gray-900">{value}</p>
+        </div>
+      </div>
     </div>
   );
 }
