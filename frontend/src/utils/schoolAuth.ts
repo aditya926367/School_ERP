@@ -114,8 +114,9 @@ export async function schoolLogin(
     throw new Error("Your account has no role assigned. Contact your administrator.");
   }
 
-  // Clear any old demo session first.
+  // Clear any old demo session and old browser-only page data first.
   localStorage.removeItem("demoLoggedIn");
+  removeOldBrowserOnlyData();
 
   localStorage.setItem("token", accessToken);
   localStorage.setItem("role", role);
@@ -178,9 +179,20 @@ export function clearSchoolSession(): void {
       localStorage.removeItem(key);
     }
   }
-  // Old browser-only Parent message simulation (not scoped to an account)
-  localStorage.removeItem("schoolerp:pages_parent_messages_tsx:conversations");
+  removeOldBrowserOnlyData();
   window.dispatchEvent(new Event(SCHOOL_SESSION_CHANGED));
+}
+
+// Data the old Parent / Student pages kept only in this browser (not scoped
+// to an account). Those pages now read the server, so it is dropped.
+const OLD_BROWSER_ONLY_KEYS = [
+  "schoolerp:pages_parent_messages_tsx:conversations",
+  "schoolerp:pages_student_messages_tsx:messages",
+  "schoolerp:pages_student_announcements_tsx:announcements",
+];
+
+function removeOldBrowserOnlyData(): void {
+  for (const key of OLD_BROWSER_ONLY_KEYS) localStorage.removeItem(key);
 }
 
 function expireSession(): void {

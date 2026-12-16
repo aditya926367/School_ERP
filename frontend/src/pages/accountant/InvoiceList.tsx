@@ -48,9 +48,10 @@ function InvoiceDocument({ invoice, challan }: { invoice: Invoice; challan?: Cha
   const items = challan?.items ?? invoice.invoice_items;
   return <section className={card + " space-y-4 p-6"}>
     {challan?.school && <><h2 className="text-xl font-semibold">{challan.school.name}</h2><p>{challan.school.address}</p></>}
-    <h2 className="text-lg font-semibold">{challan?.challan_no ?? invoice.invoice_no}</h2>
+    {/* Long document numbers (CH-INV-<date>-<32 chars>) wrap instead of running off narrow screens */}
+    <h2 className="break-all text-lg font-semibold">{challan?.challan_no ?? invoice.invoice_no}</h2>
     <p>{studentName(invoice.students)} · {invoice.students.admission_no} · {invoice.academic_years.name}</p>
-    <p>Invoice {invoice.invoice_no} · Due {invoice.due_date?.slice(0, 10) ?? "—"}</p>
+    <p className="break-all">Invoice {invoice.invoice_no} · Due {invoice.due_date?.slice(0, 10) ?? "—"}</p>
     <RecordsTable columns={["Description", "Amount"]} rows={items.map(item => ({ id: item.id, cells: [item.description ?? "Fee", money(item.line_total)] }))} />
     <p>Total {money(invoice.total_amount)} · Paid {money(invoice.paid_amount)} · Balance {money(challan?.amount_payable ?? invoice.outstanding_amount)}</p>
     <button className={btn + " print:hidden"} onClick={() => window.print()}>Print</button>

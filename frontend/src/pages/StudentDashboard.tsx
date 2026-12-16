@@ -29,7 +29,7 @@ import DotsLoader from "../components/common/DotsLoader";
 import { getStudentDashboard } from "../../api/studentDashboardApi";
 import type { StudentDashboardData } from "../../api/studentDashboardApi";
 import { ApiError } from "../../api/apiClient";
-import { SCHOOL_SESSION_CHANGED, getAccessToken } from "../utils/schoolAuth";
+import { SCHOOL_SESSION_CHANGED } from "../utils/schoolAuth";
 
 const TIME_ZONE = "Asia/Kolkata";
 
@@ -86,25 +86,11 @@ function errorText(error: unknown) {
 export default function StudentDashboard() {
   const [version, setVersion] = useState(0);
 
-  // Remount on session changes (logout / another login in another tab) so old data is never shown
+  // Remount on session changes (logout / login) so old data is never shown
   useEffect(() => {
     const reset = () => setVersion((v) => v + 1);
-    const storage = (event: StorageEvent) => {
-      if (
-        event.key === null ||
-        event.key === "logged_in_user" ||
-        event.key === "role" ||
-        (event.key === "token" && !event.newValue)
-      ) {
-        reset();
-      }
-    };
     window.addEventListener(SCHOOL_SESSION_CHANGED, reset);
-    window.addEventListener("storage", storage);
-    return () => {
-      window.removeEventListener(SCHOOL_SESSION_CHANGED, reset);
-      window.removeEventListener("storage", storage);
-    };
+    return () => window.removeEventListener(SCHOOL_SESSION_CHANGED, reset);
   }, []);
 
   return <DashboardRequest key={version} />;
@@ -121,8 +107,6 @@ function DashboardRequest() {
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
-    const session = localStorage.getItem("logged_in_user");
-    const sameSession = () => session === localStorage.getItem("logged_in_user") && !!getAccessToken();
 
     const timer = window.setTimeout(() => {
       if (!active) return;
@@ -133,9 +117,7 @@ function DashboardRequest() {
 
     getStudentDashboard({ recentLimit: 5, signal: controller.signal })
       .then((data) => {
-        if (!active) return;
-        if (sameSession()) setResult({ attempt, data, error: "" });
-        else setResult({ attempt, data: null, error: "Your session changed. Please sign in again or retry." });
+        if (active) setResult({ attempt, data, error: "" });
       })
       .catch((error) => {
         if (active) setResult((prev) => ({ attempt, data: prev.data, error: errorText(error) }));

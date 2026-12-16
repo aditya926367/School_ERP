@@ -1,6 +1,13 @@
-﻿export function downloadCsv(filename: string, rows: (string | number | null)[][]) {
+﻿// A plain date (YYYY-MM-DD) is written as ="2026-12-15" so Excel keeps it as
+// that exact text: otherwise Excel turns it into a date in its own format,
+// which is wider than the column and shows as ########. Only values that are
+// exactly a date get this form, so it cannot carry any other formula.
+const PLAIN_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function downloadCsv(filename: string, rows: (string | number | null)[][]) {
   const csv = rows.map(row => row.map(value => {
     const text = String(value ?? "");
+    if (typeof value === "string" && PLAIN_DATE.test(text)) return `"=""${text}"""`;
     const safe = typeof value === "string" && /^\s*[=+\-@]/.test(text) ? "'" + text : text;
     return '"' + safe.replaceAll('"', '""') + '"';
   }).join(",")).join("\r\n");

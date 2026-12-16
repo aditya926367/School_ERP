@@ -36,7 +36,7 @@ const RULES: Rule[] = [
     exact: [
       "/accountantdashboard", "/feestructure", "/feecollection", "/receipts", "/pendingdues",
       "/financereports", "/feelogs", "/studentfeebill", "/feechallan", "/reconciliation",
-      "/misstatus", "/monthlyprojection", "/daybookreport",
+      "/misstatus", "/monthlyprojection", "/daybookreport", "/expensemanagement",
       // Payroll
       "/salarystructure", "/monthlypayroll", "/salarypayments", "/payslips",
       // Messages (backend /api/accountant/messages)

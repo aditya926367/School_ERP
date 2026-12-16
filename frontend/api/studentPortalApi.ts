@@ -1,4 +1,5 @@
 import apiClient from "./apiClient";
+import type { Pagination, ParentAnnouncement, ParentNotice } from "./parentPortalApi";
 
 export type StudentDashboardData = {
   student: { id: string; full_name: string; admission_no: string | null; status: string };
@@ -24,4 +25,23 @@ export async function getStudentDashboard(signal?: AbortSignal): Promise<Student
     throw new Error("Invalid student dashboard response");
   }
   return response.data;
+}
+
+// ---------- Announcements and notices (published, for students) ----------
+// Same response shape as the parent portal (same backend services).
+
+type ApiResponse<T> = { success: boolean; message?: string; data: T };
+
+export async function getStudentAnnouncements(page = 1, signal?: AbortSignal) {
+  const res = await apiClient.get<ApiResponse<{ records: ParentAnnouncement[]; pagination: Pagination }>>(
+    `/student/announcements?${new URLSearchParams({ page: String(page), limit: "20" })}`, { signal }
+  );
+  return res.data;
+}
+
+export async function getStudentNotices(page = 1, signal?: AbortSignal) {
+  const res = await apiClient.get<ApiResponse<{ records: ParentNotice[]; pagination: Pagination }>>(
+    `/student/notices?${new URLSearchParams({ page: String(page), limit: "20" })}`, { signal }
+  );
+  return res.data;
 }
