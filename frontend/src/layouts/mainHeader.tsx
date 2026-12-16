@@ -108,34 +108,6 @@ function ChevronDown({ open = false }: { open?: boolean }) {
   );
 }
 
-function GridIcon() {
-  return (
-    <svg
-      className="h-[22px] w-[22px] shrink-0 text-[#8fb4ea]"
-      viewBox="0 0 22 22"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.2"
-    >
-      <rect x="2" y="2" width="18" height="18" rx="3" />
-      {[6, 11, 16].map((x) =>
-        [6, 11, 16].map((y) => (
-          <rect
-            key={`${x}-${y}`}
-            x={x - 1.2}
-            y={y - 1.2}
-            width="2.4"
-            height="2.4"
-            rx="0.4"
-            fill="currentColor"
-            stroke="none"
-          />
-        ))
-      )}
-    </svg>
-  );
-}
-
 function UserIcon() {
   return (
     <svg
@@ -192,25 +164,6 @@ function CampusSelect({
   );
 }
 
-// ---------- Role based menu (RBAC) ----------
-// Each role only sees the applications listed for it.
-const roleBasedApps: Record<string, string[]> = {
-  admin: [
-    "Student Management",
-    "Fee Management",
-    "Attendance",
-    "Exam & Results",
-    "Transport",
-    "Library",
-  ],
-  teacher: ["Student Management", "Attendance", "Exam & Results"],
-  // Librarians have no Student Management access; students and teachers
-  // are found from Library > Members (restricted library lookup).
-  library: ["Library"],
-  student: ["Attendance", "Exam & Results", "Library"],
-  parent: ["Fee Management", "Attendance", "Exam & Results"],
-};
-
 // Reads the role saved at login. Supports both ways your app stores it.
 function getUserRole(): string {
   try {
@@ -221,12 +174,6 @@ function getUserRole(): string {
   }
   return localStorage.getItem("role") || "admin";
 }
-
-// Applications that have a page to open. Items without an entry here are
-// not wired yet and stay as they were.
-const applicationRoutes: Record<string, string> = {
-  Library: "/librarydashboard",
-};
 
 const adminList = ["My Profile", "Change Password", "Settings"];
 
@@ -239,8 +186,8 @@ export default function MainHeader({ onMenuClick }: Props) {
 
   const userRole = getUserRole();
 
-  // Applications menu is built from the user's role. Unknown role falls back to admin.
-  const applicationList = roleBasedApps[userRole] || roleBasedApps.admin;
+  // Switch Campus is for the admin only
+  const isAdmin = userRole === "admin";
 
   // Label next to the user icon: "Admin", "Teacher", "Library" ...
   const roleLabel = userRole.charAt(0).toUpperCase() + userRole.slice(1);
@@ -254,11 +201,13 @@ export default function MainHeader({ onMenuClick }: Props) {
   const schoolAddress = formatAddress(school);
 
   // Campuses come from the server for this user; the choice is remembered
-  // per account and checked against the server list on every load. Library
-  // users don't see it: books are school-wide and members/circulation follow
-  // the campus assigned to the user on the server.
+  // per account and checked against the server list on every load. Only the
+  // admin sees the switcher, and only when there is more than one campus to
+  // choose from (can_switch from the server); with a single campus there is
+  // nothing to switch. Every other role works on the campus the server
+  // assigns to them.
   const campus = useCampusSelection();
-  const showCampusSwitcher = userRole !== "library";
+  const showCampusSwitcher = isAdmin && campus.canSwitch;
   const [openMenu, setOpenMenu] = useState("");
 
   function toggleMenu(name: string) {
@@ -274,8 +223,6 @@ export default function MainHeader({ onMenuClick }: Props) {
       navigate("/myProChangePassword");
     } else if (option === "Settings") {
       navigate("/settings");
-    } else if (applicationRoutes[option]) {
-      navigate(applicationRoutes[option]);
     }
   }
 
@@ -363,34 +310,6 @@ export default function MainHeader({ onMenuClick }: Props) {
               onToggle={() => toggleMenu("notifications")}
               onClose={() => setOpenMenu("")}
             />
-
-            {/* APPLICATIONS */}
-            <div className="relative">
-              <button
-                onClick={() => toggleMenu("applications")}
-                className="flex items-center gap-2 rounded-lg p-2 text-[15px] font-bold text-[#2a2a63] hover:bg-gray-50"
-                aria-label="Applications"
-              >
-                <GridIcon />
-                {/* Text only from the md breakpoint, icon only on mobile */}
-                <span className="hidden md:inline">Applications</span>
-                <ChevronDown open={openMenu === "applications"} />
-              </button>
-
-              {openMenu === "applications" && (
-                <div className="absolute right-0 top-full z-[60] mt-2 w-[200px] rounded-[4px] border border-gray-200 bg-white py-1 shadow-lg">
-                  {applicationList.map((item) => (
-                    <button
-                      key={item}
-                      onClick={() => selectOption(item)}
-                      className={itemStyle}
-                    >
-                      {item}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
 
             {/* ADMIN */}
             <div className="relative">
