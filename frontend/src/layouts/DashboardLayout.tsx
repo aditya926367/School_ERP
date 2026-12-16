@@ -384,6 +384,12 @@ const roleMenus: Record<UserRole, MenuGroup[]> = {
         { label: "Author List", path: "/authorList", icon: Users },
       ],
     },
+    {
+      title: "Communication",
+      items: [
+        { label: "Messages", path: "/library/messages", icon: MessageSquare },
+      ],
+    },
   ],
 
   accountant: [
@@ -416,6 +422,12 @@ const roleMenus: Record<UserRole, MenuGroup[]> = {
         { label: "Monthly Payroll", path: "/monthlyPayroll", icon: CalendarDays },
         { label: "Salary Payments", path: "/salaryPayments", icon: CircleDollarSign },
         { label: "Payslips", path: "/payslips", icon: Receipt },
+      ],
+    },
+    {
+      title: "Communication",
+      items: [
+        { label: "Messages", path: "/accountant/messages", icon: MessageSquare },
       ],
     },
   ],

@@ -126,6 +126,16 @@ export function handleAcademicError(
         message: "Concurrent operation detected. Please retry.",
       });
     }
+
+    // Transaction timed out (P2028) or no database connection was free in
+    // time (P2024). The transaction is rolled back, so nothing was saved.
+    if (error.code === "P2028" || error.code === "P2024") {
+      console.error("Database too slow:", error.code, error.message);
+      return res.status(503).json({
+        success: false,
+        message: "The server took too long to save this. Nothing was saved; please try again.",
+      });
+    }
   }
 
   

@@ -80,7 +80,17 @@ const adapter = new PrismaPg(
       "school_erp",
   }
 );
+// Interactive transaction limits. Prisma's defaults (wait 2 s for a
+// connection, 5 s for the whole transaction) are too tight against a remote
+// database: a bill generation or fee change request runs ~8 round trips and
+// was measured at 5.5-5.7 s, so Prisma aborted it (P2028) and the API
+// answered 500. Each value can be tuned per environment.
+const transactionOptions = {
+  maxWait: poolInt("DB_TX_MAX_WAIT_MS", 10000, 1000, 120000),
+  timeout: poolInt("DB_TX_TIMEOUT_MS", 30000, 5000, 300000),
+};
 const prisma = new PrismaClient({
   adapter,
+  transactionOptions,
 });
 export default prisma;
