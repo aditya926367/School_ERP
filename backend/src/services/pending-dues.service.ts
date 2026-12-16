@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 
 import prisma from "../lib/prisma";
+import { loadFeatureAccess } from "../utils/feature-access";
 
 import {
   StudentError,
@@ -47,6 +48,7 @@ const schoolToday = Prisma.sql`
 // ==========================================
 
 interface DueRecord {
+  reminded_today: boolean;
   invoice_id: string;
   invoice_no: string;
   student_id: string;
@@ -402,6 +404,14 @@ export async function getPendingDues(
           SELECT
 
             invoice_id,
+            EXISTS (
+              SELECT 1 FROM school_erp.fee_reminders r
+              WHERE r.school_id = ${actor.schoolId}::uuid
+                AND r.invoice_id = dues.invoice_id
+                AND r.channel = 'in_app'
+                AND r.status <> 'queued'
+                AND r.reminder_date = ${schoolToday}
+            ) AS reminded_today,
             invoice_no,
             student_id,
             admission_no,
@@ -743,6 +753,16 @@ function formatReminder(reminder: ReminderRecord) {
 // CREATE REMINDER RECORD
 // ==========================================
 
+async function checkReminderAccess(actor: FinanceActor, channel: string) {
+  requireFinanceAccess(actor);
+  if (channel === "in_app") {
+    const access = await loadFeatureAccess(actor.schoolId, ["MESSAGING", "NOTIFICATION"]);
+    if (!access.MESSAGING || !access.NOTIFICATION) {
+      throw new StudentError(403, "Enable school messaging and notifications to send in-app reminders.");
+    }
+  }
+}
+
 async function createReminderRecord(
   tx: Prisma.TransactionClient,
   actor: FinanceActor,
@@ -829,7 +849,9 @@ async function createReminderRecord(
     ? invoice.due_date.toISOString().slice(0, 10)
     : "Not specified";
 
-  const message =
+  const message = data.channel === "in_app"
+    ? `${studentName} · Invoice ${invoice.invoice_no} · Outstanding ${invoice.schools.currency} ${outstanding.toFixed(2)} · Due date ${dueDate}`
+    :
 
     `Dear Parent/Guardian, ` +
 
@@ -854,7 +876,7 @@ async function createReminderRecord(
   const rows = await tx.$queryRaw<ReminderRecord[]>(
     Prisma.sql`
 
-      INSERT INTO school_erp.fee_reminders (
+      INSERT INTO school_erp.fee_reminders AS existing (
 
         school_id,
 
@@ -903,22 +925,51 @@ async function createReminderRecord(
         reminder_date
       )
 
-      DO NOTHING
+      -- A queued in-app row from before inbox delivery can be retried today.
+      DO UPDATE SET message = EXCLUDED.message,
+                    outstanding_amount = EXCLUDED.outstanding_amount,
+                    updated_at = CURRENT_TIMESTAMP
+      WHERE existing.channel = 'in_app' AND existing.status = 'queued'
+        AND existing.student_id = EXCLUDED.student_id
 
       RETURNING *
 
     `
   );
 
-  if (!rows.length) {
+  const reminder = rows[0];
+  if (!reminder) return null;
+  if (data.channel !== "in_app") return formatReminder(reminder);
 
-    throw new StudentError(
-      409,
-      "A reminder already exists for this invoice and channel today"
-    );
+  // Each bell alert points to the recipient's own message. Reading it clears the alert.
+  const delivered = await tx.$executeRaw`
+    WITH recipients AS (
+      SELECT s.user_id FROM school_erp.students s
+      WHERE s.school_id = ${actor.schoolId}::uuid AND s.id = ${invoice.student_id}::uuid
+        AND s.status = 'active'
+      UNION
+      SELECT pg.user_id FROM school_erp.student_guardians sg
+      JOIN school_erp.parents_guardians pg
+        ON pg.school_id = sg.school_id AND pg.id = sg.guardian_id
+      WHERE sg.school_id = ${actor.schoolId}::uuid AND sg.student_id = ${invoice.student_id}::uuid
+    ), inbox AS (
+      INSERT INTO school_erp.messages (school_id, sender_user_id, receiver_user_id, subject, body)
+      SELECT u.school_id, ${actor.userId}::uuid, u.id, 'Fee reminder', ${message}
+      FROM recipients r JOIN school_erp.users u ON u.id = r.user_id
+      WHERE u.school_id = ${actor.schoolId}::uuid AND u.status = 'active'
+      RETURNING id, school_id, receiver_user_id, subject, body
+    )
+    INSERT INTO school_erp.notifications (school_id, user_id, title, body, notification_type, reference_id)
+    SELECT school_id, receiver_user_id, subject, body, 'message', id FROM inbox
+  `;
+  if (!delivered) {
+    throw new StudentError(422, "No active student or guardian login is linked to this student.");
   }
-
-  return formatReminder(rows[0]!);
+  const sent = await tx.fee_reminders.update({
+    where: { id: reminder.id },
+    data: { status: "sent", sent_at: new Date(), updated_at: new Date() },
+  });
+  return formatReminder(sent);
 }
 
 // ==========================================
@@ -930,15 +981,16 @@ export async function createReminder(
   data: CreateReminderInput
 ) {
 
-  requireFinanceAccess(actor);
+  await checkReminderAccess(actor, data.channel);
 
   return prisma.$transaction(
-    (tx) =>
-      createReminderRecord(
-        tx,
-        actor,
-        data
-      ),
+    async (tx) => {
+      const reminder = await createReminderRecord(tx, actor, data);
+      if (!reminder) {
+        throw new StudentError(409, "A reminder already exists for this invoice and channel today");
+      }
+      return reminder;
+    },
 
     {
       isolationLevel: "Serializable",
@@ -955,7 +1007,7 @@ export async function createBulkReminders(
   data: BulkReminderInput
 ) {
 
-  requireFinanceAccess(actor);
+  await checkReminderAccess(actor, data.channel);
 
   return prisma.$transaction(
     async (tx) => {
@@ -975,11 +1027,13 @@ export async function createBulkReminders(
             }
           );
 
-        reminders.push(reminder);
+        if (reminder) reminders.push(reminder);
       }
 
       return {
-        queued_count: reminders.length,
+        queued_count: reminders.filter(row => row.status === "queued").length,
+        sent_count: reminders.filter(row => row.status === "sent").length,
+        duplicate_count: data.invoice_ids.length - reminders.length,
 
         reminders,
       };

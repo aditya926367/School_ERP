@@ -7,12 +7,14 @@
 // - A send is never retried automatically. If the result is unknown (the
 //   connection dropped), the parent is asked to check Sent first.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Inbox, Mail, MailOpen, PenSquare, Send, X } from "lucide-react";
 
 import DotsLoader from "../../components/common/DotsLoader";
 import { ApiError } from "../../../api/apiClient";
 import {
   getMessageContacts,
+  getLinkedMessage,
   getMessages,
   markMessageRead,
   sendMessage,
@@ -29,7 +31,10 @@ type Compose = { to: string; subject: string; body: string; replyTo: string | nu
 const EMPTY: Compose = { to: "", subject: "", body: "", replyTo: null };
 
 export default function ParentMessages() {
-  const [folder, setFolder] = useState<"inbox" | "sent">("inbox");
+  const [selectedFolder, setFolder] = useState<"inbox" | "sent">("inbox");
+  const [params, setParams] = useSearchParams();
+  const requestedId = params.get("open");
+  const folder = requestedId ? "inbox" : selectedFolder;
   const [openId, setOpenId] = useState("");
   const [compose, setCompose] = useState<Compose | null>(null);
   const [sending, setSending] = useState(false);
@@ -59,7 +64,8 @@ export default function ParentMessages() {
   );
 
   const messages = useMemo(() => list.data?.records ?? [], [list.data]);
-  const open = messages.find((m) => m.id === openId) ?? null;
+  const [linked, setLinked] = useState<Message | null>(null);
+  const open = messages.find((m) => m.id === openId) ?? (linked?.id === openId ? linked : null);
 
   function openMessage(m: Message) {
     setOpenId(m.id);
@@ -70,6 +76,29 @@ export default function ParentMessages() {
         .catch(() => undefined);
     }
   }
+
+  useEffect(() => {
+    if (!requestedId) return;
+    const controller = new AbortController();
+    getLinkedMessage(PORTAL, requestedId, controller.signal).then(message => {
+      if (controller.signal.aborted) return;
+      setFolder("inbox");
+      setCompose(null);
+      setLinked(message);
+      openMessage(message);
+      list.retry();
+    }).catch(() => {
+      if (!controller.signal.aborted) setNotice("Could not open this message.");
+    }).finally(() => {
+      if (!controller.signal.aborted) setParams(current => {
+        current.delete("open");
+        return current;
+      }, { replace: true });
+    });
+    return () => controller.abort();
+    // Each notification link starts one request.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestedId]);
 
   function startReply(m: Message) {
     setSendError("");

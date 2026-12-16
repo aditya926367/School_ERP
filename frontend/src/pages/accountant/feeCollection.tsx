@@ -1,41 +1,112 @@
 import { useRef, useState } from "react";
 import Pagination from "../../components/common/Pagination";
+import { getFeeOptions } from "../../../api/feeApi";
 import { collectPayment, getFeeStudents, getStudentOutstanding, PAYMENT_MODES } from "../../../api/accountantApi";
 import type { FeeStudent, OutstandingInvoice, PaymentMode } from "../../../api/accountantApi";
 import { money, todayISO } from "./feeFormat";
-import { AccountantPageLoader, btn, card, Head, inputCls, RecordsTable, RequestStatus, Stat } from "./feesShared";
+import { FaSearch, FaUserGraduate, FaFileInvoiceDollar } from "react-icons/fa";
+import { AccountantPageLoader, btn, card, Head, inputCls as baseInput, RecordsTable, RequestStatus } from "./feesShared";
 import { errorMessage, useAccountantData } from "./useAccountantData";
 
+const inputCls = baseInput + " mt-2 block w-full min-w-0 font-normal text-slate-900 focus:ring-2 focus:ring-indigo-100";
+
 export default function FeeCollection() {
+  const options = useAccountantData(getFeeOptions, []);
+  const [classId, setClassId] = useState("");
+  const [sectionId, setSectionId] = useState("");
+  const sections = options.data?.classes.find(item => item.id === classId)?.sections ?? [];
   const [search, setSearch] = useState("");
   const [student, setStudent] = useState<FeeStudent>();
   const [invoice, setInvoice] = useState<OutstandingInvoice>();
   const [receipt, setReceipt] = useState("");
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
-  const students = useAccountantData(async () => getFeeStudents({ search, limit: 50 }), [search]);
+  const students = useAccountantData(() => getFeeStudents({
+    class_id: classId || undefined, section_id: sectionId || undefined, search, limit: 200,
+  }), [classId, sectionId, search]);
+  function resetSelection() {
+    setStudent(undefined);
+    setInvoice(undefined);
+    setReceipt("");
+    setPage(1);
+  }
   const outstanding = useAccountantData(async () =>
     student ? getStudentOutstanding(student.id, page, limit) : undefined, [student, page, limit]);
   const pagination = outstanding.data?.pagination;
 
   if (students.initialLoading) return <AccountantPageLoader label="Loading fee collection" />;
 
-  return <div className="space-y-6 bg-slate-50 p-6">
+  return <div className="min-h-[70vh] space-y-5 bg-slate-50 p-3 sm:p-6">
     <Head title="Fee Collection" sub="Find a student and record a payment against an outstanding invoice." />
-    <label className="block">Student name or admission number <input className={inputCls} value={search} onChange={event => setSearch(event.target.value)} /></label>
-    <RequestStatus {...students} />
-    {students.data && <select aria-label="Student" className={inputCls} value={student?.id ?? ""} onChange={event => {
-      setStudent(students.data?.find(row => row.id === event.target.value)); setInvoice(undefined); setReceipt(""); setPage(1);
-    }}>
-      <option value="">Select a student</option>
-      {student && !students.data.some(row => row.id === student.id) && <option value={student.id}>{student.name}</option>}
-      {students.data.map(row => <option key={row.id} value={row.id}>{row.name} · {row.admission_no} · {row.class.name}</option>)}
-    </select>}
-    {student && <h2 className="text-lg font-semibold">{student.name} · {student.admission_no}</h2>}
-    {receipt && <p role="status">Payment recorded. Receipt {receipt}.</p>}
+    <section className={card + " overflow-hidden"}>
+      <h2 className="flex items-center gap-3 bg-gradient-to-r from-[#27348b] to-indigo-600 px-5 py-4 font-semibold text-white">
+        <FaUserGraduate aria-hidden="true" /> Find a student
+      </h2>
+      <div className="grid gap-4 p-5 text-sm font-medium text-slate-700 md:grid-cols-2 xl:grid-cols-[1fr_1fr_2fr_2fr]">
+        <label className="min-w-0">Class
+          <select className={inputCls} value={classId} disabled={!options.data} onChange={event => {
+            setClassId(event.target.value);
+            setSectionId("");
+            setSearch("");
+            resetSelection();
+          }}>
+            <option value="">All classes</option>
+            {options.data?.classes.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+        <label className="min-w-0">Section
+          <select className={inputCls + " disabled:bg-slate-50"} value={sectionId} disabled={!sections.length} onChange={event => {
+            setSectionId(event.target.value);
+            setSearch("");
+            resetSelection();
+          }}>
+            <option value="">All sections</option>
+            {sections.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+        <label className="relative">Student name or admission number
+          <FaSearch aria-hidden="true" className="absolute bottom-3.5 left-3 text-slate-400" />
+          <input type="search" className={inputCls + " pl-9"} placeholder="Search within results" maxLength={100} value={search} onChange={event => {
+            setSearch(event.target.value);
+            resetSelection();
+          }} />
+        </label>
+        <label className="min-w-0">Student
+          <select aria-label="Student" disabled={!students.data} className={inputCls} value={student?.id ?? ""} onChange={event => {
+            setStudent(students.data?.find(row => row.id === event.target.value));
+            setInvoice(undefined);
+            setReceipt("");
+            setPage(1);
+          }}>
+            <option value="">{students.loading ? "Searching…" : "Select a student"}</option>
+            {student && !students.data?.some(row => row.id === student.id) && <option value={student.id}>{student.name}</option>}
+            {students.data?.map(row => <option key={row.id} value={row.id}>{row.name} · {row.admission_no} · {row.class.name} {row.section?.name}</option>)}
+          </select>
+        </label>
+      </div>
+      {options.error && <div className="px-5 pb-4"><RequestStatus {...options} /></div>}
+      {students.error && <div className="px-5 pb-4"><RequestStatus {...students} /></div>}
+      {students.data?.length === 200 && <p className="px-5 pb-4 text-sm text-slate-600">Showing the first 200 matches. Narrow your search to find more students.</p>}
+      {!students.loading && students.data?.length === 0 && <p className="px-5 pb-4 text-sm text-amber-800">No students found. Try another name or admission number.</p>}
+    </section>
+    {student && <section className={card + " grid overflow-hidden sm:grid-cols-3"}>
+      <div className="bg-indigo-50 p-5">
+        <h2 className="text-lg font-bold text-indigo-950">{student.name}</h2>
+        <p className="text-sm text-indigo-700">Admission no. {student.admission_no}</p>
+      </div>
+      <div className="bg-sky-50 p-5 text-sky-900">
+        <p className="text-sm">Class</p>
+        <p className="text-lg font-bold">{student.class.name}</p>
+      </div>
+      <div className="bg-rose-50 p-5 text-rose-800">
+        <p className="text-sm">Total outstanding</p>
+        <p className="text-xl font-bold tabular-nums">{outstanding.data ? money(outstanding.data.summary.total_outstanding) : "—"}</p>
+      </div>
+    </section>}
+    {receipt && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-3 font-medium text-emerald-800">Payment recorded. Receipt {receipt}.</p>}
     <RequestStatus {...outstanding} />
     {outstanding.data && <>
-      <Stat label="Total outstanding" value={money(outstanding.data.summary.total_outstanding)} />
+      <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900"><FaFileInvoiceDollar aria-hidden="true" className="text-indigo-600" /> Outstanding invoices</h2>
       <RecordsTable columns={["Invoice", "Due date", "Outstanding", "Action"]} rows={outstanding.data.invoices.map(row => ({
         id: row.id, cells: [row.invoice_no, row.due_date?.slice(0, 10) ?? "—", money(row.outstanding_amount),
           <button className={btn} onClick={() => { setInvoice(row); setReceipt(""); }}>Collect payment</button>],
@@ -66,7 +137,7 @@ function PaymentForm({ invoice, studentId, onSuccess }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const attempt = useRef<{ signature: string; key: string } | undefined>(undefined);
-  return <form className={card + " flex flex-wrap items-end gap-4 p-4"} onSubmit={async event => {
+  return <form className={card + " grid items-end gap-4 p-5 text-sm font-medium text-slate-700 sm:grid-cols-2 xl:grid-cols-3 [&>label]:min-w-0"} onSubmit={async event => {
     event.preventDefault();
     if (busy) return;
     const fields = new FormData(event.currentTarget);
@@ -94,7 +165,7 @@ function PaymentForm({ invoice, studentId, onSuccess }: {
       setBusy(false);
     }
   }}>
-    <p className="w-full font-semibold">{invoice.invoice_no}</p>
+    <h2 className="col-span-full border-b border-slate-100 pb-3 text-lg font-semibold text-indigo-900">Payment for invoice {invoice.invoice_no}</h2>
     <label>Amount <input className={inputCls} name="amount" type="number" min="0.01" max={invoice.outstanding_amount} step="0.01" defaultValue={invoice.outstanding_amount} required disabled={busy} /></label>
     <label>Date <input className={inputCls} name="date" type="date" defaultValue={todayISO()} max={todayISO()} required disabled={busy} /></label>
     <label>Payment mode <select className={inputCls} value={mode} onChange={event => setMode(event.target.value as PaymentMode)} disabled={busy}>
