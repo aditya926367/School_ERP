@@ -9,6 +9,7 @@ import type {
   UpdateFeeHeadInput,
   FeeHeadQueryInput,
   CreateFeeStructureInput,
+  AddFeeStructureItemsInput,
   UpdateFeeStructureInput,
   FeeStructureQueryInput,
   FeeStatus,
@@ -625,6 +626,30 @@ export async function createFeeStructure(
         data.items
       );
 
+      // One fee structure per class + academic year: further fee heads
+      // are added into it (POST /fee-structures/:id/items), not a new row.
+      const classStructure =
+        await tx.fee_structures.findFirst({
+          where: {
+            school_id: schoolId,
+            academic_year_id: data.academic_year_id,
+            class_id: data.class_id,
+            status: "active",
+          },
+          select: {
+            name: true,
+            classes: { select: { name: true } },
+            academic_years: { select: { name: true } },
+          },
+        });
+
+      if (classStructure) {
+        throw new StudentError(
+          409,
+          `${classStructure.classes.name} already has a fee structure for ${classStructure.academic_years.name} ("${classStructure.name}"). Add the fee heads to it instead.`
+        );
+      }
+
       const duplicate =
         await tx.fee_structures.findFirst({
           where: {
@@ -692,6 +717,158 @@ export async function createFeeStructure(
       );
 
       return formatFeeStructure(created);
+    },
+
+    {
+      isolationLevel: "Serializable",
+    }
+  );
+}
+
+// ==========================================
+// 8b. ADD FEE HEADS TO A STRUCTURE
+// ==========================================
+
+// New heads also go to students already assigned to the structure
+// (compulsory heads only; optional heads stay opt-in per student).
+// Bills already generated are not changed.
+export async function addFeeStructureItems(
+  schoolId: string,
+  structureId: string,
+  data: AddFeeStructureItemsInput
+) {
+  return prisma.$transaction(
+    async (tx) => {
+      const structure = await requireFeeStructure(
+        tx,
+        schoolId,
+        structureId
+      );
+
+      if (structure.status !== "active") {
+        throw new StudentError(
+          409,
+          "Activate the fee structure before adding fee heads"
+        );
+      }
+
+      await validateYearAndClass(
+        tx,
+        schoolId,
+        structure.academic_year_id,
+        structure.class_id
+      );
+
+      await validateFeeItems(tx, schoolId, data.items);
+
+      const existingHeads = new Set(
+        structure.fee_structure_items.map(
+          (item) => item.fee_head_id
+        )
+      );
+
+      const repeated = data.items.filter((item) =>
+        existingHeads.has(item.fee_head_id)
+      );
+
+      if (repeated.length) {
+        throw new StudentError(
+          409,
+          "One or more fee heads are already in this fee structure"
+        );
+      }
+
+      const newTotal = structure.fee_structure_items
+        .reduce(
+          (sum, item) => sum.plus(item.amount),
+          new Prisma.Decimal(0)
+        )
+        .plus(
+          data.items.reduce(
+            (sum, item) => sum.plus(item.amount),
+            new Prisma.Decimal(0)
+          )
+        );
+
+      if (newTotal.greaterThan("9999999999.99")) {
+        throw new StudentError(
+          400,
+          "Fee structure total exceeds supported amount"
+        );
+      }
+
+      await tx.fee_structure_items.createMany({
+        data: data.items.map((item) => ({
+          school_id: schoolId,
+          fee_structure_id: structureId,
+          fee_head_id: item.fee_head_id,
+          amount: new Prisma.Decimal(item.amount),
+        })),
+      });
+
+      // Copy compulsory heads into the active assignments
+      const heads = await tx.fee_heads.findMany({
+        where: {
+          school_id: schoolId,
+          id: { in: data.items.map((item) => item.fee_head_id) },
+        },
+        select: { id: true, name: true, is_optional: true },
+      });
+
+      const headById = new Map(
+        heads.map((head) => [head.id, head])
+      );
+
+      const compulsory = data.items.filter(
+        (item) => !headById.get(item.fee_head_id)?.is_optional
+      );
+
+      if (compulsory.length) {
+        const assignments =
+          await tx.student_fee_assignments.findMany({
+            where: {
+              school_id: schoolId,
+              fee_structure_id: structureId,
+              status: "active",
+            },
+            select: { id: true },
+          });
+
+        if (assignments.length) {
+          await tx.student_fee_assignment_items.createMany({
+            data: assignments.flatMap((assignment) =>
+              compulsory.map((item) => ({
+                school_id: schoolId,
+                assignment_id: assignment.id,
+                fee_head_id: item.fee_head_id,
+                amount: new Prisma.Decimal(item.amount),
+                fee_head_name:
+                  headById.get(item.fee_head_id)?.name ?? "Fee",
+                is_optional: false,
+              }))
+            ),
+            skipDuplicates: true,
+          });
+        }
+      }
+
+      await tx.fee_structures.update({
+        where: {
+          school_id_id: {
+            school_id: schoolId,
+            id: structureId,
+          },
+        },
+        data: { updated_at: new Date() },
+      });
+
+      const updated = await requireFeeStructure(
+        tx,
+        schoolId,
+        structureId
+      );
+
+      return formatFeeStructure(updated);
     },
 
     {
@@ -810,6 +987,27 @@ export async function updateFeeStructureStatus(
           schoolId,
           existing.fee_structure_items
         );
+
+        // Keep one active structure per class + academic year
+        if (existing.status !== "active") {
+          const other = await tx.fee_structures.findFirst({
+            where: {
+              school_id: schoolId,
+              academic_year_id: existing.academic_year_id,
+              class_id: existing.class_id,
+              status: "active",
+              id: { not: structureId },
+            },
+            select: { name: true },
+          });
+
+          if (other) {
+            throw new StudentError(
+              409,
+              `This class already has an active fee structure for the year ("${other.name}"). Add the fee heads to it instead.`
+            );
+          }
+        }
       }
 
       const structure =

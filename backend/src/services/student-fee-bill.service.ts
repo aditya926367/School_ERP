@@ -400,6 +400,70 @@ async function requireInvoice(
 // CREATE INVOICE RECORD
 // ==========================================
 
+// ==========================================
+// ONE-TIME FEES (ADMISSION)
+// ==========================================
+
+// "Admission fee", "admission", "ADMISSION_FEE", "QA_Admission"...
+export function isAdmissionFeeHead(name: string, code: string) {
+  return [name, code].some((value) =>
+    /admission/i.test(value.replace(/[\s_-]/g, ""))
+  );
+}
+
+async function withoutBilledOneTimeFees<
+  T extends { fee_head_id: string }
+>(
+  tx: Prisma.TransactionClient,
+  schoolId: string,
+  assignmentId: string,
+  frequency: string,
+  items: T[]
+): Promise<T[]> {
+  // Yearly and one-time structures are billed once anyway
+  if (frequency === "yearly" || frequency === "one_time") {
+    return items;
+  }
+
+  const heads = await tx.fee_heads.findMany({
+    where: {
+      school_id: schoolId,
+      id: { in: items.map((item) => item.fee_head_id) },
+    },
+    select: { id: true, name: true, code: true },
+  });
+
+  const oneTimeIds = new Set(
+    heads
+      .filter((head) => isAdmissionFeeHead(head.name, head.code))
+      .map((head) => head.id)
+  );
+
+  if (!oneTimeIds.size) {
+    return items;
+  }
+
+  const billed = await tx.invoice_items.findMany({
+    where: {
+      school_id: schoolId,
+      fee_head_id: { in: [...oneTimeIds] },
+      student_invoices: {
+        assignment_id: assignmentId,
+        status: { not: "cancelled" },
+      },
+    },
+    select: { fee_head_id: true },
+  });
+
+  const alreadyBilled = new Set(
+    billed.map((row) => row.fee_head_id)
+  );
+
+  return items.filter(
+    (item) => !alreadyBilled.has(item.fee_head_id)
+  );
+}
+
 async function createInvoiceRecord(
   tx: Prisma.TransactionClient,
   actor: FinanceActor,
@@ -509,13 +573,31 @@ async function createInvoiceRecord(
     );
   }
 
-  const items =
+  const assignedItems =
     assignment.student_fee_assignment_items;
 
-  if (!items.length) {
+  if (!assignedItems.length) {
     throw new StudentError(
       400,
       "Fee assignment contains no items"
+    );
+  }
+
+  // The admission fee is paid once: in a monthly / quarterly /
+  // half-yearly structure it goes on the first bill of the
+  // assignment only, not on every instalment.
+  const items = await withoutBilledOneTimeFees(
+    tx,
+    actor.schoolId,
+    assignment.id,
+    structure.frequency,
+    assignedItems
+  );
+
+  if (!items.length) {
+    throw new StudentError(
+      409,
+      "Nothing to bill for this period: the one-time fees were already billed"
     );
   }
 

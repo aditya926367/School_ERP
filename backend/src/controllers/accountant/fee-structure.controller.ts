@@ -14,6 +14,7 @@ import {
   feeHeadQuerySchema,
   updateFeeStatusSchema,
   createFeeStructureSchema,
+  addFeeStructureItemsSchema,
   updateFeeStructureSchema,
   feeStructureQuerySchema,
 } from "../../validations/fee-structure.validation";
@@ -208,6 +209,30 @@ export async function createFeeStructureController(
 
     return sendSuccess(
       res, 201, "Fee structure created", data
+    );
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
+
+// ==========================================
+// 8b. ADD FEE HEADS TO A STRUCTURE
+// ==========================================
+
+export async function addFeeStructureItemsController(
+  req: Request,
+  res: Response
+) {
+  try {
+    const data =
+      await service.addFeeStructureItems(
+        getSchoolId(req),
+        feeIdSchema.parse(req.params.id),
+        addFeeStructureItemsSchema.parse(req.body)
+      );
+
+    return sendSuccess(
+      res, 201, "Fee heads added to the fee structure", data
     );
   } catch (error) {
     return handleAcademicError(res, error);

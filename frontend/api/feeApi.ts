@@ -171,6 +171,13 @@ export async function createFeeStructure(input: FeeStructureInput) {
   return res.data;
 }
 
+// One structure per class + year: more fee heads are added into it.
+// Compulsory heads also reach students already assigned to it.
+export async function addFeeStructureItems(id: string, items: { fee_head_id: string; amount: number }[]) {
+  const res = await apiClient.post<ApiResponse<FeeStructure>>(`${BASE}/fee-structures/${id}/items`, { items });
+  return res.data;
+}
+
 // Only name and description can change; amounts are fixed once created
 export async function updateFeeStructure(
   id: string,
