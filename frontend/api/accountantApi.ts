@@ -295,6 +295,7 @@ export type PendingDuesParams = {
 };
 
 export type PendingInvoice = {
+  reminded_today: boolean;
   invoice_id: string;
   invoice_no: string;
   student_id: string;
@@ -340,7 +341,7 @@ export function getClassWiseDues(params: PendingDuesParams) {
 export type ReminderChannel = "email" | "sms" | "whatsapp" | "in_app";
 
 export function sendReminders(invoiceIds: string[], channel: ReminderChannel = "in_app") {
-  return post<{ queued_count: number }>(`/pending-dues/reminders/bulk`, { invoice_ids: invoiceIds, channel });
+  return post<{ queued_count: number; sent_count: number; duplicate_count: number }>(`/pending-dues/reminders/bulk`, { invoice_ids: invoiceIds, channel });
 }
 
 // ---------- Finance reports ----------

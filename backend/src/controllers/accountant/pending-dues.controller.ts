@@ -176,7 +176,7 @@ export async function createReminderController(
     return sendSuccess(
       res,
       201,
-      "Reminder queued successfully",
+      data.status === "sent" ? "Reminder sent" : "Reminder queued",
       data
     );
 
@@ -208,7 +208,7 @@ export async function createBulkRemindersController(
     return sendSuccess(
       res,
       201,
-      "Reminders queued successfully",
+      "Reminders processed",
       data
     );
 

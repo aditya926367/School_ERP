@@ -51,6 +51,13 @@ export async function getMessages(portal: MessagePortal, folder: "inbox" | "sent
   return res.data;
 }
 
+export async function getLinkedMessage(portal: MessagePortal, id: string, signal: AbortSignal) {
+  const response = await apiClient.get<ApiResponse<Message>>(
+    `/${portal}/messages/${encodeURIComponent(id)}`, { signal }
+  );
+  return response.data;
+}
+
 export async function getUnreadCount(portal: MessagePortal) {
   const res = await apiClient.get<ApiResponse<{ unread_count: number }>>(`/${portal}/messages/unread-count`);
   return res.data.unread_count;

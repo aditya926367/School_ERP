@@ -8,6 +8,8 @@ import {
   FaBars,
   FaBook,
   FaCalendarAlt,
+  FaArrowDown,
+  FaArrowUp,
   FaRupeeSign,
   FaWallet,
   FaMoneyBillWave,
@@ -463,20 +465,25 @@ export default function AccountantDashboard() {
 
         {/* Monthly cash flow (partial when modules are disabled) */}
         {(feesOn || expenseOn || payrollOn) && (
-        <div className={`${panel} mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-4 text-sm`}>
-          <span className="font-semibold text-slate-700">{monthLabel}</span>
-          <span className="text-slate-500">
-            Inflow <span className="font-semibold text-emerald-700">{money(inflow)}</span>
-          </span>
-          <span className="text-slate-500">
-            Outflow <span className="font-semibold text-rose-700">{money(outflow)}</span>
-          </span>
-          <span className="text-slate-500">
-            Net{" "}
-            <span className={`font-semibold ${net < 0 ? "text-rose-700" : "text-slate-800"}`}>
-              {money(net)}
-            </span>
-          </span>
+        <div className="mt-4">
+          <dl className="grid grid-flow-col auto-cols-[minmax(max-content,1fr)] divide-x divide-slate-900/10 overflow-x-auto rounded-xl border border-slate-200 shadow-sm">
+            {[
+              { label: "Month", value: monthLabel, Icon: FaCalendarAlt, color: "from-indigo-700 to-indigo-600 text-white" },
+              { label: "Inflow", value: money(inflow), Icon: FaArrowDown, color: "from-emerald-100 to-teal-50 text-emerald-800" },
+              { label: "Outflow", value: money(outflow), Icon: FaArrowUp, color: "from-rose-100 to-orange-50 text-rose-800" },
+              { label: "Net", value: money(net), Icon: FaWallet, color: net < 0
+                ? "from-rose-700 to-rose-600 text-white"
+                : "from-blue-100 to-sky-50 text-blue-800" },
+            ].map(({ label, value, Icon, color }) => (
+              <div key={label} className={`bg-gradient-to-br px-4 py-3 ${color}`}>
+                <dt className="flex items-center gap-2 text-sm font-medium">
+                  <Icon aria-hidden="true" />
+                  {label}
+                </dt>
+                <dd className="mt-1 whitespace-nowrap text-lg font-bold tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
           {excluded.length > 0 && (
             <span className="w-full text-xs text-amber-700">
               Partial figures: excludes {excluded.join(", ")} (module not enabled).

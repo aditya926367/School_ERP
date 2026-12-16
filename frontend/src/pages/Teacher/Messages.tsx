@@ -19,6 +19,7 @@ import {
 import DotsLoader from "../../components/common/DotsLoader";
 import {
   getMessageContacts,
+  getLinkedMessage,
   getMessages,
   getUnreadCount,
   markAllMessagesRead,
@@ -123,7 +124,10 @@ export default function TeacherMessages({ portal = "teacher" }: { portal?: Extra
   const isOfficeStaff = isAccountant || isLibrarian;
   const [reloadKey, setReloadKey] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [folder, setFolder] = useState<MessageFolder>("Inbox");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const openId = searchParams.get("open");
+  const [selectedFolder, setFolder] = useState<MessageFolder>("Inbox");
+  const folder = openId ? "Inbox" : selectedFolder;
   const [search, setSearch] = useState("");
   const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
   const [showCompose, setShowCompose] = useState(false);
@@ -198,7 +202,9 @@ export default function TeacherMessages({ portal = "teacher" }: { portal?: Extra
     return contacts.filter((c) => !query || `${c.full_name} ${roleText(c.roles)}`.toLowerCase().includes(query));
   }, [contacts, contactSearch]);
 
-  const selectedMessage = [...inbox, ...sent].find((message) => message.id === selectedMessageId);
+  const [linked, setLinked] = useState<Message | null>(null);
+  const selectedMessage = [...inbox, ...sent].find((message) => message.id === selectedMessageId)
+    ?? (linked?.id === selectedMessageId ? linked : undefined);
 
   const openMessage = (message: Message) => {
     setSelectedMessageId(message.id);
@@ -220,25 +226,28 @@ export default function TeacherMessages({ portal = "teacher" }: { portal?: Extra
   };
 
   // Opened from a bell notification (?open=<message id>): show that message once the inbox is loaded
-  const [searchParams, setSearchParams] = useSearchParams();
-  const openId = searchParams.get("open");
   useEffect(() => {
-    if (!openId || !loaded) return;
-    setSearchParams((params) => {
-      params.delete("open");
-      return params;
-    }, { replace: true });
-    const message = loaded.inbox.find((m) => m.id === openId);
-    if (!message) {
-      setMessageNotice("That message is no longer in your inbox.");
-      return;
-    }
-    setFolder("Inbox");
-    setSearch("");
-    openMessage(message);
+    if (!openId || !loaded || loaded.key !== reloadKey || loaded.error) return;
+    const controller = new AbortController();
+    getLinkedMessage(PORTAL, openId, controller.signal).then(message => {
+      if (controller.signal.aborted) return;
+      setFolder("Inbox");
+      setSearch("");
+      setLinked(message);
+      openMessage(message);
+      if (!loaded.inbox.some(m => m.id === openId)) reload();
+    }).catch(() => {
+      if (!controller.signal.aborted) setMessageNotice("Could not open this message.");
+    }).finally(() => {
+      if (!controller.signal.aborted) setSearchParams(params => {
+        params.delete("open");
+        return params;
+      }, { replace: true });
+    });
+    return () => controller.abort();
     // openMessage is recreated every render; run only when a new id arrives or the inbox loads
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openId, loaded]);
+  }, [openId, loaded, PORTAL, reloadKey]);
 
   const markAllRead = async () => {
     setMarkingAll(true);

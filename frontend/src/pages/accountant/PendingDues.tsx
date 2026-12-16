@@ -29,10 +29,11 @@ export default function PendingDues() {
     setNotice({});
     try {
       const result = await sendReminders([invoiceId]);
-      setNotice({ message: result.queued_count === 1 ? "Reminder queued." : "No reminder was queued." });
+      setNotice({ message: result.sent_count ? "Reminder sent to linked in-app inboxes." : "A reminder already exists for today." });
     } catch (error) {
       setNotice({ error: errorMessage(error) });
     } finally {
+      request.reload();
       setBusy(false);
     }
   }
@@ -40,7 +41,7 @@ export default function PendingDues() {
   if (request.initialLoading || options.initialLoading) return <AccountantPageLoader label="Loading pending dues" />;
 
   return <div className="space-y-6 bg-slate-50 p-6">
-    <Head title="Pending Dues" sub="Review outstanding invoices and queue student reminders." />
+    <Head title="Pending Dues" sub="Send a fee reminder to the student and linked guardians with active accounts." />
     <div className="flex flex-wrap gap-3">
       <input className={inputCls} aria-label="Search pending dues" placeholder="Search dues" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
       <select className={inputCls} aria-label="Class" value={classId} onChange={event => { setClassId(event.target.value); setPage(1); }}>
@@ -76,7 +77,9 @@ export default function PendingDues() {
       id: invoice.invoice_id,
       cells: [invoice.invoice_no, `${invoice.student_name} · ${invoice.admission_no}`, invoice.class_name ?? "—",
         invoice.due_date?.slice(0, 10) ?? "—", money(invoice.outstanding_amount), invoice.due_status.replaceAll("_", " "),
-        <button className={btn} disabled={busy} onClick={() => void remind(invoice.invoice_id)}>Queue reminder</button>],
+        invoice.reminded_today
+          ? <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-800">Reminder recorded today</span>
+          : <button className={btn} disabled={busy} onClick={() => void remind(invoice.invoice_id)}>Send reminder</button>],
     }))} />}
     {pagination && <Pagination currentPage={page} pageSize={limit} totalPages={pagination.totalPages} totalItems={pagination.total} onPageChange={setPage} onPageSizeChange={setLimit} />}
   </div>;

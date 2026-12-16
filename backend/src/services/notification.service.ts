@@ -61,6 +61,7 @@ export async function getNotifications(
   filters: NotificationQueryInput
 ) {
   const conditions: Prisma.Sql[] = [
+    Prisma.sql`NOT (is_read AND notification_type = 'message' AND title = 'Fee reminder')`,
     Prisma.sql`school_id = ${actor.schoolId}::uuid`,
     Prisma.sql`user_id = ${actor.userId}::uuid`,
   ];

@@ -48,17 +48,19 @@ const MESSAGE_PAGE: Record<string, string> = {
 };
 
 // These pages open the exact message from the notification (?open=<message id>)
-const OPENS_EXACT_MESSAGE = ["teacher", "student", "accountant", "library", "librarian"];
+const OPENS_EXACT_MESSAGE = ["teacher", "student", "parent", "accountant", "library", "librarian"];
+
+const isReminder = (n: AppNotification) => n.notification_type === "message" && n.title === "Fee reminder";
 
 function pageFor(notification: AppNotification, role: string): string | undefined {
   switch (notification.notification_type) {
     case "message":
-      // Teacher / student / accountant / librarian: open the exact message from the notification
       if (OPENS_EXACT_MESSAGE.includes(role) && notification.reference_id) {
         return `${MESSAGE_PAGE[role]}?open=${encodeURIComponent(notification.reference_id)}`;
       }
       return MESSAGE_PAGE[role];
     case "fee":
+      if (role === "student" || role === "parent") return `/${role}/fee-details`;
       return role === "admin" || role === "accountant" ? "/feeStructure" : undefined;
     case "payroll":
       return role === "admin" || role === "accountant" ? "/monthlyPayroll" : undefined;
@@ -238,7 +240,8 @@ export default function NotificationBell({ role, open, onToggle, onClose }: {
   if (unavailable) return null;
 
   function openNotification(notification: AppNotification) {
-    markRead(notification);
+    // The message read receipt clears its reminder only after the inbox opens.
+    if (!isReminder(notification)) markRead(notification);
     const page = pageFor(notification, role);
     if (page) {
       onClose();
@@ -277,7 +280,7 @@ export default function NotificationBell({ role, open, onToggle, onClose }: {
   }
 
   async function readAll() {
-    setItems((list) => list?.map((n) => ({ ...n, is_read: true })));
+    setItems((list) => list?.filter(n => !isReminder(n)).map((n) => ({ ...n, is_read: true })));
     setUnread(0);
     try {
       await markAllNotificationsRead();
