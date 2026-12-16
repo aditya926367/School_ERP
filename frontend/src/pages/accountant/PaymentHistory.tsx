@@ -47,12 +47,13 @@ export default function PaymentHistory({ dayBook = false }: { dayBook?: boolean 
       {receipt.data && <section className={card + " space-y-4 p-6"}>
         <h2 className="text-xl font-semibold">{receipt.data.school?.name}</h2>
         <p>{receipt.data.school?.address}</p>
-        <h3 className="text-lg font-semibold">Receipt {receipt.data.receipt_no}</h3>
+        {/* Long receipt numbers wrap instead of running off narrow screens */}
+        <h3 className="break-all text-lg font-semibold">Receipt {receipt.data.receipt_no}</h3>
         <p>{studentName(receipt.data.student)} · {receipt.data.student.admission_no}</p>
         <p>{receipt.data.payment_date.slice(0, 10)} · {modeLabel(receipt.data.payment_mode)} · {money(receipt.data.amount)}</p>
         {receipt.data.transaction_reference && <p>Reference {receipt.data.transaction_reference}</p>}
         <RecordsTable columns={["Invoice", "Amount applied"]} rows={receipt.data.allocations.map(row => ({
-          id: row.invoice_id, cells: [row.invoice_no, money(row.amount)],
+          id: row.invoice_id, cells: [<span className="break-all">{row.invoice_no}</span>, money(row.amount)],
         }))} />
         <button className={btn + " print:hidden"} onClick={() => window.print()}>Print receipt</button>
       </section>}
@@ -87,9 +88,9 @@ export default function PaymentHistory({ dayBook = false }: { dayBook?: boolean 
           ]);
         }} />
         <RecordsTable columns={["Receipt", "Student", "Date", "Mode", "Amount", "Action"]} rows={request.data.payments.map(row => ({
-          id: row.id, cells: [row.receipt_no, `${studentName(row.student)} · ${row.student.admission_no}`,
+          id: row.id, cells: [<span className="block min-w-[10rem] break-all">{row.receipt_no}</span>, `${studentName(row.student)} · ${row.student.admission_no}`,
             row.payment_date.slice(0, 10), modeLabel(row.payment_mode), money(row.amount),
-            <button className={btn} onClick={() => setSelected(row.id)}>View receipt</button>],
+            <button className={btn + " whitespace-nowrap"} onClick={() => setSelected(row.id)}>View receipt</button>],
         }))} />
       </>}
       {pagination && <Pagination currentPage={page} pageSize={limit} totalPages={pagination.totalPages} totalItems={pagination.total} onPageChange={setPage} onPageSizeChange={setLimit} />}

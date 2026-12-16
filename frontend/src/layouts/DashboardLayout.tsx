@@ -198,6 +198,8 @@ const roleMenus: Record<UserRole, MenuGroup[]> = {
         { label: "Receipts", path: "/receipts", icon: Receipt },
         { label: "Pending Dues", path: "/pendingdues", icon: WalletCards },
         { label: "Finance Reports", path: "/financeReports", icon: BarChart3 },
+        // The admin approves the expenses the accountant submits
+        { label: "Expense Management", path: "/expenseManagement", icon: Receipt },
         // Only the admin can set salaries and approve the payroll the accountant submits
         { label: "Salary Structure", path: "/salaryStructure", icon: WalletCards },
         { label: "Monthly Payroll", path: "/monthlyPayroll", icon: CalendarDays },
@@ -401,6 +403,7 @@ const roleMenus: Record<UserRole, MenuGroup[]> = {
       items: [
         { label: "Daybook Report", path: "/daybookReport", icon: BookMarked },
         { label: "Finance Reports", path: "/financeReports", icon: BarChart3 },
+        { label: "Expense Management", path: "/expenseManagement", icon: Receipt },
         { label: "MIS Status", path: "/misStatus", icon: BarChart3 },
         { label: "Monthly Projection", path: "/monthlyProjection", icon: CalendarDays },
         { label: "Reconciliation", path: "/reconciliation", icon: ClipboardCheck },
