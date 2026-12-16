@@ -1,516 +1,119 @@
+// Student > Announcements and Notices
+// GET /api/student/announcements and GET /api/student/notices.
+// The server returns only published, unexpired items meant for students
+// (school-wide, all students, or the student's own class/section).
+import { useState } from "react";
+import { Bell, Megaphone, Search } from "lucide-react";
 
-import { useMemo, useState, useEffect } from "react";
-import {
-  Bell,
-  CalendarDays,
-  Search,
-  Megaphone,
-  Pin,
-  BookOpen,
-  Trophy,
-  CalendarCheck,
-  FileText,
-  Paperclip,
-  CheckCheck,
-  Clock,
-  X,
-} from "lucide-react";
+import DotsLoader from "../../components/common/DotsLoader";
+import { getStudentAnnouncements, getStudentNotices } from "../../../api/studentPortalApi";
+import { EmptyState, ErrorBox, PageTitle, StatusPill } from "../../components/parent/ParentPortalUi";
+import { errorMessage, formatDate, titleCase } from "../../utils/parentFormat";
+import { useStudentData } from "../../utils/useStudentData";
 
-type Category = "All" | "Academic" | "Events" | "Exams" | "General";
-type Priority = "Urgent" | "Important" | "Normal";
-
-type Announcement = {
-  id: number;
-  title: string;
-  description: string;
-  category: Exclude<Category, "All">;
-  priority: Priority;
-  date: string;
-  author: string;
-  pinned?: boolean;
-  attachment?: string;
-  read: boolean;
-};
-
-const initialAnnouncements: Announcement[] = [];
-
-const categories: Category[] = [
-  "All",
-  "Academic",
-  "Events",
-  "Exams",
-  "General",
-];
-function usePersistentState<T>(key: string, initialValue: T) {
-  const [state, setState] = useState<T>(() => {
-    try {
-      const savedValue = localStorage.getItem(key);
-
-      return savedValue !== null
-        ? (JSON.parse(savedValue) as T)
-        : initialValue;
-    } catch (error) {
-      console.error("Error reading localStorage:", error);
-      return initialValue;
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(key, JSON.stringify(state));
-    } catch (error) {
-      console.error("Error saving to localStorage:", error);
-    }
-  }, [key, state]);
-
-  return [state, setState] as const;
-}
+type Tab = "announcements" | "notices";
 
 export default function MyAnnouncements() {
-const [announcements, setAnnouncements] = usePersistentState<Announcement[]>(
-  "schoolerp:pages_student_announcements_tsx:announcements",
-  initialAnnouncements
-);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [activeCategory, setActiveCategory] = useState<Category>("All");
-  const [statusFilter, setStatusFilter] = useState<
-    "All" | "Unread" | "Read"
-  >("All");
-  const [selectedAnnouncement, setSelectedAnnouncement] =
-    useState<Announcement | null>(null);
+  const [tab, setTab] = useState<Tab>("announcements");
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
 
-  const unreadCount = announcements.filter((item) => !item.read).length;
+  const announcements = useStudentData(tab === "announcements" ? (signal) => getStudentAnnouncements(page, signal) : null, [tab, page]);
+  const notices = useStudentData(tab === "notices" ? (signal) => getStudentNotices(page, signal) : null, [tab, page]);
+  const current = tab === "announcements" ? announcements : notices;
+  const query = search.trim().toLowerCase();
+  const pg = current.data?.pagination;
 
-  const filteredAnnouncements = useMemo(() => {
-    return [...announcements]
-      .filter((item) => {
-        const query = searchTerm.trim().toLowerCase();
-
-        const matchesSearch =
-          item.title.toLowerCase().includes(query) ||
-          item.description.toLowerCase().includes(query) ||
-          item.author.toLowerCase().includes(query);
-
-        const matchesCategory =
-          activeCategory === "All" || item.category === activeCategory;
-
-        const matchesStatus =
-          statusFilter === "All" ||
-          (statusFilter === "Unread" && !item.read) ||
-          (statusFilter === "Read" && item.read);
-
-        return matchesSearch && matchesCategory && matchesStatus;
-      })
-      .sort((a, b) => {
-        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-        return (
-          new Date(b.date).getTime() - new Date(a.date).getTime()
-        );
-      });
-  }, [announcements, searchTerm, activeCategory, statusFilter]);
-
-  const markAsRead = (id: number) => {
-    setAnnouncements((previous) =>
-      previous.map((item) =>
-        item.id === id ? { ...item, read: true } : item
-      )
-    );
-
-    setSelectedAnnouncement((previous) =>
-      previous?.id === id ? { ...previous, read: true } : previous
-    );
+  const switchTab = (next: Tab) => {
+    setTab(next);
+    setPage(1);
   };
 
-  const markAllAsRead = () => {
-    setAnnouncements((previous) =>
-      previous.map((item) => ({ ...item, read: true }))
-    );
-    setSelectedAnnouncement((previous) =>
-      previous ? { ...previous, read: true } : previous
-    );
-  };
-
-  const priorityStyle: Record<Priority, string> = {
-    Urgent: "bg-red-100 text-red-700",
-    Important: "bg-amber-100 text-amber-700",
-    Normal: "bg-gray-100 text-gray-600",
-  };
-
-  const categoryStyle: Record<Exclude<Category, "All">, string> = {
-    Academic: "bg-blue-100 text-blue-700",
-    Events: "bg-purple-100 text-purple-700",
-    Exams: "bg-rose-100 text-rose-700",
-    General: "bg-gray-100 text-gray-700",
-  };
-
-  const CategoryIcon = ({ category }: { category: string }) => {
-    if (category === "Academic") return <BookOpen size={17} />;
-    if (category === "Events") return <Trophy size={17} />;
-    if (category === "Exams") return <FileText size={17} />;
-    return <Megaphone size={17} />;
-  };
+  const tabClass = (t: Tab) =>
+    `inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium ${tab === t ? "bg-[#27348b] text-white" : "border border-gray-200 bg-white text-gray-700"}`;
 
   return (
-        <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
-      {/* Page heading */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-sm text-gray-500">
-            <Bell size={16} />
-            <span>Student Portal</span>
-            <span>/</span>
-            <span>Announcements</span>
-          </div>
+    <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
+      <PageTitle title="Announcements" subtitle="School announcements and notices for students." />
 
-          <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">
-            Announcements
-          </h1>
-
-          <p className="mt-1 text-sm text-gray-500">
-            Stay updated with the latest school notices and important
-            information.
-          </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex gap-2" role="tablist">
+          <button type="button" role="tab" aria-selected={tab === "announcements"} onClick={() => switchTab("announcements")} className={tabClass("announcements")}>
+            <Megaphone size={16} /> Announcements
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "notices"} onClick={() => switchTab("notices")} className={tabClass("notices")}>
+            <Bell size={16} /> Notices
+          </button>
         </div>
-
-        <button
-          onClick={markAllAsRead}
-          disabled={unreadCount === 0}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <CheckCheck size={17} />
-          Mark all as read
-        </button>
-      </div>
-
-      {/* Summary */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <SummaryCard
-          title="Total Announcements"
-          value={announcements.length}
-          icon={<Megaphone size={21} />}
-          color="bg-indigo-100 text-indigo-600"
-        />
-
-        <SummaryCard
-          title="Unread Notices"
-          value={unreadCount}
-          icon={<Bell size={21} />}
-          color="bg-amber-100 text-amber-600"
-        />
-
-        <SummaryCard
-          title="Pinned Notices"
-          value={announcements.filter((item) => item.pinned).length}
-          icon={<Pin size={21} />}
-          color="bg-emerald-100 text-emerald-600"
-        />
-      </div>
-
-      {/* Search and filters */}
-      <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="relative w-full lg:max-w-sm">
-            <Search
-              size={18}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-            />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder="Search announcements..."
-              className="w-full rounded-xl border border-gray-200 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-            />
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {categories.map((category) => (
-              <button
-                key={category}
-                onClick={() => setActiveCategory(category)}
-                className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
-                  activeCategory === category
-                    ? "bg-indigo-600 text-white"
-                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                }`}
-              >
-                {category}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4">
-          <span className="mr-1 text-sm text-gray-500">Status:</span>
-          {(["All", "Unread", "Read"] as const).map((status) => (
-            <button
-              key={status}
-              onClick={() => setStatusFilter(status)}
-              className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                statusFilter === status
-                  ? "border-indigo-600 bg-indigo-50 text-indigo-700"
-                  : "border-gray-200 text-gray-600 hover:bg-gray-50"
-              }`}
-            >
-              {status}
-            </button>
-          ))}
+        <div className="relative w-full sm:max-w-xs">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search this page" aria-label="Search"
+            className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-[#27348b]" />
         </div>
       </div>
 
-      {/* Announcement list */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-gray-900">
-            School Notices
-          </h2>
-          <span className="text-sm text-gray-500">
-            {filteredAnnouncements.length} found
-          </span>
-        </div>
-
-        {filteredAnnouncements.length > 0 ? (
-          filteredAnnouncements.map((item) => (
-            <article
-              key={item.id}
-              className={`rounded-2xl border bg-white p-5 shadow-sm transition hover:shadow-md sm:p-6 ${
-                !item.read
-                  ? "border-l-4 border-l-indigo-500 border-y-gray-200 border-r-gray-200"
-                  : "border-gray-200"
-              }`}
-            >
-              <div className="flex items-start gap-4">
-                <div className="hidden rounded-xl bg-indigo-50 p-3 text-indigo-600 sm:block">
-                  <CategoryIcon category={item.category} />
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {item.pinned && (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600">
-                        <Pin size={13} />
-                        Pinned
-                      </span>
-                    )}
-
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${categoryStyle[item.category]}`}
-                    >
-                      {item.category}
-                    </span>
-
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${priorityStyle[item.priority]}`}
-                    >
-                      {item.priority}
-                    </span>
-
-                    {!item.read && (
-                      <span className="rounded-full bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white">
-                        New
-                      </span>
-                    )}
+      {current.loading ? (
+        <DotsLoader block label={`Loading ${tab}`} />
+      ) : !current.data ? (
+        <ErrorBox message={errorMessage(current.error, `Could not load ${tab}.`)} onRetry={current.retry} pending={current.pending} />
+      ) : tab === "announcements" && announcements.data ? (
+        (() => {
+          const rows = announcements.data.records.filter((a) => !query || `${a.title} ${a.content}`.toLowerCase().includes(query));
+          return rows.length === 0 ? (
+            <EmptyState text={announcements.data.records.length === 0 ? "No announcements right now." : "Nothing matches your search."} />
+          ) : (
+            <div className="space-y-4">
+              {rows.map((a) => (
+                <article key={a.id} className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="font-semibold text-gray-900">{a.title}</h2>
+                    {a.priority !== "normal" && <StatusPill status={a.priority} />}
                   </div>
-
-                  <button
-                    onClick={() => {
-                      setSelectedAnnouncement(item);
-                      if (!item.read) markAsRead(item.id);
-                    }}
-                    className="mt-3 text-left text-base font-bold text-gray-900 transition hover:text-indigo-600 sm:text-lg"
-                  >
-                    {item.title}
-                  </button>
-
-                  <p className="mt-2 line-clamp-3 text-sm leading-6 text-gray-600">
-                    {item.description}
+                  <p className="mt-1 text-xs text-gray-500">
+                    {formatDate(a.published_at)}
+                    {a.class_name ? ` · For Class ${a.class_name}${a.section_name ? ` – ${a.section_name}` : ""}` : ""}
+                    {a.expires_at ? ` · Until ${formatDate(a.expires_at)}` : ""}
                   </p>
-
-                  <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-gray-500">
-                    <span className="inline-flex items-center gap-1.5">
-                      <CalendarDays size={14} />
-                      {item.date}
-                    </span>
-
-                    <span className="inline-flex items-center gap-1.5">
-                      <Clock size={14} />
-                      {item.author}
-                    </span>
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
-                    {item.attachment ? (
-                      <span className="inline-flex items-center gap-2 text-xs text-gray-500">
-                        <Paperclip size={14} />
-                        {item.attachment}
-                        <span className="text-gray-400">(Demo)</span>
-                      </span>
-                    ) : (
-                      <span />
-                    )}
-
-                    <div className="flex items-center gap-2">
-                      {!item.read && (
-                        <button
-                          onClick={() => markAsRead(item.id)}
-                          className="rounded-lg px-3 py-2 text-xs font-semibold text-indigo-600 hover:bg-indigo-50"
-                        >
-                          Mark as read
-                        </button>
-                      )}
-
-                      <button
-                        onClick={() => {
-                          setSelectedAnnouncement(item);
-                          if (!item.read) markAsRead(item.id);
-                        }}
-                        className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700 transition hover:bg-gray-50"
-                      >
-                        Read more
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </article>
-          ))
-        ) : (
-          <div className="rounded-2xl border border-gray-200 bg-white px-5 py-14 text-center">
-            <div className="mx-auto mb-4 w-fit rounded-full bg-gray-100 p-4 text-gray-400">
-              <Search size={28} />
+                  <p className="mt-3 whitespace-pre-wrap text-sm text-gray-700">{a.content}</p>
+                </article>
+              ))}
             </div>
-            <h3 className="font-semibold text-gray-900">
-              No announcements found
-            </h3>
-            <p className="mt-1 text-sm text-gray-500">
-              Try a different search term or category.
-            </p>
-            <button
-              onClick={() => {
-                setSearchTerm("");
-                setActiveCategory("All");
-                setStatusFilter("All");
-              }}
-              className="mt-4 text-sm font-semibold text-indigo-600 hover:underline"
-            >
-              Clear filters
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Announcement detail modal */}
-      {selectedAnnouncement && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4"
-          onClick={() => setSelectedAnnouncement(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="announcement-title"
-            className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-4 border-b border-gray-100 p-5 sm:p-6">
-              <div>
-                <div className="mb-3 flex flex-wrap gap-2">
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-xs font-semibold ${categoryStyle[selectedAnnouncement.category]}`}
-                  >
-                    {selectedAnnouncement.category}
-                  </span>
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-xs font-semibold ${priorityStyle[selectedAnnouncement.priority]}`}
-                  >
-                    {selectedAnnouncement.priority}
-                  </span>
-                </div>
-                <h2
-                  id="announcement-title"
-                  className="text-xl font-bold text-gray-900"
-                >
-                  {selectedAnnouncement.title}
-                </h2>
-              </div>
-
-              <button
-                onClick={() => setSelectedAnnouncement(null)}
-                aria-label="Close announcement"
-                className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="space-y-5 p-5 sm:p-6">
-              <div className="flex flex-wrap gap-4 text-xs text-gray-500">
-                <span className="inline-flex items-center gap-1.5">
-                  <CalendarDays size={14} />
-                  {selectedAnnouncement.date}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Clock size={14} />
-                  {selectedAnnouncement.author}
-                </span>
-              </div>
-
-              <p className="whitespace-pre-line text-sm leading-7 text-gray-700">
-                {selectedAnnouncement.description}
-              </p>
-
-              {selectedAnnouncement.attachment && (
-                <div className="flex items-center gap-3 rounded-xl border border-gray-200 bg-gray-50 p-4">
-                  <div className="rounded-lg bg-white p-2 text-indigo-600">
-                    <FileText size={22} />
+          );
+        })()
+      ) : notices.data ? (
+        (() => {
+          const rows = notices.data.records.filter((n) => !query || `${n.title} ${n.body} ${n.reference_no ?? ""}`.toLowerCase().includes(query));
+          return rows.length === 0 ? (
+            <EmptyState text={notices.data.records.length === 0 ? "No notices right now." : "Nothing matches your search."} />
+          ) : (
+            <div className="space-y-4">
+              {rows.map((n) => (
+                <article key={n.id} className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="font-semibold text-gray-900">
+                      {n.title} {n.reference_no && <span className="text-xs font-normal text-gray-400">({n.reference_no})</span>}
+                    </h2>
+                    {n.priority !== "normal" && <StatusPill status={n.priority} />}
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-gray-800">
-                      {selectedAnnouncement.attachment}
-                    </p>
-                    <p className="mt-1 text-xs text-gray-500">
-                      Sample attachment name only
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex justify-end border-t border-gray-100 pt-4">
-                <button
-                  onClick={() => setSelectedAnnouncement(null)}
-                  className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
-                >
-                  Close
-                </button>
-              </div>
+                  <p className="mt-1 text-xs text-gray-500">
+                    {titleCase(n.notice_type)} · {formatDate(n.notice_date ?? n.published_at)}
+                    {n.attachment_count > 0 ? ` · ${n.attachment_count} attachment${n.attachment_count === 1 ? "" : "s"} (available from the school office)` : ""}
+                  </p>
+                  <p className="mt-3 whitespace-pre-wrap text-sm text-gray-700">{n.body}</p>
+                </article>
+              ))}
             </div>
-          </div>
+          );
+        })()
+      ) : null}
+
+      {pg && pg.totalPages > 1 && (
+        <div className="flex items-center justify-between text-sm">
+          <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)} className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 disabled:opacity-40">Previous</button>
+          <span className="text-gray-500">Page {pg.page} of {pg.totalPages}</span>
+          <button type="button" disabled={page >= pg.totalPages} onClick={() => setPage(page + 1)} className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 disabled:opacity-40">Next</button>
         </div>
       )}
-    </div>
-  );
-}
-
-function SummaryCard({
-  title,
-  value,
-  icon,
-  color,
-}: {
-  title: string;
-  value: number;
-  icon: React.ReactNode;
-  color: string;
-}) {
-  return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm text-gray-500">{title}</p>
-          <p className="mt-2 text-2xl font-bold text-gray-900">{value}</p>
-        </div>
-        <div className={`rounded-xl p-3 ${color}`}>{icon}</div>
-      </div>
     </div>
   );
 }

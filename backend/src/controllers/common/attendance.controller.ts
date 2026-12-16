@@ -163,3 +163,28 @@ export async function getChildAttendanceController(
     return handleAcademicError(res, error);
   }
 }
+
+// ==========================================
+// 5. STUDENT: OWN ATTENDANCE
+// ==========================================
+
+export async function getMyAttendanceController(
+  req: Request,
+  res: Response
+) {
+  try {
+    const data = await service.getMyAttendance(
+      getActor(req),
+      attendanceHistorySchema.parse(req.query)
+    );
+
+    return sendSuccess(
+      res,
+      200,
+      "Attendance retrieved successfully",
+      data
+    );
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}

@@ -112,9 +112,11 @@ type Compose = {
 
 const emptyCompose: Compose = { receiverId: "", receiverName: "", subject: "", body: "", replyToId: null };
 
-export default function TeacherMessages({ portal = "teacher" }: { portal?: Extract<MessagePortal, "teacher" | "admin" | "accountant" | "library"> } = {}) {
+export default function TeacherMessages({ portal = "teacher" }: { portal?: Extract<MessagePortal, "teacher" | "admin" | "accountant" | "library" | "student"> } = {}) {
   const PORTAL = portal;
   const isAdmin = portal === "admin";
+  // Student: can message the school admins and their own class teacher
+  const isStudent = portal === "student";
   // Accountant and librarian: can message school staff only (no students / parents)
   const isAccountant = portal === "accountant";
   const isLibrarian = portal === "library";
@@ -314,7 +316,9 @@ export default function TeacherMessages({ portal = "teacher" }: { portal?: Extra
                   ? "Accountant / Communication"
                   : isLibrarian
                     ? "Library / Communication"
-                    : "Teacher Portal"}
+                    : isStudent
+                      ? "Student Portal"
+                      : "Teacher Portal"}
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Messages</h1>
             <p className="mt-1 text-sm text-slate-500">
@@ -540,7 +544,9 @@ export default function TeacherMessages({ portal = "teacher" }: { portal?: Extra
                       ? "You can message staff, students and parents of the school."
                       : isOfficeStaff
                         ? "You can message the school's admins, teachers, accountants and librarians."
-                        : "You can message school staff, and the students / parents of your class."}
+                        : isStudent
+                          ? "You can message the school admins and your class teacher."
+                          : "You can message school staff, and the students / parents of your class."}
                   </p>
                 </div>
                 <button onClick={() => setShowCompose(false)} disabled={sending} aria-label="Close compose window" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
@@ -584,7 +590,7 @@ export default function TeacherMessages({ portal = "teacher" }: { portal?: Extra
                           </option>
                         ))}
                       </select>
-                      {!isAdmin && !isOfficeStaff && recipientHint(loaded?.recipientSummary ?? null, contacts) && (
+                      {!isAdmin && !isOfficeStaff && !isStudent && recipientHint(loaded?.recipientSummary ?? null, contacts) && (
                         <p className="mt-1.5 text-xs text-slate-500">
                           {recipientHint(loaded?.recipientSummary ?? null, contacts)}
                         </p>

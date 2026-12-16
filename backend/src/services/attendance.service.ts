@@ -961,3 +961,85 @@ export async function getChildAttendance(
     }
   );
 }
+
+// ==========================================
+// 5. STUDENT: OWN ATTENDANCE
+// ==========================================
+
+// Same answer as the parent's child view. The student is always the one
+// linked to the signed-in login; nothing from the browser picks the student.
+export async function getMyAttendance(
+  actor: AttendanceActor,
+  filters: AttendanceHistoryInput
+) {
+  if (!actor.roles.includes("student")) {
+    throw new StudentError(
+      403,
+      "Student access required"
+    );
+  }
+
+  return prisma.$transaction(
+    async (tx) => {
+      const student = await tx.students.findFirst({
+        where: {
+          school_id: actor.schoolId,
+          user_id: actor.userId,
+          status: "active",
+        },
+
+        select: {
+          id: true,
+          first_name: true,
+          last_name: true,
+          admission_no: true,
+        },
+      });
+
+      if (!student) {
+        throw new StudentError(
+          404,
+          "Student profile not found"
+        );
+      }
+
+      const records =
+        await tx.student_attendance.findMany({
+          where: {
+            school_id: actor.schoolId,
+
+            student_id: student.id,
+
+            academic_year_id:
+              filters.academic_year_id,
+
+            attendance_date: {
+              gte: toDate(filters.from_date),
+              lte: toDate(filters.to_date),
+            },
+          },
+
+          select: {
+            id: true,
+            student_id: true,
+            attendance_date: true,
+            status: true,
+          },
+
+          orderBy: {
+            attendance_date: "desc",
+          },
+        });
+
+      return {
+        student,
+        summary: summarizeAttendance(records),
+        records,
+      };
+    },
+
+    {
+      isolationLevel: "RepeatableRead",
+    }
+  );
+}

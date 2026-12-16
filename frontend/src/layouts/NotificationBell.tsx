@@ -48,12 +48,12 @@ const MESSAGE_PAGE: Record<string, string> = {
 };
 
 // These pages open the exact message from the notification (?open=<message id>)
-const OPENS_EXACT_MESSAGE = ["teacher", "accountant", "library", "librarian"];
+const OPENS_EXACT_MESSAGE = ["teacher", "student", "accountant", "library", "librarian"];
 
 function pageFor(notification: AppNotification, role: string): string | undefined {
   switch (notification.notification_type) {
     case "message":
-      // Teacher / accountant / librarian: open the exact message from the notification
+      // Teacher / student / accountant / librarian: open the exact message from the notification
       if (OPENS_EXACT_MESSAGE.includes(role) && notification.reference_id) {
         return `${MESSAGE_PAGE[role]}?open=${encodeURIComponent(notification.reference_id)}`;
       }

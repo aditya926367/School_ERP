@@ -5,6 +5,7 @@ import { studentResultRoutes } from "./result.routes";
 import { personalExamRoutes } from "./exam.routes";
 import { studentHomeworkRoutes } from "./homework.routes";
 import { studentTimetableRoutes } from "./timetable.routes";
+import { studentAttendanceRoutes } from "./attendance.routes";
 
 import express from "express";
 
@@ -46,4 +47,5 @@ router.use("/notifications", requireFeature("NOTIFICATION"), notificationRoutes)
 router.use("/certificates", requireFeature("CERTIFICATE"), studentCertificateRoutes);
 router.use("/awards", requireFeature("AWARD"), studentAwardRoutes);
 router.use("/dashboard", studentDashboardRoutes);
+router.use("/attendance", requireFeature("ATTENDANCE"), studentAttendanceRoutes);
 export default router;

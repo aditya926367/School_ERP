@@ -6,6 +6,7 @@ import {
   markAttendanceController,
   getStudentAttendanceHistoryController,
   getChildAttendanceController,
+  getMyAttendanceController,
 } from "../controllers/common/attendance.controller";
 
 // Admin and teacher attendance routes
@@ -40,6 +41,15 @@ export const parentAttendanceRoutes = Router();
 parentAttendanceRoutes.get(
   "/children/:studentId",
   getChildAttendanceController
+);
+
+// Student: own attendance (the student comes from the login session)
+
+export const studentAttendanceRoutes = Router();
+
+studentAttendanceRoutes.get(
+  "/",
+  getMyAttendanceController
 );
 
 export default router;
