@@ -10,6 +10,7 @@ import {
   getFeeStructuresController,
   getFeeStructureByIdController,
   createFeeStructureController,
+  addFeeStructureItemsController,
   updateFeeStructureController,
   updateFeeStructureStatusController,
 } from "../controllers/accountant/fee-structure.controller";
@@ -67,6 +68,11 @@ router.get(
 router.patch(
   "/fee-structures/:id",
   updateFeeStructureController
+);
+
+router.post(
+  "/fee-structures/:id/items",
+  addFeeStructureItemsController
 );
 
 router.patch(

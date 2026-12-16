@@ -118,6 +118,14 @@ export const createFeeStructureSchema = z.object({
   items: feeStructureItemsSchema,
 }).strict();
 
+// Add more fee heads to an existing structure (one structure per class + year)
+export const addFeeStructureItemsSchema = z.object({
+  items: feeStructureItemsSchema,
+}).strict();
+
+export type AddFeeStructureItemsInput =
+  z.infer<typeof addFeeStructureItemsSchema>;
+
 export const updateFeeStructureSchema = z.object({
   name: z.string().trim().min(1).max(140)
     .optional(),

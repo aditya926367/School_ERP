@@ -40,6 +40,7 @@ import {
   setFeeHeadStatus,
   getFeeStructures,
   createFeeStructure,
+  addFeeStructureItems,
   updateFeeStructure,
   setFeeStructureStatus,
   getFeeEditRequests,
@@ -89,37 +90,76 @@ const billingAmountLabels: Record<FeeFrequency, string> = {
   one_time: "One-time charge",
 };
 
+// Admission fee is paid once (same rule as the server's billing: it goes on the first bill only).
+// Matches "Admission fee", "ADMISSION", "QA_TEST_ACC_Admission"...
 function isAdmissionFee({ fee_heads }: FeeStructureRow["fee_structure_items"][number]) {
   return [fee_heads.name, fee_heads.code].some(value =>
-    /^admission(?:fees?)?$/i.test(value.replace(/[\s_-]/g, ""))
+    /admission/i.test(value.replace(/[\s_-]/g, ""))
   );
 }
 
-// Same layout for every structure: what each fee head costs per year, and its monthly average.
+// One class + academic year: its fee structures shown together (normally just one).
+type ClassFeeGroup = {
+  key: string;
+  classes: FeeStructureRow["classes"];
+  academic_years: FeeStructureRow["academic_years"];
+  structures: FeeStructureRow[];
+};
+
+function groupByClass(rows: FeeStructureRow[]): ClassFeeGroup[] {
+  const groups = new Map<string, ClassFeeGroup>();
+  for (const row of rows) {
+    const key = `${row.academic_year_id}:${row.class_id}`;
+    const group = groups.get(key) ?? { key, classes: row.classes, academic_years: row.academic_years, structures: [] };
+    group.structures.push(row);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
+
+// The structures that count for a class: the active ones (all of them if none is active)
+function countedStructures(group: ClassFeeGroup) {
+  const active = group.structures.filter(s => s.status === "active");
+  return active.length ? active : group.structures;
+}
+
+// Same layout for every class: what each fee head costs per year, and its monthly average.
 // Amounts are stored per instalment, so per year = amount x instalments in a year
 // (monthly 12, quarterly 4, half-yearly 2, yearly 1). One-time charges (one-time structures
 // and the admission fee) count once in the year and have no monthly average.
-function FeeBreakdown({ structure }: { structure: FeeStructureRow }) {
-  const { frequency } = structure;
-  const months = monthsPerInstallment[frequency];
-  const installmentsPerYear = months ? 12 / months : 1;
-  const items = structure.fee_structure_items.filter(item =>
-    frequency === "yearly" || frequency === "one_time" || !isAdmissionFee(item)
-  );
-  const isOneTime = (item: (typeof items)[number]) => months === null || isAdmissionFee(item);
+function FeeBreakdown({ structures }: { structures: FeeStructureRow[] }) {
+  const rows = structures.flatMap(structure => structure.fee_structure_items.map(item => {
+    const months = monthsPerInstallment[structure.frequency];
+    const oneTime = months === null || isAdmissionFee(item);
+    const amount = Number(item.amount) || 0;
+    return {
+      item,
+      frequency: structure.frequency,
+      oneTime,
+      amount,
+      perYear: oneTime ? amount : amount * (12 / months),
+    };
+  }));
   const toPaise = (value: number) => Math.round(value * 100);
-  const perYear = (item: (typeof items)[number]) =>
-    isOneTime(item) ? Number(item.amount) : Number(item.amount) * installmentsPerYear;
-  const yearTotal = items.reduce((total, item) => total + toPaise(perYear(item)), 0) / 100;
-  const recurringYearTotal = items.filter(item => !isOneTime(item))
-    .reduce((total, item) => total + toPaise(perYear(item)), 0) / 100;
-  const hasRecurring = items.some(item => !isOneTime(item));
-  const instalmentTotal = items.reduce((total, item) => total + toPaise(Number(item.amount)), 0) / 100;
+  const sum = (values: number[]) => values.reduce((total, value) => total + toPaise(value), 0) / 100;
+  const yearTotal = sum(rows.map(row => row.perYear));
+  const recurring = rows.filter(row => !row.oneTime);
+  const oneTimeTotal = sum(rows.filter(row => row.oneTime).map(row => row.amount));
+
+  // How it is billed, per frequency: "Billed per month: ₹5,000 × 12 instalments a year"
+  const billing = FREQUENCIES.flatMap(frequency => {
+    const months = monthsPerInstallment[frequency];
+    const ofFrequency = recurring.filter(row => row.frequency === frequency);
+    if (!months || !ofFrequency.length) return [];
+    const instalments = 12 / months;
+    return [`Billed ${billingAmountLabels[frequency].toLowerCase()}: ${money(sum(ofFrequency.map(row => row.amount)))}${instalments > 1 ? ` × ${instalments} instalments a year` : ""}`];
+  });
+  if (oneTimeTotal > 0) billing.push(`One-time ${money(oneTimeTotal)} on the first bill only`);
 
   return (
     <div className="space-y-2">
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <table className="w-full text-sm tabular-nums [&_td]:py-3 [&_th]:py-3" aria-label={`Fee breakdown for ${structure.name}`}>
+        <table className="w-full text-sm tabular-nums [&_td]:py-3 [&_th]:py-3" aria-label="Fee breakdown">
           <thead className="bg-slate-50 text-slate-600">
             <tr>
               <th scope="col" className="px-3 py-2 text-left font-semibold">Fee head</th>
@@ -128,17 +168,17 @@ function FeeBreakdown({ structure }: { structure: FeeStructureRow }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {items.length === 0 && <tr><td colSpan={3} className="px-3 text-slate-500">No fee heads</td></tr>}
-            {items.map(item => (
+            {rows.length === 0 && <tr><td colSpan={3} className="px-3 text-slate-500">No fee heads</td></tr>}
+            {rows.map(({ item, oneTime, perYear }) => (
               <tr key={item.id}>
                 <th scope="row" className="px-3 py-2 text-left font-medium text-slate-700">
                   {item.fee_heads.name}
-                  {isOneTime(item) && <span className="ml-2 inline-block rounded-full bg-amber-50 px-2 py-1 text-xs text-amber-800">One-time</span>}
+                  {oneTime && <span className="ml-2 inline-block rounded-full bg-amber-50 px-2 py-1 text-xs text-amber-800">One-time</span>}
                   {item.fee_heads.is_optional && <span className="block text-slate-500">Optional</span>}
                 </th>
-                <td className="whitespace-nowrap px-3 py-2 text-right text-slate-700">{money(perYear(item))}</td>
+                <td className="whitespace-nowrap px-3 py-2 text-right text-slate-700">{money(perYear)}</td>
                 <td className="whitespace-nowrap bg-indigo-50/50 px-3 text-right font-medium text-indigo-800">
-                  {isOneTime(item) ? "—" : money(perYear(item) / 12)}
+                  {oneTime ? "—" : money(perYear / 12)}
                 </td>
               </tr>
             ))}
@@ -147,17 +187,14 @@ function FeeBreakdown({ structure }: { structure: FeeStructureRow }) {
             <tr>
               <th scope="row" className="px-3 py-2 text-left">Total</th>
               <td className="whitespace-nowrap px-3 text-right">{money(yearTotal)}</td>
-              <td className="whitespace-nowrap bg-indigo-700 px-3 text-right">{hasRecurring ? money(recurringYearTotal / 12) : "—"}</td>
+              <td className="whitespace-nowrap bg-indigo-700 px-3 text-right">
+                {recurring.length ? money(sum(recurring.map(row => row.perYear)) / 12) : "—"}
+              </td>
             </tr>
           </tfoot>
         </table>
       </div>
-      {frequency !== "yearly" && items.length > 0 && (
-        <p className="text-xs text-slate-500">
-          {months ? `Billed ${billingAmountLabels[frequency].toLowerCase()}` : "Billed once"}: {money(instalmentTotal)}
-          {months ? ` × ${installmentsPerYear} instalment${installmentsPerYear > 1 ? "s" : ""} a year` : ""}
-        </p>
-      )}
+      {billing.length > 0 && <p className="text-xs text-slate-500">{billing.join(" · ")}</p>}
     </div>
   );
 }
@@ -201,7 +238,7 @@ export default function FeeStructure() {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   // ---------- Dialogs ----------
-  const [breakdown, setBreakdown] = useState<FeeStructureRow | null>(null);
+  const [breakdown, setBreakdown] = useState<ClassFeeGroup | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [addForm, setAddForm] = useState(emptyAddForm);
   const [editing, setEditing] = useState<FeeStructureRow | null>(null);
@@ -323,25 +360,46 @@ export default function FeeStructure() {
     );
   }, [structures, search]);
 
+  // One table row per class + academic year
+  const groups = useMemo(() => groupByClass(filtered), [filtered]);
+
   const activeStructures = structures.filter((s) => s.status === "active");
   const activeTotal = activeStructures.reduce((sum, s) => sum + (Number(s.total_amount) || 0), 0);
   const activeHeads = heads.filter((h) => h.status === "active");
   const openYears = (options?.academic_years ?? []).filter((y) => y.status !== "completed");
 
   // ---------- Add structure ----------
-  function openAdd() {
+  function openAdd(preset?: { academic_year_id: string; class_id: string }) {
     const current = openYears.find((y) => y.is_current) ?? openYears[0];
     setAddForm({
       ...emptyAddForm,
-      academic_year_id: yearFilter && yearFilter !== "all" && openYears.some((y) => y.id === yearFilter)
-        ? yearFilter
-        : current?.id ?? "",
-      class_id: classFilter,
+      academic_year_id: preset?.academic_year_id ?? (
+        yearFilter && yearFilter !== "all" && openYears.some((y) => y.id === yearFilter)
+          ? yearFilter
+          : current?.id ?? ""
+      ),
+      class_id: preset?.class_id ?? classFilter,
       items: [{ fee_head_id: "", amount: "" }],
     });
     setFormError("");
     setAddOpen(true);
   }
+
+  // One structure per class + year: if the class already has one, the form adds fee heads into it
+  const classStructure = useAccountantData(
+    async () =>
+      (await getFeeStructures({
+        academic_year_id: addForm.academic_year_id,
+        class_id: addForm.class_id,
+        status: "active",
+        limit: 1,
+      })).fee_structures[0] ?? null,
+    [addForm.academic_year_id, addForm.class_id],
+    addOpen && !!addForm.academic_year_id && !!addForm.class_id
+  );
+  const existingStructure = classStructure.data ?? null;
+  const existingHeadIds = new Set(existingStructure?.fee_structure_items.map((i) => i.fee_head_id) ?? []);
+  const checkingClass = addOpen && !!addForm.academic_year_id && !!addForm.class_id && classStructure.loading;
 
   function setItem(index: number, patch: Partial<ItemRow>) {
     setAddForm((f) => ({
@@ -369,6 +427,14 @@ export default function FeeStructure() {
       setFormError("Each fee head can be added only once.");
       return;
     }
+    if (checkingClass) {
+      setFormError("Checking the class's fee structure, please wait a moment.");
+      return;
+    }
+    if (items.some((i) => existingHeadIds.has(i.fee_head_id))) {
+      setFormError("One or more fee heads are already in this class's fee structure.");
+      return;
+    }
     const bad = items.find((i) => !(Number(i.amount) >= 0) || i.amount === "");
     if (bad) {
       setFormError("Enter an amount for every fee head.");
@@ -386,10 +452,30 @@ export default function FeeStructure() {
 
     setSaving(true);
     try {
+      if (existingStructure) {
+        const updated = await addFeeStructureItems(
+          existingStructure.id,
+          items.map((i) => ({
+            fee_head_id: i.fee_head_id,
+            amount: Math.round(Number(i.amount) * 100) / 100,
+          }))
+        );
+        setAddOpen(false);
+        setNotice({
+          kind: "success",
+          text: `${items.length} fee head${items.length > 1 ? "s" : ""} added to ${updated.classes.name}'s fee structure "${updated.name}".`,
+        });
+        if (yearFilter !== "all" && yearFilter !== updated.academic_year_id) setYearFilter(updated.academic_year_id);
+        reload();
+        return;
+      }
+
+      const className = options?.classes.find((c) => c.id === addForm.class_id)?.name ?? "Class";
+      const yearName = openYears.find((y) => y.id === addForm.academic_year_id)?.name ?? "";
       const created = await createFeeStructure({
         academic_year_id: addForm.academic_year_id,
         class_id: addForm.class_id,
-        name: addForm.name.trim(),
+        name: addForm.name.trim() || `${className} fees ${yearName}`.trim(),
         description: addForm.description.trim() || null,
         frequency: addForm.frequency,
         due_day: dueDay,
@@ -640,7 +726,7 @@ export default function FeeStructure() {
             Fee Heads ({activeHeads.length})
           </button>
           <button
-            onClick={openAdd}
+            onClick={() => openAdd()}
             disabled={activeHeads.length === 0 || openYears.length === 0 || options.classes.length === 0}
             title={
               activeHeads.length === 0
@@ -872,7 +958,7 @@ export default function FeeStructure() {
               <tr>
                 <th className="px-4 py-3">Class</th>
                 <th className="px-4 py-3">Academic Year</th>
-                <th className="px-4 py-3">Name</th>
+                <th className="px-4 py-3">Fee heads</th>
                 <th className="px-4 py-3 text-center">Fee breakdown</th>
                 <th className="px-4 py-3">Frequency</th>
                 <th className="px-4 py-3">Status</th>
@@ -888,69 +974,102 @@ export default function FeeStructure() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((row) => (
-                  <tr key={row.id} className="align-top hover:bg-gray-50">
-                    <td className="px-4 py-4 font-medium text-gray-900">{row.classes.name}</td>
-                    <td className="px-4 py-4 text-gray-600">{row.academic_years.name}</td>
-                    <td className="px-4 py-4 text-gray-700">
-                      {row.name}
-                      {row.description && <p className="mt-1 text-xs text-gray-400">{row.description}</p>}
-                      {openRequestOf.get(row.id) && (
-                        <div className="mt-1">
-                          <RequestBadge request={openRequestOf.get(row.id)!} />
+                groups.map((group) => {
+                  const counted = countedStructures(group);
+                  const heads = counted.flatMap((s) => s.fee_structure_items.map((i) => i.fee_heads.name));
+                  const frequencies = [...new Set(counted.map((s) => FREQUENCY_LABEL[s.frequency] ?? s.frequency))];
+                  const dueDays = [...new Set(counted.map((s) => s.due_day).filter((d): d is number => d !== null))];
+                  const activeCount = group.structures.filter((s) => s.status === "active").length;
+                  const target = group.structures.find((s) => s.status === "active");
+                  const yearOpen = openYears.some((y) => y.id === group.academic_years.id);
+                  return (
+                    <tr key={group.key} className="align-top hover:bg-gray-50">
+                      <td className="px-4 py-4 font-medium text-gray-900">{group.classes.name}</td>
+                      <td className="px-4 py-4 text-gray-600">{group.academic_years.name}</td>
+                      <td className="px-4 py-4 text-gray-700">
+                        <div className="flex flex-wrap gap-1.5">
+                          {heads.length === 0 && <span className="text-gray-400">No fee heads</span>}
+                          {heads.map((name, index) => (
+                            <span key={`${name}-${index}`} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-700">
+                              {name}
+                            </span>
+                          ))}
                         </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-4 text-center">
-                      <button
-                        type="button"
-                        title="View fee breakdown"
-                        aria-label={`View fee breakdown for ${row.classes.name} · ${row.name}`}
-                        aria-haspopup="dialog"
-                        onClick={() => setBreakdown(row)}
-                        className="inline-flex rounded-lg bg-indigo-50 p-2 text-indigo-700 hover:bg-indigo-100 focus-visible:ring-2 focus-visible:ring-indigo-500"
-                      >
-                        <Eye size={18} />
-                      </button>
-                    </td>
-                    <td className="px-4 py-4 text-gray-600">
-                      {FREQUENCY_LABEL[row.frequency] ?? row.frequency}
-                      {row.due_day && <p className="text-xs text-gray-400">Due on day {row.due_day}</p>}
-                    </td>
-                    <td className="px-4 py-4">
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                          row.status === "active" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600"
-                        }`}
-                      >
-                        {row.status === "active" ? "Active" : "Inactive"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-4">
-                      <div className="flex justify-end gap-2">
+                        {group.structures.length > 1 && (
+                          <p className="mt-2 text-xs text-amber-700">
+                            Saved as {group.structures.length} separate structures (made before one-per-class).
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-4 py-4 text-center">
                         <button
-                          onClick={() => openEdit(row)}
-                          title="Edit"
-                          aria-label={`Edit ${row.name}`}
-                          className="rounded-lg border border-gray-200 p-2 text-blue-600 hover:bg-blue-50"
+                          type="button"
+                          title="View fee breakdown"
+                          aria-label={`View fee breakdown for ${group.classes.name} · ${group.academic_years.name}`}
+                          aria-haspopup="dialog"
+                          onClick={() => setBreakdown(group)}
+                          className="inline-flex rounded-lg bg-indigo-50 p-2 text-indigo-700 hover:bg-indigo-100 focus-visible:ring-2 focus-visible:ring-indigo-500"
                         >
-                          <Pencil size={16} />
+                          <Eye size={18} />
                         </button>
-                        <button
-                          onClick={() => void toggleStatus(row)}
-                          disabled={busyId === row.id}
-                          title={row.status === "active" ? "Deactivate" : "Activate"}
-                          aria-label={`${row.status === "active" ? "Deactivate" : "Activate"} ${row.name}`}
-                          className={`rounded-lg border border-gray-200 p-2 disabled:opacity-50 ${
-                            row.status === "active" ? "text-rose-600 hover:bg-rose-50" : "text-green-600 hover:bg-green-50"
+                      </td>
+                      <td className="px-4 py-4 text-gray-600">
+                        {frequencies.join(" + ")}
+                        {dueDays.length > 0 && <p className="text-xs text-gray-400">Due on day {dueDays.join(", ")}</p>}
+                      </td>
+                      <td className="px-4 py-4">
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                            activeCount ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600"
                           }`}
                         >
-                          <Power size={16} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                          {activeCount === 0 ? "Inactive" : activeCount < group.structures.length ? "Partly active" : "Active"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-4">
+                        <div className="flex flex-col items-end gap-2">
+                          {target && yearOpen && (
+                            <button
+                              onClick={() => openAdd({ academic_year_id: group.academic_years.id, class_id: group.classes.id })}
+                              title="Add fee heads"
+                              aria-label={`Add fee heads to ${group.classes.name}`}
+                              className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                            >
+                              <Plus size={14} /> Add fee heads
+                            </button>
+                          )}
+                          {group.structures.map((row) => (
+                            <div key={row.id} className="flex items-center justify-end gap-2">
+                              {group.structures.length > 1 && (
+                                <span className="max-w-[140px] truncate text-xs text-gray-500" title={row.name}>{row.name}</span>
+                              )}
+                              {openRequestOf.get(row.id) && <RequestBadge request={openRequestOf.get(row.id)!} />}
+                              <button
+                                onClick={() => openEdit(row)}
+                                title="Edit"
+                                aria-label={`Edit ${row.name}`}
+                                className="rounded-lg border border-gray-200 p-2 text-blue-600 hover:bg-blue-50"
+                              >
+                                <Pencil size={16} />
+                              </button>
+                              <button
+                                onClick={() => void toggleStatus(row)}
+                                disabled={busyId === row.id}
+                                title={row.status === "active" ? "Deactivate" : "Activate"}
+                                aria-label={`${row.status === "active" ? "Deactivate" : "Activate"} ${row.name}`}
+                                className={`rounded-lg border border-gray-200 p-2 disabled:opacity-50 ${
+                                  row.status === "active" ? "text-rose-600 hover:bg-rose-50" : "text-green-600 hover:bg-green-50"
+                                }`}
+                              >
+                                <Power size={16} />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
 
               {!loading && filtered.length === 0 && (
@@ -968,18 +1087,26 @@ export default function FeeStructure() {
       {breakdown && (
         <Modal
           title="Fee breakdown"
-          subtitle={`${breakdown.classes.name} · ${breakdown.name} · ${breakdown.academic_years.name}`}
+          subtitle={`${breakdown.classes.name} · ${breakdown.academic_years.name}`}
           onClose={() => setBreakdown(null)}
         >
           <div className="max-h-[65vh] overflow-y-auto p-5">
-            <FeeBreakdown structure={breakdown} />
+            <FeeBreakdown structures={countedStructures(breakdown)} />
           </div>
         </Modal>
       )}
 
       {/* ---------- Add fee structure ---------- */}
       {addOpen && (
-        <Modal title="Add Fee Structure" subtitle="Amounts cannot be changed after saving." onClose={() => setAddOpen(false)}>
+        <Modal
+          title={existingStructure ? "Add Fee Heads" : "Add Fee Structure"}
+          subtitle={
+            existingStructure
+              ? `Adding into ${existingStructure.classes.name}'s fee structure "${existingStructure.name}". Amounts cannot be changed after saving.`
+              : "One fee structure per class and year. Amounts cannot be changed after saving."
+          }
+          onClose={() => setAddOpen(false)}
+        >
           <form onSubmit={submitAdd} className="space-y-4 p-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Academic Year">
@@ -1015,18 +1142,34 @@ export default function FeeStructure() {
                 </select>
               </Field>
 
-              <Field label="Name">
-                <select
-                  required
+              {checkingClass && (
+                <p className="text-sm text-gray-500 sm:col-span-2">Checking this class's fee structure…</p>
+              )}
+              {classStructure.error && (
+                <p role="alert" className="text-sm text-rose-600 sm:col-span-2">{classStructure.error}</p>
+              )}
+
+              {existingStructure ? (
+                <div className="rounded-lg border border-indigo-100 bg-indigo-50/60 p-3 text-sm text-indigo-900 sm:col-span-2">
+                  <p className="font-semibold">
+                    {existingStructure.classes.name} already has a fee structure for {existingStructure.academic_years.name}:
+                    {" "}{existingStructure.name} ({FREQUENCY_LABEL[existingStructure.frequency] ?? existingStructure.frequency})
+                  </p>
+                  <p className="mt-1 text-xs text-indigo-800">
+                    Already in it: {existingStructure.fee_structure_items.map((i) => i.fee_heads.name).join(", ") || "none"}.
+                    New compulsory fee heads also apply to students already assigned to it; bills already made are not changed.
+                  </p>
+                </div>
+              ) : (
+              <>
+              <Field label="Name (optional)">
+                <input
+                  maxLength={140}
                   value={addForm.name}
                   onChange={(e) => setAddForm({ ...addForm, name: e.target.value })}
+                  placeholder={`e.g. ${options.classes.find((c) => c.id === addForm.class_id)?.name ?? "Class 1"} fees`}
                   className={inputCls}
-                >
-                  <option value="">Select a fee head name</option>
-                  {activeHeads.map((head) => (
-                    <option key={head.id} value={head.name}>{head.name}</option>
-                  ))}
-                </select>
+                />
               </Field>
 
               <Field label="Frequency">
@@ -1062,6 +1205,8 @@ export default function FeeStructure() {
                   className={inputCls}
                 />
               </Field>
+              </>
+              )}
             </div>
 
             <div>
@@ -1080,10 +1225,14 @@ export default function FeeStructure() {
                         <option
                           key={h.id}
                           value={h.id}
-                          disabled={addForm.items.some((other, i) => i !== index && other.fee_head_id === h.id)}
+                          disabled={
+                            existingHeadIds.has(h.id) ||
+                            addForm.items.some((other, i) => i !== index && other.fee_head_id === h.id)
+                          }
                         >
                           {h.name}
                           {h.is_optional ? " (optional)" : ""}
+                          {existingHeadIds.has(h.id) ? " (already added)" : ""}
                         </option>
                       ))}
                     </select>
@@ -1130,7 +1279,11 @@ export default function FeeStructure() {
               </p>
             )}
 
-            <ModalButtons saving={saving} label="Save Fee Structure" onCancel={() => setAddOpen(false)} />
+            <ModalButtons
+              saving={saving || checkingClass}
+              label={existingStructure ? "Add to Fee Structure" : "Save Fee Structure"}
+              onCancel={() => setAddOpen(false)}
+            />
           </form>
         </Modal>
       )}
