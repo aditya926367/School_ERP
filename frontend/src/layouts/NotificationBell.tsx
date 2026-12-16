@@ -15,6 +15,7 @@ import {
   getFeeEditRequests,
   type EditRequestStatus,
 } from "../../api/feeApi";
+import { NOTIFICATIONS_CHANGED } from "../../api/messageApi";
 
 type Decision = "approve" | "reject";
 
@@ -31,7 +32,8 @@ const REQUEST_STATUS_LABEL: Record<EditRequestStatus, string> = {
 const isFeeRequest = (n: AppNotification) =>
   n.notification_type === "fee" && n.title === "Fee amount change request" && !!n.reference_id;
 
-const REFRESH_MS = 60_000;
+// How often the badge asks the server for the unread count while the tab is visible
+const REFRESH_MS = 15_000;
 
 // Where a notification takes each role when clicked (no entry: it is only marked read)
 const MESSAGE_PAGE: Record<string, string> = {
@@ -39,11 +41,22 @@ const MESSAGE_PAGE: Record<string, string> = {
   teacher: "/teacher/messages",
   student: "/student/MyMessages",
   parent: "/parent/messages",
+  accountant: "/accountant/messages",
+  // A librarian's stored role is "library" (older sessions may have "librarian")
+  library: "/library/messages",
+  librarian: "/library/messages",
 };
+
+// These pages open the exact message from the notification (?open=<message id>)
+const OPENS_EXACT_MESSAGE = ["accountant", "library", "librarian"];
 
 function pageFor(notification: AppNotification, role: string): string | undefined {
   switch (notification.notification_type) {
     case "message":
+      // Accountant / librarian: open the exact message from the notification
+      if (OPENS_EXACT_MESSAGE.includes(role) && notification.reference_id) {
+        return `${MESSAGE_PAGE[role]}?open=${encodeURIComponent(notification.reference_id)}`;
+      }
       return MESSAGE_PAGE[role];
     case "fee":
       return role === "admin" || role === "accountant" ? "/feeStructure" : undefined;
@@ -179,17 +192,25 @@ export default function NotificationBell({ role, open, onToggle, onClose }: {
     });
   }, []);
 
-  // Keep the badge current: every minute while the tab is visible, and on return to the tab
+  // Keep the badge current: every 15 s while the tab is visible, and on return to the tab
   useEffect(() => {
     if (unavailable) return;
     refreshCount();
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") refreshCount();
     }, REFRESH_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refreshCount();
+    };
     window.addEventListener("focus", refreshCount);
+    document.addEventListener("visibilitychange", onVisible);
+    // A Messages page marked messages read: their notifications are read too
+    window.addEventListener(NOTIFICATIONS_CHANGED, refreshCount);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener("focus", refreshCount);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener(NOTIFICATIONS_CHANGED, refreshCount);
     };
   }, [unavailable, refreshCount]);
 

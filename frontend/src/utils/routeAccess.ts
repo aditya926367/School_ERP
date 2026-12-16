@@ -27,6 +27,8 @@ const RULES: Rule[] = [
       "/librarydashboard", "/bookmaster", "/members", "/librarymembers", "/issuebooks",
       "/fines", "/authorlist", "/categorymaster", "/importbookmaster", "/changebookstatus",
       "/barcodegenerator", "/stockverification", "/orderbooks", "/libraryreports", "/librarysetup",
+      // Messages (backend /api/library/messages)
+      "/library/messages",
     ],
   },
   {
@@ -37,6 +39,8 @@ const RULES: Rule[] = [
       "/misstatus", "/monthlyprojection", "/daybookreport",
       // Payroll
       "/salarystructure", "/monthlypayroll", "/salarypayments", "/payslips",
+      // Messages (backend /api/accountant/messages)
+      "/accountant/messages",
     ],
   },
   {

@@ -144,6 +144,8 @@ import SalaryStructure from "./pages/accountant/payroll/salaryStructure.tsx";
 import MonthlyPayroll from "./pages/accountant/payroll/monthlyPayroll.tsx";
 import SalaryPayments from "./pages/accountant/payroll/salaryPayments.tsx";
 import Payslips from "./pages/accountant/payroll/paySlips.tsx";
+import AccountantMessages from "./pages/accountant/Messages.tsx";
+import LibrarianMessages from "./pages/librarian/Messages.tsx";
 
 
 // accountant dashbbaord links 
@@ -418,6 +420,8 @@ function App() {
           <Route path="/monthlyPayroll" element={<MonthlyPayroll />} />
           <Route path="/salaryPayments" element={<SalaryPayments />} />
           <Route path="/payslips" element={<Payslips />} />
+          <Route path="/accountant/messages" element={<AccountantMessages />} />
+          <Route path="/library/messages" element={<LibrarianMessages />} />
 
 
 

@@ -14,7 +14,7 @@ type ApiResponse<T> = {
 
 type Pagination = { page: number; limit: number; total: number; totalPages: number };
 
-export type MessagePortal = "teacher" | "admin" | "student" | "parent";
+export type MessagePortal = "teacher" | "admin" | "student" | "parent" | "accountant" | "library";
 
 export type Message = {
   id: string;
@@ -80,10 +80,16 @@ export async function sendMessage(portal: MessagePortal, input: SendMessageInput
   return res.data;
 }
 
+// Reading a message also marks its bell notification read on the server;
+// this event tells the header bell to refresh its unread count right away.
+export const NOTIFICATIONS_CHANGED = "notifications:changed";
+
 export async function markMessageRead(portal: MessagePortal, id: string) {
   await apiClient.patch(`/${portal}/messages/${id}/read`, {});
+  window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED));
 }
 
 export async function markAllMessagesRead(portal: MessagePortal) {
   await apiClient.patch(`/${portal}/messages/read-all`, {});
+  window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED));
 }

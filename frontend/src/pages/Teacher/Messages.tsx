@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   MessageSquare,
   Search,
@@ -111,9 +112,13 @@ type Compose = {
 
 const emptyCompose: Compose = { receiverId: "", receiverName: "", subject: "", body: "", replyToId: null };
 
-export default function TeacherMessages({ portal = "teacher" }: { portal?: Extract<MessagePortal, "teacher" | "admin"> } = {}) {
+export default function TeacherMessages({ portal = "teacher" }: { portal?: Extract<MessagePortal, "teacher" | "admin" | "accountant" | "library"> } = {}) {
   const PORTAL = portal;
   const isAdmin = portal === "admin";
+  // Accountant and librarian: can message school staff only (no students / parents)
+  const isAccountant = portal === "accountant";
+  const isLibrarian = portal === "library";
+  const isOfficeStaff = isAccountant || isLibrarian;
   const [reloadKey, setReloadKey] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [folder, setFolder] = useState<MessageFolder>("Inbox");
@@ -212,6 +217,27 @@ export default function TeacherMessages({ portal = "teacher" }: { portal?: Extra
     }
   };
 
+  // Opened from a bell notification (?open=<message id>): show that message once the inbox is loaded
+  const [searchParams, setSearchParams] = useSearchParams();
+  const openId = searchParams.get("open");
+  useEffect(() => {
+    if (!openId || !loaded) return;
+    setSearchParams((params) => {
+      params.delete("open");
+      return params;
+    }, { replace: true });
+    const message = loaded.inbox.find((m) => m.id === openId);
+    if (!message) {
+      setMessageNotice("That message is no longer in your inbox.");
+      return;
+    }
+    setFolder("Inbox");
+    setSearch("");
+    openMessage(message);
+    // openMessage is recreated every render; run only when a new id arrives or the inbox loads
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId, loaded]);
+
   const markAllRead = async () => {
     setMarkingAll(true);
     try {
@@ -282,7 +308,13 @@ export default function TeacherMessages({ portal = "teacher" }: { portal?: Extra
           <div>
             <div className="mb-2 flex items-center gap-2 text-sm font-medium text-indigo-600">
               <MessageSquare size={18} />
-              {isAdmin ? "Admin / Communication" : "Teacher Portal"}
+              {isAdmin
+                ? "Admin / Communication"
+                : isAccountant
+                  ? "Accountant / Communication"
+                  : isLibrarian
+                    ? "Library / Communication"
+                    : "Teacher Portal"}
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Messages</h1>
             <p className="mt-1 text-sm text-slate-500">
@@ -504,7 +536,11 @@ export default function TeacherMessages({ portal = "teacher" }: { portal?: Extra
                     {compose.replyToId ? "Reply" : "Compose Message"}
                   </h2>
                   <p className="mt-1 text-sm text-slate-500">
-                    {isAdmin ? "You can message staff, students and parents of the school." : "You can message school staff, and the students / parents of your class."}
+                    {isAdmin
+                      ? "You can message staff, students and parents of the school."
+                      : isOfficeStaff
+                        ? "You can message the school's admins, teachers, accountants and librarians."
+                        : "You can message school staff, and the students / parents of your class."}
                   </p>
                 </div>
                 <button onClick={() => setShowCompose(false)} disabled={sending} aria-label="Close compose window" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
@@ -548,7 +584,7 @@ export default function TeacherMessages({ portal = "teacher" }: { portal?: Extra
                           </option>
                         ))}
                       </select>
-                      {!isAdmin && recipientHint(loaded?.recipientSummary ?? null, contacts) && (
+                      {!isAdmin && !isOfficeStaff && recipientHint(loaded?.recipientSummary ?? null, contacts) && (
                         <p className="mt-1.5 text-xs text-slate-500">
                           {recipientHint(loaded?.recipientSummary ?? null, contacts)}
                         </p>
