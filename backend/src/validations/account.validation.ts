@@ -1,18 +1,15 @@
 import { z } from "zod";
 
-// The signed-in user's own account (any role). Same password policy as
-// accounts created by the admin (user.validation.ts).
-
-export const MIN_PASSWORD_LENGTH = 12;
+// The signed-in user's own account (any role). The user chooses their own
+// password length: no minimum. The only limit is bcrypt's 72 bytes.
 
 const newPasswordSchema = z
   .string()
-  .min(MIN_PASSWORD_LENGTH, `Password must contain at least ${MIN_PASSWORD_LENGTH} characters`)
+  .min(1, "Enter a new password")
   .refine(
     (value) => Buffer.byteLength(value, "utf8") <= 72,
     "Password cannot exceed 72 bytes"
-  )
-  .refine((value) => value.trim().length > 0, "Password cannot be only spaces");
+  );
 
 export const updateMyAccountSchema = z
   .object({

@@ -4,7 +4,7 @@
 // this one stays signed in.
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { changeMyPassword, MIN_PASSWORD_LENGTH } from "../../../api/accountApi";
+import { changeMyPassword } from "../../../api/accountApi";
 import { useMyAccount } from "./useMyAccount";
 import { AccountHeader } from "./AccountHeader";
 
@@ -68,7 +68,6 @@ export default function ChangePassword() {
 
   // Same rules as the server
   const rules = [
-    { text: `At least ${MIN_PASSWORD_LENGTH} characters`, ok: next.length >= MIN_PASSWORD_LENGTH && byteLength(next) <= 72 },
     { text: "Different from current password", ok: next.length > 0 && next !== current },
     { text: "Both new passwords match", ok: confirm.length > 0 && next === confirm },
   ];
@@ -83,10 +82,6 @@ export default function ChangePassword() {
     }
     if (byteLength(next) > 72) {
       setError("New password is too long.");
-      return;
-    }
-    if (next.length < MIN_PASSWORD_LENGTH) {
-      setError(`New password must contain at least ${MIN_PASSWORD_LENGTH} characters.`);
       return;
     }
     if (next !== confirm) {

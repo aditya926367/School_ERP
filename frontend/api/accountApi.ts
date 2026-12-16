@@ -24,8 +24,6 @@ export type MyAccount = {
 
 export type MyAccountUpdate = Partial<{ full_name: string; email: string; phone: string | null }>;
 
-// Same rule as the server (account.validation.ts)
-export const MIN_PASSWORD_LENGTH = 12;
 export const SESSION_TIMEOUT_CHOICES = [15, 30, 60, 120] as const;
 
 // Fired after the auto-logout setting changes, so the idle timer picks it up.
