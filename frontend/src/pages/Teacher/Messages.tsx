@@ -313,7 +313,7 @@ export default function TeacherMessages({ portal = "teacher" }: { portal?: Extra
   const replyContact = compose.receiverId && !contacts.some((c) => c.id === compose.receiverId);
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
+    <div data-message-portal={PORTAL} className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
@@ -337,6 +337,7 @@ export default function TeacherMessages({ portal = "teacher" }: { portal?: Extra
 
           <button
             onClick={() => openCompose()}
+            data-compose
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#27348b] px-4 py-3 text-sm font-semibold text-white shadow-sm"
           >
             <Plus size={18} />
@@ -433,7 +434,7 @@ export default function TeacherMessages({ portal = "teacher" }: { portal?: Extra
                 Back to {folder}
               </button>
 
-              <div className="rounded-2xl border border-slate-200 p-5 sm:p-7">
+              <div key={selectedMessage.id} data-message-detail className="rounded-2xl border border-slate-200 p-5 sm:p-7">
                 <h2 className="text-xl font-bold text-slate-900">{selectedMessage.subject || "(No subject)"}</h2>
                 <div className="mt-4 flex items-start gap-3">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-indigo-50 font-bold text-indigo-700">
@@ -486,7 +487,7 @@ export default function TeacherMessages({ portal = "teacher" }: { portal?: Extra
               </p>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div key={folder} data-message-list className="divide-y divide-slate-100">
               {folderMessages.map((message) => {
                 const unread = folder === "Inbox" && !message.is_read;
                 const displayName = folder === "Inbox" ? message.sender_name : message.receiver_name;
@@ -495,6 +496,7 @@ export default function TeacherMessages({ portal = "teacher" }: { portal?: Extra
                   <button
                     type="button"
                     key={message.id}
+                    data-unread={unread}
                     onClick={() => openMessage(message)}
                     className={`flex w-full flex-col gap-3 px-4 py-5 text-left transition hover:bg-slate-50 sm:flex-row sm:items-start sm:px-6 ${
                       unread ? "bg-indigo-50/40" : "bg-white"
@@ -690,7 +692,7 @@ function StatCard({
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div data-mail-stat={tone} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-sm font-medium text-slate-500">{title}</p>

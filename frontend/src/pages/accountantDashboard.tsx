@@ -75,7 +75,7 @@ function StatBox({
   note,
   to,
   icon,
-  iconBg,
+  color,
   iconColor,
   disabled = false,
 }: {
@@ -84,7 +84,7 @@ function StatBox({
   note: string;
   to: string;
   icon: ReactNode;
-  iconBg: string;
+  color: string;
   iconColor: string;
   disabled?: boolean;
 }) {
@@ -95,20 +95,20 @@ function StatBox({
       type="button"
       disabled={disabled}
       onClick={() => navigate(to)}
-      className={`${panel} group flex min-h-[145px] w-full items-start justify-between gap-4 p-5 text-left focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-default disabled:bg-slate-50 disabled:opacity-70 disabled:hover:shadow-sm`}
+      className={`${color} rounded-xl border shadow-sm transition-shadow hover:shadow-md group flex min-h-[145px] w-full items-start justify-between gap-4 p-5 text-left focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-default disabled:bg-slate-50 disabled:opacity-70 disabled:hover:shadow-sm`}
     >
       <div className="min-w-0">
-        <p className="text-sm font-medium text-slate-500">{label}</p>
+        <p className="text-sm font-semibold">{label}</p>
 
-        <p className="mt-3 break-words text-2xl font-bold text-slate-800">
+        <p className="mt-3 break-words text-2xl font-bold tabular-nums">
           {value}
         </p>
 
-        <p className="mt-2 text-xs text-slate-500">{note}</p>
+        <p className="mt-2 text-xs text-slate-600">{note}</p>
       </div>
 
       <div
-        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-xl ${iconBg} ${iconColor} transition-transform group-hover:scale-105`}
+        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-xl bg-white/80 ${iconColor} transition-transform group-hover:scale-105`}
       >
         {icon}
       </div>
@@ -132,7 +132,7 @@ function Panel({
 
   return (
     <section className={`${panel} min-w-0 overflow-hidden`}>
-      <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+      <div className="flex items-center justify-between gap-3 border-b border-indigo-100 bg-gradient-to-r from-indigo-50 to-sky-50 px-5 py-4">
         <h2 className="text-base font-bold text-slate-800">
           {title}
         </h2>
@@ -321,19 +321,19 @@ export default function AccountantDashboard() {
 
   // ---------- Quick actions (only for enabled modules) ----------
   const quickActions = [
-    { label: "Collect Fees", to: "/feeCollection", icon: <FaRegListAlt />, on: feesOn },
-    { label: "Pending Dues", to: "/pendingdues", icon: <FaThList />, on: feesOn },
-    { label: "Student Fee-Bill", to: "/studentFeeBill", icon: <FaBars />, on: feesOn },
-    { label: "Daybook", to: "/daybookReport", icon: <FaBook />, on: feesOn },
-    { label: "Monthly Payroll", to: "/monthlyPayroll", icon: <FaCalendarAlt />, on: payrollOn },
+    { label: "Collect Fees", to: "/feeCollection", color: "border-emerald-700 bg-emerald-50 text-emerald-900", icon: <FaRegListAlt />, on: feesOn },
+    { label: "Pending Dues", to: "/pendingdues", color: "border-rose-700 bg-rose-50 text-rose-900", icon: <FaThList />, on: feesOn },
+    { label: "Student Fee-Bill", to: "/studentFeeBill", color: "border-blue-700 bg-blue-50 text-blue-900", icon: <FaBars />, on: feesOn },
+    { label: "Daybook", to: "/daybookReport", color: "border-amber-700 bg-amber-50 text-amber-900", icon: <FaBook />, on: feesOn },
+    { label: "Monthly Payroll", to: "/monthlyPayroll", color: "border-violet-700 bg-violet-50 text-violet-900", icon: <FaCalendarAlt />, on: payrollOn },
   ].filter((action) => action.on);
 
   return (
-    <div className="min-h-screen space-y-7 bg-slate-50 p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen space-y-7 bg-gradient-to-b from-indigo-50/60 via-slate-50 to-sky-50/50 p-4 sm:p-6 lg:p-8">
       {/* Dashboard heading */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-800 sm:text-3xl">
+          <h1 className="text-2xl font-bold tracking-tight text-indigo-950 sm:text-3xl">
             Accountant Dashboard
           </h1>
 
@@ -349,7 +349,7 @@ export default function AccountantDashboard() {
           type="button"
           onClick={retry}
           disabled={loading}
-          className="inline-flex items-center gap-2 self-start rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+          className="inline-flex items-center gap-2 self-start rounded-lg bg-indigo-800 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-900 disabled:opacity-60"
         >
           {loading ? <DotsLoader size="sm" tone="inherit" decorative /> : <span className="inline-flex"><FaSyncAlt /></span>}
           {loading ? "Loading..." : "Refresh"}
@@ -413,7 +413,7 @@ export default function AccountantDashboard() {
             disabled={!feesOn}
             to="/daybookReport"
             icon={<FaRupeeSign />}
-            iconBg="bg-emerald-50"
+            color="bg-emerald-50 border-emerald-700 text-emerald-900"
             iconColor="text-emerald-600"
           />
 
@@ -424,7 +424,7 @@ export default function AccountantDashboard() {
             disabled={!feesOn}
             to="/pendingdues"
             icon={<FaWallet />}
-            iconBg="bg-rose-50"
+            color="bg-rose-50 border-rose-700 text-rose-900"
             iconColor="text-rose-600"
           />
 
@@ -435,7 +435,7 @@ export default function AccountantDashboard() {
             disabled={!feesOn}
             to={`/receipts?from=${monthStart}&to=${monthEnd}`}
             icon={<FaMoneyBillWave />}
-            iconBg="bg-blue-50"
+            color="bg-blue-50 border-blue-700 text-blue-900"
             iconColor="text-blue-600"
           />
 
@@ -458,7 +458,7 @@ export default function AccountantDashboard() {
             disabled={!payrollOn}
             to="/monthlyPayroll"
             icon={<FaUsers />}
-            iconBg="bg-violet-50"
+            color="bg-violet-50 border-violet-700 text-violet-900"
             iconColor="text-violet-600"
           />
         </div>
@@ -466,7 +466,7 @@ export default function AccountantDashboard() {
         {/* Monthly cash flow (partial when modules are disabled) */}
         {(feesOn || expenseOn || payrollOn) && (
         <div className="mt-4">
-          <dl className="grid grid-flow-col auto-cols-[minmax(max-content,1fr)] divide-x divide-slate-900/10 overflow-x-auto rounded-xl border border-slate-200 shadow-sm">
+          <dl className="grid grid-flow-col auto-cols-[minmax(max-content,1fr)] gap-2 overflow-x-auto rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
             {[
               { label: "Month", value: monthLabel, Icon: FaCalendarAlt, color: "from-indigo-700 to-indigo-600 text-white" },
               { label: "Inflow", value: money(inflow), Icon: FaArrowDown, color: "from-emerald-100 to-teal-50 text-emerald-800" },
@@ -475,7 +475,7 @@ export default function AccountantDashboard() {
                 ? "from-rose-700 to-rose-600 text-white"
                 : "from-blue-100 to-sky-50 text-blue-800" },
             ].map(({ label, value, Icon, color }) => (
-              <div key={label} className={`bg-gradient-to-br px-4 py-3 ${color}`}>
+              <div key={label} className={`rounded-lg bg-gradient-to-br px-4 py-3 ${color}`}>
                 <dt className="flex items-center gap-2 text-sm font-medium">
                   <Icon aria-hidden="true" />
                   {label}
@@ -511,9 +511,9 @@ export default function AccountantDashboard() {
       <button
         key={action.to}
         onClick={() => navigate(action.to)}
-        className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-4 text-left text-base text-slate-800 transition-colors hover:border-blue-300 hover:bg-blue-50"
+        className={`flex items-center gap-3 rounded-xl border p-3 text-left text-sm font-semibold shadow-sm transition-shadow hover:shadow-md ${action.color}`}
       >
-        <span className="inline-flex shrink-0 text-xl text-blue-600">{action.icon}</span>
+        <span className="inline-flex shrink-0 rounded-lg bg-white/80 p-2 text-lg">{action.icon}</span>
         <span>{action.label}</span>
       </button>
     ))}
