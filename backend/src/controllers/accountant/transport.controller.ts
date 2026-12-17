@@ -18,7 +18,7 @@ import {
   updateRouteSchema,
   updateVehicleSchema,
   vehicleSchema,
-} from "../../validations/transport.validation";
+} from "../../validations/accountant/transport.validation";
 
 import * as service from "../../services/transport.service";
 

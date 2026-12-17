@@ -12,7 +12,7 @@ import {
   changeMyPasswordSchema,
   updateMyAccountSchema,
   updateMyPreferencesSchema,
-} from "../validations/account.validation";
+} from "../validations/common/account.validation";
 
 function actorOf(req: Request) {
   if (!req.user) throw new AccountError(401, "Unauthorized");

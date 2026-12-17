@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 
 import DotsLoader from "../components/common/DotsLoader";
-import { getTeacherDashboard, type TeacherDashboardData } from "../../api/teacherDashboardApi";
+import { getTeacherDashboard, type TeacherDashboardData } from "../../api/teacher/teacherDashboardApi";
 
 function formatDate(value: string | null | undefined) {
   if (!value) return "—";

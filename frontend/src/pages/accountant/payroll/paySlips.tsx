@@ -1,7 +1,7 @@
 import { Banknote, CircleCheck, Clock3, FileText, Printer, Wallet } from "lucide-react";
 import { Badge, panel, Metrics, pageStyle, PayrollHeader, PayrollTable, StaffName } from "./PayrollUI";
 import { useState } from "react";
-import { getPayslip, getPayslips } from "../../../../api/payrollApi";
+import { getPayslip, getPayslips } from "../../../../api/accountant/payrollApi";
 import Pagination from "../../../components/common/Pagination";
 import { money } from "../feeFormat";
 import { AccountantPageLoader, btn, card, inputCls, LongId, RequestStatus } from "../feesShared";

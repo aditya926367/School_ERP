@@ -11,12 +11,12 @@ import {
   createAcademicTerm,
   updateAcademicTerm,
   deleteAcademicTerm,
-} from "../../../api/academicYearApi";
+} from "../../../api/admin/academicYearApi";
 import type {
   AcademicTerm,
   AcademicYear,
   AcademicYearStatus,
-} from "../../../api/academicYearApi";
+} from "../../../api/admin/academicYearApi";
 import DotsLoader from "../../components/common/DotsLoader";
 
 interface YearForm {

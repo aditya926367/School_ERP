@@ -9,7 +9,7 @@ import {
   createHolidaySchema,
   updateHolidaySchema,
   holidayQuerySchema,
-} from "../validations/holiday.validation";
+} from "../validations/admin/holiday.validation";
 
 import {
   HolidayError,

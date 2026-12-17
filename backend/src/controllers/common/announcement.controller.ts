@@ -18,7 +18,7 @@ import {
   updateAnnouncementSchema,
   announcementQuerySchema,
   announcementFeedQuerySchema,
-} from "../../validations/announcement.validation";
+} from "../../validations/common/announcement.validation";
 
 import type {
 

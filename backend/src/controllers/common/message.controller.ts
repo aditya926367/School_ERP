@@ -16,7 +16,7 @@ import {
   messageQuerySchema,
   conversationQuerySchema,
   messageContactQuerySchema,
-} from "../../validations/message.validation";
+} from "../../validations/common/message.validation";
 
 import * as service from "../../services/message.service";
 

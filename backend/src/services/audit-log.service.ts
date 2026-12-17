@@ -11,7 +11,7 @@ import type {
 import type {
   AuditLogQueryInput,
   AuditSummaryQueryInput,
-} from "../validations/audit-log.validation";
+} from "../validations/admin/audit-log.validation";
 
 interface AuditLogInput {
   action: string;

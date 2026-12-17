@@ -8,7 +8,7 @@ import {
 import {
   marksIdSchema,
   bulkMarksSchema,
-} from "../../validations/marks.validation";
+} from "../../validations/common/marks.validation";
 
 import { getExamActor } from "./exam.controller";
 

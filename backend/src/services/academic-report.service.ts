@@ -12,7 +12,7 @@ import type {
   AcademicPerformanceQuery,
   StudentPerformanceQuery,
   RankReportQuery,
-} from "../validations/academic-report.validation";
+} from "../validations/admin/academic-report.validation";
 
 export function requireReportAdmin(actor: CommunicationActor) {
   if (!actor.roles.includes("admin")) {

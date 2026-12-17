@@ -14,7 +14,7 @@ import {
 
 import {
   libraryDashboardQuerySchema,
-} from "../../validations/library-dashboard.validation";
+} from "../../validations/library/library-dashboard.validation";
 
 import {
   getLibraryDashboard,

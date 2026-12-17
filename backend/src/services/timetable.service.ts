@@ -9,7 +9,7 @@ import type {
   UpdateTimetableInput,
   TimetableQueryInput,
   PersonalTimetableQueryInput,
-} from "../validations/timetable.validation";
+} from "../validations/common/timetable.validation";
 
 // ==========================================
 // HELPER: CONVERT TIME FOR POSTGRESQL

@@ -23,7 +23,7 @@ import type {
   BulkInvoiceInput,
   InvoiceQueryInput,
   PersonalInvoiceQueryInput,
-} from "../validations/student-fee-bill.validation";
+} from "../validations/accountant/student-fee-bill.validation";
 
 // ==========================================
 // ACCESS CONTROL

@@ -29,7 +29,7 @@ import {
   type ParentInput,
   type StudentRecordQueryInput,
   type UpdateStudentRecordInput,
-} from "../validations/admin-student.validation";
+} from "../validations/admin/admin-student.validation";
 
 const AUDIT_MODULE = "Student Management";
 

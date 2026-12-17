@@ -21,7 +21,7 @@ import {
   updateStaffStatusSchema,
   staffQuerySchema,
   addStaffRoleSchema,
-} from "../../validations/addStaff.validation";
+} from "../../validations/admin/addStaff.validation";
 
 import * as service from "../../services/addStaff.service";
 import type { CommunicationActor } from "../../services/notification.service";

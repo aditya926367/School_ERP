@@ -7,7 +7,7 @@ import { sendSuccess, handleAcademicError } from "../../utils/academic-response"
 import {
   notificationIdSchema,
   notificationQuerySchema,
-} from "../../validations/notification.validation";
+} from "../../validations/common/notification.validation";
 
 import type {
   CommunicationActor,

@@ -14,8 +14,8 @@ import {
   updateUserStatus,
   updateUserRoles,
   resetUserPassword,
-} from "../../../api/userApi";
-import type { Role, UserAccount, UserStatus } from "../../../api/userApi";
+} from "../../../api/admin/userApi";
+import type { Role, UserAccount, UserStatus } from "../../../api/admin/userApi";
 import { statCardClass, statChip } from "../../components/admin/statCardStyles";
 import { StatGlow } from "../../components/admin/StatGlow";
 

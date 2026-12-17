@@ -6,8 +6,8 @@ import { Clock, MapPin, Pencil, Plus, UserPlus } from "lucide-react";
 import Pagination from "../../components/common/Pagination";
 import {
   assignStudent, createRoute, getAssignments, getRoutes, searchTransportStudents, unassignStudent, updateRoute,
-} from "../../../api/transportApi";
-import type { Assignment, Route, RouteFields, StudentOption, Vehicle } from "../../../api/transportApi";
+} from "../../../api/accountant/transportApi";
+import type { Assignment, Route, RouteFields, StudentOption, Vehicle } from "../../../api/accountant/transportApi";
 import { RecordsTable, RequestStatus } from "../accountant/feesShared";
 import { errorMessage, useAccountantData } from "../accountant/useAccountantData";
 import { BusSelect, Field, Modal } from "./shared";

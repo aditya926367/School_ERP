@@ -29,7 +29,7 @@ import type {
   FineCollectionReportQuery,
   ProcurementReportQuery,
   LostDamagedReportQuery,
-} from "../validations/library-report.validation";
+} from "../validations/library/library-report.validation";
 
 // Date range used by the summary sections of a report.
 type DateRange = {

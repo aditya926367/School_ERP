@@ -14,7 +14,7 @@ import type {
   UpdateExamInput,
   ExamQueryInput,
   CreateExamSubjectInput,
-} from "../validations/exam.validation";
+} from "../validations/common/exam.validation";
 
 export type ExamActor = {
   schoolId: string;

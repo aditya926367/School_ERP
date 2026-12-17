@@ -25,7 +25,7 @@ import type {
 
 import type {
   StudentDashboardQuery,
-} from "../validations/student-dashboard.validation";
+} from "../validations/student/student-dashboard.validation";
 
 export interface DashboardStudent {
   id: string;

@@ -18,7 +18,7 @@ import {
   createReminderSchema,
   bulkReminderSchema,
   reminderHistorySchema,
-} from "../../validations/pending-dues.validation";
+} from "../../validations/accountant/pending-dues.validation";
 
 import * as service
   from "../../services/pending-dues.service";

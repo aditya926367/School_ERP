@@ -35,7 +35,7 @@ import type {
   WaiveLibraryFineInput,
   LibraryFineQueryInput,
   LibraryFinePaymentQueryInput,
-} from "../validations/library-fine.validation";
+} from "../validations/library/library-fine.validation";
 
 // ==========================================
 // TYPES

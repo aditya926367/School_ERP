@@ -22,14 +22,14 @@ import {
   AlertCircle,
   RefreshCw,
 } from "lucide-react";
-import { getAcademicYears } from "../../../api/academicYearApi";
-import { getExams, type Exam } from "../../../api/examApi";
+import { getAcademicYears } from "../../../api/admin/academicYearApi";
+import { getExams, type Exam } from "../../../api/admin/examApi";
 import {
   getExamResults,
   publishExamResults,
   type ExamResults,
   type StudentExamResult,
-} from "../../../api/resultApi";
+} from "../../../api/admin/resultApi";
 import SummaryCard from "../../components/common/SummaryCard";
 
 type StatusFilter = "All" | "pass" | "fail" | "pending";

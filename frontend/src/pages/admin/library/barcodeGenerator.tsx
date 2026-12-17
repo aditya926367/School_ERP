@@ -6,7 +6,7 @@
 // Each label shows the school name, book title and copy code. Any stored
 // code prints as text, legacy values (e.g. BC-...) included.
 import { useRef, useState } from "react";
-import { getBookCopies, type BookCopy, type LibraryBook } from "../../../../api/libraryApi";
+import { getBookCopies, type BookCopy, type LibraryBook } from "../../../../api/library/libraryApi";
 import { titleCase, useRemote, useSchoolName } from "./libraryShared";
 import { BookPicker, SessionBoundary } from "./libraryUi";
 import DotsLoader from "../../../components/common/DotsLoader";

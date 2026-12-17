@@ -32,7 +32,7 @@ import {
   type StaffAttendanceDay,
   type StaffAttendanceRow,
   type StaffAttendanceStatus,
-} from "../../../api/staffAttendanceApi";
+} from "../../../api/admin/staffAttendanceApi";
 
 const STATUS_OPTIONS: { value: StaffAttendanceStatus; label: string }[] = [
   { value: "present", label: "Present" },

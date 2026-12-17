@@ -33,7 +33,7 @@ import {
   getStudentRecords,
   issueStudentLogin,
   updateStudentRecord,
-} from "../../../api/studentApi";
+} from "../../../api/admin/studentApi";
 import type {
   Option,
   ParentInput,
@@ -45,7 +45,7 @@ import type {
   StudentRecordDetail,
   StudentRecordInput,
   StudentRecordStatus,
-} from "../../../api/studentApi";
+} from "../../../api/admin/studentApi";
 import {
   Plus,
   Users,

@@ -15,7 +15,7 @@ import {
   Users,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { getLibraryDashboard, type LibraryDashboard as DashboardData } from "../../api/libraryApi";
+import { getLibraryDashboard, type LibraryDashboard as DashboardData } from "../../api/library/libraryApi";
 import { money, useRemote } from "./admin/library/libraryShared";
 import { SessionBoundary } from "./admin/library/libraryUi";
 import DotsLoader from "../components/common/DotsLoader";

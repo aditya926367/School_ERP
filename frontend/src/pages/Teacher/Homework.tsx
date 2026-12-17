@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 
 import DotsLoader from "../../components/common/DotsLoader";
-import { getMyClasses, type MyClass } from "../../../api/teacherPortalApi";
+import { getMyClasses, type MyClass } from "../../../api/teacher/teacherPortalApi";
 import {
   createHomework,
   deleteHomework,
@@ -34,7 +34,7 @@ import {
   type HomeworkUpdate,
   type SubmissionRecord,
   type SubmissionsData,
-} from "../../../api/homeworkApi";
+} from "../../../api/teacher/homeworkApi";
 
 // What the teacher sees: draft / published / closed, plus "overdue" for
 // published homework whose due date has passed

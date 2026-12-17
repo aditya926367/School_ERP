@@ -17,7 +17,7 @@ import type {
   FinanceReportQuery,
   CashReportQuery,
   ReconciliationQuery,
-} from "../validations/finance-report.validation";
+} from "../validations/accountant/finance-report.validation";
 
 // ==========================================
 // FINANCE ACCESS CONTROL

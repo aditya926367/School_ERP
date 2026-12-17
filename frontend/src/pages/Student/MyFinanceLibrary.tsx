@@ -1,7 +1,7 @@
 import { useCallback, useState, type ReactNode } from "react";
 import StudentAcademicRequest from "../../components/student/StudentAcademicRequest";
-import { bills, payments, challan, receipt, library } from "../../../api/studentFinanceApi";
-import type { InvoiceStatus, Pagination } from "../../../api/parentPortalApi";
+import { bills, payments, challan, receipt, library } from "../../../api/student/studentFinanceApi";
+import type { InvoiceStatus, Pagination } from "../../../api/parent/parentPortalApi";
 import { formatMoney, formatDate, titleCase } from "../../utils/parentFormat";
 const card = "rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-3";
 const btn = "rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-[#27348b] disabled:opacity-40";

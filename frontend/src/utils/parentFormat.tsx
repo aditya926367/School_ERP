@@ -2,9 +2,9 @@
 // "which child" page states. Data always comes from the API; nothing here
 // invents values (a missing value is shown as missing, never as 0).
 import type { ReactNode } from "react";
-import { ApiError } from "../../api/apiClient";
+import { ApiError } from "../../api/common/apiClient";
 import { ParentAccessChangedError, ParentTimeoutError } from "./parentDataCache";
-import type { ParentChildSummary } from "../../api/parentPortalApi";
+import type { ParentChildSummary } from "../../api/parent/parentPortalApi";
 import { ErrorBox, InfoBox, PageLoader } from "../components/parent/ParentPortalUi";
 
 export type ParentSelection = {

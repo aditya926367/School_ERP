@@ -9,8 +9,8 @@ import { BookOpen, CalendarDays, Clock, GraduationCap } from "lucide-react";
 
 import StudentAcademicRequest from "../../components/student/StudentAcademicRequest";
 import TimetableDayList from "../../components/common/TimetableDayList";
-import { loadStudentTimetable } from "../../../api/studentExamsApi";
-import type { TimetableEntry } from "../../../api/timetableApi";
+import { loadStudentTimetable } from "../../../api/student/studentExamsApi";
+import type { TimetableEntry } from "../../../api/common/timetableApi";
 import {
   entriesForDay,
   isTeachingPeriod,

@@ -12,12 +12,12 @@ import {
   updateTeacherSchema,
   updateTeacherStatusSchema,
   teacherQuerySchema,
-} from "../../validations/admin-teacher.validation";
+} from "../../validations/admin/admin-teacher.validation";
 
 import {
   optionCategorySchema,
   addOptionSchema,
-} from "../../validations/admin-teacher.validation";
+} from "../../validations/admin/admin-teacher.validation";
 
 import * as service from "../../services/admin-teacher.service";
 import * as optionsService from "../../services/teacher-options.service";

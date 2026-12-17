@@ -13,8 +13,8 @@ import {
 } from "lucide-react";
 
 import StudentAcademicRequest from "../../components/student/StudentAcademicRequest";
-import { loadStudentHomework, submitStudentHomework, type HomeworkRecord, type Submission } from "../../../api/studentHomeworkApi";
-import { ApiError } from "../../../api/apiClient";
+import { loadStudentHomework, submitStudentHomework, type HomeworkRecord, type Submission } from "../../../api/student/studentHomeworkApi";
+import { ApiError } from "../../../api/common/apiClient";
 import { SCHOOL_SESSION_CHANGED } from "../../utils/schoolAuth";
 
 type HomeworkStatus = "Pending" | "Submitted" | "Overdue" | "Closed" | "Evaluated";

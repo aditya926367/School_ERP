@@ -5,9 +5,9 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Pencil, X, Save, Trash2, Award, ExternalLink, Power, Sparkles } from "lucide-react";
 import DotsLoader from "../../components/common/DotsLoader";
-import { listGradingScales, createGradingScale, updateGradingScale, setGradingScaleStatus } from "../../../api/gradingApi";
-import type { GradingScaleDetail, GradingScaleInput } from "../../../api/gradingApi";
-import { STANDARD_GRADING_SCALE } from "../../../api/examApi";
+import { listGradingScales, createGradingScale, updateGradingScale, setGradingScaleStatus } from "../../../api/admin/gradingApi";
+import type { GradingScaleDetail, GradingScaleInput } from "../../../api/admin/gradingApi";
+import { STANDARD_GRADING_SCALE } from "../../../api/admin/examApi";
 
 type ItemRow = { grade: string; min_percentage: string; remarks: string };
 

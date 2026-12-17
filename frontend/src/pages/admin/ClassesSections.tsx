@@ -23,14 +23,14 @@ import {
   updateClass,
   updateClassSubjectTeacher,
   updateSection,
-} from "../../../api/classApi";
+} from "../../../api/admin/classApi";
 import type {
   ClassOverview,
   ClassSection,
   RecordStatus,
   SchoolClass,
-} from "../../../api/classApi";
-import { addTeacherOption } from "../../../api/teacherApi";
+} from "../../../api/admin/classApi";
+import { addTeacherOption } from "../../../api/admin/teacherApi";
 
 const inputClass =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 disabled:bg-slate-100";

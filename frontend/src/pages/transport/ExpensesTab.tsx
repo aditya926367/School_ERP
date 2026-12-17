@@ -5,8 +5,8 @@ import { Plus, Trash2 } from "lucide-react";
 import Pagination from "../../components/common/Pagination";
 import {
   categoryLabel, createTransportExpense, deleteTransportExpense, EXPENSE_CATEGORIES, getTransportExpenses,
-} from "../../../api/transportApi";
-import type { ExpenseCategory, ReceiptUpload, Vehicle } from "../../../api/transportApi";
+} from "../../../api/accountant/transportApi";
+import type { ExpenseCategory, ReceiptUpload, Vehicle } from "../../../api/accountant/transportApi";
 import { money, todayISO } from "../accountant/feeFormat";
 import { RecordsTable, RequestStatus, Stat } from "../accountant/feesShared";
 import { errorMessage, useAccountantData } from "../accountant/useAccountantData";

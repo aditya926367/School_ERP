@@ -9,8 +9,8 @@ import type { ReactNode } from "react";
 import { Award, CheckCircle2, Clock, GraduationCap, Save, Search, Users, X } from "lucide-react";
 
 import DotsLoader from "./DotsLoader";
-import { getMarksRoster, saveMarks } from "../../../api/marksApi";
-import type { MarksInput, MarksRecord, MarksRoster } from "../../../api/marksApi";
+import { getMarksRoster, saveMarks } from "../../../api/teacher/marksApi";
+import type { MarksInput, MarksRecord, MarksRoster } from "../../../api/teacher/marksApi";
 
 type Draft = {
   status: "pending" | "present" | "absent";

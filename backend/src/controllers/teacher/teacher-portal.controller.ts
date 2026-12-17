@@ -13,7 +13,7 @@ import {
   getMyResults,
   getMyStudents,
 } from "../../services/teacher-portal.service";
-import { attendanceHistoryQuerySchema } from "../../validations/teacher-portal.validation";
+import { attendanceHistoryQuerySchema } from "../../validations/teacher/teacher-portal.validation";
 
 // GET /api/teacher/my-classes
 export async function getMyClassesController(req: Request, res: Response) {

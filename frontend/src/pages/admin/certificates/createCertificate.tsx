@@ -12,8 +12,8 @@ import {
   getCertificateTemplates,
   setCertificateTemplateActive,
   updateCertificateTemplate,
-} from "../../../../api/certificateApi";
-import type { CertificateTemplate, CertificateType } from "../../../../api/certificateApi";
+} from "../../../../api/admin/certificateApi";
+import type { CertificateTemplate, CertificateType } from "../../../../api/admin/certificateApi";
 import { errorText, inputClass } from "../../../components/admin/certificates/utils";
 
 // Starting wording for each type

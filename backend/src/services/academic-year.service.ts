@@ -3,7 +3,7 @@ import prisma from "../lib/prisma";
 import type {
   CreateAcademicYearInput,
   UpdateAcademicYearInput,
-} from "../validations/academic-year.validation";
+} from "../validations/admin/academic-year.validation";
 
 // 1. Get all academic years (with their terms)
 export async function getAcademicYears(schoolId: string) {

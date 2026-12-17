@@ -22,7 +22,7 @@ import {
   libraryMemberQuerySchema,
   memberCandidateQuerySchema,
   memberCandidateSearchSchema,
-} from "../../validations/library-member.validation";
+} from "../../validations/library/library-member.validation";
 
 import * as service
   from "../../services/library-member.service";

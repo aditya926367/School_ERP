@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import DotsLoader from "../common/DotsLoader";
-import { ApiError } from "../../../api/apiClient";
+import { ApiError } from "../../../api/common/apiClient";
 import { getAccessToken, SCHOOL_SESSION_CHANGED } from "../../utils/schoolAuth";
 
 type Props<T> = { load: (signal: AbortSignal) => Promise<T>; children: (data: T) => ReactNode; label: string };

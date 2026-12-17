@@ -9,7 +9,7 @@ import {
   signOutOtherDevices,
   updateMyPreferences,
   SESSION_TIMEOUT_CHOICES,
-} from "../../../api/accountApi";
+} from "../../../api/common/accountApi";
 import { AccountHeader } from "./AccountHeader";
 import { useMyAccount } from "./useMyAccount";
 

@@ -16,7 +16,7 @@ import {
   assignClassTeacherSchema,
   assignTeacherSubjectSchema,
   staffQuerySchema,
-} from "../validations/teacher.validation";
+} from "../validations/admin/teacher.validation";
 
 import * as service from "../services/teacher.service";
 

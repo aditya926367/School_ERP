@@ -17,7 +17,7 @@ import {
   addFeeStructureItemsSchema,
   updateFeeStructureSchema,
   feeStructureQuerySchema,
-} from "../../validations/fee-structure.validation";
+} from "../../validations/accountant/fee-structure.validation";
 
 import * as service from "../../services/fee-structure.service";
 

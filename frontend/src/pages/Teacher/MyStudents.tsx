@@ -25,7 +25,7 @@ import {
   getMyStudents,
   type MyStudent,
   type MyStudentsData,
-} from "../../../api/teacherPortalApi";
+} from "../../../api/teacher/teacherPortalApi";
 
 function fullName(student: MyStudent) {
   return [student.first_name, student.last_name].filter(Boolean).join(" ");

@@ -7,7 +7,7 @@ import type {
   CreateClassSubjectInput,
   UpdateClassSubjectInput,
   ClassSubjectQueryInput,
-} from "../validations/subject.validation";
+} from "../validations/admin/subject.validation";
 
 // Reusable subject error
 export class SubjectError extends Error {

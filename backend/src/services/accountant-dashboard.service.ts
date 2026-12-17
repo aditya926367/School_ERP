@@ -17,7 +17,7 @@ import {
 
 import type {
   AccountantDashboardQuery,
-} from "../validations/accountant-dashboard.validation";
+} from "../validations/accountant/accountant-dashboard.validation";
 
 // ==========================================
 // ACCESS CONTROL

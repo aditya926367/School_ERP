@@ -16,7 +16,7 @@ import {
   payslipIdSchema,
   payslipQuerySchema,
   personalPayslipQuerySchema,
-} from "../../validations/payslip.validation";
+} from "../../validations/accountant/payslip.validation";
 
 import * as service
   from "../../services/payslip.service";

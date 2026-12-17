@@ -18,7 +18,7 @@ import {
   updateCategorySchema,
   updateCategoryStatusSchema,
   categoryQuerySchema,
-} from "../../validations/library-catalog.validation";
+} from "../../validations/library/library-catalog.validation";
 
 import * as service
   from "../../services/library-catalog.service";

@@ -1,5 +1,5 @@
 // Shared helpers for the read-only timetable pages (student, parent).
-import type { TimetableEntry } from "../../api/timetableApi";
+import type { TimetableEntry } from "../../api/common/timetableApi";
 
 // Day names, 1 = Monday ... 7 = Sunday (same numbering as the backend)
 export const WEEK_DAYS = [

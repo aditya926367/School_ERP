@@ -14,7 +14,7 @@ import {
 
 import {
   reconciliationQuerySchema,
-} from "../../validations/finance-report.validation";
+} from "../../validations/accountant/finance-report.validation";
 
 import {
   getReconciliationIssues,

@@ -15,7 +15,7 @@ import {
 import {
   financeReportQuerySchema,
   cashReportQuerySchema,
-} from "../../validations/finance-report.validation";
+} from "../../validations/accountant/finance-report.validation";
 
 import * as service
   from "../../services/finance-report.service";

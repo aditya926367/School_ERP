@@ -15,7 +15,7 @@ import {
   updateParentSchema,
   parentQuerySchema,
   guardianDocumentSchema,
-} from "../../validations/parent.validation";
+} from "../../validations/parent/parent.validation";
 
 import * as service from "../../services/parent.service";
 

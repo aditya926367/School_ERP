@@ -14,7 +14,7 @@ import {
   auditLogIdSchema,
   auditLogQuerySchema,
   auditSummaryQuerySchema,
-} from "../../validations/audit-log.validation";
+} from "../../validations/admin/audit-log.validation";
 
 import * as service from "../../services/audit-log.service";
 

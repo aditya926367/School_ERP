@@ -12,7 +12,7 @@ import {
   createGradingSchema,
   updateGradingSchema,
   gradingStatusSchema,
-} from "../../validations/grading.validation";
+} from "../../validations/admin/grading.validation";
 
 import * as service from "../../services/grading.service";
 

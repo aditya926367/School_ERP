@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 import DotsLoader from "../../components/common/DotsLoader";
-import { getMyResults, type MyResult, type MyResultsData } from "../../../api/teacherPortalApi";
+import { getMyResults, type MyResult, type MyResultsData } from "../../../api/teacher/teacherPortalApi";
 
 // "1" + "B" -> "Class 1-B"
 function classLabel(item: { class_name: string; section_name: string }) {

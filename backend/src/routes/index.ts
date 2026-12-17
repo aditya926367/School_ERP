@@ -1,19 +1,19 @@
 
 import { Router } from "express";
 
-import healthRoutes from "./health.routes";
-import adminRoutes from "./admin.routes";
-import studentRoutes from "./student.routes";
-import parentRoutes from "./parent.routes";
-import teacherRoutes from "./teacher.routes";
-import libraryRoutes from "./library.routes";
-import accountantRoutes from "./accountant.routes";
-import authRoutes from "./auth.routes";
-import schoolHeaderRoutes from "./school-header.routes";
+import healthRoutes from "./common/health.routes";
+import adminRoutes from "./admin/admin.routes";
+import studentRoutes from "./student/student.routes";
+import parentRoutes from "./parent/parent.routes";
+import teacherRoutes from "./teacher/teacher.routes";
+import libraryRoutes from "./library/library.routes";
+import accountantRoutes from "./accountant/accountant.routes";
+import authRoutes from "./common/auth.routes";
+import schoolHeaderRoutes from "./common/school-header.routes";
 import { authenticate } from "../middleware/auth";
 import { authorize } from "../middleware/authorize";
 import superAdminRoutes from "../superAdminPortal/super-admin/routes/super-admin.routes";
-import notificationRoutes from "./notification.routes";
+import notificationRoutes from "./common/notification.routes";
 import { requireFeature } from "../superAdminPortal/super-admin/middleware/feature-access.middleware";
 
 

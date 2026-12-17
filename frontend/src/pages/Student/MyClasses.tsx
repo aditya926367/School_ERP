@@ -1,5 +1,5 @@
 import StudentAcademicRequest from "../../components/student/StudentAcademicRequest";
-import { getMyClasses, type ClassesData } from "../../../api/studentAcademicsApi";
+import { getMyClasses, type ClassesData } from "../../../api/student/studentAcademicsApi";
 import { useState } from "react";
 import {
   BookOpen,

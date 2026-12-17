@@ -14,7 +14,7 @@ import type {
   StaffQueryInput,
   StaffStatus,
   TeacherProfileInput,
-} from "../validations/teacher.validation";
+} from "../validations/admin/teacher.validation";
 
 // Safe response: never include password hashes
 

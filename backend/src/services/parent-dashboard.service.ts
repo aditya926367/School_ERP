@@ -25,7 +25,7 @@ import type {
 
 import type {
   ParentDashboardQuery,
-} from "../validations/parent-dashboard.validation";
+} from "../validations/parent/parent-dashboard.validation";
 import { runBatched } from "../lib/sql-batch-replay";
 import { PARENT_DASHBOARD_COLUMN_TYPES } from "./parent-dashboard.sql-types";
 

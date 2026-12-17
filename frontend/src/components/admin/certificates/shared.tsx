@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Search, X } from "lucide-react";
-import { getStudentRecords } from "../../../../api/studentApi";
-import type { StudentRecord } from "../../../../api/studentApi";
+import { getStudentRecords } from "../../../../api/admin/studentApi";
+import type { StudentRecord } from "../../../../api/admin/studentApi";
 import { errorText, inputClass, studentName } from "./utils";
 
 // Search box that finds students by name or admission no. and returns the chosen one

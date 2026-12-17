@@ -19,7 +19,7 @@ import type {
   AttachNoticeDocumentInput,
   NoticeQueryInput,
   NoticeFeedQueryInput,
-} from "../validations/notice.validation";
+} from "../validations/admin/notice.validation";
 
 // ==========================================
 // TYPES

@@ -9,7 +9,7 @@ import {
   getCategories,
   updateCategoryStatus,
   type LibraryCategory,
-} from "../../../../api/libraryApi";
+} from "../../../../api/library/libraryApi";
 import { PAGE_SIZES, errorText, smallBtn, useDebounced, useRemote } from "./libraryShared";
 import { SessionBoundary, TableState } from "./libraryUi";
 import CatalogDialog from "./catalogDialog";

@@ -5,9 +5,9 @@
 // (read only, from the server).
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { formatDateTime, updateMyAccount, type MyAccount, type MyAccountUpdate } from "../../../api/accountApi";
-import { getTeacherProfile, type TeacherProfile } from "../../../api/teacherPortalApi";
-import { getParentProfile, toChildSummary, type ParentProfile } from "../../../api/parentPortalApi";
+import { formatDateTime, updateMyAccount, type MyAccount, type MyAccountUpdate } from "../../../api/common/accountApi";
+import { getTeacherProfile, type TeacherProfile } from "../../../api/teacher/teacherPortalApi";
+import { getParentProfile, toChildSummary, type ParentProfile } from "../../../api/parent/parentPortalApi";
 import { getSchoolProfile } from "../../utils/schoolAuth";
 import DotsLoader from "../../components/common/DotsLoader";
 import { AccountHeader } from "./AccountHeader";

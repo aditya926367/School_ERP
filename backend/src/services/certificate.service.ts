@@ -16,7 +16,7 @@ import type {
   IssueCertificateInput,
   CertificateQueryInput,
   PersonalCertificateQueryInput,
-} from "../validations/certificate.validation";
+} from "../validations/admin/certificate.validation";
 
 interface TemplateRecord {
   id: string;

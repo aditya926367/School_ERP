@@ -18,7 +18,7 @@ import {
   receiveBookOrderSchema,
   cancelBookOrderSchema,
   bookOrderQuerySchema,
-} from "../../validations/book-order.validation";
+} from "../../validations/library/book-order.validation";
 
 import * as service
   from "../../services/book-order.service";

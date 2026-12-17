@@ -2,8 +2,8 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { FileText, X } from "lucide-react";
-import { openReceipt, RECEIPT_ACCEPT, readReceipt } from "../../../api/transportApi";
-import type { ReceiptUpload, Vehicle } from "../../../api/transportApi";
+import { openReceipt, RECEIPT_ACCEPT, readReceipt } from "../../../api/accountant/transportApi";
+import type { ReceiptUpload, Vehicle } from "../../../api/accountant/transportApi";
 import { card, inputCls } from "./utils";
 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {

@@ -26,7 +26,7 @@ import type {
   DecideEditRequestInput,
   EditRequestQueryInput,
   UpdateAmountsInput,
-} from "../validations/fee-edit-request.validation";
+} from "../validations/accountant/fee-edit-request.validation";
 
 const AUDIT_MODULE = "Fee Management";
 const APPROVAL_VALID_DAYS = 7;

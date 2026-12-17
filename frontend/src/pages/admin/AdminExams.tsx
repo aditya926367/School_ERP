@@ -13,10 +13,10 @@ import { CalendarDays, CheckCircle2, Clock, FileText, Plus, Search, Trash2, X } 
 import { EditButton, DeleteButton } from "../../components/common/ActionButtons";
 import DotsLoader from "../../components/common/DotsLoader";
 import Pagination from "../../components/common/Pagination";
-import { getAcademicYears } from "../../../api/academicYearApi";
-import type { AcademicYear } from "../../../api/academicYearApi";
-import { getClassOverview } from "../../../api/classApi";
-import type { SchoolClass } from "../../../api/classApi";
+import { getAcademicYears } from "../../../api/admin/academicYearApi";
+import type { AcademicYear } from "../../../api/admin/academicYearApi";
+import { getClassOverview } from "../../../api/admin/classApi";
+import type { SchoolClass } from "../../../api/admin/classApi";
 import {
   addExamPaper,
   createExam,
@@ -27,8 +27,8 @@ import {
   removeExamPaper,
   updateExam,
   updateExamStatus,
-} from "../../../api/examApi";
-import type { Exam, ExamPaper, GradingScale } from "../../../api/examApi";
+} from "../../../api/admin/examApi";
+import type { Exam, ExamPaper, GradingScale } from "../../../api/admin/examApi";
 import SummaryCard from "../../components/common/SummaryCard";
 
 type ExamForm = {

@@ -13,7 +13,7 @@ import type {
   UpdateSystemSettingsInput,
   SystemSettingSection,
   SettingsHistoryQueryInput,
-} from "../validations/system-setting.validation";
+} from "../validations/admin/system-setting.validation";
 
 interface SettingsRecord {
   id: string;

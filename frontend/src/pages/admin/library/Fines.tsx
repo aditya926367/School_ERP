@@ -10,7 +10,7 @@ import {
   waiveFine,
   type FinePaymentMode,
   type LibraryFine,
-} from "../../../../api/libraryApi";
+} from "../../../../api/library/libraryApi";
 import {
   PAGE_SIZES,
   errorText,

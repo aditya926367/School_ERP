@@ -25,7 +25,7 @@ import type {
   VerifyStockItemInput,
   StockVerificationDecisionInput,
   StockVerificationQueryInput,
-} from "../validations/stock-verification.validation";
+} from "../validations/library/stock-verification.validation";
 
 // ==========================================
 // TYPES

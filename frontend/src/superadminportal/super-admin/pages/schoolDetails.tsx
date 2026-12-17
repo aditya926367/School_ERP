@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
-import { getSchoolById } from "../api/school.api";
+import { getSchoolById } from "../../../../api/super-admin/school.api";
 import {
   getOrganizationById,
   mapOrganization,
-} from "../api/organization.api";
+} from "../../../../api/super-admin/organization.api";
 import {
   getSchoolTypes,
   getEducationBoards,
-} from "../api/master-data.api";
+} from "../../../../api/super-admin/master-data.api";
 import type {
   SchoolDetailsResponse,
 } from "../types/school-api.types";

@@ -3,7 +3,7 @@ import { StudentError } from "./student.service";
 import { createAuditLog } from "./audit-log.service";
 import { requireLibraryAccess, type LibraryActor } from "./library-catalog.service";
 import { LIBRARY_DEFAULTS } from "./library-policy";
-import { WEEK_DAYS, type UpdateLibrarySettingsInput } from "../validations/library-settings.validation";
+import { WEEK_DAYS, type UpdateLibrarySettingsInput } from "../validations/library/library-settings.validation";
 
 // Library Setup. Read and saved by admin and librarian (same rule as the
 // rest of /library). The values here drive circulation, fines and the

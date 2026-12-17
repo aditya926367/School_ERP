@@ -13,7 +13,7 @@ import type {
 import type {
   PayslipQueryInput,
   PersonalPayslipQueryInput,
-} from "../validations/payslip.validation";
+} from "../validations/accountant/payslip.validation";
 
 // ==========================================
 // ACCESS CONTROL

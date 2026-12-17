@@ -19,7 +19,7 @@ import type {
   UpdateParentInput,
   ParentQueryInput,
   GuardianDocumentInput,
-} from "../validations/parent.validation";
+} from "../validations/parent/parent.validation";
 
 // ==========================================
 // SAFE RESPONSE

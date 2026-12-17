@@ -29,7 +29,7 @@ import type {
   BookQueryInput,
   BookCopyQueryInput,
   ImportBooksInput,
-} from "../validations/book.validation";
+} from "../validations/library/book.validation";
 
 // ==========================================
 // TYPES

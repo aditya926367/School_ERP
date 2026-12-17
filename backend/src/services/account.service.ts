@@ -9,7 +9,7 @@ import type {
   ChangeMyPasswordInput,
   UpdateMyAccountInput,
   UpdateMyPreferencesInput,
-} from "../validations/account.validation";
+} from "../validations/common/account.validation";
 
 export class AccountError extends Error {
   constructor(public status: number, message: string) {

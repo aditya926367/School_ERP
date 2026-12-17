@@ -16,7 +16,7 @@ import type {
   MarkStaffAttendanceInput,
   StaffAttendanceQueryInput,
   StaffAttendanceHistoryInput,
-} from "../validations/staff-attendance.validation";
+} from "../validations/admin/staff-attendance.validation";
 
 // ==========================================
 // 1. GET DAILY STAFF ATTENDANCE

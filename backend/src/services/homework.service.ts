@@ -16,7 +16,7 @@ import type {
   SubmitHomeworkInput,
   EvaluateHomeworkInput,
   HomeworkStatus,
-} from "../validations/homework.validation";
+} from "../validations/common/homework.validation";
 
 export type HomeworkActor = {
   schoolId: string;

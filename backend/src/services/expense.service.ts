@@ -20,7 +20,7 @@ import type {
   PayExpenseInput,
   CancelExpenseInput,
   ExpenseQueryInput,
-} from "../validations/expense.validation";
+} from "../validations/accountant/expense.validation";
 
 // ==========================================
 // EXPENSE RECORD TYPE

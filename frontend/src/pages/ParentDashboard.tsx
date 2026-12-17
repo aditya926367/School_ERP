@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Award, BookOpen, CalendarDays, ClipboardCheck, IndianRupee, Megaphone, MessageSquare, Users } from "lucide-react";
 
-import { getParentDashboard, type ParentDashboard as Dashboard } from "../../api/parentPortalApi";
+import { getParentDashboard, type ParentDashboard as Dashboard } from "../../api/parent/parentPortalApi";
 import { PARENT_POLICIES, useParentChildren, useParentResource } from "../utils/parentChildSelection";
 import { ChildPicker, EmptyState, ErrorBox, InfoBox, PageLoader, PageTitle, ResourceStatus, StatCard } from "../components/parent/ParentPortalUi";
 import { childGate, errorMessage, formatDate, formatMoney, plural, titleCase } from "../utils/parentFormat";

@@ -12,7 +12,7 @@ import {
 
 import {
   parentDashboardQuerySchema,
-} from "../../validations/parent-dashboard.validation";
+} from "../../validations/parent/parent-dashboard.validation";
 
 import {
   getParentDashboard,

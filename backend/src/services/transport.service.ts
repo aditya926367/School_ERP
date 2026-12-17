@@ -32,7 +32,7 @@ import type {
   UpdateRouteInput,
   UpdateVehicleInput,
   VehicleInput,
-} from "../validations/transport.validation";
+} from "../validations/accountant/transport.validation";
 
 const MODULE = "Transport";
 
