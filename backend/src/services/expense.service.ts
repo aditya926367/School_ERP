@@ -8,6 +8,8 @@ import {
   StudentError,
 } from "./student.service";
 
+import { createNotification } from "./notification.service";
+
 import type {
   FinanceActor,
 } from "./fee-assignment.service";
@@ -593,6 +595,73 @@ export async function updateExpense(
 }
 
 // ==========================================
+// EXPENSE NOTIFICATIONS (header bell)
+// ==========================================
+// Type "general": the notifications table's check constraint has no "expense"
+// type. The bell recognises these by the "Expense " title prefix and opens
+// Expense Management. The table allows one notification per
+// (user, type, reference), so only the first event an expense sends to a person
+// carries the expense id; later events go without a reference.
+
+async function activeAdminIds(
+  tx: Prisma.TransactionClient,
+  schoolId: string
+) {
+  const admins = await tx.users.findMany({
+    where: {
+      school_id: schoolId,
+      status: "active",
+      user_roles: { some: { roles: { role_code: "admin" } } },
+    },
+    select: { id: true },
+  });
+  return admins.map((admin) => admin.id);
+}
+
+async function actorName(
+  tx: Prisma.TransactionClient,
+  actor: FinanceActor
+) {
+  const user = await tx.users.findFirst({
+    where: { school_id: actor.schoolId, id: actor.userId },
+    select: { full_name: true, username: true },
+  });
+  return user?.full_name || user?.username || "Someone";
+}
+
+function expenseLabel(expense: ExpenseRecord) {
+  const amount = Number(expense.amount).toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return `${expense.expense_no} (${expense.category}, ₹${amount}${expense.payee ? ` to ${expense.payee}` : ""})`;
+}
+
+async function notifyExpense(
+  tx: Prisma.TransactionClient,
+  actor: FinanceActor,
+  recipients: (string | null)[],
+  title: string,
+  body: string,
+  referenceId: string | null
+) {
+  // Never notify the person who did it; each recipient once
+  const ids = [...new Set(
+    recipients.filter((id): id is string => !!id && id !== actor.userId)
+  )];
+  for (const userId of ids) {
+    await createNotification(tx, {
+      school_id: actor.schoolId,
+      user_id: userId,
+      title,
+      body,
+      notification_type: "general",
+      reference_id: referenceId,
+    });
+  }
+}
+
+// ==========================================
 // 5. SUBMIT EXPENSE
 // ==========================================
 
@@ -603,7 +672,9 @@ export async function submitExpense(
 
   requireFinanceAccess(actor);
 
-  const rows = await prisma.$queryRaw<ExpenseRecord[]>(
+  return prisma.$transaction(async (tx) => {
+
+  const rows = await tx.$queryRaw<ExpenseRecord[]>(
     Prisma.sql`
 
       UPDATE school_erp.expenses
@@ -635,7 +706,18 @@ export async function submitExpense(
     );
   }
 
+  // Every active admin: an expense waits for approval
+  await notifyExpense(
+    tx,
+    actor,
+    await activeAdminIds(tx, actor.schoolId),
+    "Expense waiting for approval",
+    `${await actorName(tx, actor)} submitted expense ${expenseLabel(rows[0])} for your approval.`,
+    rows[0].id
+  );
+
   return formatExpense(rows[0]);
+  });
 }
 
 // ==========================================
@@ -649,7 +731,9 @@ export async function approveExpense(
 
   requireAdmin(actor);
 
-  const rows = await prisma.$queryRaw<ExpenseRecord[]>(
+  return prisma.$transaction(async (tx) => {
+
+  const rows = await tx.$queryRaw<ExpenseRecord[]>(
     Prisma.sql`
 
       UPDATE school_erp.expenses
@@ -684,7 +768,18 @@ export async function approveExpense(
     );
   }
 
+  // The person who recorded it can now pay it
+  await notifyExpense(
+    tx,
+    actor,
+    [rows[0].recorded_by_user_id],
+    "Expense approved",
+    `${await actorName(tx, actor)} approved expense ${expenseLabel(rows[0])}. You can now record the payment.`,
+    rows[0].id
+  );
+
   return formatExpense(rows[0]);
+  });
 }
 
 // ==========================================
@@ -816,6 +911,17 @@ export async function payExpense(
         );
       }
 
+      // The admin who approved it. No reference: that admin already has the
+      // "waiting for approval" one for this expense
+      await notifyExpense(
+        tx,
+        actor,
+        [rows[0].approved_by_user_id],
+        "Expense paid",
+        `${await actorName(tx, actor)} recorded the payment of expense ${expenseLabel(rows[0])} on ${data.payment_date}.`,
+        null
+      );
+
       return formatExpense(rows[0]);
     },
 
@@ -837,7 +943,9 @@ export async function cancelExpense(
 
   requireAdmin(actor);
 
-  const rows = await prisma.$queryRaw<ExpenseRecord[]>(
+  return prisma.$transaction(async (tx) => {
+
+  const rows = await tx.$queryRaw<ExpenseRecord[]>(
     Prisma.sql`
 
       UPDATE school_erp.expenses
@@ -878,7 +986,18 @@ export async function cancelExpense(
     );
   }
 
+  // No reference: the recorder may already have the "approved" one for this expense
+  await notifyExpense(
+    tx,
+    actor,
+    [rows[0].recorded_by_user_id],
+    "Expense cancelled",
+    `${await actorName(tx, actor)} cancelled expense ${expenseLabel(rows[0])}. Reason: ${data.reason}`,
+    null
+  );
+
   return formatExpense(rows[0]);
+  });
 }
 
 // ==========================================
