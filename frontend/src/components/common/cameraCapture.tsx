@@ -1,6 +1,7 @@
+import { canvasToWebp } from "../../utils/imageToWebp";
 // src/components/common/CameraCapture.tsx
 // A popup that takes a photo with the laptop webcam or the phone's front camera (like a selfie).
-// It gives the photo back as a small square JPEG data URL, ready to be saved with the form.
+// It gives the photo back as a small square WebP data URL, ready to be saved with the form.
 // A phone needs https (or localhost) for the live camera. If the live camera cannot start,
 // the popup offers the phone's own camera app instead.
 import { useEffect, useRef, useState } from "react";
@@ -16,8 +17,8 @@ type CameraCaptureProps = {
 const SIZE = 480; // the saved photo is 480 x 480 pixels
 const MAX_BYTES = 250 * 1024; // keep the saved photo small
 
-// Turn any picture or video frame into a centered square JPEG that stays under MAX_BYTES
-function toSquareJpeg(source: CanvasImageSource, width: number, height: number) {
+// Turn any picture or video frame into a centered square WebP that stays under MAX_BYTES
+function toSquareWebp(source: CanvasImageSource, width: number, height: number) {
   const side = Math.min(width, height);
   const canvas = document.createElement("canvas");
   canvas.width = SIZE;
@@ -26,14 +27,7 @@ function toSquareJpeg(source: CanvasImageSource, width: number, height: number) 
   if (!context) throw new Error("This browser cannot process photos.");
   context.drawImage(source, (width - side) / 2, (height - side) / 2, side, side, 0, 0, SIZE, SIZE);
 
-  let quality = 0.85;
-  let data = canvas.toDataURL("image/jpeg", quality);
-  // A data URL is about 4/3 the size of the file, so compare with that
-  while (data.length * 0.75 > MAX_BYTES && quality > 0.3) {
-    quality -= 0.1;
-    data = canvas.toDataURL("image/jpeg", quality);
-  }
-  return data;
+  return canvasToWebp(canvas, MAX_BYTES);
 }
 
 function explain(error: unknown) {
@@ -98,7 +92,7 @@ export default function CameraCapture({ onCapture, onClose }: CameraCaptureProps
     const video = videoRef.current;
     if (!video || !video.videoWidth) return;
     try {
-      setShot(toSquareJpeg(video, video.videoWidth, video.videoHeight));
+      setShot(toSquareWebp(video, video.videoWidth, video.videoHeight));
     } catch (error) {
       setStatus("error");
       setMessage(error instanceof Error ? error.message : "The photo could not be taken.");
@@ -116,7 +110,7 @@ export default function CameraCapture({ onCapture, onClose }: CameraCaptureProps
       const image = new Image();
       image.onload = () => {
         try {
-          setShot(toSquareJpeg(image, image.naturalWidth, image.naturalHeight));
+          setShot(toSquareWebp(image, image.naturalWidth, image.naturalHeight));
           setStatus("live");
         } catch (error) {
           setMessage(error instanceof Error ? error.message : "The photo could not be read.");

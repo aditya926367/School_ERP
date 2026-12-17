@@ -668,7 +668,10 @@ const currentMenuGroups = roleMenus[currentRole] ?? roleMenus.admin;
     location.pathname.toLowerCase() === dashboardPaths[currentRole].toLowerCase();
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 print:min-h-0 print:bg-white">
+    <div
+      data-palette={adminTheme || currentRole === "accountant" ? "navy" : undefined}
+      className="min-h-screen bg-slate-50 text-slate-800 print:min-h-0 print:bg-white"
+    >
       {/* Header - hamburger toggles the sidebar (open <-> close) */}
       <div className="print:hidden">
 

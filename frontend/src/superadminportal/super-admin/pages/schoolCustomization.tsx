@@ -1,3 +1,4 @@
+import { imageToWebp } from "../../../utils/imageToWebp";
 import { useRef, useState } from "react";
 import type { ChangeEvent, ReactNode } from "react";
 import {
@@ -273,38 +274,22 @@ export default function SchoolCustomization() {
     setError("");
     setMessage("");
   }
-  function uploadLogo(
+  async function uploadLogo(
     event: ChangeEvent<HTMLInputElement>
   ) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
     const version = ++uploadVersion.current;
-    if (![
-      "image/png",
-      "image/jpeg",
-      "image/webp",
-    ].includes(file.type)) {
-      setError("Select a PNG, JPG or WebP image.");
-      return;
-    }
-    if (file.size > 200 * 1024) {
-      setError("Logo must not exceed 200 KB.");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (uploadVersion.current !== version) return;
-      if (typeof reader.result === "string") {
-        update("logo", reader.result);
-      }
-    };
-    reader.onerror = () => {
+    setError("");
+    try {
+      const logo = await imageToWebp(file, 200 * 1024, 1024);
+      if (uploadVersion.current === version) update("logo", logo);
+    } catch (error) {
       if (uploadVersion.current === version) {
-        setError("Unable to read image.");
+        setError(error instanceof Error ? error.message : "Unable to read image.");
       }
-    };
-    reader.readAsDataURL(file);
+    }
   }
   function saveSettings() {
     if (!selectedSchool) return;
@@ -497,7 +482,7 @@ export default function SchoolCustomization() {
                     <input
                       ref={fileInput}
                       type="file"
-                      accept="image/png,image/jpeg,image/webp"
+                      accept="image/*"
                       onChange={uploadLogo}
                       className="hidden"
                     />
@@ -525,7 +510,7 @@ export default function SchoolCustomization() {
                       )}
                     </div>
                     <p className="text-xs text-gray-500">
-                      PNG, JPG or WebP. Maximum 200 KB.
+                      Images are saved as WebP. Maximum 200 KB after compression.
                     </p>
                   </div>
                 </div>

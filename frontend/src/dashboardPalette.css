@@ -1,0 +1,83 @@
+@media screen {
+  [data-palette="navy"] {
+    --navy: #172b49;
+    --primary-blue: #245bcc;
+    --blue-wash: #eef4ff;
+    --divider: #dbe4f1;
+
+    & > div > header {
+      background: linear-gradient(110deg, var(--navy), #214e9c);
+      border-color: #183e79;
+
+      & .text-\[\#3d5a3d\], & label.text-\[\#2a2a63\],
+      & button.text-\[\#2a2a63\], & button > svg.text-\[\#2a2a63\] {
+        color: white;
+      }
+      & button.text-\[\#2a2a63\]:hover,
+      & button[aria-label^="Notifications"]:hover { background: #ffffff1a; }
+      & img, & div:has(> span.text-\[8px\]) {
+        background: white;
+        border-radius: 5px;
+      }
+      & select {
+        color: var(--navy);
+        background: var(--blue-wash);
+        border-color: #bed1f2;
+        font-weight: 600;
+      }
+    }
+
+    & > aside {
+      background: var(--navy);
+      --color-blue-100: #e0eafb;
+      --color-blue-300: #a6c1e8;
+      & .text-\[\#27348b\] { color: var(--primary-blue); }
+      & a[aria-current="page"] {
+        background: #284976;
+        color: white;
+        box-shadow: inset 3px 0 #81bdff;
+        & svg { color: #a5d3ff; }
+      }
+    }
+
+    & main {
+      --color-gray-100: #f3f6fb;
+      --color-slate-50: #f7f9fc;
+      --color-indigo-500: #3667c9;
+      --color-indigo-600: var(--primary-blue);
+      --color-indigo-700: #204da6;
+      --color-violet-600: var(--primary-blue);
+      --color-fuchsia-600: #204da6;
+
+      & h1.bg-clip-text, & h1.admin\:bg-clip-text {
+        background: none;
+        color: var(--navy);
+      }
+      & .profile-heading {
+        background: #f7faff;
+        border-color: var(--divider);
+        & h2 { color: var(--navy); }
+        & p { color: #50627b; }
+        & > div:first-child { background: #e2ecff; color: var(--primary-blue); }
+      }
+      & .report-filters {
+        background: white;
+        border: 1px solid var(--divider);
+        border-radius: 10px;
+        padding: 16px;
+        color: #354966;
+      }
+      & thead, & thead tr, & thead th {
+        background: var(--blue-wash);
+        color: #243f67;
+        border-color: var(--divider);
+      }
+      & :is(button, a):is(.bg-\[\#27348b\], .bg-blue-600, .bg-indigo-600,
+          .from-indigo-600, .admin\:from-indigo-600).text-white {
+        background: var(--primary-blue);
+        box-shadow: 0 2px 4px #172b491a;
+        &:enabled:hover, &:any-link:hover { background: #1949aa; }
+      }
+    }
+  }
+}

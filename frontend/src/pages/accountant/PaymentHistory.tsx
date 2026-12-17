@@ -75,7 +75,7 @@ export default function PaymentHistory({ dayBook = false }: { dayBook?: boolean 
         <button className={btn + " print:hidden"} onClick={() => window.print()}>Print receipt</button>
       </section>}
     </> : <>
-      <div className="flex flex-wrap gap-3">
+      <div className="report-filters flex flex-wrap gap-3">
         {dayBook && <input className={inputCls} aria-label="Payment date" type="date" value={dateInput} onChange={event => { setDateInput(event.target.value); if (isFullDate(event.target.value)) { setDate(event.target.value); setPage(1); } }} />}
         {!dayBook && <>
           <label>From <input className={inputCls} type="date" value={fromInput} max={to || undefined} onChange={event => changeDate("from", event.target.value)} /></label>
