@@ -19,7 +19,7 @@ import {
 } from "../../../api/expenseApi";
 import type { Expense, ExpenseFields, ExpenseStatus } from "../../../api/expenseApi";
 import { money, todayISO } from "./feeFormat";
-import { AccountantPageLoader, btn, card, Head, inputCls, RecordsTable, RequestStatus, Stat } from "./feesShared";
+import { AccountantPageLoader, btn, card, Head, inputCls, LongId, RecordsTable, RequestStatus, Stat } from "./feesShared";
 import { errorMessage, useAccountantData } from "./useAccountantData";
 
 const outlineBtn = "h-9 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50";
@@ -255,7 +255,7 @@ export default function ExpenseManagement() {
         rows={expenses.map((e) => ({
           id: e.id,
           cells: [
-            <span className="break-all font-medium text-gray-900">{e.expense_no}</span>,
+            <LongId value={e.expense_no} className="font-medium text-gray-900" />,
             day(e.expense_date),
             <span>{e.category}<span className="block text-xs text-gray-500">{e.description}</span></span>,
             e.payee ?? "—",

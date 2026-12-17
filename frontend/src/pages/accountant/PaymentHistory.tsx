@@ -1,20 +1,35 @@
 import CsvExport from "./CsvExport";
 import { downloadCsv, loadCsvPages } from "./exportCsv";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { getPaymentHistory, getReceipt, modeLabel, PAYMENT_MODES, studentName } from "../../../api/accountantApi";
 import type { PaymentMode } from "../../../api/accountantApi";
 import Pagination from "../../components/common/Pagination";
 import { money, todayISO } from "./feeFormat";
-import { AccountantPageLoader, btn, card, Head, inputCls, RecordsTable, RequestStatus, Stat } from "./feesShared";
+import { AccountantPageLoader, btn, card, Head, inputCls, LongId, RecordsTable, RequestStatus, Stat } from "./feesShared";
 import { useAccountantData } from "./useAccountantData";
+
+// A date box reports half-typed years (e.g. 0002-12-17) while the user types: use only full dates
+const isFullDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number(value.slice(0, 4)) >= 2000;
 
 export default function PaymentHistory({ dayBook = false }: { dayBook?: boolean }) {
   const [query, setQuery] = useSearchParams();
   const [date, setDate] = useState(todayISO);
-  const [search, setSearch] = useState("");
-  const [mode, setMode] = useState<PaymentMode | "">("");
+  const [dateInput, setDateInput] = useState(date);
   const [page, setPage] = useState(1);
+  // What the user typed, and what is searched once they pause (one request, not one per key)
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    const next = searchInput.trim();
+    if (next === search) return;
+    const timer = window.setTimeout(() => { setSearch(next); setPage(1); }, 400);
+    return () => window.clearTimeout(timer);
+  }, [searchInput, search]);
+  // Receipts date range as typed; the URL (and the request) follow only full dates
+  const [fromInput, setFromInput] = useState(() => query.get("from") || "");
+  const [toInput, setToInput] = useState(() => query.get("to") || "");
+  const [mode, setMode] = useState<PaymentMode | "">("");
   const [limit, setLimit] = useState(10);
   const [selected, setSelected] = useState("");
   const from = dayBook ? date : query.get("from") || "";
@@ -32,6 +47,8 @@ export default function PaymentHistory({ dayBook = false }: { dayBook?: boolean 
   if (request.initialLoading) return <AccountantPageLoader label={dayBook ? "Loading day book" : "Loading receipts"} />;
 
   function changeDate(key: "from" | "to", value: string) {
+    (key === "from" ? setFromInput : setToInput)(value);
+    if (value && !isFullDate(value)) return;
     const next = new URLSearchParams(query);
     if (value) next.set(key, value);
     else next.delete(key);
@@ -53,18 +70,18 @@ export default function PaymentHistory({ dayBook = false }: { dayBook?: boolean 
         <p>{receipt.data.payment_date.slice(0, 10)} · {modeLabel(receipt.data.payment_mode)} · {money(receipt.data.amount)}</p>
         {receipt.data.transaction_reference && <p>Reference {receipt.data.transaction_reference}</p>}
         <RecordsTable columns={["Invoice", "Amount applied"]} rows={receipt.data.allocations.map(row => ({
-          id: row.invoice_id, cells: [<span className="break-all">{row.invoice_no}</span>, money(row.amount)],
+          id: row.invoice_id, cells: [<LongId value={row.invoice_no} />, money(row.amount)],
         }))} />
         <button className={btn + " print:hidden"} onClick={() => window.print()}>Print receipt</button>
       </section>}
     </> : <>
       <div className="flex flex-wrap gap-3">
-        {dayBook && <input className={inputCls} aria-label="Payment date" type="date" value={date} onChange={event => { if (event.target.value) setDate(event.target.value); setPage(1); }} />}
+        {dayBook && <input className={inputCls} aria-label="Payment date" type="date" value={dateInput} onChange={event => { setDateInput(event.target.value); if (isFullDate(event.target.value)) { setDate(event.target.value); setPage(1); } }} />}
         {!dayBook && <>
-          <label>From <input className={inputCls} type="date" value={from} max={to || undefined} onChange={event => changeDate("from", event.target.value)} /></label>
-          <label>To <input className={inputCls} type="date" value={to} min={from || undefined} onChange={event => changeDate("to", event.target.value)} /></label>
+          <label>From <input className={inputCls} type="date" value={fromInput} max={to || undefined} onChange={event => changeDate("from", event.target.value)} /></label>
+          <label>To <input className={inputCls} type="date" value={toInput} min={from || undefined} onChange={event => changeDate("to", event.target.value)} /></label>
         </>}
-        <input className={inputCls} aria-label="Search payments" placeholder="Search payments" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
+        <input className={inputCls} aria-label="Search payments" placeholder="Search payments" value={searchInput} onChange={event => setSearchInput(event.target.value)} />
         <select className={inputCls} aria-label="Payment mode" value={mode} onChange={event => { setMode(event.target.value as PaymentMode | ""); setPage(1); }}>
           <option value="">All payment modes</option>
           {PAYMENT_MODES.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -88,7 +105,7 @@ export default function PaymentHistory({ dayBook = false }: { dayBook?: boolean 
           ]);
         }} />
         <RecordsTable columns={["Receipt", "Student", "Date", "Mode", "Amount", "Action"]} rows={request.data.payments.map(row => ({
-          id: row.id, cells: [<span className="block min-w-[10rem] break-all">{row.receipt_no}</span>, `${studentName(row.student)} · ${row.student.admission_no}`,
+          id: row.id, cells: [<LongId value={row.receipt_no} />, `${studentName(row.student)} · ${row.student.admission_no}`,
             row.payment_date.slice(0, 10), modeLabel(row.payment_mode), money(row.amount),
             <button className={btn + " whitespace-nowrap"} onClick={() => setSelected(row.id)}>View receipt</button>],
         }))} />

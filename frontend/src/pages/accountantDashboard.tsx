@@ -32,6 +32,10 @@ import type {
 // Number of rows for the "Highest Pending Fees" and "Latest Payments" panels
 const PANEL_ROWS = 5;
 
+// Short amounts for the narrow 7-day chart bars: ₹950, ₹11.8K, ₹1.2L
+const compactMoney = (amount: number) =>
+  "₹" + new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 }).format(amount);
+
 const MODULE_LABEL: Record<FinanceFeature, string> = {
   FEES: "Fees",
   EXPENSE: "Expenses",
@@ -566,8 +570,9 @@ export default function AccountantDashboard() {
                   key={day.date}
                   className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
                 >
-                  <span className="max-w-full truncate text-[10px] text-slate-500 sm:text-xs">
-                    {day.total ? money(day.total) : "—"}
+                  {/* Short form (₹11.8K, ₹1.2L) fits narrow bars; the exact amount is on hover */}
+                  <span className="max-w-full truncate text-[10px] tabular-nums text-slate-500 sm:text-xs" title={day.total ? money(day.total) : undefined}>
+                    {day.total ? compactMoney(day.total) : "—"}
                   </span>
 
                   <div className="flex h-32 w-full items-end">
@@ -589,7 +594,7 @@ export default function AccountantDashboard() {
                     />
                   </div>
 
-                  <span className="text-[10px] text-slate-500 sm:text-xs">
+                  <span className="max-w-full truncate whitespace-nowrap text-[10px] text-slate-500 sm:text-xs">
                     {shortDay(day.date)}
                   </span>
                 </div>
@@ -703,8 +708,10 @@ export default function AccountantDashboard() {
                           {payment.student_name}
                         </p>
 
-                        <p className="mt-1 text-xs text-slate-500">
-                          {payment.receipt_no ?? "—"} · {shortDay(payment.payment_date)}
+                        {/* Long receipt numbers are cut short (full number on hover) so they never run under the amount */}
+                        <p className="mt-1 flex min-w-0 text-xs text-slate-500" title={payment.receipt_no ?? undefined}>
+                          <span className="truncate">{payment.receipt_no ?? "—"}</span>
+                          <span className="shrink-0 whitespace-pre"> · {shortDay(payment.payment_date)}</span>
                         </p>
 
                         {payment.payment_mode && (

@@ -73,7 +73,7 @@ export default function SalaryStructure() {
         <table className="w-full whitespace-nowrap text-left text-sm text-slate-700">
           <thead className="bg-indigo-50 text-xs text-indigo-900">
             <tr>{["Staff", "Designation", "Effective from", "Gross", "Deductions", "Net", ...(admin ? ["Action"] : [])].map((title, index) =>
-              <th key={title} scope="col" className={`px-4 py-3 ${index >= 3 && index <= 5 ? "text-right" : ""}`}>{title}</th>)}</tr>
+              <th key={title} scope="col" className={`px-4 py-3 ${index >= 3 && index <= 5 ? "text-right" : ""} ${title === "Action" ? "sticky right-0 bg-indigo-50 shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.18)]" : ""}`}>{title}</th>)}</tr>
           </thead>
           <tbody className="divide-y divide-slate-100 tabular-nums">
             {matches.map(row => {
@@ -87,7 +87,8 @@ export default function SalaryStructure() {
                 <td className="px-4 text-right font-medium text-violet-800">{salary ? money(salary.gross_salary) : "—"}</td>
                 <td className="px-4 text-right text-rose-800">{salary ? money(salary.total_deductions) : "—"}</td>
                 <td className="px-4 text-right">{salary ? <span className="rounded-lg bg-emerald-50 px-2 py-1.5 font-bold text-emerald-900">{money(salary.net_salary)}</span> : "—"}</td>
-                {admin && <td className="px-4"><button className={btn} disabled={busy} onClick={() => { setEdit(row); setError(""); setNotice(""); }}>
+                {/* Pinned so the button stays visible while the table scrolls */}
+                {admin && <td className="sticky right-0 bg-white px-4 shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.18)]"><button className={btn} disabled={busy} onClick={() => { setEdit(row); setError(""); setNotice(""); }}>
                   {salary ? "Create revision" : "Set salary"}
                 </button></td>}
               </tr>;

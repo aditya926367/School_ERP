@@ -4,7 +4,7 @@ import { useState } from "react";
 import { getPayslip, getPayslips } from "../../../../api/payrollApi";
 import Pagination from "../../../components/common/Pagination";
 import { money } from "../feeFormat";
-import { AccountantPageLoader, btn, card, inputCls, RequestStatus } from "../feesShared";
+import { AccountantPageLoader, btn, card, inputCls, LongId, RequestStatus } from "../feesShared";
 import { useAccountantData } from "../useAccountantData";
 
 export default function Payslips() {
@@ -56,7 +56,7 @@ export default function Payslips() {
         { label: "Due on this page", value: money(list.data.payslips.reduce((sum, row) => sum + Number(row.payment.outstanding_amount), 0)), icon: Clock3, tone: "rose" },
       ]} />}
       {list.data && <PayrollTable columns={["Payslip", "Staff", "Month", "Net pay", "Payment status", "Action"]} rows={list.data.payslips.map(row => ({
-        id: row.id, cells: [row.payslip_no, <StaffName name={row.staff_name} code={row.staff_code} />, row.payroll_month, <strong className="text-violet-900">{money(row.salary.net_pay)}</strong>,
+        id: row.id, cells: [<LongId value={row.payslip_no} />, <StaffName name={row.staff_name} code={row.staff_code} />, row.payroll_month, <strong className="text-violet-900">{money(row.salary.net_pay)}</strong>,
           <Badge text={row.payment.payment_status} />, <button className={btn} onClick={() => setSelected(row.id)}>View payslip</button>],
       }))} />}
       {pagination && <Pagination currentPage={page} pageSize={limit} totalPages={pagination.totalPages} totalItems={pagination.total} onPageChange={setPage} onPageSizeChange={setLimit} />}

@@ -4,7 +4,7 @@ import { getChallan, getInvoices, studentName } from "../../../api/accountantApi
 import type { Challan, Invoice } from "../../../api/accountantApi";
 import Pagination from "../../components/common/Pagination";
 import { money } from "./feeFormat";
-import { AccountantPageLoader, btn, card, Head, inputCls, RecordsTable, RequestStatus } from "./feesShared";
+import { AccountantPageLoader, btn, card, Head, inputCls, LongId, RecordsTable, RequestStatus } from "./feesShared";
 import { useAccountantData } from "./useAccountantData";
 
 export default function InvoiceList({ challans = false }: { challans?: boolean }) {
@@ -35,7 +35,7 @@ export default function InvoiceList({ challans = false }: { challans?: boolean }
       <RequestStatus {...request} />
       {request.data && <RecordsTable columns={["Invoice", "Student", "Academic year", "Due date", "Total", "Outstanding", "Status", "Action"]} rows={request.data.invoices.map(invoice => ({
         id: invoice.id,
-        cells: [invoice.invoice_no, studentName(invoice.students), invoice.academic_years.name, invoice.due_date?.slice(0, 10) ?? "—",
+        cells: [<LongId value={invoice.invoice_no} />, studentName(invoice.students), invoice.academic_years.name, invoice.due_date?.slice(0, 10) ?? "—",
           money(invoice.total_amount), money(invoice.outstanding_amount), invoice.payment_status.replaceAll("_", " "),
           <button className={btn} onClick={() => setSelected(invoice)}>View</button>],
       }))} />}

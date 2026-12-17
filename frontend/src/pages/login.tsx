@@ -14,12 +14,12 @@ import type { UserRole } from "../utils/currentUser";
 import DotsLoader from "../components/common/DotsLoader";
 
 
-const BRAND = "#0f766e"; // teal-700
+const BRAND = "#27348b"; // navy, as the form
 
 /* ---------- Left side showcase (pure HTML/CSS, no images) ---------- */
 function FeatureChip({ icon, label }: { icon: string; label: string }) {
   return (
-    <div className="flex items-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-[12px] text-teal-50 ring-1 ring-white/15 backdrop-blur-sm">
+    <div className="flex items-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-[12px] text-blue-50 ring-1 ring-white/15 backdrop-blur-sm">
       <span className="text-[15px]" aria-hidden>{icon}</span>
       {label}
     </div>
@@ -48,9 +48,9 @@ const sceneCss = `
 
 function SchoolScene() {
   return (
-    <div className="overflow-hidden rounded-3xl bg-gradient-to-b from-sky-100 to-teal-50 shadow-2xl shadow-black/30 ring-4 ring-white/20">
+    <div className="aspect-[580/260] w-full overflow-hidden rounded-3xl bg-gradient-to-b from-sky-100 to-blue-50 shadow-2xl shadow-black/30 ring-4 ring-white/20">
       <style>{sceneCss}</style>
-      <svg viewBox="0 0 440 260" className="scn block h-auto w-full" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Boy and girl students in front of the school">
+      <svg viewBox="-70 0 580 260" className="scn block h-full w-full" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Boy and girl students in front of the school">
         {/* sun */}
         <circle className="scn-sun" cx="385" cy="48" r="18" fill="#fcd34d" />
         <circle cx="385" cy="48" r="26" fill="#fcd34d" opacity="0.25" />
@@ -67,8 +67,8 @@ function SchoolScene() {
         </g>
 
         {/* ground */}
-        <path d="M0 214 Q120 196 220 206 T440 204 V260 H0Z" fill="#6ee7b7" />
-        <path d="M0 232 Q140 218 260 228 T440 226 V260 H0Z" fill="#34d399" />
+        <path d="M-70 210 Q120 196 220 206 T510 202 V260 H-70Z" fill="#6ee7b7" />
+        <path d="M-70 230 Q140 218 260 228 T510 224 V260 H-70Z" fill="#34d399" />
         {/* path to door */}
         <path d="M205 216 L235 216 L262 260 L178 260Z" fill="#fde68a" opacity="0.8" />
 
@@ -95,7 +95,7 @@ function SchoolScene() {
         {[155, 180, 245, 270].map((x) =>
           [128, 165].map((y) => (
             <g key={`${x}-${y}`}>
-              <rect x={x} y={y} width="17" height="19" rx="2" fill="#99f6e4" stroke="#fff" strokeWidth="2" />
+              <rect x={x} y={y} width="17" height="19" rx="2" fill="#bae6fd" stroke="#fff" strokeWidth="2" />
               <line x1={x + 8.5} y1={y} x2={x + 8.5} y2={y + 19} stroke="#fff" strokeWidth="1.5" />
             </g>
           )),
@@ -164,10 +164,10 @@ function SchoolScene() {
 
 function Showcase() {
   return (
-    <div className="relative h-full w-full overflow-hidden rounded-[32px] shadow-xl bg-gradient-to-br from-[#042f2e] via-[#0f5e57] to-[#14b8a6]">
+    <div className="relative h-full w-full overflow-hidden rounded-[32px] shadow-xl bg-gradient-to-br from-[#0f1f5c] via-[#1a338a] to-[#1e3a8a]">
       {/* soft glow shapes */}
-      <div className="absolute -top-24 -left-24 h-80 w-80 rounded-full bg-teal-300/20 blur-3xl" />
-      <div className="absolute -bottom-24 -right-16 h-96 w-96 rounded-full bg-amber-300/20 blur-3xl" />
+      <div className="absolute -top-24 -left-24 h-80 w-80 rounded-full bg-blue-400/15 blur-3xl" />
+      <div className="absolute -bottom-24 -right-16 h-96 w-96 rounded-full bg-indigo-400/15 blur-3xl" />
       {/* subtle diagonal lines */}
       <div
         className="absolute inset-0 opacity-[0.07]"
@@ -177,31 +177,28 @@ function Showcase() {
         }}
       />
 
-      <div className="relative flex h-full flex-col justify-between px-[9%] py-[8%]">
+      <div className="relative flex h-full flex-col gap-5 px-[7%] py-8">
         {/* headline */}
-        <div>
-          <span className="inline-block rounded-full bg-amber-400/90 px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.15em] text-[#042f2e]">
+        <div className="shrink-0">
+          <span className="inline-block rounded-full bg-amber-400/90 px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.15em] text-[#0b1a4a]">
             Smart Campus
           </span>
           <h2 className="mt-4 max-w-[420px] text-[30px] font-extrabold leading-tight text-white">
             Run your entire school from one simple dashboard.
           </h2>
-          <p className="mt-3 max-w-[400px] text-[13px] leading-relaxed text-teal-100/90">
-            Admissions, attendance, exams, fees and payroll — connected, secure and always up to date.
-          </p>
         </div>
 
-        {/* animated school scene */}
-        <div className="my-7 max-w-[460px]">
+        {/* scene + tags share one width; on short screens it narrows so the tags still fit */}
+        <div className="flex w-full max-w-[min(100%,900px,calc((100vh-400px)*2.23))] flex-col gap-5">
           <SchoolScene />
-        </div>
 
         {/* feature chips */}
-        <div className="grid max-w-[440px] grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 gap-2.5">
           <FeatureChip icon="🗓️" label="Attendance & Timetable" />
           <FeatureChip icon="📝" label="Exams & Report Cards" />
           <FeatureChip icon="💳" label="Fees & Payroll" />
           <FeatureChip icon="💬" label="Parent Communication" />
+        </div>
         </div>
       </div>
     </div>
@@ -281,8 +278,8 @@ export default function AdminLogin() {
 
   const inputCls =
     "w-full h-[26px] box-content py-[5px] px-3 text-[13px] text-slate-700 placeholder-slate-400 " +
-    "bg-white border border-[#0f766e] rounded-[3px] outline-none " +
-    "focus:ring-2 focus:ring-[#99f6e4]";
+    "bg-white border border-[#27348b] rounded-[3px] outline-none " +
+    "focus:ring-2 focus:ring-[#a9c4f5]";
 
   return (
     <div
@@ -310,12 +307,12 @@ export default function AdminLogin() {
             </div>
           </div>
 
-          <h1 className="mt-5 text-center text-[19px] font-bold text-[#0f766e]">
+          <h1 className="mt-5 text-center text-[19px] font-bold text-[#27348b]">
             Welcome school erp
           </h1>
 
           {current && (
-            <div className="mt-4 rounded-[3px] border border-teal-200 bg-teal-50 px-3 py-2 text-[12px] text-[#0f766e]">
+            <div className="mt-4 rounded-[3px] border border-[#c9d3f2] bg-[#f1f4fd] px-3 py-2 text-[12px] text-[#27348b]">
               <p>
                 You are logged in as <span className="font-semibold capitalize">{current.name}</span> ({current.role}).
                 Sign in below to switch user.
@@ -336,7 +333,7 @@ export default function AdminLogin() {
           )}
 
           <form onSubmit={handleSubmit} className="mt-6">
-            <label htmlFor="schoolCode" className="block mb-1 text-[11px] font-bold text-[#0f766e]">
+            <label htmlFor="schoolCode" className="block mb-1 text-[11px] font-bold text-[#27348b]">
               School code
             </label>
             <input
@@ -349,7 +346,7 @@ export default function AdminLogin() {
               className={inputCls}
             />
 
-            <label htmlFor="username" className="block mt-3 mb-1 text-[11px] font-bold text-[#0f766e]">
+            <label htmlFor="username" className="block mt-3 mb-1 text-[11px] font-bold text-[#27348b]">
               Username
             </label>
             <input
@@ -362,7 +359,7 @@ export default function AdminLogin() {
               className={inputCls}
             />
 
-            <label htmlFor="password" className="block mt-3 mb-1 text-[11px] font-bold text-[#0f766e]">
+            <label htmlFor="password" className="block mt-3 mb-1 text-[11px] font-bold text-[#27348b]">
               Password
             </label>
             <div className="relative">
@@ -381,7 +378,7 @@ export default function AdminLogin() {
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 aria-pressed={showPassword}
                 title={showPassword ? "Hide password" : "Show password"}
-                className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-[#0f766e] focus:outline-none focus-visible:text-[#0f766e]"
+                className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-[#27348b] focus:outline-none focus-visible:text-[#27348b]"
               >
                 {showPassword ? (
                   /* eye-off */
@@ -401,7 +398,7 @@ export default function AdminLogin() {
               </button>
             </div>
 
-            {/* <label htmlFor="year" className="block mt-3 mb-1 text-[11px] font-bold text-[#0f766e]">
+            {/* <label htmlFor="year" className="block mt-3 mb-1 text-[11px] font-bold text-[#27348b]">
               Financial Year
             </label> */}
             {/* <div className="relative">
@@ -409,7 +406,7 @@ export default function AdminLogin() {
                 id="year"
                 value={year}
                 onChange={(e) => setYear(e.target.value)}
-                className={`${inputCls} appearance-none h-[26px] pr-8 bg-[#f4f7fe] border-[#0f766e]`}
+                className={`${inputCls} appearance-none h-[26px] pr-8 bg-[#f4f7fe] border-[#27348b]`}
               >
                 <option>2026</option>
                 <option>2025</option>
@@ -434,14 +431,14 @@ export default function AdminLogin() {
             <button
               type="submit"
               disabled={loading}
-              className="mt-5 w-full h-[36px] rounded-[3px] bg-[#0f766e] text-white text-[13px] font-semibold hover:bg-[#115e59] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+              className="mt-5 w-full h-[36px] rounded-[3px] bg-[#27348b] text-white text-[13px] font-semibold hover:bg-[#1f2a73] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {loading ? <DotsLoader size="sm" tone="inherit" label="Logging in..." /> : "Login"}
             </button>
           </form>
 
           <div className="mt-5 text-center">
-            <Link to="/forgotPassword" className="text-[11.5px] text-[#0f766e] hover:underline" >
+            <Link to="/forgotPassword" className="text-[11.5px] text-[#27348b] hover:underline" >
              Forgot password?
             </Link>
          
@@ -449,7 +446,7 @@ export default function AdminLogin() {
 
           <div className="mt-5 text-center text-[10.5px] text-slate-600">
             © 2026 All rights reserved . Powered by
-            <div className="mt-1 text-[17px] font-bold tracking-tight text-[#0f766e] lowercase">
+            <div className="mt-1 text-[17px] font-bold tracking-tight text-[#27348b] lowercase">
               Aditech
             </div>
           </div>
