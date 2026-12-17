@@ -45,6 +45,10 @@ export type AdminDashboardData = {
     month_collection: string;
     year_collection: string;
     today_payments: number;
+    today_students: number;
+    today_average: string | null;
+    today_largest: string | null;
+    today_modes: { mode: string; payments: number; amount: string }[];
   };
   upcoming_holidays: {
     id: string;

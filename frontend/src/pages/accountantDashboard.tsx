@@ -1,3 +1,4 @@
+import { KpiCard, SessionSlot } from "../components/common/ErpUI";
 // Accountant Dashboard: every figure comes from GET /api/accountant/dashboard.
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
@@ -99,23 +100,9 @@ function StatBox({
       type="button"
       disabled={disabled}
       onClick={() => navigate(to)}
-      className={`${color} rounded-xl border shadow-sm transition-shadow hover:shadow-md group flex min-h-[145px] w-full items-start justify-between gap-4 p-5 text-left focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-default disabled:bg-slate-50 disabled:opacity-70 disabled:hover:shadow-sm`}
+      className="min-w-0 text-left disabled:opacity-70"
     >
-      <div className="min-w-0">
-        <p className="text-sm font-semibold">{label}</p>
-
-        <p className="mt-3 break-words text-2xl font-bold tabular-nums">
-          {value}
-        </p>
-
-        <p className="mt-2 text-xs text-slate-600">{note}</p>
-      </div>
-
-      <div
-        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-xl bg-white/80 ${iconColor} transition-transform group-hover:scale-105`}
-      >
-        {icon}
-      </div>
+      <KpiCard label={label} value={value} note={note} icon={icon} iconColor={iconColor} tone={color} />
     </button>
   );
 }
@@ -333,10 +320,11 @@ export default function AccountantDashboard() {
   ].filter((action) => action.on);
 
   return (
-    <div className="min-h-screen space-y-7 bg-gradient-to-b from-indigo-50/60 via-slate-50 to-sky-50/50 p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen space-y-4 bg-canvas p-4 sm:p-6 lg:p-8">
       {/* Dashboard heading */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div>
+          {data.academic_year && <SessionSlot><span className="hidden rounded-lg bg-secondary px-3 py-2 text-sm font-semibold text-white sm:block">{data.academic_year.name}</span></SessionSlot>}
           <h1 className="text-2xl font-bold tracking-tight text-indigo-950 sm:text-3xl">
             Accountant Dashboard
           </h1>
@@ -409,7 +397,7 @@ export default function AccountantDashboard() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <StatBox
             label="Collected Today"
             value={feesOn ? money(todayTotal) : "—"}
@@ -417,7 +405,7 @@ export default function AccountantDashboard() {
             disabled={!feesOn}
             to="/daybookReport"
             icon={<FaRupeeSign />}
-            color="bg-emerald-50 border-emerald-700 text-emerald-900"
+            color="text-emerald-900"
             iconColor="text-emerald-600"
           />
 
@@ -428,7 +416,7 @@ export default function AccountantDashboard() {
             disabled={!feesOn}
             to="/pendingdues"
             icon={<FaWallet />}
-            color="bg-amber-50 border-amber-500 text-amber-900"
+            color="text-amber-900"
             iconColor="text-amber-700"
           />
 
@@ -439,7 +427,7 @@ export default function AccountantDashboard() {
             disabled={!feesOn}
             to={`/receipts?from=${monthStart}&to=${monthEnd}`}
             icon={<FaMoneyBillWave />}
-            color="bg-blue-50 border-blue-700 text-blue-900"
+            color="text-blue-900"
             iconColor="text-blue-600"
           />
 
@@ -462,7 +450,7 @@ export default function AccountantDashboard() {
             disabled={!payrollOn}
             to="/monthlyPayroll"
             icon={<FaUsers />}
-            color="bg-violet-50 border-violet-700 text-violet-900"
+            color="text-violet-900"
             iconColor="text-violet-600"
           />
         </div>

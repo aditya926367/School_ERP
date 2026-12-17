@@ -21,7 +21,7 @@
   }
 
   [data-dashboard-zoom],
-  :is([data-palette], .office) :is(button:enabled, a[href], [role="button"], .office-card):not(.dashboard-target, .fixed, .inset-0, [data-no-hover]) {
+  :is([data-palette], .office) :is(button:enabled, a[href], [role="button"], .office-card):not(.dashboard-target, .fixed, .inset-0, [data-no-hover], [data-erp] aside nav *, [data-finance] *) {
     @media (prefers-reduced-motion: no-preference) {
       transition: scale .2s ease, box-shadow .2s ease, filter .2s ease,
         background-color .2s ease, color .2s ease;
@@ -29,7 +29,7 @@
   }
 
   .dashboard-target:is(:hover, :focus-visible) > [data-dashboard-zoom],
-  :is([data-palette], .office) :is(button:enabled, a[href], [role="button"], .office-card):not(.dashboard-target, .fixed, .inset-0, [data-no-hover]):is(:hover, :focus-visible):not(:has(:is(button, a, input, select, textarea, [role="button"]):is(:hover, :focus-visible))) {
+  :is([data-palette], .office) :is(button:enabled, a[href], [role="button"], .office-card):not(.dashboard-target, .fixed, .inset-0, [data-no-hover], [data-erp] aside nav *, [data-finance] *):is(:hover, :focus-visible):not(:has(:is(button, a, input, select, textarea, [role="button"]):is(:hover, :focus-visible))) {
     z-index: 2;
     scale: 1.08;
     box-shadow: 0 9px 18px -5px #0f172a55;
@@ -150,7 +150,7 @@
         color: white;
         border-color: #4338ca;
       }
-      & :is(button, a):is(.bg-\[\#27348b\], .bg-blue-600, .bg-indigo-600,
+      & :is(button, a):not(.finance-action):is(.bg-\[\#27348b\], .bg-blue-600, .bg-indigo-600,
           .from-indigo-600, .admin\:from-indigo-600).text-white {
         background: var(--primary);
         box-shadow: 0 2px 4px #172b491a;

@@ -49,6 +49,11 @@ export type PayrollRun = {
 };
 
 export type PayrollItem = {
+  designation: string | null;
+  staff_type: string;
+  basic: string;
+  allowances: string;
+  deductions: string;
   id: string;
   staff_name: string;
   staff_code: string;

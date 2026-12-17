@@ -1,0 +1,45 @@
+/* Keep the familiar icon while routing clicks to the shared calendar. */
+input[type="date"]::-webkit-calendar-picker-indicator {
+  pointer-events: none;
+}
+
+.date-popup {
+  width: min(320px, 96vw);
+  max-height: 94dvh;
+  padding: 0;
+  border: 0;
+}
+
+.date-popup .date-popup-header {
+  background-color: #ef7200;
+  color: white;
+}
+
+.date-popup .date-popup-weekdays {
+  background-color: #104449;
+  color: white;
+}
+
+.date-popup button {
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 6px;
+  border-radius: 20px;
+  cursor: pointer;
+}
+
+.date-popup button:disabled {
+  opacity: .35;
+  cursor: default;
+}
+
+.date-popup button:enabled:hover:not([aria-pressed="true"]) {
+  background-color: rgb(148 163 184 / 20%);
+}
+
+.date-popup button[aria-pressed="true"] {
+  background: #649500;
+  color: white;
+}

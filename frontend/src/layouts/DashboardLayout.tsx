@@ -1,3 +1,4 @@
+import SubNav from "./SubNav";
 
 
 import { useEffect, useMemo, useState } from "react";
@@ -612,12 +613,17 @@ const adminTheme = currentRole === "admin" && storedRole === "admin";
   const activeGroup = currentMenuGroups.find(group =>
     group.items.some(item => item.path.toLowerCase() === currentPath)
   );
+  const erp = adminTheme || currentRole === "accountant";
+  const currentItem = activeGroup?.items.find(item => item.path.toLowerCase() === currentPath);
+  const finance = erp && (currentPath === "/accountantdashboard" ||
+    roleMenus.accountant.some(group => ["Fees Management", "Reports"].includes(group.title)
+      && group.items.some(item => item.path.toLowerCase() === currentPath)));
   const openGroup = menuChoice?.key === pageKey ? menuChoice.title : activeGroup?.title;
 
   // Real name of the logged-in user (saved at login); the role's title stays
   const user = useMemo(() => {
     const base = roleInfo[currentRole];
-    let name = "";
+    let name: string;
     try {
       name = String(JSON.parse(localStorage.getItem("logged_in_user") || "{}").name ?? "").trim();
     } catch {
@@ -660,7 +666,8 @@ const adminTheme = currentRole === "admin" && storedRole === "admin";
 
   return (
     <div
-      data-palette={adminTheme || currentRole === "accountant" ? "indigo" : undefined}
+      data-erp={erp || undefined}
+      data-palette={erp ? "indigo" : undefined}
       data-overview={adminTheme && isDashboardActive ? "school" : undefined}
       className="min-h-screen bg-slate-50 text-slate-800 print:min-h-0 print:bg-white"
     >
@@ -673,7 +680,7 @@ const adminTheme = currentRole === "admin" && storedRole === "admin";
 
   ) : (
 
-    <MainHeader onMenuClick={toggleSidebar} />
+    <MainHeader onMenuClick={toggleSidebar} expanded={erp ? sidebarOpen : undefined} item={erp ? currentItem : undefined} />
 
   )}
 
@@ -732,6 +739,7 @@ const adminTheme = currentRole === "admin" && storedRole === "admin";
           </NavLink>
 
           {currentMenuGroups.map((group) => {
+            const GroupIcon = group.items[0]?.icon ?? LayoutDashboard;
             const isOpen = openGroup === group.title;
 
             return (
@@ -739,10 +747,12 @@ const adminTheme = currentRole === "admin" && storedRole === "admin";
                 <button
                   type="button"
                   aria-expanded={isOpen}
+                  data-active={group === activeGroup || undefined}
+                  data-no-hover={erp || undefined}
                   onClick={() => toggleGroup(group.title)}
                   className="mb-1 flex w-full items-center justify-between px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-blue-300"
                 >
-                  <span>{group.title}</span>
+                  <span className="flex items-center gap-2">{erp && <GroupIcon size={16} />}{group.title}</span>
 
                   {isOpen ? (
                     <ChevronDown size={14} />
@@ -801,10 +811,12 @@ const adminTheme = currentRole === "admin" && storedRole === "admin";
 
       {/* MAIN CONTENT */}
       <main
+        data-finance={finance || undefined}
         className={`min-h-screen pt-[72px] transition-all duration-300 print:ml-0 print:min-h-0 print:pt-0 ${
-          sidebarOpen ? "lg:ml-[270px]" : "lg:ml-0"
+          sidebarOpen ? (erp ? "lg:ml-[232px]" : "lg:ml-[270px]") : "lg:ml-0"
         }`}
       >
+        {erp && activeGroup && <SubNav {...activeGroup} />}
         <div
           // Admin pages get colourful cards and buttons (admin: classes, see
           // index.css); library pages and every other role keep their own look.

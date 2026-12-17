@@ -7,7 +7,7 @@ type Metric = [label: string, value: string | number, icon: LucideIcon];
 type Collection = {
   title: string;
   amount: string;
-  bars: { label: string; amount: number; formatted: string }[];
+  bars?: { label: string; amount: number; formatted: string }[];
   details: [label: string, value: string | number][];
   open: () => void;
 };
@@ -35,7 +35,7 @@ export function DashboardGrid({ metrics, tiles, quickActions, collection, summar
   collection?: Collection;
   summary: Metric[];
 }) {
-  const peak = Math.max(1, ...(collection?.bars.map(bar => bar.amount) ?? []));
+  const peak = Math.max(1, ...(collection?.bars?.map(bar => bar.amount) ?? []));
   return <section className="@container space-y-4 tabular-nums" aria-label="School overview">
     <div className="grid grid-cols-2 gap-y-3 rounded-lg border border-slate-200 bg-white px-2 py-4 @min-[550px]:grid-cols-3 @min-[920px]:grid-cols-6">
       {metrics.map(([label, value, Icon], i) => (
@@ -83,8 +83,8 @@ export function DashboardGrid({ metrics, tiles, quickActions, collection, summar
         <button type="button" onClick={collection.open} data-no-hover className="flex items-center justify-between rounded-t-lg bg-[#1e3a8a] px-4 py-3 text-sm font-bold text-white">
           {collection.title}<ArrowUpRight size={18}/>
         </button>
-        <div className="px-4 pt-4 text-center text-2xl font-bold text-slate-900">{collection.amount}</div>
-        <div className="grid gap-3 p-4 @min-[940px]:grid-cols-7">
+        <div className="px-4 py-4 text-center text-2xl font-bold text-slate-900">{collection.amount}</div>
+        {!!collection.bars?.length && <div className="grid gap-4 px-4 pb-4 @min-[940px]:grid-cols-[repeat(auto-fit,minmax(120px,1fr))]">
           {collection.bars.map(bar => <div key={bar.label} className="rounded bg-white">
             <div className="mb-1 flex justify-between gap-2 text-xs text-slate-600 @min-[940px]:mb-2 @min-[940px]:flex-col @min-[940px]:gap-1">
               <span>{bar.label}</span><strong className="break-words text-slate-800">{bar.formatted}</strong>
@@ -93,9 +93,9 @@ export function DashboardGrid({ metrics, tiles, quickActions, collection, summar
               <div className="h-full rounded-full bg-sky-600" style={{ width: (100 * bar.amount / peak) + "%" }}/>
             </div>
           </div>)}
-        </div>
-        <dl className="grid grid-cols-2 gap-px border-t border-slate-200 bg-slate-200 @min-[600px]:grid-cols-4">
-          {collection.details.map(([label,value]) => <div key={label} className="flex flex-col-reverse bg-white px-1 py-3 text-center">
+        </div>}
+        <dl className={collection.details.length === 1 ? "pb-4 pt-1" : "grid grid-cols-2 gap-px border-t border-slate-200 bg-slate-200 @min-[600px]:grid-cols-4"}>
+          {collection.details.map(([label,value]) => <div key={label} className={collection.details.length === 1 ? "flex items-center justify-center gap-2" : "flex flex-col-reverse bg-white px-1 py-3 text-center"}>
             <dt className="text-xs text-slate-500">{label}</dt>
             <dd className="break-all text-sm font-bold text-blue-900">{value}</dd>
           </div>)}

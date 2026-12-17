@@ -9,6 +9,7 @@ type PaginationProps = {
   onPageSizeChange?: (size: number) => void;
   pageSizes?: number[];
   itemLabel?: string;
+  numbered?: boolean;
 };
 
 const buttonClass =
@@ -21,6 +22,7 @@ export default function Pagination({
   pageSize,
   onPageChange,
   onPageSizeChange,
+  numbered = false,
   pageSizes = [5, 10, 20, 50],
    
 }: PaginationProps) {
@@ -30,15 +32,16 @@ export default function Pagination({
   const end = Math.min(currentPage * pageSize, totalItems);
   const safeTotalPages = Math.max(1, totalPages);
 
+  const first = Math.max(1, Math.min(currentPage - 2, safeTotalPages - 4));
   return (
-    <div className="flex flex-col gap-3  px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className={numbered ? "flex flex-wrap items-center justify-between gap-3 px-3 py-3 tabular-nums" : "flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"}>
       {/* Left: Showing count and page size */}
       <div className="flex flex-wrap items-center gap-3">
         <span className="whitespace-nowrap text-sm text-gray-600 admin:text-slate-600">
-          Showing {start}-{end} of {totalItems} 
+          Showing {start}{numbered ? " to " : "-"}{end} of {totalItems}{numbered && " entries"}
         </span>
 
-        <select
+        {(!numbered || onPageSizeChange) && <select
           value={pageSize}
           onChange={(e) => {
             onPageSizeChange?.(Number(e.target.value));
@@ -52,11 +55,20 @@ export default function Pagination({
               {size} / page
             </option>
           ))}
-        </select>
+        </select>}
       </div>
 
       {/* Right: Pagination controls */}
-      <div className="flex items-center gap-2">
+      {numbered ? <nav aria-label="Pagination" className="flex flex-wrap items-center gap-1 text-sm [&>button]:min-w-8 [&>button]:rounded-md [&>button]:px-2 [&>button]:py-1.5 [&>button:disabled]:opacity-40">
+        <button type="button" disabled={currentPage <= 1} onClick={() => onPageChange(1)}>First</button>
+        <button type="button" aria-label="Previous page" disabled={currentPage <= 1} onClick={() => onPageChange(currentPage - 1)}><ChevronLeft size={16} /></button>
+        {Array.from({ length: Math.min(5, safeTotalPages) }, (_, i) => first + i).map(page =>
+          <button type="button" key={page} aria-current={page === currentPage ? "page" : undefined}
+            className={page === currentPage ? "bg-utility text-white" : "hover:bg-summary"}
+            onClick={() => onPageChange(page)}>{page}</button>)}
+        <button type="button" aria-label="Next page" disabled={currentPage >= safeTotalPages} onClick={() => onPageChange(currentPage + 1)}><ChevronRight size={16} /></button>
+        <button type="button" disabled={currentPage >= safeTotalPages} onClick={() => onPageChange(safeTotalPages)}>Last</button>
+      </nav> : <div className="flex items-center gap-2">
         <button
           type="button"
           disabled={currentPage <= 1 || totalItems === 0}
@@ -86,7 +98,7 @@ export default function Pagination({
           Next
           <ChevronRight size={18} />
         </button>
-      </div>
+      </div>}
     </div>
   );
 }

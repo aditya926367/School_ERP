@@ -1,0 +1,98 @@
+@theme {
+  --color-rail: #0f172a;
+  --color-rail-text: #e2e8f0;
+  --color-brand: #1e1b4b;
+  --color-topbar: #1e293b;
+  --color-strip: #f1f5f9;
+  --color-line: #cbd5e1;
+  --color-canvas: #f8fafc;
+  --color-surface: #fff;
+  --color-edge: #e2e8f0;
+  --color-banner: #1e3a8a;
+  --color-summary: #eff6ff;
+  --color-total: #dbeafe;
+  --color-create: #059669;
+  --color-utility: #2563eb;
+  --color-secondary: #d97706;
+  --color-danger: #dc2626;
+}
+
+@media screen {
+  [data-erp] {
+    --primary-dark: var(--color-topbar);
+    --accent: var(--color-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+  [data-erp] > div > header {
+    background: var(--color-topbar);
+    border-color: var(--color-topbar);
+  }
+  [data-erp] > aside {
+    width: 232px;
+    background: var(--color-rail);
+    color: var(--color-rail-text);
+    --color-blue-100: var(--color-rail-text);
+    --color-blue-300: var(--color-rail-text);
+    & > div:first-child { padding: 10px; background: var(--color-brand); }
+    & nav { margin-top: 10px; padding-inline: 8px; }
+    & nav > div { margin-bottom: 3px; }
+    & nav > a { margin-bottom: 6px; }
+    & nav :is(a,button) { padding: 8px 10px; font-size: 13px; border-radius: 6px; }
+    & nav button { text-transform: none; letter-spacing: normal; }
+    & nav :is(a,button):hover { background: var(--color-topbar); }
+    & nav button[data-active] { background: var(--color-topbar); box-shadow: inset 3px 0 var(--color-utility); color: white; }
+    & nav a[aria-current="page"] { background: var(--color-utility); color: white; box-shadow: none; }
+    & nav a[aria-current="page"] svg { color: white; }
+  }
+  [data-erp] main nav.erp-nav {
+    scrollbar-width: thin;
+    & a:not(.text-white) { color: var(--color-topbar); }
+    & a:not(.text-white):hover, & a:not(.text-white)[aria-current] { color: var(--color-utility); border-color: currentColor; }
+  }
+  [data-erp] :is(aside nav, .erp-nav) :is(button,a):is(:hover,:focus-visible) {
+    transform: none;
+    scale: 1;
+    box-shadow: none;
+  }
+  [data-erp] main[data-finance] {
+    --primary: var(--color-utility);
+    --primary-dark: var(--color-banner);
+    --canvas: var(--color-canvas);
+    --color-red-600: var(--color-danger);
+    & > div { padding: 14px; }
+    & .dashboard-content > div { padding: 0; }
+    & .dashboard-content > div > *:not(:last-child) { margin-bottom: 12px; }
+    & .grid > :nth-child(4n+1) { --kpi-accent: var(--color-create); }
+    & .grid > :nth-child(4n+2) { --kpi-accent: var(--color-secondary); }
+    & .grid > :nth-child(4n+4) { --kpi-accent: #4f46e5; }
+    & .bg-white.border { border-color: var(--color-edge); border-radius: 8px; box-shadow: none; }
+    & .section-bar, & thead, & thead tr, & thead th {
+      background: var(--color-banner);
+      color: white;
+      border-color: var(--color-banner);
+    }
+    & .section-bar { padding: 10px 14px; }
+    & .report-filters {
+      padding: 10px 12px;
+      border: 1px solid var(--color-edge);
+      background: white;
+      color: var(--color-topbar);
+      & label { color: inherit; font-size: 13px; }
+    }
+    & :is(input,select,button).h-10 { height: 35px; }
+    & button.finance-action.text-white, & button.finance-action { background: var(--color-create); color: white; border: none; box-shadow: none; }
+    & button.finance-action.utility { background: var(--color-utility); }
+    & button.finance-action.edit { background: var(--color-secondary); }
+    & button.finance-action.reject { background: var(--color-danger); }
+    & button.finance-action:enabled:hover { filter: brightness(.9); }
+    & table { background: white; font-variant-numeric: tabular-nums; }
+    & table :is(td, th) { padding: 7px 10px; font-size: 13px; }
+    & table th { font-weight: 700; font-size: 12px; }
+    & table td button { min-height: 28px; height: auto; padding: 4px 10px; font-size: 12px; }
+    & table tbody tr:hover { background: var(--color-summary); }
+    & table tr[data-total] { background: var(--color-total); font-weight: 700; }
+    & table tr[data-total="subtotal"] { background: var(--color-summary); }
+    & .dashboard-content > div > h2 { background: var(--color-summary); padding: 8px 12px; font-size: 15px; color: var(--color-banner); }
+    & :is(button,a):is(:hover,:focus-visible) { transform: none; scale: 1; }
+  }
+}

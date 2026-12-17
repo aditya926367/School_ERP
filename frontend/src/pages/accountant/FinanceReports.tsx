@@ -1,3 +1,4 @@
+import { DataTable as RecordsTable, KpiCard as Stat } from "../../components/common/ErpUI";
 import { useEffect, useState, type ReactNode } from "react";
 import { Bus, Download, FileText } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -8,7 +9,7 @@ import { getSchoolHeader } from "../../../api/schoolProfileApi";
 import { DateRangeFields } from "./DateRangeFields";
 import { errorMessage, useAccountantData, useMonthRange } from "./useAccountantData";
 import { money } from "./feeFormat";
-import { AccountantPageLoader, Head, RecordsTable, RequestStatus, Stat } from "./feesShared";
+import { AccountantPageLoader, Head, RequestStatus } from "./feesShared";
 import {
   financeReportCsvRows, printFinanceReport, reportDate, reportFileName, type FinanceReportData,
 } from "./financeReportExport";
@@ -90,18 +91,17 @@ export default function FinanceReports() {
 
   return <div className="space-y-6 bg-slate-50 p-6">
     <Head title="Finance Reports" sub="Collections, expenses, salary payments and transport costs for the selected dates." />
-    <DateRangeFields {...dates} />
-    <div className="space-y-2">
-      <div className="flex flex-wrap gap-3">
+    <DateRangeFields {...dates}>
+      <div className="ml-auto flex flex-wrap gap-3">
         <ExportButton icon={<FileText size={16} />} label="Export PDF" disabled={busy}
-          className="bg-[#27348b] text-white hover:bg-[#1f2a73]"
+          className="bg-utility text-white hover:bg-blue-800"
           onClick={run(data => printFinanceReport(data, reportFileName(data, "pdf").replace(/\.pdf$/, "")))} />
         <ExportButton icon={<Download size={16} />} label="Export CSV" disabled={busy}
-          className="bg-green-700 text-white hover:bg-green-800"
+          className="bg-utility text-white hover:bg-blue-800"
           onClick={run(data => downloadCsv(reportFileName(data, "csv"), financeReportCsvRows(data)))} />
       </div>
-      {exportError && <p role="alert" className="text-sm text-red-700">{exportError}</p>}
-    </div>
+    </DateRangeFields>
+    {exportError && <p role="alert" className="text-sm text-red-700">{exportError}</p>}
     <RequestStatus {...request} />
     {report && <>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -124,8 +124,8 @@ export default function FinanceReports() {
         { id: "exp", cells: ["Paid expenses", money(report.cashFlow.total_paid_expenses)] },
         { id: "sal", cells: ["Salary payments", money(report.cashFlow.total_salary_payments)] },
         { id: "trn", cells: ["Transport (fuel + bus expenses)", money(report.cashFlow.total_transport_expenses ?? "0")] },
-        { id: "out", cells: ["Total outflow", money(report.cashFlow.total_outflow)] },
-        { id: "net", cells: ["Net cash flow", money(report.cashFlow.collections_less_total_outflow)] },
+        { id: "out", total: "subtotal", cells: ["Total outflow", money(report.cashFlow.total_outflow)] },
+        { id: "net", total: "grand", cells: ["Net cash flow", money(report.cashFlow.collections_less_total_outflow)] },
       ]} />
 
       {report.transport && <>
