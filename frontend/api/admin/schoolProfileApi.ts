@@ -3,8 +3,7 @@
 // Saved in: schools (information, board, logo) and system_settings
 // (signature, stamp, letterhead); files themselves in file_assets.
 
-import apiClient from "../common/apiClient";
-import { schoolAuthFetch } from "../../src/utils/schoolAuth";
+import apiClient, { fetchSchoolFile } from "../common/apiClient";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
 const BASE = "/admin/school-profile";
@@ -115,14 +114,10 @@ export async function getSchoolHeader() {
 }
 
 export async function fetchSchoolLogo(): Promise<Blob | null> {
-  const res = await schoolAuthFetch(`${API_BASE_URL}/school/header/logo`);
-  if (!res.ok) return null;
-  return res.blob();
+  return fetchSchoolFile(`${API_BASE_URL}/school/header/logo`);
 }
 
 // The file itself (needs the login token, so it is fetched, not linked)
 export async function fetchBrandingFile(kind: BrandingKind): Promise<Blob | null> {
-  const res = await schoolAuthFetch(`${API_BASE_URL}${BASE}/branding/${kind}/file`);
-  if (!res.ok) return null;
-  return res.blob();
+  return fetchSchoolFile(`${API_BASE_URL}${BASE}/branding/${kind}/file`);
 }

@@ -42,7 +42,7 @@ export default function PendingDues() {
 
   return <div className="space-y-6 bg-slate-50 p-6">
     <Head title="Pending Dues" sub="Send a fee reminder to the student and linked guardians with active accounts." />
-    <div className="flex flex-wrap gap-3">
+    <div className="report-filters flex flex-wrap gap-3">
       <input className={inputCls} aria-label="Search pending dues" placeholder="Search dues" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
       <select className={inputCls} aria-label="Class" value={classId} onChange={event => { setClassId(event.target.value); setPage(1); }}>
         <option value="">All classes</option>
@@ -76,7 +76,8 @@ export default function PendingDues() {
     {request.data && <RecordsTable columns={["Invoice", "Student", "Class", "Due date", "Outstanding", "Status", "Reminder"]} rows={request.data.invoices.map(invoice => ({
       id: invoice.invoice_id,
       cells: [<LongId value={invoice.invoice_no} />, `${invoice.student_name} · ${invoice.admission_no}`, invoice.class_name ?? "—",
-        invoice.due_date?.slice(0, 10) ?? "—", money(invoice.outstanding_amount), invoice.due_status.replaceAll("_", " "),
+        invoice.due_date?.slice(0, 10) ?? "—", money(invoice.outstanding_amount),
+        <span className="due-badge">{invoice.due_status.replaceAll("_", " ")}</span>,
         invoice.reminded_today
           ? <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-800">Reminder recorded today</span>
           : <button className={btn} disabled={busy} onClick={() => void remind(invoice.invoice_id)}>Send reminder</button>],

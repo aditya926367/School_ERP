@@ -2,8 +2,7 @@
 // Admin > Teachers backend calls (/api/admin/teachers).
 // Saved in: users + user_roles (login), staff + teacher_profiles (teacher record).
 
-import apiClient from "../common/apiClient";
-import { schoolAuthFetch } from "../../src/utils/schoolAuth";
+import apiClient, { fetchSchoolFile } from "../common/apiClient";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
 
@@ -204,9 +203,7 @@ export async function deleteTeacher(id: string) {
 
 // Photo needs the auth header, so it is loaded as a blob
 export async function fetchTeacherPhoto(id: string): Promise<Blob | null> {
-  const res = await schoolAuthFetch(`${API_BASE_URL}/admin/teachers/${id}/photo`);
-  if (!res.ok) return null;
-  return res.blob();
+  return fetchSchoolFile(`${API_BASE_URL}/admin/teachers/${id}/photo`);
 }
 
 // Designations, departments, qualifications, subjects, classes/sections,

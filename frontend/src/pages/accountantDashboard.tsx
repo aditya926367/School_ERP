@@ -326,7 +326,7 @@ export default function AccountantDashboard() {
   // ---------- Quick actions (only for enabled modules) ----------
   const quickActions = [
     { label: "Collect Fees", to: "/feeCollection", color: "border-emerald-700 bg-emerald-50 text-emerald-900", icon: <FaRegListAlt />, on: feesOn },
-    { label: "Pending Dues", to: "/pendingdues", color: "border-rose-700 bg-rose-50 text-rose-900", icon: <FaThList />, on: feesOn },
+    { label: "Pending Dues", to: "/pendingdues", color: "border-amber-500 bg-amber-50 text-amber-900", icon: <FaThList />, on: feesOn },
     { label: "Student Fee-Bill", to: "/studentFeeBill", color: "border-blue-700 bg-blue-50 text-blue-900", icon: <FaBars />, on: feesOn },
     { label: "Daybook", to: "/daybookReport", color: "border-amber-700 bg-amber-50 text-amber-900", icon: <FaBook />, on: feesOn },
     { label: "Monthly Payroll", to: "/monthlyPayroll", color: "border-violet-700 bg-violet-50 text-violet-900", icon: <FaCalendarAlt />, on: payrollOn },
@@ -428,8 +428,8 @@ export default function AccountantDashboard() {
             disabled={!feesOn}
             to="/pendingdues"
             icon={<FaWallet />}
-            color="bg-rose-50 border-rose-700 text-rose-900"
-            iconColor="text-rose-600"
+            color="bg-amber-50 border-amber-500 text-amber-900"
+            iconColor="text-amber-700"
           />
 
           <StatBox
@@ -774,7 +774,7 @@ export default function AccountantDashboard() {
                           aria-valuemin={0}
                           aria-valuemax={100}
                         >
-                          <div className="h-full rounded-full bg-emerald-500" style={{ width: `${share}%` }} />
+                          <div className="h-full rounded-full bg-amber-500" style={{ width: `${share}%` }} />
                         </div>
                       </li>
                     );

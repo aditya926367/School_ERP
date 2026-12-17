@@ -1,3 +1,4 @@
+import DotsLoader from "../../../components/common/DotsLoader";
 import { Banknote, CircleCheck, Clock3, History, WalletCards } from "lucide-react";
 import { editor, Metrics, pageStyle, PayrollHeader, PayrollTable, StaffName } from "./PayrollUI";
 import { useRef, useState } from "react";
@@ -99,7 +100,7 @@ function SalaryPaymentForm({ salary, onSaved, onCancel }: { salary: PendingSalar
       {PAYMENT_MODES.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select></label>
     {mode !== "cash" && <label>Reference <input className={inputCls} name="reference" maxLength={120} required disabled={busy} /></label>}
-    <button className={btn} disabled={busy}>{busy ? "Saving…" : "Save payment"}</button>
+    <button className={btn} disabled={busy}>{busy ? <DotsLoader size="sm" tone="inherit" label="Saving" /> : "Save payment"}</button>
     <button type="button" className="h-10 rounded-lg border border-slate-300 px-4" onClick={onCancel} disabled={busy}>Cancel</button>
     {error && <p role="alert" className="w-full text-red-700">{error}</p>}
   </form>;

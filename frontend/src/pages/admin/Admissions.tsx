@@ -590,7 +590,7 @@ export default function Admissions() {
                   disabled={saving}
                   className="rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2 text-sm font-medium text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:opacity-60"
                 >
-                  {saving ? "Saving…" : editing ? "Save Changes" : "Submit Application"}
+                  {saving ? <DotsLoader size="sm" tone="inherit" label="Saving" /> : editing ? "Save Changes" : "Submit Application"}
                 </button>
               </div>
             </form>
@@ -660,7 +660,7 @@ export default function Admissions() {
                             : "border-slate-300 text-slate-600 hover:bg-slate-50"
                         }`}
                       >
-                        {busyStatus === status ? "Saving…" : STATUS_LABELS[status]}
+                        {busyStatus === status ? <DotsLoader size="sm" tone="inherit" label="Saving" /> : STATUS_LABELS[status]}
                       </button>
                     ))}
                   </div>

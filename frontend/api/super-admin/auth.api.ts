@@ -1,3 +1,4 @@
+import { trackRequest } from "../../src/utils/requestActivity";
 const API_BASE = (
   import.meta.env.VITE_SUPER_ADMIN_API_URL ||
   (
@@ -28,7 +29,12 @@ interface ApiResponse<T> {
   message?: string;
   data: T;
 }
-export async function superAdminRequest<T>(
+export function superAdminRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const result = sendRequest<T>(path, options);
+  return path === "/profile" ? result : trackRequest(result);
+}
+
+async function sendRequest<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {

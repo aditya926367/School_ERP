@@ -68,7 +68,9 @@ export default function Users() {
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [totalItems, setTotalItems] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
-  const [stats, setStats] = useState({ total: 0, active: 0 });
+  const [stats, setStats] = useState<{ total: number; active: number } | null>(null);
+  const [statsKey, setStatsKey] = useState(-1);
+  const [rolesLoading, setRolesLoading] = useState(true);
   const [loadedKey, setLoadedKey] = useState("");
   const [loadError, setLoadError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -98,9 +100,12 @@ export default function Users() {
   }, [query]);
 
   useEffect(() => {
+    let cancelled = false;
     getRoles()
-      .then(setRoles)
-      .catch(() => setRoles([]));
+      .then(data => { if (!cancelled) setRoles(data); })
+      .catch(() => { if (!cancelled) setRoles([]); })
+      .finally(() => { if (!cancelled) setRolesLoading(false); });
+    return () => { cancelled = true; };
   }, []);
 
   // Loading until the answer for these exact filters arrives
@@ -140,7 +145,8 @@ export default function Users() {
       .then(([total, active]) => {
         if (!cancelled) setStats({ total, active });
       })
-      .catch(() => undefined);
+      .catch(() => { if (!cancelled) setStats(null); })
+      .finally(() => { if (!cancelled) setStatsKey(reloadKey); });
     return () => {
       cancelled = true;
     };
@@ -253,16 +259,17 @@ export default function Users() {
         </header>
 
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat label="Total accounts" value={stats.total} note="All registered accounts" icon={<UsersRound size={20} />} tone="indigo" />
+          <Stat label="Total accounts" loading={statsKey !== reloadKey} value={stats?.total} note="All registered accounts" icon={<UsersRound size={20} />} tone="indigo" />
           <Stat
             label="Active users"
-            value={stats.active}
-            note={`${stats.total ? Math.round((stats.active / stats.total) * 100) : 0}% of accounts`}
+            loading={statsKey !== reloadKey}
+            value={stats?.active}
+            note={stats ? `${stats.total ? Math.round((stats.active / stats.total) * 100) : 0}% of accounts` : "Enabled accounts"}
             icon={<UserCheck size={20} />}
             tone="emerald"
           />
-          <Stat label="Inactive users" value={stats.total - stats.active} note="Accounts currently disabled" icon={<UserX size={20} />} tone="amber" />
-          <Stat label="Role types" value={roles.length} note="Roles defined for this school" icon={<ShieldCheck size={20} />} tone="violet" />
+          <Stat label="Inactive users" loading={statsKey !== reloadKey} value={stats ? stats.total - stats.active : undefined} note="Accounts currently disabled" icon={<UserX size={20} />} tone="amber" />
+          <Stat label="Role types" loading={rolesLoading} value={roles.length} note="Roles defined for this school" icon={<ShieldCheck size={20} />} tone="violet" />
         </section>
 
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -272,7 +279,7 @@ export default function Users() {
                 <h2 className="font-semibold text-slate-900">Account directory</h2>
                 <p className="mt-1 text-sm text-slate-500">Manage people and their account status.</p>
               </div>
-              {loading && <DotsLoader size="sm" />}
+              {loading && users.length > 0 && <DotsLoader size="sm" label="Updating users" />}
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
               <label className="relative block">
@@ -336,6 +343,9 @@ export default function Users() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
+                {loading && users.length === 0 && (
+                  <tr><td colSpan={6}><DotsLoader block label="Loading users" /></td></tr>
+                )}
                 {users.map((u) => {
                   const active = u.status === "active";
                   return (
@@ -401,14 +411,14 @@ export default function Users() {
                             onClick={() => toggleStatus(u)}
                             className="rounded-lg p-2 text-slate-500 hover:bg-amber-50 hover:text-amber-700 disabled:opacity-50"
                           >
-                            {active ? <UserX size={16} /> : <UserCheck size={16} />}
+                            {busyId === u.id ? <DotsLoader size="sm" /> : active ? <UserX size={16} /> : <UserCheck size={16} />}
                           </button>
                         </div>
                       </td>
                     </tr>
                   );
                 })}
-                {!loading && users.length === 0 && (
+                {!loading && !loadError && users.length === 0 && (
                   <tr>
                     <td colSpan={6} className="px-5 py-14 text-center">
                       <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
@@ -517,7 +527,7 @@ export default function Users() {
               <div className="sm:col-span-2">
                 <span className="mb-1.5 block text-sm font-medium text-slate-700">Roles *</span>
                 <div className="flex flex-wrap gap-2">
-                  {roles.length === 0 && <span className="text-sm text-slate-500">No roles found.</span>}
+                  {rolesLoading ? <DotsLoader size="sm" label="Loading roles" /> : roles.length === 0 && <span className="text-sm text-slate-500">No roles found.</span>}
                   {roles.map((r) => {
                     const on = form.role_ids.includes(r.id);
                     return (
@@ -551,7 +561,7 @@ export default function Users() {
                 className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-semibold text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:opacity-60"
               >
                 <Save size={16} />
-                {saving ? "Saving…" : editing ? "Save changes" : "Create account"}
+                {saving ? <DotsLoader size="sm" tone="inherit" label="Saving" /> : editing ? "Save changes" : "Create account"}
               </button>
             </div>
           </form>
@@ -630,7 +640,7 @@ function ResetPasswordDialog({ user, onClose }: { user: UserAccount; onClose: ()
               disabled={saving}
               className="rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-semibold text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:opacity-60"
             >
-              {saving ? "Saving…" : "Reset password"}
+              {saving ? <DotsLoader size="sm" tone="inherit" label="Saving" /> : "Reset password"}
             </button>
           )}
         </div>
@@ -651,7 +661,7 @@ function Field({ label, children, wide = false }: { label: string; children: Rea
 const inputClass =
   "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-normal outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100";
 
-function Stat({ label, value, note, icon, tone }: { label: string; value: number; note: string; icon: ReactNode; tone: string }) {
+function Stat({ label, value, loading, note, icon, tone }: { label: string; value?: number; loading: boolean; note: string; icon: ReactNode; tone: string }) {
   const tones: Record<string, string> = {
     indigo: "bg-indigo-50 text-indigo-700",
     emerald: "bg-emerald-50 text-emerald-700",
@@ -665,7 +675,7 @@ function Stat({ label, value, note, icon, tone }: { label: string; value: number
         <span className="text-sm font-medium text-slate-500">{label}</span>
         <span className={`${statChip(tones[tone])} h-10 w-10`}>{icon}</span>
       </div>
-      <div className="mt-4 text-2xl font-bold tracking-tight text-slate-900">{value}</div>
+      <div className="mt-4 text-2xl font-bold tracking-tight text-slate-900">{loading ? <DotsLoader size="sm" /> : value ?? "—"}</div>
       <p className="mt-1 text-xs text-slate-500">{note}</p>
     </div>
   );
