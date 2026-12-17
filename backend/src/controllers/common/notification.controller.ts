@@ -92,6 +92,22 @@ export async function markNotificationAsReadController(
   }
 }
 
+export async function deleteNotificationController(
+  req: Request,
+  res: Response
+) {
+  try {
+    const data = await service.deleteNotification(
+      getCommunicationActor(req),
+      notificationIdSchema.parse(req.params.id)
+    );
+
+    return sendSuccess(res, 200, "Notification deleted", data);
+  } catch (error) {
+    return handleAcademicError(res, error);
+  }
+}
+
 export async function markAllNotificationsAsReadController(
   req: Request,
   res: Response

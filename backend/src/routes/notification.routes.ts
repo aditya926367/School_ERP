@@ -7,6 +7,7 @@ import {
   getUnreadNotificationCountController,
   markNotificationAsReadController,
   markAllNotificationsAsReadController,
+  deleteNotificationController,
 } from "../controllers/common/notification.controller";
 
 const router = Router();
@@ -18,5 +19,6 @@ router.patch("/read-all", markAllNotificationsAsReadController);
 
 router.get("/:id", getNotificationByIdController);
 router.patch("/:id/read", markNotificationAsReadController);
+router.delete("/:id", deleteNotificationController);
 
 export default router;

@@ -22,8 +22,18 @@ export async function getUnreadNotificationCount() {
   return (await apiClient.get<Response<{ unread_count: number }>>("/notifications/unread-count")).data.unread_count;
 }
 
-export async function getNotifications(limit = 10) {
-  return (await apiClient.get<Response<{ records: AppNotification[] }>>(`/notifications?limit=${limit}`)).data.records;
+// Header bell: every unread notification, plus read ones from today only
+export async function getNotifications(limit = 20) {
+  return (await apiClient.get<Response<{ records: AppNotification[] }>>(`/notifications?limit=${limit}&bell=true`)).data.records;
+}
+
+// Expense workflow notifications are "general" ones titled "Expense …"
+export const isExpenseNotification = (n: AppNotification) =>
+  n.notification_type === "general" && n.title.startsWith("Expense ");
+
+// Removes it for good (the Notifications page keeps everything until deleted)
+export function deleteNotification(id: string) {
+  return apiClient.delete(`/notifications/${id}`);
 }
 
 export function markNotificationRead(id: string) {

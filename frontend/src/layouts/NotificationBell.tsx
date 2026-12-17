@@ -5,6 +5,7 @@ import { ApiError } from "../../api/apiClient";
 import {
   getNotifications,
   getUnreadNotificationCount,
+  isExpenseNotification,
   markAllNotificationsRead,
   markNotificationRead,
   type AppNotification,
@@ -53,6 +54,9 @@ const OPENS_EXACT_MESSAGE = ["teacher", "student", "parent", "accountant", "libr
 const isReminder = (n: AppNotification) => n.notification_type === "message" && n.title === "Fee reminder";
 
 function pageFor(notification: AppNotification, role: string): string | undefined {
+  if (isExpenseNotification(notification)) {
+    return role === "admin" || role === "accountant" ? "/expenseManagement" : undefined;
+  }
   switch (notification.notification_type) {
     case "message":
       if (OPENS_EXACT_MESSAGE.includes(role) && notification.reference_id) {
@@ -64,6 +68,11 @@ function pageFor(notification: AppNotification, role: string): string | undefine
       return role === "admin" || role === "accountant" ? "/feeStructure" : undefined;
     case "payroll":
       return role === "admin" || role === "accountant" ? "/monthlyPayroll" : undefined;
+    case "announcement":
+      if (role === "admin") return "/announcements";
+      return ["student", "teacher", "parent"].includes(role) ? `/${role}/announcements` : undefined;
+    case "notice":
+      return role === "admin" ? "/notices" : undefined;
     default:
       return undefined;
   }
@@ -220,7 +229,7 @@ export default function NotificationBell({ role, open, onToggle, onClose }: {
   useEffect(() => {
     if (!open || unavailable) return;
     let active = true;
-    getNotifications(10).then(
+    getNotifications(20).then(
       (records) => { if (active) { setItems(records); setError(""); } },
       (err) => { if (active) setError(err instanceof Error ? err.message : "Could not load notifications."); },
     );
@@ -325,7 +334,7 @@ export default function NotificationBell({ role, open, onToggle, onClose }: {
             ) : !items ? (
               <p className="px-4 py-6 text-center text-[13px] text-slate-500">Loading…</p>
             ) : items.length === 0 ? (
-              <p className="px-4 py-6 text-center text-[13px] text-slate-500">No notifications yet.</p>
+              <p className="px-4 py-6 text-center text-[13px] text-slate-500">No new notifications today.</p>
             ) : (
               <ul className="divide-y divide-gray-100">
                 {items.map((notification) => (
@@ -369,6 +378,19 @@ export default function NotificationBell({ role, open, onToggle, onClose }: {
               </ul>
             )}
           </div>
+
+          {/* Older read notifications leave the bell; the full list keeps them */}
+          {isAdmin && (
+            <div className="border-t border-gray-100 px-4 py-2 text-center">
+              <button
+                type="button"
+                onClick={() => { onClose(); navigate("/admin/notifications"); }}
+                className="text-[12px] font-semibold text-[#27348b] hover:underline"
+              >
+                View all notifications
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -58,7 +58,7 @@ export default function FeeLogs() {
             <span className="whitespace-nowrap tabular-nums">{new Date(log.time).toLocaleString()}</span>,
             <span className="font-medium text-indigo-900">{log.user ?? "—"}</span>,
             <span className={`inline-block rounded-lg px-3 py-1 text-xs font-semibold ${actionColor(log.action)}`}>{log.action}</span>,
-            log.detail,
+            <span className="block min-w-[14rem] max-w-[32rem] [overflow-wrap:anywhere]">{log.detail}</span>,
           ],
         }))} />
       </div>

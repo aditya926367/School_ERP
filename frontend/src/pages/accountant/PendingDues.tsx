@@ -6,7 +6,7 @@ import type { DueStatus } from "../../../api/accountantApi";
 import { getFeeOptions } from "../../../api/feeApi";
 import Pagination from "../../components/common/Pagination";
 import { money } from "./feeFormat";
-import { AccountantPageLoader, btn, Head, inputCls, RecordsTable, RequestStatus, Stat } from "./feesShared";
+import { AccountantPageLoader, btn, Head, inputCls, LongId, RecordsTable, RequestStatus, Stat } from "./feesShared";
 import { errorMessage, useAccountantData } from "./useAccountantData";
 
 export default function PendingDues() {
@@ -75,7 +75,7 @@ export default function PendingDues() {
     }} />}
     {request.data && <RecordsTable columns={["Invoice", "Student", "Class", "Due date", "Outstanding", "Status", "Reminder"]} rows={request.data.invoices.map(invoice => ({
       id: invoice.invoice_id,
-      cells: [invoice.invoice_no, `${invoice.student_name} · ${invoice.admission_no}`, invoice.class_name ?? "—",
+      cells: [<LongId value={invoice.invoice_no} />, `${invoice.student_name} · ${invoice.admission_no}`, invoice.class_name ?? "—",
         invoice.due_date?.slice(0, 10) ?? "—", money(invoice.outstanding_amount), invoice.due_status.replaceAll("_", " "),
         invoice.reminded_today
           ? <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-800">Reminder recorded today</span>

@@ -5,7 +5,7 @@ import { collectPayment, getFeeStudents, getStudentOutstanding, PAYMENT_MODES } 
 import type { FeeStudent, OutstandingInvoice, PaymentMode } from "../../../api/accountantApi";
 import { money, todayISO } from "./feeFormat";
 import { FaSearch, FaUserGraduate, FaFileInvoiceDollar } from "react-icons/fa";
-import { AccountantPageLoader, btn, card, Head, inputCls as baseInput, RecordsTable, RequestStatus } from "./feesShared";
+import { AccountantPageLoader, btn, card, Head, inputCls as baseInput, LongId, RecordsTable, RequestStatus } from "./feesShared";
 import { errorMessage, useAccountantData } from "./useAccountantData";
 
 const inputCls = baseInput + " mt-2 block w-full min-w-0 font-normal text-slate-900 focus:ring-2 focus:ring-indigo-100";
@@ -108,8 +108,8 @@ export default function FeeCollection() {
     {outstanding.data && <>
       <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900"><FaFileInvoiceDollar aria-hidden="true" className="text-indigo-600" /> Outstanding invoices</h2>
       <RecordsTable columns={["Invoice", "Due date", "Outstanding", "Action"]} rows={outstanding.data.invoices.map(row => ({
-        id: row.id, cells: [row.invoice_no, row.due_date?.slice(0, 10) ?? "—", money(row.outstanding_amount),
-          <button className={btn} onClick={() => { setInvoice(row); setReceipt(""); }}>Collect payment</button>],
+        id: row.id, cells: [<LongId value={row.invoice_no} />, row.due_date?.slice(0, 10) ?? "—", money(row.outstanding_amount),
+          <button className={btn + " whitespace-nowrap"} onClick={() => { setInvoice(row); setReceipt(""); }}>Collect payment</button>],
       }))} />
     </>}
     {pagination && <Pagination currentPage={page} pageSize={limit} totalPages={pagination.totalPages} totalItems={pagination.total}
@@ -117,7 +117,7 @@ export default function FeeCollection() {
     {student && invoice && <PaymentForm key={invoice.id} invoice={invoice} studentId={student.id} onSuccess={(receiptNo, paidAmount) => {
       setInvoice(undefined); setReceipt(receiptNo); outstanding.reload();
       if (page > 1 && outstanding.data?.invoices.length === 1 && Number(invoice.outstanding_amount) === Number(paidAmount)) setPage(page - 1);
-    }} />}
+    }} onCancel={() => setInvoice(undefined)} />}
   </div>;
 }
 
@@ -130,16 +130,25 @@ const REFERENCE_LABELS: Record<Exclude<PaymentMode, "cash">, string> = {
   dd: "Demand draft no.",
 };
 
-function PaymentForm({ invoice, studentId, onSuccess }: {
-  invoice: OutstandingInvoice; studentId: string; onSuccess: (receipt: string, amount: string) => void;
+function PaymentForm({ invoice, studentId, onSuccess, onCancel }: {
+  invoice: OutstandingInvoice; studentId: string; onSuccess: (receipt: string, amount: string) => void; onCancel: () => void;
 }) {
   const [mode, setMode] = useState<PaymentMode>("cash");
+  // Checked while typing: the server also rejects an amount above the outstanding balance
+  const [amountText, setAmountText] = useState(String(invoice.outstanding_amount));
+  const amountValue = Number(amountText);
+  const outstandingValue = Number(invoice.outstanding_amount);
+  const amountError = amountText.trim() === "" ? "Enter the amount."
+    : !Number.isFinite(amountValue) || amountValue <= 0 ? "Amount must be more than ₹0."
+    : Math.round(amountValue * 100) > Math.round(outstandingValue * 100) ? `Amount cannot be more than the outstanding ${money(outstandingValue)}.`
+    : !/^\d+(\.\d{1,2})?$/.test(amountText.trim()) ? "Use at most 2 decimal places."
+    : "";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const attempt = useRef<{ signature: string; key: string } | undefined>(undefined);
   return <form className={card + " grid items-end gap-4 p-5 text-sm font-medium text-slate-700 sm:grid-cols-2 xl:grid-cols-3 [&>label]:min-w-0"} onSubmit={async event => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || amountError) return;
     const fields = new FormData(event.currentTarget);
     const amount = String(fields.get("amount"));
     const reference = String(fields.get("reference") ?? "").trim();
@@ -166,14 +175,22 @@ function PaymentForm({ invoice, studentId, onSuccess }: {
     }
   }}>
     <h2 className="col-span-full border-b border-slate-100 pb-3 text-lg font-semibold text-indigo-900">Payment for invoice {invoice.invoice_no}</h2>
-    <label>Amount <input className={inputCls} name="amount" type="number" min="0.01" max={invoice.outstanding_amount} step="0.01" defaultValue={invoice.outstanding_amount} required disabled={busy} /></label>
+    <label>Amount <input className={inputCls + (amountError ? " border-red-400" : "")} name="amount" type="number" min="0.01" max={invoice.outstanding_amount} step="0.01"
+      value={amountText} onChange={event => setAmountText(event.target.value)} required disabled={busy}
+      aria-invalid={!!amountError} aria-describedby="amount-help" />
+      <span id="amount-help" className={"mt-1 block text-xs " + (amountError ? "text-red-700" : "text-slate-500")}>
+        {amountError || `Outstanding: ${money(outstandingValue)}`}</span></label>
     <label>Date <input className={inputCls} name="date" type="date" defaultValue={todayISO()} max={todayISO()} required disabled={busy} /></label>
     <label>Payment mode <select className={inputCls} value={mode} onChange={event => setMode(event.target.value as PaymentMode)} disabled={busy}>
       {PAYMENT_MODES.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select></label>
     {mode !== "cash" && <label>{REFERENCE_LABELS[mode]} * <input key={mode} className={inputCls} name="reference" maxLength={120} required
       pattern=".*\S.*" title="Enter the transaction reference" disabled={busy} /></label>}
-    <button className={btn} disabled={busy}>{busy ? "Saving…" : "Record payment"}</button>
+    <div className="flex gap-2">
+      <button className={btn + " disabled:cursor-not-allowed disabled:opacity-60"} disabled={busy || !!amountError}>{busy ? "Saving…" : "Record payment"}</button>
+      <button type="button" onClick={onCancel} disabled={busy}
+        className="rounded-lg border border-slate-300 px-4 py-2 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">Cancel</button>
+    </div>
     {error && <p role="alert" className="w-full text-red-700">{error}</p>}
   </form>;
 }

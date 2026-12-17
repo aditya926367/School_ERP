@@ -6,6 +6,8 @@ import prisma from "../lib/prisma";
 
 import { StudentError } from "./student.service";
 
+import { notifyAudience, previewText } from "./notification.service";
+
 import type {
   AnnouncementActor,
   AnnouncementPortal,
@@ -812,6 +814,17 @@ export async function publishNotice(
           "Notice is no longer eligible for publication"
         );
       }
+
+      // Bell notification for everyone the notice is meant for
+      await notifyAudience(tx, {
+        school_id: actor.schoolId,
+        actor_user_id: actor.userId,
+        title: `New notice: ${notice.title}`,
+        body: previewText(notice.body),
+        notification_type: "notice",
+        reference_id: noticeId,
+        target_audience: notice.target_audience,
+      });
 
       return readNotice(
         tx,

@@ -6,6 +6,8 @@ import {
   StudentError,
 } from "./student.service";
 
+import { notifyAudience, previewText } from "./notification.service";
+
 import type {
   CreateAnnouncementInput,
   UpdateAnnouncementInput,
@@ -1152,6 +1154,20 @@ export async function publishAnnouncement(
           "Announcement is no longer eligible for publication"
         );
       }
+
+      // Bell notification for everyone the announcement is meant for
+      await notifyAudience(tx, {
+        school_id: actor.schoolId,
+        actor_user_id: actor.userId,
+        title: `${announcement.priority === "urgent" ? "Urgent announcement" : "New announcement"}: ${announcement.title}`,
+        body: previewText(announcement.content),
+        notification_type: "announcement",
+        reference_id: announcementId,
+        target_audience: announcement.target_audience,
+        academic_year_id: announcement.academic_year_id,
+        class_id: announcement.class_id,
+        section_id: announcement.section_id,
+      });
 
       return readAnnouncement(
         tx,

@@ -7,7 +7,7 @@ import { getPendingSalaries, getSalaryPayments, recordSalaryPayment } from "../.
 import type { PendingSalary } from "../../../../api/payrollApi";
 import Pagination from "../../../components/common/Pagination";
 import { money, todayISO } from "../feeFormat";
-import { AccountantPageLoader, btn, inputCls, RequestStatus } from "../feesShared";
+import { AccountantPageLoader, btn, inputCls, LongId, RequestStatus } from "../feesShared";
 import { errorMessage, useAccountantData } from "../useAccountantData";
 
 export default function SalaryPayments() {
@@ -51,7 +51,7 @@ export default function SalaryPayments() {
         { label: "Total paid", value: money(paid.data.summary.total_paid), icon: CircleCheck, tone: "green" },
       ]} />
       <PayrollTable columns={["Payment", "Staff", "Date", "Mode", "Amount"]} rows={paid.data.payments.map(row => ({
-        id: row.id, cells: [row.payment_no, row.staff_name, row.payment_date.slice(0, 10), <span className="rounded-full bg-violet-50 px-3 py-1 text-violet-900">{modeLabel(row.payment_mode)}</span>, <strong className="text-emerald-800">{money(row.amount)}</strong>],
+        id: row.id, cells: [<LongId value={row.payment_no} />, row.staff_name, row.payment_date.slice(0, 10), <span className="rounded-full bg-violet-50 px-3 py-1 text-violet-900">{modeLabel(row.payment_mode)}</span>, <strong className="text-emerald-800">{money(row.amount)}</strong>],
       }))} />
     </>}
     {pagination && <Pagination currentPage={page} pageSize={limit} totalPages={pagination.totalPages} totalItems={pagination.total}

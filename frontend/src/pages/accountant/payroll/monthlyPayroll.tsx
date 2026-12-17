@@ -51,7 +51,8 @@ export default function MonthlyPayroll() {
     <PayrollHeader icon={CalendarRange} title="Monthly Payroll" sub="Generate payroll, review attendance and submit for approval.">
     <label className="grid gap-1 text-sm font-medium text-slate-700">Payroll month <input className={inputCls} type="month" value={month} max={previousMonth()} disabled={busy} onChange={event => {
       if (event.target.value) { setMonth(event.target.value); setPage(1); setEdit(undefined); setError(""); }
-    }} /></label>
+    }} />
+      <span className="text-xs font-normal text-slate-500">Only completed months. The current month opens on the 1st of next month.</span></label>
     </PayrollHeader>
     <RequestStatus {...runs} />
     {user.error && <RequestStatus {...user} />}

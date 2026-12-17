@@ -32,9 +32,10 @@ export function Head({ title, sub, right }: { title: string; sub: string; right?
 
 export function Stat({ label, value, tone = "text-gray-900" }: { label: string; value: string; tone?: string }) {
   return (
-    <div className={`${card} p-5`}>
-      <p className="text-sm text-gray-500">{label}</p>
-      <p className={`mt-1 text-2xl font-bold tracking-tight ${tone}`}>{value}</p>
+    // min-w-0 + wrapping: a long amount or label stays inside its card in a 4-column row
+    <div className={`${card} min-w-0 p-5`}>
+      <p className="break-words text-sm text-gray-500">{label}</p>
+      <p className={`mt-1 break-words text-2xl font-bold tracking-tight tabular-nums ${tone}`}>{value}</p>
     </div>
   );
 }
@@ -49,15 +50,29 @@ export function RequestStatus({ loading, error, reload }: {
   return loading ? <DotsLoader block /> : null;
 }
 
+// Long system numbers (REC-20261217-1C85…, INV-…, EXP-…) are ~45 characters: show the start,
+// keep the full value on hover / for screen readers, so they don't push other columns off-screen
+export function LongId({ value, className = "" }: { value: string | null | undefined; className?: string }) {
+  if (!value) return <>—</>;
+  return <span title={value} className={`inline-block max-w-[12rem] truncate align-bottom font-mono text-xs ${className}`}>{value}</span>;
+}
+
+// A last Action / Result column stays pinned on the right while a wide table scrolls
+const PINNED_COLUMNS = ["Action", "Actions", "Result"];
+const pinned = "sticky right-0 shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.18)]";
+
 export function RecordsTable({ columns, rows }: {
   columns: string[];
   rows: { id: string; cells: ReactNode[] }[];
 }) {
-  return <div className={`${card} overflow-x-auto`}>
+  const last = PINNED_COLUMNS.includes(columns[columns.length - 1]) ? columns.length - 1 : -1;
+  return <div className={`${card} max-w-full overflow-x-auto`}>
     <table className="w-full">
-      <thead className="bg-gray-50"><tr>{columns.map(column => <th key={column} className={th}>{column}</th>)}</tr></thead>
+      <thead className="bg-gray-50"><tr>{columns.map((column, index) =>
+        <th key={column} className={`${th} whitespace-nowrap ${index === last ? `${pinned} bg-gray-50` : ""}`}>{column}</th>)}</tr></thead>
       <tbody className="divide-y divide-gray-100">
-        {rows.map(row => <tr key={row.id}>{row.cells.map((cell, index) => <td key={columns[index]} className={td}>{cell}</td>)}</tr>)}
+        {rows.map(row => <tr key={row.id}>{row.cells.map((cell, index) =>
+          <td key={columns[index]} className={`${td} ${index === last ? `${pinned} whitespace-nowrap bg-white` : ""}`}>{cell}</td>)}</tr>)}
         {!rows.length && <tr><td colSpan={columns.length} className={td}>No records found.</td></tr>}
       </tbody>
     </table>

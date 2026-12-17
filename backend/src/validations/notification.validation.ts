@@ -22,6 +22,10 @@ export const notificationQuerySchema = z.object({
   unread_only: z.enum(["true", "false"])
     .transform(value => value === "true")
     .optional(),
+  // Header bell: every unread notification, plus read ones from today (IST)
+  bell: z.enum(["true", "false"])
+    .transform(value => value === "true")
+    .optional(),
   page: z.coerce.number().int().min(1).max(1000000).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 }).strict();

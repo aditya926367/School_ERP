@@ -19,6 +19,8 @@ import {
   ClipboardCheck,
   FileText,
   Wallet,
+  Receipt,
+  Trash2,
 } from "lucide-react";
 import DotsLoader from "../../components/common/DotsLoader";
 import Pagination from "../../components/common/Pagination";
@@ -27,6 +29,8 @@ import {
   getUnreadNotificationCount,
   markNotificationRead,
   markAllNotificationsRead,
+  deleteNotification,
+  isExpenseNotification,
 } from "../../../api/notificationApi";
 import type { AppNotification, NotificationType } from "../../../api/notificationApi";
 
@@ -151,7 +155,7 @@ export default function AdminNotifications() {
       setUnread((n) => Math.max(0, n - 1));
       markNotificationRead(item.id).catch(reload);
     }
-    const to = TYPE_ROUTES[item.notification_type];
+    const to = isExpenseNotification(item) ? "/expenseManagement" : TYPE_ROUTES[item.notification_type];
     if (to) navigate(to);
   }
 
@@ -162,6 +166,22 @@ export default function AdminNotifications() {
       await markNotificationRead(item.id);
       if (unreadOnly) reload();
     } catch {
+      reload();
+    }
+  }
+
+  // Notifications stay on this page until the admin deletes them
+  async function remove(item: AppNotification) {
+    if (!window.confirm(`Delete the notification "${item.title}"?`)) return;
+    setRecords((prev) => prev.filter((n) => n.id !== item.id));
+    setTotalItems((n) => Math.max(0, n - 1));
+    if (!item.is_read) setUnread((n) => Math.max(0, n - 1));
+    try {
+      await deleteNotification(item.id);
+      // Refill the page (and fix the totals) from the server
+      reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete the notification");
       reload();
     }
   }
@@ -255,8 +275,8 @@ export default function AdminNotifications() {
           <ul className="divide-y divide-slate-100">
             {records.map((item) => (
               <li key={item.id} className={`flex items-start gap-4 p-4 ${item.is_read ? "" : "bg-indigo-50/40"}`}>
-                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${typeStyles(item.notification_type)}`}>
-                  <TypeIcon type={item.notification_type} />
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${isExpenseNotification(item) ? "bg-emerald-50 text-emerald-700" : typeStyles(item.notification_type)}`}>
+                  {isExpenseNotification(item) ? <Receipt size={18} /> : <TypeIcon type={item.notification_type} />}
                 </span>
                 <button type="button" onClick={() => open(item)} className="min-w-0 flex-1 text-left">
                   <div className="flex flex-wrap items-center gap-2">
@@ -265,7 +285,7 @@ export default function AdminNotifications() {
                   </div>
                   <p className="mt-1 line-clamp-2 text-sm text-slate-600">{item.body}</p>
                   <p className="mt-1.5 text-xs text-slate-400">
-                    {typeLabel(item.notification_type)} · {timeAgo(item.created_at)}
+                    {isExpenseNotification(item) ? "Expenses" : typeLabel(item.notification_type)} · {timeAgo(item.created_at)}
                   </p>
                 </button>
                 {!item.is_read && (
@@ -277,6 +297,14 @@ export default function AdminNotifications() {
                     <Check size={16} />
                   </button>
                 )}
+                <button
+                  title="Delete"
+                  aria-label={`Delete notification: ${item.title}`}
+                  onClick={() => remove(item)}
+                  className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                >
+                  <Trash2 size={16} />
+                </button>
               </li>
             ))}
             {!loading && records.length === 0 && (

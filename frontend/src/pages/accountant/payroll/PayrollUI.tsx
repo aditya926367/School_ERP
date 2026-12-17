@@ -32,13 +32,14 @@ export function PayrollHeader({ icon: Icon, title, sub, children }: {
 export function Metrics({ items }: { items: {
   label: string; value: ReactNode; icon: LucideIcon; tone: keyof typeof tones;
 }[] }) {
-  return <dl className="grid grid-flow-col auto-cols-[minmax(max-content,1fr)] gap-4 overflow-x-auto pb-2 print:grid-cols-2 print:grid-flow-row print:overflow-visible">
+  // Cards wrap onto the next row instead of scrolling (the last one used to be cut off)
+  return <dl className="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-4 print:grid-cols-2">
     {items.map(({ label, value, icon: Icon, tone }) => (
       <div key={label} className={`rounded-xl border p-5 shadow-sm print:p-2 print:shadow-none ${tones[tone]}`}>
         <dt className="flex items-center gap-2 text-sm font-medium">
           <span className="rounded-lg bg-white/80 p-2 print:hidden"><Icon size={18} aria-hidden /></span>{label}
         </dt>
-        <dd className="mt-3 text-2xl font-bold tabular-nums print:mt-1 print:text-base">{value}</dd>
+        <dd className="mt-3 break-words text-2xl font-bold tabular-nums print:mt-1 print:text-base">{value}</dd>
       </div>
     ))}
   </dl>;
