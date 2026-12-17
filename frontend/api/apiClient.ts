@@ -1,4 +1,5 @@
 import { schoolAuthFetch } from "../src/utils/schoolAuth";
+import { trackRequest } from "../src/utils/requestActivity";
 import { API_BASE_URL } from "../src/config/api";
 
 type RequestOptions = {
@@ -30,7 +31,13 @@ function parseJson(text: string) {
   }
 }
 
-async function request<T>(
+function request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
+  const result = sendRequest<T>(endpoint, options);
+  // The header checks unread counts periodically, even when the user is idle.
+  return endpoint.split("?")[0].endsWith("/unread-count") ? result : trackRequest(result);
+}
+
+async function sendRequest<T>(
   endpoint: string,
   options: RequestOptions = {}
 ): Promise<T> {
@@ -70,6 +77,10 @@ const data = parseJson(responseText);
   }
 
   return data as T;
+}
+
+export function fetchSchoolFile(url: string): Promise<Blob | null> {
+  return trackRequest(schoolAuthFetch(url).then(response => response.ok ? response.blob() : null));
 }
 
 const apiClient = {

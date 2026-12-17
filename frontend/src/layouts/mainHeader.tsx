@@ -1,3 +1,4 @@
+import DotsLoader from "../components/common/DotsLoader";
 // src/layouts/mainHeader.tsx
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -139,9 +140,8 @@ function CampusSelect({
   campus: ReturnType<typeof useCampusSelection>;
   className?: string;
 }) {
-  const placeholder = campus.loading
-    ? "Loading campuses..."
-    : campus.error
+  if (campus.loading) return <DotsLoader size="sm" tone="inherit" label="Loading campuses" />;
+  const placeholder = campus.error
       ? "Campuses unavailable"
       : "No campus assigned";
 

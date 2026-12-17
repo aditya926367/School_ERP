@@ -1,0 +1,74 @@
+.office {
+  font-family: "Segoe UI", Arial, sans-serif;
+  & button, & select { cursor: pointer; }
+  & button:disabled { opacity: .48; cursor: default; }
+  & :focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+  & svg:not([size]) { flex-shrink: 0; }
+  & .module svg, & .quick svg, & .btn svg, & footer svg, & main label svg { width:16px; height:16px; }
+  & .module, & .quick button {
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding: 0 12px;
+    font-weight:600;
+    white-space:nowrap;
+  }
+  & .module { width:100%; min-height:40px; border-radius:5px; }
+  & .module:hover, & .module[data-active=true], & .module[aria-current] { background:#1F2937; }
+  & .module[aria-current], & .module[data-active=true] {
+    box-shadow: inset 3px 0 #0284C7;
+    color:white;
+    & svg:first-child {color:#38bdf8;}
+  }
+  & .quick button { min-height:46px; border-bottom:3px solid transparent; padding-top:3px; }
+  & .quick button:hover, & .quick button[aria-current] { background:#e2e8f0; border-color:#0284c7; }
+  & .office-card { border:1px solid #E2E8F0; background:white; border-radius:8px; overflow:hidden; }
+  & input, & select {
+    height:36px;
+    min-width:0;
+    border:1px solid #CBD5E1;
+    background:white;
+    color:#1E293B;
+    border-radius:5px;
+    padding:0 10px;
+    font-size:13px;
+    font-weight:400;
+  }
+  & select.session { background:#D97706; color:white; font-weight:700; border:none; }
+  & .btn, & .tabs button, & footer button {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    border-radius:5px;
+    white-space:nowrap;
+    font-weight:600;
+    padding:0 12px;
+    height:35px;
+    color:white;
+  }
+  & .btn:hover:not(:disabled), & .tabs button:hover {filter:brightness(.94);}
+  & .add {background:#059669;}
+  & .edit {background:#D97706;}
+  & .print-row {background:#475569;}
+  & .outline-btn {background:white;color:#334155;border:1px solid #CBD5E1;}
+  & .tabs button {background:#E2E8F0;color:#1E293B;border:1px solid #CBD5E1;}
+  & footer button {color:#334155;min-width:28px;height:28px;padding:0 6px;}
+  & footer button:hover:enabled {background:#E2E8F0;}
+  & .blue, & .tabs button[aria-current], & footer button[aria-current] {background:#2563EB;color:white;border-color:#2563EB;}
+  & .banner, & th {background:#1E3A8A;color:white;font-weight:700;padding:10px 12px;}
+  & .banner {font-size:14px;}
+  & td {height:39px;padding:5px 12px;border-bottom:1px solid #E2E8F0;}
+  & td .btn {height:28px;font-size:12px;}
+  & tbody tr:hover {background:#F8FAFC;}
+  & tfoot {background:#F1F5F9;font-weight:700;}
+}
+@media print {
+  .office {
+    background:white;
+    & .office-card {overflow:visible;border:none;}
+    & th, & td {color:black;background:white;font-size:10pt;padding:4px;height:auto;}
+    & tr {break-inside:avoid;}
+    & tfoot {display:table-row-group;}
+  }
+}

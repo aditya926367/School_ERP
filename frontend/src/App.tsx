@@ -10,6 +10,7 @@ import Login from "./pages/login";
 import Register from "./pages/Register";
 import ForgotPassword from "./pages/forgot-password";
 import DashboardLayout from "./layouts/DashboardLayout";
+import Office from "./pages/admin/office/Office";
 import SchoolSessionGuard from "./layouts/SchoolSessionGuard";
 import NotFound from "./components/common/NotFound";
 
@@ -208,6 +209,7 @@ function App() {
 
         {/* Protected Dashboard Layout Routes */}
         <Route element={<SchoolSessionGuard />}>
+        <Route path="/admin/office" element={<Office />} />
         <Route element={<DashboardLayout />}>
           {/* Dashboards */}
           <Route path="/admindashboard" element={<AdminDashboard />} />

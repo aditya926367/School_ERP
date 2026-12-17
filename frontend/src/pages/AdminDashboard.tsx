@@ -1,11 +1,17 @@
 // Admin Dashboard: every number on this page comes from GET /api/admin/dashboard.
 
+import { moduleColors } from "./admin/office/moduleColors";
+import { DashboardCard, DashboardGrid } from "./admin/office/DashboardGrid";
+import { Award, Banknote, BookMarked, CalendarCheck, ChartColumn, ClipboardList, Clock3, Contact, LibraryBig, Megaphone, MessageSquare, NotebookTabs, Receipt, School, Wallet, type LucideIcon } from "lucide-react";
 import DotsLoader from "../components/common/DotsLoader";
 import { useEffect, useState } from "react";
 import {
   Users,
   GraduationCap,
   ClipboardCheck,
+  UserCheck,
+  UserX,
+  CalendarClock,
   IndianRupee,
   UserPlus,
   BookOpen,
@@ -59,13 +65,14 @@ function AttendanceBlock({ group, onOpen }: { group: AttendanceGroup; onOpen: ()
 
   const tiles = [
     {
-      label: `${group.title} Present`,
+      label: "Present",
+      icon: UserCheck,
       value: group.present,
       note: group.late ? `incl. ${group.late} late` : "",
-      tone: "bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/25",
+      tone: moduleColors.Account,
     },
-    { label: `${group.title} Absent`, value: group.absent, note: "", tone: "bg-gradient-to-br from-rose-500 to-pink-500 text-white shadow-lg shadow-rose-500/25" },
-    { label: `${group.title} on Leave`, value: group.leave, note: "", tone: "bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-lg shadow-amber-500/25" },
+    { label: "Absent", icon: UserX, value: group.absent, note: "", tone: moduleColors.Attendance },
+    { label: "On leave", icon: CalendarClock, value: group.leave, note: "", tone: moduleColors.Timetable },
   ];
 
   return (
@@ -87,35 +94,32 @@ function AttendanceBlock({ group, onOpen }: { group: AttendanceGroup; onOpen: ()
       </div>
 
       <div className="mt-2 flex items-center gap-3">
-        <div className="h-3 flex-1 overflow-hidden rounded-full bg-slate-100 ring-1 ring-inset ring-slate-200/60">
-          <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500 shadow-[0_0_12px_rgba(139,92,246,0.6)] transition-all duration-700" style={{ width: `${percent ?? 0}%` }} />
+        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+          <div className="h-full rounded-full bg-blue-600 motion-safe:transition-[width]" style={{ width: `${percent ?? 0}%` }} />
         </div>
-        <span className="w-14 text-right text-sm font-extrabold text-indigo-700">
+        <span className="w-14 text-right text-sm font-semibold tabular-nums text-slate-700">
+          <span className="sr-only">Attendance rate </span>
           {percent === null ? "—" : `${percent}%`}
         </span>
       </div>
 
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {tiles.map((t) => (
-          <div key={t.label} className={`rounded-2xl p-3.5 transition hover:-translate-y-0.5 ${t.tone}`}>
-            <p className="text-xs font-medium text-white/85">{t.label}</p>
-            <p className="mt-1 text-xl font-bold tracking-tight">{t.value}</p>
-            {t.note && <p className="text-[11px] opacity-80">{t.note}</p>}
-          </div>
+      <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3">
+        {tiles.map(({ label, icon: Icon, value, note, tone }) => (
+          <DashboardCard key={label} color={tone} className="flex flex-col items-center gap-2 px-1 py-3 text-center shadow-sm sm:flex-row sm:gap-3 sm:px-3 sm:text-left">
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/15">
+              <Icon size={19} aria-hidden />
+            </span>
+            <div>
+              <p className="text-xs font-medium">{label}</p>
+              <p className="text-xl font-bold tabular-nums">{value}</p>
+              {note && <p className="text-[11px] text-white">{note}</p>}
+            </div>
+          </DashboardCard>
         ))}
       </div>
     </div>
   );
 }
-
-// Colours for the second row of finance tiles (in order)
-const MONTH_TILE_COLORS = [
-  "bg-gradient-to-br from-sky-500 to-cyan-500 shadow-lg shadow-sky-500/25",
-  "bg-gradient-to-br from-violet-500 to-purple-600 shadow-lg shadow-violet-500/25",
-  "bg-gradient-to-br from-fuchsia-500 to-pink-500 shadow-lg shadow-fuchsia-500/25",
-  "bg-gradient-to-br from-teal-500 to-emerald-600 shadow-lg shadow-teal-500/25",
-  "bg-gradient-to-br from-slate-700 to-indigo-800 shadow-lg shadow-indigo-900/25",
-];
 
 // Finance figures from the accountant side, read through GET /api/admin/finance-dashboard.
 // Loaded on its own so a finance error never blocks the rest of the dashboard.
@@ -142,31 +146,31 @@ function FinanceOverview({
 
   const feeTiles = data
     ? [
-        { label: "Total Billed", value: formatRupees(data.fee_overview.total_billed), note: `${data.fee_overview.invoice_count} invoices`, tone: "bg-gradient-to-br from-indigo-500 to-blue-600 text-white shadow-lg shadow-indigo-500/25" },
-        { label: "Total Collected", value: formatRupees(data.fee_overview.total_collected), note: `${Number(data.fee_overview.collection_efficiency) || 0}% collected`, tone: "bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/25" },
-        { label: "Outstanding", value: formatRupees(data.fee_overview.total_outstanding), note: `${data.fee_overview.students_with_dues} students with dues`, tone: "bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-lg shadow-amber-500/25" },
-        { label: "Overdue", value: formatRupees(data.fee_overview.total_overdue), note: `${data.fee_overview.overdue_student_count} students overdue`, tone: "bg-gradient-to-br from-rose-500 to-pink-500 text-white shadow-lg shadow-rose-500/25" },
+        { label: "Total Billed", value: formatRupees(data.fee_overview.total_billed), note: `${data.fee_overview.invoice_count} invoices`, tone: moduleColors.Student },
+        { label: "Total Collected", value: formatRupees(data.fee_overview.total_collected), note: `${Number(data.fee_overview.collection_efficiency) || 0}% collected`, tone: moduleColors.Account },
+        { label: "Outstanding", value: formatRupees(data.fee_overview.total_outstanding), note: `${data.fee_overview.students_with_dues} students with dues`, tone: moduleColors.Dues },
+        { label: "Overdue", value: formatRupees(data.fee_overview.total_overdue), note: `${data.fee_overview.overdue_student_count} students overdue`, tone: moduleColors.Attendance },
       ]
     : [];
 
   const monthTiles = data
     ? [
-        { label: "Today's Collection", value: formatRupees(data.collections.today_collection), note: `${data.collections.today_payment_count} payments` },
-        { label: `Collected in ${monthLabel}`, value: formatRupees(data.collections.monthly_collection), note: `${data.collections.monthly_payment_count} payments` },
+        { label: "Today's Collection", tone: moduleColors.Faculty, value: formatRupees(data.collections.today_collection), note: `${data.collections.today_payment_count} payments` },
+        { label: `Collected in ${monthLabel}`, tone: moduleColors.Calendar, value: formatRupees(data.collections.monthly_collection), note: `${data.collections.monthly_payment_count} payments` },
         ...(expensesOn
-          ? [{ label: "Expenses Paid", value: formatRupees(data.expenses.monthly_paid_expenses), note: `${data.expenses.pending_approval_count} awaiting approval` }]
+          ? [{ label: "Expenses Paid", tone: moduleColors.Expenses, value: formatRupees(data.expenses.monthly_paid_expenses), note: `${data.expenses.pending_approval_count} awaiting approval` }]
           : []),
         ...(payrollOn
-          ? [{ label: "Salaries Paid", value: formatRupees(data.payroll.monthly_payroll_paid), note: `${formatRupees(data.payroll.monthly_payroll_outstanding)} still due` }]
+          ? [{ label: "Salaries Paid", tone: moduleColors.Payroll, value: formatRupees(data.payroll.monthly_payroll_paid), note: `${formatRupees(data.payroll.monthly_payroll_outstanding)} still due` }]
           : []),
         ...(expensesOn || payrollOn
-          ? [{ label: "Net (In − Out)", value: formatRupees(data.financial_summary.collections_less_outflow), note: monthLabel }]
+          ? [{ label: "Net (In − Out)", tone: moduleColors.Subjects, value: formatRupees(data.financial_summary.collections_less_outflow), note: monthLabel }]
           : []),
       ]
     : [];
 
   return (
-    <div className="rounded-3xl border border-white bg-white/90 p-6 shadow-md shadow-slate-200/70 ring-1 ring-slate-200/60 backdrop-blur">
+    <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-bold tracking-tight text-slate-900">Finance Overview</h2>
@@ -199,21 +203,21 @@ function FinanceOverview({
         <>
           <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {feeTiles.map((t) => (
-              <div key={t.label} className={`rounded-2xl p-4 transition hover:-translate-y-0.5 ${t.tone}`}>
-                <p className="text-xs font-medium text-white/85">{t.label}</p>
+              <DashboardCard key={t.label} color={t.tone} className="p-4 shadow-sm">
+                <p className="text-xs font-medium text-white">{t.label}</p>
                 <p className="mt-1 text-xl font-bold tracking-tight">{t.value}</p>
-                <p className="mt-0.5 text-[11px] opacity-80">{t.note}</p>
-              </div>
+                <p className="mt-0.5 text-[11px] text-white">{t.note}</p>
+              </DashboardCard>
             ))}
           </div>
 
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            {monthTiles.map((t, i) => (
-              <div key={t.label} className={`rounded-2xl p-4 text-white transition hover:-translate-y-0.5 ${MONTH_TILE_COLORS[i % MONTH_TILE_COLORS.length]}`}>
-                <p className="text-xs font-medium text-white/85">{t.label}</p>
+            {monthTiles.map((t) => (
+              <DashboardCard key={t.label} color={t.tone} className="p-4 shadow-sm">
+                <p className="text-xs font-medium text-white">{t.label}</p>
                 <p className="mt-1 text-xl font-bold tracking-tight">{t.value}</p>
-                <p className="mt-0.5 text-[11px] text-white/80">{t.note}</p>
-              </div>
+                <p className="mt-0.5 text-[11px] text-white">{t.note}</p>
+              </DashboardCard>
             ))}
           </div>
 
@@ -340,81 +344,44 @@ export default function AdminDashboard() {
   const recorded = attendance?.recorded_students ?? 0;
   const percent = attendance?.attendance_percentage ?? null;
 
-  const stats: {
-    title: string;
-    value: string;
-    icon: typeof Users;
-    description: string;
-    to: string;
-    disabled?: boolean;
-    accent?: string;
-  }[] = [
-    {
-      title: "Total Students",
-      value: String(data?.summary.total_students ?? 0),
-      icon: Users,
-      description: data
-        ? year
-          ? `Active students · ${data.summary.active_enrollments} enrolled in ${year}`
-          : "Active students"
-        : "Active students",
-      to: "/admin/students",
-      accent: "from-indigo-500 to-blue-500 shadow-indigo-500/30",
-    },
-    {
-      title: "Total Teachers",
-      value: String(data?.summary.total_teachers ?? 0),
-      icon: GraduationCap,
-      description: data
-        ? `Teaching staff · ${data.summary.total_classes} classes, ${data.summary.total_sections} sections`
-        : "Teaching staff",
-      to: "/addTeachers",
-      accent: "from-violet-500 to-fuchsia-500 shadow-violet-500/30",
-    },
-    attendanceOn
-      ? {
-          title: "Student Attendance Today",
-          value: recorded === 0 || percent === null ? "—" : `${percent}%`,
-          icon: ClipboardCheck,
-          description: data && recorded === 0 ? "Not marked yet today" : `${recorded} students marked`,
-          to: "/admin/student-attendance",
-          accent: "from-emerald-500 to-teal-500 shadow-emerald-500/30",
-        }
-      : {
-          title: "Student Attendance Today",
-          value: "—",
-          icon: ClipboardCheck,
-          description: "Attendance module is not enabled",
-          to: "",
-          disabled: true,
-        },
-    feesOn
-      ? {
-          title: "Fee Collection",
-          // Total collected against invoices, exactly as the accountant dashboard counts it
-          value: finance.data
-            ? formatRupees(finance.data.fee_overview.total_collected)
-            : finance.error
-              ? formatRupees(data?.finance.year_collection ?? 0)
-              : "…",
-          icon: IndianRupee,
-          description: finance.data
-            ? `${formatRupees(finance.data.fee_overview.total_outstanding)} pending${year ? ` · ${year}` : ""}`
-            : year
-              ? `Academic year ${year}`
-              : "This academic year",
-          to: "/feeCollection",
-          accent: "from-amber-500 to-orange-500 shadow-amber-500/30",
-        }
-      : {
-          title: "Fee Collection",
-          value: "—",
-          icon: IndianRupee,
-          description: "Fees module is not enabled",
-          to: "",
-          disabled: true,
-        },
+  const quickActions = [
+    { label: "Add Student", color: moduleColors.Student, icon: UserPlus, open: () => navigate("/admin/students") },
+    { label: "Add Teacher", color: moduleColors.Faculty, icon: GraduationCap, open: () => navigate("/addTeachers") },
+    { label: "Add Staff", color: moduleColors.Staff, icon: IdCard, open: () => navigate("/admin/add-staff?add=1") },
+    { label: "Add Parent", color: moduleColors.Parents, icon: Users, open: () => navigate("/admin/parents?add=1") },
+    { label: "Manage Classes", color: moduleColors.Academic, icon: BookOpen, open: () => navigate("/admin/classes-sections") },
+    { label: "Academic Calendar", color: moduleColors.Calendar, icon: CalendarDays, open: () => navigate("/admin/holidays-calendar"), enabled: holidaysOn },
+    { label: "Staff Attendance", color: moduleColors.Attendance, icon: ClipboardCheck, open: () => navigate("/admin/staff-attendance"), enabled: staffAttendanceOn },
+  ].filter(action => action.enabled !== false);
+
+  const shortcuts: [string, LucideIcon, string, string?][] = [
+    ["Student", GraduationCap, "/admin/students"],
+    ["Faculty", Users, "/addTeachers"],
+    ["Account", IndianRupee, "/feeCollection", "FEES"],
+    ["Timetable", CalendarDays, "/admin/timetable", "TIMETABLE"],
+    ["Attendance", ClipboardCheck, "/admin/student-attendance", "ATTENDANCE"],
+    ["Admissions", UserPlus, "/admin/admissions"],
+    ["Examination", ClipboardList, "/admin/exams", "EXAM"],
+    ["Certificate", Award, "/certificateDashboard", "CERTIFICATE"],
+    ["Messages", MessageSquare, "/messages"],
+    ["Payroll", Banknote, "/monthlyPayroll", "PAYROLL"],
+    ["Expenses", Wallet, "/expenseManagement", "EXPENSE"],
+    ["Parents", Contact, "/admin/parents"],
+    ["Academic", BookOpen, "/admin/classes-sections"],
+    ["Subjects", NotebookTabs, "/admin/subjects"],
+    ["Library", LibraryBig, "/librarydashboard", "LIBRARY"],
+    ["Day Book", BookMarked, "/daybookReport", "FEES"],
+    ["Results", ChartColumn, "/admin/results", "EXAM"],
+    ["Notices", Megaphone, "/notices"],
+    ["Documents", FileText, "/admin/student-documents"],
+    ["Calendar", CalendarCheck, "/admin/holidays-calendar", "HOLIDAY"],
+    ["Staff", IdCard, "/admin/add-staff"],
+    ["Receipts", Receipt, "/receipts", "FEES"],
+    ["Dues", Clock3, "/pendingdues", "FEES"],
+    ["School Profile", School, "/admin/school-profile"],
   ];
+  const tiles = shortcuts.filter(([, , , feature]) => !feature || isEnabled(feature))
+    .map(([label, icon, path]) => ({ label, icon, open: () => navigate(path) }));
 
   // Students: present includes late; "not marked" = enrolled this year minus marked today
   const studentGroup: AttendanceGroup = {
@@ -457,33 +424,14 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
-      {/* Page Header */}
-      <div className="relative flex flex-col justify-between gap-4 overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-900 to-violet-800 p-7 shadow-2xl shadow-indigo-900/30 sm:flex-row sm:items-center">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.12)_1px,transparent_0)] bg-[length:22px_22px]" />
-        <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-violet-500/40 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-28 left-1/3 h-56 w-56 rounded-full bg-indigo-400/30 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-10 right-1/4 h-32 w-32 rounded-full bg-fuchsia-500/25 blur-2xl" />
-        <div className="relative">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-medium uppercase tracking-widest text-indigo-100 ring-1 ring-white/15 backdrop-blur">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_2px_rgba(52,211,153,0.7)]" />
-            {todayLabel}
-          </span>
-          <h1 className="mt-3 bg-gradient-to-r from-white via-indigo-100 to-violet-200 bg-clip-text text-3xl font-extrabold tracking-tight text-transparent">Admin Dashboard</h1>
-          <p className="mt-1.5 text-sm text-indigo-200/90">
-            {data
-              ? `${data.school.name} (${data.school.school_code})${year ? ` · Academic year ${year}` : ""}`
-              : "Overview of your school's activities and performance."}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setReloadKey((k) => k + 1)}
-          disabled={loading}
-          className="relative inline-flex items-center gap-2 self-start rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-indigo-900 shadow-lg shadow-black/20 transition hover:-translate-y-0.5 hover:shadow-xl disabled:opacity-60 sm:self-center"
-        >
-          {loading ? <DotsLoader size="sm" tone="inherit" /> : <RefreshCw className="h-4 w-4" />}
-          {loading ? "Loading..." : "Refresh"}
+    <div className="min-h-screen space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-base font-bold text-slate-900">Dashboard
+          {year && <span className="ml-3 text-sm font-medium text-slate-500">{year}</span>}
+        </h1>
+        <button type="button" onClick={() => setReloadKey(k => k + 1)} disabled={loading}
+          className="inline-flex items-center gap-2 text-xs font-semibold text-blue-700">
+          {loading ? <DotsLoader size="sm" label="Refreshing" /> : <><RefreshCw size={14} /> Refresh</>}
         </button>
       </div>
 
@@ -500,41 +448,41 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* Statistics */}
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((stat) => {
-          const Icon = stat.icon;
-
-          return (
-            <button
-              type="button"
-              key={stat.title}
-              disabled={stat.disabled}
-              onClick={() => stat.to && navigate(stat.to)}
-              className="group relative overflow-hidden rounded-2xl border border-white bg-white/90 p-5 text-left shadow-md shadow-slate-200/70 ring-1 ring-slate-200/60 backdrop-blur transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-indigo-500/15 disabled:cursor-default disabled:bg-slate-50 disabled:opacity-70 disabled:hover:translate-y-0 disabled:hover:shadow-md"
-            >
-              <div className={`pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-gradient-to-br opacity-15 blur-xl transition duration-300 group-hover:opacity-30 ${stat.accent ?? "from-slate-400 to-slate-500"}`} />
-              <div className={`absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r ${stat.accent ?? "from-slate-300 to-slate-400"}`} />
-              <div className="relative flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{stat.title}</p>
-                  <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900">{stat.value}</p>
-                  <p className="mt-1 text-xs text-slate-500">{stat.description}</p>
-                </div>
-
-                <div className={`shrink-0 rounded-xl bg-gradient-to-br p-2.5 shadow-md ring-2 ring-white transition duration-300 group-hover:scale-110 group-hover:rotate-3 ${stat.accent ?? "from-slate-400 to-slate-500 shadow-slate-400/30"}`}>
-                  <Icon className="h-5 w-5 text-white" />
-                </div>
-              </div>
-            </button>
-          );
-        })}
-      </div>
+      {data && <DashboardGrid tiles={tiles} quickActions={quickActions}
+        metrics={[
+          ["Students", data.summary.total_students, GraduationCap],
+          ["Staff", data.summary.total_staff, IdCard],
+          ["Teachers", data.summary.total_teachers, Users],
+          ["Classes", data.summary.total_classes, BookOpen],
+          ["Sections", data.summary.total_sections, NotebookTabs],
+          ["Admissions pending", data.summary.pending_admissions, UserPlus],
+        ]}
+        collection={feesOn ? {
+          title: "Today's Collection",
+          amount: formatRupees(data.finance.today_collection),
+          bars: (finance.data?.daily_collection ?? []).slice(-7).map(day => ({
+            label: formatDate(day.date), amount: Number(day.collection), formatted: formatRupees(day.collection),
+          })),
+          details: [
+            ["Payments today", data.finance.today_payments],
+            ["This month", formatRupees(data.finance.month_collection)],
+            ["Academic year", formatRupees(data.finance.year_collection)],
+            ["Outstanding", finance.data ? formatRupees(finance.data.fee_overview.total_outstanding) : "?"],
+          ],
+          open: () => navigate("/daybookReport"),
+        } : undefined}
+        summary={[
+          ["Enrolled", data.summary.active_enrollments, Users],
+          ["Present today", attendanceOn && recorded ? studentGroup.present : "?", ClipboardCheck],
+          ["Attendance", attendanceOn && recorded && percent !== null ? percent + "%" : "?", ChartColumn],
+          ["Teachers present", staffAttendanceOn && teacherGroup.marked ? teacherGroup.present : "?", GraduationCap],
+        ]}
+      />}
 
       {/* Main Content */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6">
         {/* Attendance Overview */}
-        <div className="rounded-3xl border border-white bg-white/90 p-6 shadow-md shadow-slate-200/70 ring-1 ring-slate-200/60 backdrop-blur xl:col-span-2">
+        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-lg font-bold tracking-tight text-slate-900">Today's Attendance</h2>
@@ -594,79 +542,13 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        {/* Quick Actions */}
-        <div className="rounded-3xl border border-white bg-white/90 p-6 shadow-md shadow-slate-200/70 ring-1 ring-slate-200/60 backdrop-blur">
-          <h2 className="text-lg font-bold tracking-tight text-slate-900">Quick Actions</h2>
-
-          <div className="mt-5 space-y-3">
-            <button
-              onClick={() => navigate("/admin/students")}
-              className="group flex w-full items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-2.5 text-left transition duration-200 hover:translate-x-1 hover:border-transparent hover:shadow-lg hover:shadow-slate-200"
-            >
-              <UserPlus className="h-10 w-10 shrink-0 rounded-xl bg-indigo-50 p-2.5 text-indigo-600 transition duration-200 group-hover:bg-indigo-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-indigo-500/30" />
-              <span className="text-sm font-semibold text-slate-700 group-hover:text-slate-900">Add Student</span>
-            </button>
-
-            <button
-              onClick={() => navigate("/addTeachers")}
-              className="group flex w-full items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-2.5 text-left transition duration-200 hover:translate-x-1 hover:border-transparent hover:shadow-lg hover:shadow-slate-200"
-            >
-              <GraduationCap className="h-10 w-10 shrink-0 rounded-xl bg-violet-50 p-2.5 text-violet-600 transition duration-200 group-hover:bg-violet-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-violet-500/30" />
-              <span className="text-sm font-semibold text-slate-700 group-hover:text-slate-900">Add Teacher</span>
-            </button>
-
-            <button
-              onClick={() => navigate("/admin/add-staff?add=1")}
-              className="group flex w-full items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-2.5 text-left transition duration-200 hover:translate-x-1 hover:border-transparent hover:shadow-lg hover:shadow-slate-200"
-            >
-              <IdCard className="h-10 w-10 shrink-0 rounded-xl bg-sky-50 p-2.5 text-sky-600 transition duration-200 group-hover:bg-sky-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-sky-500/30" />
-              <span className="text-sm font-semibold text-slate-700 group-hover:text-slate-900">Add Staff</span>
-            </button>
-
-            <button
-              onClick={() => navigate("/admin/parents?add=1")}
-              className="group flex w-full items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-2.5 text-left transition duration-200 hover:translate-x-1 hover:border-transparent hover:shadow-lg hover:shadow-slate-200"
-            >
-              <Users className="h-10 w-10 shrink-0 rounded-xl bg-pink-50 p-2.5 text-pink-600 transition duration-200 group-hover:bg-pink-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-pink-500/30" />
-              <span className="text-sm font-semibold text-slate-700 group-hover:text-slate-900">Add Parent</span>
-            </button>
-
-            <button
-              onClick={() => navigate("/admin/classes-sections")}
-              className="group flex w-full items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-2.5 text-left transition duration-200 hover:translate-x-1 hover:border-transparent hover:shadow-lg hover:shadow-slate-200"
-            >
-              <BookOpen className="h-10 w-10 shrink-0 rounded-xl bg-emerald-50 p-2.5 text-emerald-600 transition duration-200 group-hover:bg-emerald-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-emerald-500/30" />
-              <span className="text-sm font-semibold text-slate-700 group-hover:text-slate-900">Manage Classes</span>
-            </button>
-
-            {holidaysOn && (
-              <button
-                onClick={() => navigate("/admin/holidays-calendar")}
-                className="group flex w-full items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-2.5 text-left transition duration-200 hover:translate-x-1 hover:border-transparent hover:shadow-lg hover:shadow-slate-200"
-              >
-                <CalendarDays className="h-10 w-10 shrink-0 rounded-xl bg-amber-50 p-2.5 text-amber-600 transition duration-200 group-hover:bg-amber-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-amber-500/30" />
-                <span className="text-sm font-semibold text-slate-700 group-hover:text-slate-900">Academic Calendar</span>
-              </button>
-            )}
-
-            {staffAttendanceOn && (
-              <button
-                onClick={() => navigate("/admin/staff-attendance")}
-                className="group flex w-full items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-2.5 text-left transition duration-200 hover:translate-x-1 hover:border-transparent hover:shadow-lg hover:shadow-slate-200"
-              >
-                <ClipboardCheck className="h-10 w-10 shrink-0 rounded-xl bg-teal-50 p-2.5 text-teal-600 transition duration-200 group-hover:bg-teal-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-teal-500/30" />
-                <span className="text-sm font-semibold text-slate-700 group-hover:text-slate-900">Staff Attendance</span>
-              </button>
-            )}
-          </div>
-        </div>
       </div>
 
       {/* Finance (same live data the accountant dashboard uses) */}
       {feesOn && <FinanceOverview state={finance} loading={financeLoading} onOpen={(to) => navigate(to)} />}
 
       {/* Recent Admissions (students recently added in Admin > Students) */}
-      <div className="overflow-hidden rounded-3xl border border-white bg-white/90 shadow-md shadow-slate-200/70 ring-1 ring-slate-200/60 backdrop-blur">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <div>
             <h2 className="text-lg font-bold tracking-tight text-slate-900">Recent Admissions</h2>

@@ -1,3 +1,4 @@
+import DotsLoader from "../../components/common/DotsLoader";
 // Accountant (and Admin) > Expense Management
 // Record school expenses; they become "outflow" on the Dashboard and Finance Reports once paid.
 // Flow: accountant creates a draft -> submits -> admin approves -> accountant records the payment.
@@ -95,7 +96,7 @@ function ExpenseForm({ expense, onDone, onClose }: { expense?: Expense; onDone: 
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onClose} disabled={busy} className={outlineBtn}>Cancel</button>
-        <button className={btn} disabled={busy}>{busy ? "Saving…" : expense ? "Save changes" : "Save as draft"}</button>
+        <button className={btn} disabled={busy}>{busy ? <DotsLoader size="sm" tone="inherit" label="Saving" /> : expense ? "Save changes" : "Save as draft"}</button>
       </div>
     </form>
   );
@@ -141,7 +142,7 @@ function PayForm({ expense, onDone, onClose }: { expense: Expense; onDone: () =>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onClose} disabled={busy} className={outlineBtn}>Cancel</button>
-        <button className={btn} disabled={busy}>{busy ? "Saving…" : "Record payment"}</button>
+        <button className={btn} disabled={busy}>{busy ? <DotsLoader size="sm" tone="inherit" label="Saving" /> : "Record payment"}</button>
       </div>
     </form>
   );
@@ -176,7 +177,7 @@ function CancelForm({ expense, onDone, onClose }: { expense: Expense; onDone: ()
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onClose} disabled={busy} className={outlineBtn}>Back</button>
         <button className="h-10 rounded-lg bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60" disabled={busy}>
-          {busy ? "Saving…" : "Cancel expense"}
+          {busy ? <DotsLoader size="sm" tone="inherit" label="Saving" /> : "Cancel expense"}
         </button>
       </div>
     </form>
@@ -235,7 +236,7 @@ export default function ExpenseManagement() {
         </div>
       )}
 
-      <div className={`${card} flex flex-wrap items-end gap-3 p-4`}>
+      <div className={`${card} report-filters flex flex-wrap items-end gap-3 p-4`}>
         <label className="text-sm font-medium text-gray-700">Status
           <select value={status} onChange={(e) => { setStatus(e.target.value as ExpenseStatus | ""); setPage(1); }} className={`${inputCls} mt-1 block w-48`}>
             <option value="">All</option>

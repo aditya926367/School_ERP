@@ -39,7 +39,7 @@ export default function FeeCollection() {
   return <div className="min-h-[70vh] space-y-5 bg-slate-50 p-3 sm:p-6">
     <Head title="Fee Collection" sub="Find a student and record a payment against an outstanding invoice." />
     <section className={card + " overflow-hidden"}>
-      <h2 className="flex items-center gap-3 bg-gradient-to-r from-[#27348b] to-indigo-600 px-5 py-4 font-semibold text-white">
+      <h2 className="section-bar flex items-center gap-3 bg-gradient-to-r from-[#27348b] to-indigo-600 px-5 py-4 font-semibold text-white">
         <FaUserGraduate aria-hidden="true" /> Find a student
       </h2>
       <div className="grid gap-4 p-5 text-sm font-medium text-slate-700 md:grid-cols-2 xl:grid-cols-[1fr_1fr_2fr_2fr]">
