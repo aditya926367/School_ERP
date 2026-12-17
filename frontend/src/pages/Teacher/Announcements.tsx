@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 
 import DotsLoader from "../../components/common/DotsLoader";
-import { getMyClasses, type MyClass } from "../../../api/teacherPortalApi";
+import { getMyClasses, type MyClass } from "../../../api/teacher/teacherPortalApi";
 import {
   archiveAnnouncement,
   createAnnouncement,
@@ -30,7 +30,7 @@ import {
   type AnnouncementPriority,
   type FeedAnnouncement,
   type ManagedAnnouncement,
-} from "../../../api/announcementApi";
+} from "../../../api/teacher/announcementApi";
 
 const PRIORITIES: { value: AnnouncementPriority; label: string }[] = [
   { value: "normal", label: "Normal" },

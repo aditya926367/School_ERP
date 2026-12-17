@@ -19,12 +19,12 @@ import {
   createTimetableEntry,
   updateTimetableEntry,
   deleteTimetableEntry,
-} from "../../../api/timetableApi";
+} from "../../../api/common/timetableApi";
 import type {
   PeriodType,
   TimetableEntry,
   TimetableOptions,
-} from "../../../api/timetableApi";
+} from "../../../api/common/timetableApi";
 import SummaryCard from "../../components/common/SummaryCard";
 
 type FormState = {

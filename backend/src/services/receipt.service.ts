@@ -14,7 +14,7 @@ import type {
 import type {
   PaymentHistoryQuery,
   PersonalPaymentHistoryQuery,
-} from "../validations/receipt.validation";
+} from "../validations/accountant/receipt.validation";
 
 // ==========================================
 // FINANCE ACCESS CONTROL

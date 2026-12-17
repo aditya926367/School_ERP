@@ -2,9 +2,9 @@
 // - Print / PDF: a styled page printed from a hidden frame (PDF = "Save as PDF"
 //   in the print dialog, so no PDF library is needed).
 // - CSV: the same sections as plain rows.
-import { modeLabel, type PaymentMode } from "../../../api/accountantApi";
+import { modeLabel, type PaymentMode } from "../../../api/accountant/accountantApi";
 import { money } from "./feeFormat";
-import { categoryLabel, type TransportSummary } from "../../../api/transportApi";
+import { categoryLabel, type TransportSummary } from "../../../api/accountant/transportApi";
 
 export type FinanceReportData = {
   schoolName: string;

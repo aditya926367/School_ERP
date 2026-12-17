@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 
 import StudentAcademicRequest from "../../components/student/StudentAcademicRequest";
-import { loadExamSchedule, examDate, examTimeRange, type ExamSlot } from "../../../api/studentExamsApi";
+import { loadExamSchedule, examDate, examTimeRange, type ExamSlot } from "../../../api/student/studentExamsApi";
 
 type Filter = "All" | "Upcoming" | "Ongoing" | "Completed";
 export default function MyExams() {

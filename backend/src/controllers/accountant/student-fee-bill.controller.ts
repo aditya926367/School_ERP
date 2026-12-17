@@ -24,7 +24,7 @@ import {
   bulkInvoiceSchema,
   invoiceQuerySchema,
   personalInvoiceQuerySchema,
-} from "../../validations/student-fee-bill.validation";
+} from "../../validations/accountant/student-fee-bill.validation";
 
 import * as service
   from "../../services/student-fee-bill.service";

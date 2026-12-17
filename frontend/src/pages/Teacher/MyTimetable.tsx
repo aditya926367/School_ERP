@@ -13,8 +13,8 @@ import {
   DAY_NAMES,
   getMyTeacherTimetable,
   getSchoolPeriods,
-} from "../../../api/timetableApi";
-import type { PeriodSlot, TimetableEntry } from "../../../api/timetableApi";
+} from "../../../api/common/timetableApi";
+import type { PeriodSlot, TimetableEntry } from "../../../api/common/timetableApi";
 import DotsLoader from "../../components/common/DotsLoader";
 import { WEEK_DAYS, formatTime, todayDayOfWeek } from "../../utils/timetable";
 

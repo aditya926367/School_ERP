@@ -16,7 +16,7 @@ import type {
   MessageQueryInput,
   ConversationQueryInput,
   MessageContactQueryInput,
-} from "../validations/message.validation";
+} from "../validations/common/message.validation";
 
 interface UserRecord {
   id: string;

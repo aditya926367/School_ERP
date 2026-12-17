@@ -20,7 +20,7 @@ import {
   STATUS_OPTIONS,
   type LookupCategory,
   type OptionCategory,
-} from "../validations/admin-teacher.validation";
+} from "../validations/admin/admin-teacher.validation";
 
 // No starter values: every school builds its own lists with "+ Add new"
 // in the form, so nothing here is hardcoded.

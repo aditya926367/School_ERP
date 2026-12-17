@@ -20,7 +20,7 @@ import {
   type LibraryAuthor,
   type LibraryBook,
   type LibraryCategory,
-} from "../../../../api/libraryApi";
+} from "../../../../api/library/libraryApi";
 
 import DataTable from "../../../components/common/DataTable";
 import FilterSelect from "../../../components/common/FilterSelect";

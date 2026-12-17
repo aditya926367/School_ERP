@@ -1,7 +1,7 @@
 import prisma from "../lib/prisma";
 import type {
   UpdateSchoolProfileInput,
-} from "../validations/admin.validation";
+} from "../validations/admin/admin.validation";
 
 export async function getSchoolProfile(schoolId: string) {
   return prisma.schools.findUnique({

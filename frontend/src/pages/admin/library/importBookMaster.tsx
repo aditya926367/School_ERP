@@ -5,7 +5,7 @@
 // copies get copy codes (BK0001-001, ...) on the backend.
 import { useState } from "react";
 import type { ChangeEvent } from "react";
-import { importBooks, type ImportBookRow } from "../../../../api/libraryApi";
+import { importBooks, type ImportBookRow } from "../../../../api/library/libraryApi";
 import {
   NEW_CODE_MESSAGE,
   NEW_CODE_PATTERN,

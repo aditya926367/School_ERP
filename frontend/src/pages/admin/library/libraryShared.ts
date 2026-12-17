@@ -2,12 +2,12 @@
 // session scope, roles, styles and small formatters.
 // Shared components are in libraryUi.tsx.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ApiError } from "../../../../api/apiClient";
+import { ApiError } from "../../../../api/common/apiClient";
 import {
   dropLibraryCacheEntry,
   loadThroughLibraryCache,
   readLibraryCache,
-} from "../../../../api/libraryCache";
+} from "../../../../api/library/libraryCache";
 import { SCHOOL_SESSION_CHANGED, SCHOOL_SESSION_EXPIRED } from "../../../utils/schoolAuth";
 
 export const PAGE_SIZES = [5, 10, 25, 50];

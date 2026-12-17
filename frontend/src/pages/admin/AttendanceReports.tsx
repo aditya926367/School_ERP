@@ -6,15 +6,15 @@ import { CalendarDays, Download, Users, CheckCircle2, XCircle, FileBarChart, Clo
 import DotsLoader from "../../components/common/DotsLoader";
 import Pagination from "../../components/common/Pagination";
 import { downloadCsv } from "../../utils/csvExport";
-import { getStudentFormOptions } from "../../../api/studentApi";
-import type { StudentFormOptions } from "../../../api/studentApi";
+import { getStudentFormOptions } from "../../../api/admin/studentApi";
+import type { StudentFormOptions } from "../../../api/admin/studentApi";
 import {
   getAttendanceOverview,
   getClassWiseAttendance,
   getMonthlyAttendance,
   getLowAttendance,
   getStaffAttendanceReport,
-} from "../../../api/attendanceReportApi";
+} from "../../../api/admin/attendanceReportApi";
 import type {
   AttendanceTotals,
   ClassWiseReport,
@@ -23,7 +23,7 @@ import type {
   OverviewReport,
   ReportRange,
   StaffAttendanceReport,
-} from "../../../api/attendanceReportApi";
+} from "../../../api/admin/attendanceReportApi";
 import { statCardClass, statChip } from "../../components/admin/statCardStyles";
 import { StatGlow } from "../../components/admin/StatGlow";
 

@@ -16,11 +16,11 @@ import {
   studentQuerySchema,
   guardianLinkSchema,
   studentDocumentSchema,
-} from "../../validations/student.validation";
+} from "../../validations/admin/student.validation";
 
 import {
   linkStudentAccountSchema,
-} from "../../validations/homework.validation";
+} from "../../validations/common/homework.validation";
 
 import * as service from "../../services/student.service";
 

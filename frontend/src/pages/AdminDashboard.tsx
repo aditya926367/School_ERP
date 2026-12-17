@@ -16,10 +16,10 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
-import { getAdminDashboard } from "../../api/dashboardApi";
-import type { AdminDashboardData } from "../../api/dashboardApi";
-import { getAccountantDashboard } from "../services/accountantDashboardApi";
-import type { AccountantDashboardData } from "../services/accountantDashboardApi";
+import { getAdminDashboard } from "../../api/admin/dashboardApi";
+import type { AdminDashboardData } from "../../api/admin/dashboardApi";
+import { getAccountantDashboard } from "../../api/accountant/accountantDashboardApi";
+import type { AccountantDashboardData } from "../../api/accountant/accountantDashboardApi";
 
 // The API also returns which modules are enabled for this school.
 // A missing value is treated as enabled (older API responses).

@@ -14,8 +14,8 @@ import {
   getFines,
   getInventoryReport,
   getReportPage,
-} from "../../../../api/libraryApi";
-import type { ReportPage, Row } from "../../../../api/libraryApi";
+} from "../../../../api/library/libraryApi";
+import type { ReportPage, Row } from "../../../../api/library/libraryApi";
 import {
   PAGE_SIZES,
   downloadCsv,

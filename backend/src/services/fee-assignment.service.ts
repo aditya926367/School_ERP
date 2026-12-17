@@ -13,7 +13,7 @@ import type {
   FeeAssignmentQueryInput,
   CreateDiscountInput,
   DiscountDecisionInput,
-} from "../validations/fee-assignment.validation";
+} from "../validations/accountant/fee-assignment.validation";
 
 export type FinanceActor = {
   schoolId: string;

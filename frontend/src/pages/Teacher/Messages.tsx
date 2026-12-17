@@ -29,7 +29,7 @@ import {
   type MessagePortal,
   type MessageContact,
   type RecipientSummary,
-} from "../../../api/messageApi";
+} from "../../../api/common/messageApi";
 
 type MessageFolder = "Inbox" | "Sent";
 

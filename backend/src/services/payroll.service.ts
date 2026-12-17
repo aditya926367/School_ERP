@@ -15,7 +15,7 @@ import type {
   UpdatePayrollItemInput,
   PayrollQueryInput,
   PayrollItemsQueryInput,
-} from "../validations/payroll.validation";
+} from "../validations/accountant/payroll.validation";
 
 // ==========================================
 // TYPES

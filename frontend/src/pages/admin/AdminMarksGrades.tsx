@@ -15,11 +15,11 @@ import { Link } from "react-router-dom";
 import { Award, CheckCircle2, Clock, GraduationCap, Save, Search, Users, X } from "lucide-react";
 
 import DotsLoader from "../../components/common/DotsLoader";
-import { getAcademicYears } from "../../../api/academicYearApi";
-import { getExams } from "../../../api/examApi";
-import type { Exam } from "../../../api/examApi";
-import { getMarksRoster, saveMarks } from "../../../api/marksApi";
-import type { MarksInput, MarksRecord, MarksRoster } from "../../../api/marksApi";
+import { getAcademicYears } from "../../../api/admin/academicYearApi";
+import { getExams } from "../../../api/admin/examApi";
+import type { Exam } from "../../../api/admin/examApi";
+import { getMarksRoster, saveMarks } from "../../../api/teacher/marksApi";
+import type { MarksInput, MarksRecord, MarksRoster } from "../../../api/teacher/marksApi";
 import SummaryCard from "../../components/common/SummaryCard";
 
 type Draft = {

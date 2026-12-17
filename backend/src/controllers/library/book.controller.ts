@@ -24,7 +24,7 @@ import {
   updateCopyStatusSchema,
   bookQuerySchema,
   bookCopyQuerySchema,
-} from "../../validations/book.validation";
+} from "../../validations/library/book.validation";
 
 import * as service
   from "../../services/book.service";

@@ -21,7 +21,7 @@ import {
   revokeCertificateSchema,
   certificateQuerySchema,
   personalCertificateQuerySchema,
-} from "../../validations/certificate.validation";
+} from "../../validations/admin/certificate.validation";
 
 import * as service from "../../services/certificate.service";
 

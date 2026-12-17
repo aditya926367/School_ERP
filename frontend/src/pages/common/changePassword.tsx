@@ -4,7 +4,7 @@
 // this one stays signed in.
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { changeMyPassword } from "../../../api/accountApi";
+import { changeMyPassword } from "../../../api/common/accountApi";
 import { useMyAccount } from "./useMyAccount";
 import { AccountHeader } from "./AccountHeader";
 

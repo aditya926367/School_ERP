@@ -16,7 +16,7 @@ import {
   type ObservedStatus,
   type StockItem,
   type StockVerification as Verification,
-} from "../../../../api/libraryApi";
+} from "../../../../api/library/libraryApi";
 import {
   PAGE_SIZES,
   errorText,

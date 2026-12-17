@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { BarChart3, Bus, Fuel, MapPinned, Wrench } from "lucide-react";
-import { getVehicles } from "../../../api/transportApi";
+import { getVehicles } from "../../../api/accountant/transportApi";
 import { AccountantPageLoader, RequestStatus } from "../accountant/feesShared";
 import { useAccountantData } from "../accountant/useAccountantData";
 import BusesTab from "./BusesTab";

@@ -25,7 +25,7 @@ import {
   type UpdateTeacherInput,
   type TeacherQueryInput,
   type TeacherStatus,
-} from "../validations/admin-teacher.validation";
+} from "../validations/admin/admin-teacher.validation";
 
 const AUDIT_MODULE = "Teacher Management";
 

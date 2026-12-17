@@ -28,7 +28,7 @@ import {
   type SectionAttendanceDay,
   type SectionAttendanceRow,
   type StudentAttendanceStatus,
-} from "../../../api/attendanceApi";
+} from "../../../api/teacher/attendanceApi";
 import DotsLoader from "../../components/common/DotsLoader";
 import { attendanceDateProblem, isCompleteIsoDate } from "../../utils/schoolDate";
 

@@ -27,7 +27,7 @@ import {
   attachNoticeDocumentSchema,
   noticeQuerySchema,
   noticeFeedQuerySchema,
-} from "../../validations/notice.validation";
+} from "../../validations/admin/notice.validation";
 
 import * as service
   from "../../services/notice.service";

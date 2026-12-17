@@ -21,7 +21,7 @@ import {
   updateClassSchema,
   createSectionSchema,
   updateSectionSchema,
-} from "../../validations/class-section.validation";
+} from "../../validations/admin/class-section.validation";
 
 import { getSchoolId } from "../../utils/tenant";
 

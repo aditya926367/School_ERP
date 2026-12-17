@@ -1,10 +1,10 @@
 import { Banknote, CircleCheck, Clock3, History, WalletCards } from "lucide-react";
 import { editor, Metrics, pageStyle, PayrollHeader, PayrollTable, StaffName } from "./PayrollUI";
 import { useRef, useState } from "react";
-import { modeLabel, PAYMENT_MODES } from "../../../../api/accountantApi";
-import type { PaymentMode } from "../../../../api/accountantApi";
-import { getPendingSalaries, getSalaryPayments, recordSalaryPayment } from "../../../../api/payrollApi";
-import type { PendingSalary } from "../../../../api/payrollApi";
+import { modeLabel, PAYMENT_MODES } from "../../../../api/accountant/accountantApi";
+import type { PaymentMode } from "../../../../api/accountant/accountantApi";
+import { getPendingSalaries, getSalaryPayments, recordSalaryPayment } from "../../../../api/accountant/payrollApi";
+import type { PendingSalary } from "../../../../api/accountant/payrollApi";
 import Pagination from "../../../components/common/Pagination";
 import { money, todayISO } from "../feeFormat";
 import { AccountantPageLoader, btn, inputCls, LongId, RequestStatus } from "../feesShared";

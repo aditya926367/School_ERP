@@ -15,7 +15,7 @@ import {
   updateAdmissionStatusSchema,
   convertAdmissionSchema,
   admissionDocumentSchema,
-} from "../validations/admission.validation";
+} from "../validations/admin/admission.validation";
 
 import * as service from "../services/admission.service";
 

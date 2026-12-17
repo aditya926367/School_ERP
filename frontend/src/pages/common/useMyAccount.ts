@@ -1,7 +1,7 @@
 // Loads the signed-in user's account (GET /api/auth/account) for the header
 // menu pages. Nothing is read from or saved to the browser.
 import { useCallback, useEffect, useState } from "react";
-import { getMyAccount, type MyAccount } from "../../../api/accountApi";
+import { getMyAccount, type MyAccount } from "../../../api/common/accountApi";
 
 export type AccountState = {
   data: MyAccount | null;

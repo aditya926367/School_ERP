@@ -2,14 +2,14 @@ import type { Request, Response } from "express";
 
 import { sendSuccess, handleAcademicError } from "../../utils/academic-response";
 import { getInvoiceActor } from "./student-fee-bill.controller";
-import { feeIdSchema } from "../../validations/fee-structure.validation";
+import { feeIdSchema } from "../../validations/accountant/fee-structure.validation";
 import {
   editRequestIdSchema,
   editRequestQuerySchema,
   createEditRequestSchema,
   decideEditRequestSchema,
   updateAmountsSchema,
-} from "../../validations/fee-edit-request.validation";
+} from "../../validations/accountant/fee-edit-request.validation";
 import * as service from "../../services/fee-edit-request.service";
 
 // GET /api/accountant/fee-edit-requests  (admin + accountant)

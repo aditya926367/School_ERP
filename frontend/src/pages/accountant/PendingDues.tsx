@@ -1,9 +1,9 @@
 import CsvExport from "./CsvExport";
 import { downloadCsv, loadCsvPages } from "./exportCsv";
 import { useState } from "react";
-import { getPendingDues, sendReminders } from "../../../api/accountantApi";
-import type { DueStatus } from "../../../api/accountantApi";
-import { getFeeOptions } from "../../../api/feeApi";
+import { getPendingDues, sendReminders } from "../../../api/accountant/accountantApi";
+import type { DueStatus } from "../../../api/accountant/accountantApi";
+import { getFeeOptions } from "../../../api/accountant/feeApi";
 import Pagination from "../../components/common/Pagination";
 import { money } from "./feeFormat";
 import { AccountantPageLoader, btn, Head, inputCls, LongId, RecordsTable, RequestStatus, Stat } from "./feesShared";

@@ -11,7 +11,7 @@ import {
   updateBoardPost,
   publishBoardPost,
   archiveBoardPost,
-} from "../../../api/adminCommunicationApi";
+} from "../../../api/admin/adminCommunicationApi";
 import type {
   Audience,
   BoardKind,
@@ -20,9 +20,9 @@ import type {
   NoticeType,
   PostStatus,
   Priority,
-} from "../../../api/adminCommunicationApi";
-import { getStudentFormOptions } from "../../../api/studentApi";
-import type { StudentFormOptions } from "../../../api/studentApi";
+} from "../../../api/admin/adminCommunicationApi";
+import { getStudentFormOptions } from "../../../api/admin/studentApi";
+import type { StudentFormOptions } from "../../../api/admin/studentApi";
 
 const AUDIENCES: { value: Audience; label: string; noticesOnly?: boolean }[] = [
   { value: "all", label: "Everyone" },

@@ -4,9 +4,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Award, FileCheck2, Lock, Printer, RotateCcw } from "lucide-react";
 import DotsLoader from "../../common/DotsLoader";
-import { getCertificateTemplates, issueCertificate, lockCertificate } from "../../../../api/certificateApi";
-import type { CertificateTemplate, CertificateType, IssuedCertificate } from "../../../../api/certificateApi";
-import type { StudentRecord } from "../../../../api/studentApi";
+import { getCertificateTemplates, issueCertificate, lockCertificate } from "../../../../api/admin/certificateApi";
+import type { CertificateTemplate, CertificateType, IssuedCertificate } from "../../../../api/admin/certificateApi";
+import type { StudentRecord } from "../../../../api/admin/studentApi";
 import { StudentPicker } from "./shared";
 import { errorText, inputClass, printCertificate } from "./utils";
 

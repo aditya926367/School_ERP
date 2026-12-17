@@ -5,10 +5,10 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Users, CheckCircle2, XCircle, FileCheck2 } from "lucide-react";
 import DotsLoader from "../../../components/common/DotsLoader";
-import { getCertificateTemplates, issueCertificate } from "../../../../api/certificateApi";
-import type { CertificateTemplate } from "../../../../api/certificateApi";
-import { getAllStudentRecords, getStudentFormOptions } from "../../../../api/studentApi";
-import type { StudentFormOptions, StudentRecord } from "../../../../api/studentApi";
+import { getCertificateTemplates, issueCertificate } from "../../../../api/admin/certificateApi";
+import type { CertificateTemplate } from "../../../../api/admin/certificateApi";
+import { getAllStudentRecords, getStudentFormOptions } from "../../../../api/admin/studentApi";
+import type { StudentFormOptions, StudentRecord } from "../../../../api/admin/studentApi";
 import { errorText, inputClass, studentName } from "../../../components/admin/certificates/utils";
 
 type Outcome = { ok: boolean; message: string };

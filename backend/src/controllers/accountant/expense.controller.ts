@@ -19,7 +19,7 @@ import {
   payExpenseSchema,
   cancelExpenseSchema,
   expenseQuerySchema,
-} from "../../validations/expense.validation";
+} from "../../validations/accountant/expense.validation";
 
 import * as service
   from "../../services/expense.service";

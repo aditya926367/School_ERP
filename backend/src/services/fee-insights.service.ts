@@ -17,7 +17,7 @@ import type {
   FeeProjectionQueryInput,
   ReconciliationRangeInput,
   SaveBankAmountInput,
-} from "../validations/fee-insights.validation";
+} from "../validations/accountant/fee-insights.validation";
 
 const dateOnly = (d: Date) => d.toISOString().slice(0, 10);
 

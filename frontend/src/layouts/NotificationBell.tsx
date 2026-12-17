@@ -1,7 +1,7 @@
 // Header bell: unread count for the signed-in user; click to see the latest notifications.
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ApiError } from "../../api/apiClient";
+import { ApiError } from "../../api/common/apiClient";
 import {
   getNotifications,
   getUnreadNotificationCount,
@@ -9,14 +9,14 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
   type AppNotification,
-} from "../../api/notificationApi";
+} from "../../api/common/notificationApi";
 import {
   decideFeeEditRequest,
   FEE_REQUESTS_CHANGED,
   getFeeEditRequests,
   type EditRequestStatus,
-} from "../../api/feeApi";
-import { NOTIFICATIONS_CHANGED } from "../../api/messageApi";
+} from "../../api/accountant/feeApi";
+import { NOTIFICATIONS_CHANGED } from "../../api/common/messageApi";
 
 type Decision = "approve" | "reject";
 

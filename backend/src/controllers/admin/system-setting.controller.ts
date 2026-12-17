@@ -14,7 +14,7 @@ import {
   systemSettingSectionSchema,
   updateSystemSettingsSchema,
   settingsHistoryQuerySchema,
-} from "../../validations/system-setting.validation";
+} from "../../validations/admin/system-setting.validation";
 
 import * as service from "../../services/system-setting.service";
 

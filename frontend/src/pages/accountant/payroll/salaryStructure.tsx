@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Banknote, CircleMinus, Search, Users, Wallet, WalletCards } from "lucide-react";
-import { createSalaryStructure, getFinanceUser, getPayrollStaff, getSalaryStructure, SALARY_COMPONENTS } from "../../../../api/payrollApi";
-import type { PayrollStaff, SalaryComponent } from "../../../../api/payrollApi";
+import { createSalaryStructure, getFinanceUser, getPayrollStaff, getSalaryStructure, SALARY_COMPONENTS } from "../../../../api/accountant/payrollApi";
+import type { PayrollStaff, SalaryComponent } from "../../../../api/accountant/payrollApi";
 import { money, todayISO } from "../feeFormat";
 import { AccountantPageLoader, btn, card, inputCls, RequestStatus } from "../feesShared";
 import { errorMessage, useAccountantData } from "../useAccountantData";

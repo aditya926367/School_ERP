@@ -31,7 +31,7 @@ import type {
 } from "../types/master-data.types";
 import {
   getOrganizationTypes,
-} from "../api/master-data.api";
+} from "../../../../api/super-admin/master-data.api";
 import {
   getOrganizations,
   getOrganizationById,
@@ -40,7 +40,7 @@ import {
   updateOrganizationStatus,
   mapOrganization,
   toOrganizationPayload,
-} from "../api/organization.api";
+} from "../../../../api/super-admin/organization.api";
 import DotsLoader from "../../../components/common/DotsLoader";
 const emptyOrganizationForm: OrganizationForm = {
   name: "",

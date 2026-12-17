@@ -14,7 +14,7 @@ import {
   addClassSchema,
   addSectionSchema,
   addAcademicYearSchema,
-} from "../../validations/admin-student.validation";
+} from "../../validations/admin/admin-student.validation";
 
 import * as service from "../../services/admin-student.service";
 import type { CommunicationActor } from "../../services/notification.service";

@@ -17,7 +17,7 @@ import {
   createSalaryStructureSchema,
   salaryStructureQuerySchema,
   effectiveSalaryQuerySchema,
-} from "../../validations/salary-structure.validation";
+} from "../../validations/accountant/salary-structure.validation";
 
 import * as service
   from "../../services/salary-structure.service";

@@ -12,7 +12,7 @@ import {
 
 import {
   adminDashboardQuerySchema,
-} from "../../validations/admin-dashboard.validation";
+} from "../../validations/admin/admin-dashboard.validation";
 
 import {
   getAdminDashboard,

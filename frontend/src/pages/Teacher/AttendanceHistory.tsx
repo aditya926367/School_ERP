@@ -19,7 +19,7 @@ import {
   getAttendanceHistory,
   type AttendanceHistoryData,
   type AttendanceHistorySection,
-} from "../../../api/teacherPortalApi";
+} from "../../../api/teacher/teacherPortalApi";
 
 const MAX_DAYS = 92;
 

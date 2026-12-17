@@ -18,7 +18,7 @@ import {
   reconciliationRangeSchema,
   reconciliationDateSchema,
   saveBankAmountSchema,
-} from "../../validations/fee-insights.validation";
+} from "../../validations/accountant/fee-insights.validation";
 
 // GET /api/accountant/fee-students
 export async function getFeeStudentsController(req: Request, res: Response) {

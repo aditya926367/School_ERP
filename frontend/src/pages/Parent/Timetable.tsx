@@ -11,8 +11,8 @@ import { BookOpen, CalendarDays, ChevronLeft, ChevronRight, Clock } from "lucide
 
 import DotsLoader from "../../components/common/DotsLoader";
 import TimetableDayList from "../../components/common/TimetableDayList";
-import { getChildTimetable } from "../../../api/timetableApi";
-import type { TimetableEntry } from "../../../api/timetableApi";
+import { getChildTimetable } from "../../../api/common/timetableApi";
+import type { TimetableEntry } from "../../../api/common/timetableApi";
 import { PARENT_POLICIES, useParentChildren, useParentResource } from "../../utils/parentChildSelection";
 import { ChildPicker, ErrorBox, ResourceStatus } from "../../components/parent/ParentPortalUi";
 import { childGate, errorMessage } from "../../utils/parentFormat";

@@ -23,8 +23,8 @@ import {
   getCalendarOptions,
   getHolidays,
   updateHoliday,
-} from "../../../api/holidayApi";
-import type { ApiHoliday, CalendarOptions, HolidayInput } from "../../../api/holidayApi";
+} from "../../../api/admin/holidayApi";
+import type { ApiHoliday, CalendarOptions, HolidayInput } from "../../../api/admin/holidayApi";
 
 // end is set only for more than one day
 type Holiday = CalendarHoliday;

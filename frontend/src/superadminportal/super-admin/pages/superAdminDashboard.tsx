@@ -23,14 +23,14 @@ import type { DataTableColumn } from "../../../components/common/DataTable";
 import StatusBadge from "../../../components/common/StatusBadge";
 import {
   getDashboardSnapshot,
-} from "../api/dashboard.api";
+} from "../../../../api/super-admin/dashboard.api";
 import {
   formatSubscriptionAmount,
   formatSubscriptionDate,
 
 } from "../utils/subscriptionPreviewStore";
-import type { LiveDashboardSnapshot } from "../api/dashboard.api";
-import type { DashboardRenewal } from "../api/dashboard.api";
+import type { LiveDashboardSnapshot } from "../../../../api/super-admin/dashboard.api";
+import type { DashboardRenewal } from "../../../../api/super-admin/dashboard.api";
 import DotsLoader from "../../../components/common/DotsLoader";
 const BASE = "/super-admin";
 const panel =

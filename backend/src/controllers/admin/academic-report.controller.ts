@@ -15,7 +15,7 @@ import {
   academicPerformanceQuerySchema,
   studentPerformanceQuerySchema,
   rankReportQuerySchema,
-} from "../../validations/academic-report.validation";
+} from "../../validations/admin/academic-report.validation";
 
 import * as service from "../../services/academic-report.service";
 

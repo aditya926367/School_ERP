@@ -21,7 +21,7 @@ import {
   type MyClass,
   type MyClassesData,
   type MyClassPeriod,
-} from "../../../api/teacherPortalApi";
+} from "../../../api/teacher/teacherPortalApi";
 import { WEEK_DAYS, formatTime } from "../../utils/timetable";
 
 // "1" + "B" -> "Class 1-B"; "Class 1" + "B" -> "Class 1-B"

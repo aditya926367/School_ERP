@@ -13,9 +13,9 @@ import {
   getAwards,
   publishAward,
   updateAward,
-} from "../../../../api/awardApi";
-import type { AchievementLevel, Award, AwardCategory, AwardList, AwardStatus } from "../../../../api/awardApi";
-import type { StudentRecord } from "../../../../api/studentApi";
+} from "../../../../api/admin/awardApi";
+import type { AchievementLevel, Award, AwardCategory, AwardList, AwardStatus } from "../../../../api/admin/awardApi";
+import type { StudentRecord } from "../../../../api/admin/studentApi";
 import { StudentPicker } from "../../../components/admin/certificates/shared";
 import { errorText, formatDate, inputClass } from "../../../components/admin/certificates/utils";
 import { statCardClass, statChip } from "../../../components/admin/statCardStyles";

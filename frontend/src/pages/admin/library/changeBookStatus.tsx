@@ -11,7 +11,7 @@ import {
   type BookCopy,
   type CopyStatus,
   type LibraryBook,
-} from "../../../../api/libraryApi";
+} from "../../../../api/library/libraryApi";
 import {
   PAGE_SIZES,
   errorText,

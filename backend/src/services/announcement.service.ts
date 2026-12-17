@@ -13,7 +13,7 @@ import type {
   UpdateAnnouncementInput,
   AnnouncementQueryInput,
   AnnouncementFeedQueryInput,
-} from "../validations/announcement.validation";
+} from "../validations/common/announcement.validation";
 
 // ==========================================
 // TYPES

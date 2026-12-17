@@ -11,7 +11,7 @@ import { useSearchParams } from "react-router-dom";
 import { Inbox, Mail, MailOpen, PenSquare, Send, X } from "lucide-react";
 
 import DotsLoader from "../../components/common/DotsLoader";
-import { ApiError } from "../../../api/apiClient";
+import { ApiError } from "../../../api/common/apiClient";
 import {
   getMessageContacts,
   getLinkedMessage,
@@ -19,7 +19,7 @@ import {
   markMessageRead,
   sendMessage,
   type Message,
-} from "../../../api/messageApi";
+} from "../../../api/common/messageApi";
 import { PARENT_POLICIES, useParentResource } from "../../utils/parentChildSelection";
 import { EmptyState, ErrorBox, PageTitle } from "../../components/parent/ParentPortalUi";
 import { errorMessage, formatDateTime } from "../../utils/parentFormat";

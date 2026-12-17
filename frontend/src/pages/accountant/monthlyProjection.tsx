@@ -1,4 +1,4 @@
-import { getFeeProjection } from "../../../api/accountantApi";
+import { getFeeProjection } from "../../../api/accountant/accountantApi";
 import { money } from "./feeFormat";
 import { AccountantPageLoader, Head, RecordsTable, RequestStatus } from "./feesShared";
 import { useAccountantData } from "./useAccountantData";

@@ -39,7 +39,7 @@ import type {
   ReturnBookInput,
   RenewBookInput,
   BookIssueQueryInput,
-} from "../validations/book-issue.validation";
+} from "../validations/library/book-issue.validation";
 
 // ==========================================
 // TYPES

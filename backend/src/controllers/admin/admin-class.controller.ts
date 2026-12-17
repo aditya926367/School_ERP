@@ -14,7 +14,7 @@ import {
   updateSectionSchema,
   addClassSubjectSchema,
   updateClassSubjectSchema,
-} from "../../validations/admin-class.validation";
+} from "../../validations/admin/admin-class.validation";
 
 import * as service from "../../services/admin-class.service";
 import type { CommunicationActor } from "../../services/notification.service";

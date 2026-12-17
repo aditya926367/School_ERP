@@ -10,12 +10,12 @@ import FilterSelect from "../../../components/common/FilterSelect";
 import DataTable from "../../../components/common/DataTable";
 import type { DataTableColumn } from "../../../components/common/DataTable";
 import Pagination from "../../../components/common/Pagination";
-import { getAuditLogs } from "../api/audit.api";
+import { getAuditLogs } from "../../../../api/super-admin/audit.api";
 import type {
   AuditLogApiRecord,
   AuditLogFilters,
   AuditLogListResponse,
-} from "../api/audit.api";
+} from "../../../../api/super-admin/audit.api";
 import DotsLoader from "../../../components/common/DotsLoader";
 
 const panel = "rounded-xl border border-gray-200 bg-white shadow-sm";

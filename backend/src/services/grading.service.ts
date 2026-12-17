@@ -6,7 +6,7 @@ import { StudentError } from "./student.service";
 import type {
   CreateGradingInput,
   UpdateGradingInput,
-} from "../validations/grading.validation";
+} from "../validations/admin/grading.validation";
 
 export const gradingInclude = {
   grading_scale_items: {

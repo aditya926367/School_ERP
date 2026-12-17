@@ -1,7 +1,7 @@
 // Shared components for the Library pages: table / page states and a book search box.
 import { Fragment, useState } from "react";
 import type { ReactNode } from "react";
-import { getBooks, type LibraryBook } from "../../../../api/libraryApi";
+import { getBooks, type LibraryBook } from "../../../../api/library/libraryApi";
 import { inputStyle, useDebounced, useRemote, useSessionScope } from "./libraryShared";
 import DotsLoader from "../../../components/common/DotsLoader";
 

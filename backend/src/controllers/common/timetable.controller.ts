@@ -15,7 +15,7 @@ import {
   updateTimetableSchema,
   timetableQuerySchema,
   personalTimetableQuerySchema,
-} from "../../validations/timetable.validation";
+} from "../../validations/common/timetable.validation";
 
 import * as service from "../../services/timetable.service";
 

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Download } from "lucide-react";
 import { downloadCsv } from "../accountant/exportCsv";
-import { categoryLabel, fuelLabel, getTransportSummary } from "../../../api/transportApi";
+import { categoryLabel, fuelLabel, getTransportSummary } from "../../../api/accountant/transportApi";
 import { money, todayISO } from "../accountant/feeFormat";
 import { RecordsTable, RequestStatus, Stat } from "../accountant/feesShared";
 import { useAccountantData } from "../accountant/useAccountantData";

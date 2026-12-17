@@ -1,7 +1,7 @@
 import InvoiceGeneration from "./InvoiceGeneration";
 import { useState } from "react";
-import { getChallan, getInvoices, studentName } from "../../../api/accountantApi";
-import type { Challan, Invoice } from "../../../api/accountantApi";
+import { getChallan, getInvoices, studentName } from "../../../api/accountant/accountantApi";
+import type { Challan, Invoice } from "../../../api/accountant/accountantApi";
 import Pagination from "../../components/common/Pagination";
 import { money } from "./feeFormat";
 import { AccountantPageLoader, btn, card, Head, inputCls, LongId, RecordsTable, RequestStatus } from "./feesShared";

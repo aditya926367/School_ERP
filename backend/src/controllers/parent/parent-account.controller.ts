@@ -4,13 +4,13 @@ import { z } from "zod";
 
 import { sendSuccess, handleAcademicError } from "../../utils/academic-response";
 import { getCommunicationActor } from "../common/notification.controller";
-import { parentIdSchema } from "../../validations/parent.validation";
+import { parentIdSchema } from "../../validations/parent/parent.validation";
 import {
   createParentAccountSchema,
   createParentLoginSchema,
   linkChildrenSchema,
   loginStatusSchema,
-} from "../../validations/parent-account.validation";
+} from "../../validations/parent/parent-account.validation";
 import * as service from "../../services/parent-account.service";
 
 const studentIdSchema = z.uuid();

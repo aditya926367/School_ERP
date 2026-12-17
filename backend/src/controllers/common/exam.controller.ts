@@ -17,7 +17,7 @@ import {
   createExamSubjectSchema,
   examTransitionSchema,
   personalExamQuerySchema,
-} from "../../validations/exam.validation";
+} from "../../validations/common/exam.validation";
 
 import * as service from "../../services/exam.service";
 

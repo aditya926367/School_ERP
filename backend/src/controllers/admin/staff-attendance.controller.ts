@@ -9,13 +9,13 @@ import {
 
 import {
   attendanceIdSchema,
-} from "../../validations/attendance.validation";
+} from "../../validations/common/attendance.validation";
 
 import {
   markStaffAttendanceSchema,
   staffAttendanceQuerySchema,
   staffAttendanceHistorySchema,
-} from "../../validations/staff-attendance.validation";
+} from "../../validations/admin/staff-attendance.validation";
 
 import * as service from "../../services/staff-attendance.service";
 

@@ -2,8 +2,8 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Bus, Pencil, Plus } from "lucide-react";
-import { createVehicle, FUEL_TYPES, fuelLabel, updateVehicle } from "../../../api/transportApi";
-import type { FuelType, Vehicle, VehicleFields } from "../../../api/transportApi";
+import { createVehicle, FUEL_TYPES, fuelLabel, updateVehicle } from "../../../api/accountant/transportApi";
+import type { FuelType, Vehicle, VehicleFields } from "../../../api/accountant/transportApi";
 import { errorMessage } from "../accountant/useAccountantData";
 import { Field, Modal } from "./shared";
 import { btn, card, ghostBtn, inputCls, km, numberOrNull, textOrNull } from "./utils";

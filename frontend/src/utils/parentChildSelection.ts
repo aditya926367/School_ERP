@@ -20,7 +20,7 @@ import {
   getParentChildren,
   type ParentCalendar,
   type ParentChildSummary,
-} from "../../api/parentPortalApi";
+} from "../../api/parent/parentPortalApi";
 import {
   CHILD_KEY_PREFIX,
   PARENT_POLICIES,

@@ -1,5 +1,5 @@
 import StudentAcademicRequest from "../../components/student/StudentAcademicRequest";
-import { getMyAttendance, type AttendanceData } from "../../../api/studentAcademicsApi";
+import { getMyAttendance, type AttendanceData } from "../../../api/student/studentAcademicsApi";
 import { useMemo, useState } from "react";
 import {
   CalendarDays,

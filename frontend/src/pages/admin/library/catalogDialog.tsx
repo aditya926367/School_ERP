@@ -12,7 +12,7 @@ import {
   updateCategory,
   type LibraryAuthor,
   type LibraryCategory,
-} from "../../../../api/libraryApi";
+} from "../../../../api/library/libraryApi";
 import { errorText, inputStyle, primaryBtn, secondaryBtn } from "./libraryShared";
 import DotsLoader from "../../../components/common/DotsLoader";
 

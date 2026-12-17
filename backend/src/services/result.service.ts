@@ -17,7 +17,7 @@ import {
 
 import type {
   ResultQueryInput,
-} from "../validations/result.validation";
+} from "../validations/common/result.validation";
 
 export const resultInclude = {
   students: {

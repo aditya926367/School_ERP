@@ -14,7 +14,7 @@ import {
   markAttendanceSchema,
   attendanceQuerySchema,
   attendanceHistorySchema,
-} from "../../validations/attendance.validation";
+} from "../../validations/common/attendance.validation";
 
 import * as service from "../../services/attendance.service";
 

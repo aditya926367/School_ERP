@@ -10,7 +10,7 @@ import {
   brandingKindSchema,
   updateSchoolProfileSchema,
   uploadBrandingSchema,
-} from "../../validations/admin-school-profile.validation";
+} from "../../validations/admin/admin-school-profile.validation";
 
 import * as service from "../../services/admin-school-profile.service";
 import type { CommunicationActor } from "../../services/notification.service";

@@ -18,7 +18,7 @@ import { teachesSectionSubject } from "./teacher-scope";
 
 import type {
   BulkMarksInput,
-} from "../validations/marks.validation";
+} from "../validations/common/marks.validation";
 
 async function requireSubjectAccess(
   tx: Prisma.TransactionClient,

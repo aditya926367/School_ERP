@@ -19,7 +19,7 @@ import type {
   CreateSectionInput,
   UpdateClassInput,
   UpdateSectionInput,
-} from "../validations/admin-class.validation";
+} from "../validations/admin/admin-class.validation";
 
 const MODULE = "Classes & Sections";
 

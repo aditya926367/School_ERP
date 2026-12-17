@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Download, Printer, Receipt, X } from "lucide-react";
 
 import DotsLoader from "../../components/common/DotsLoader";
-import { getChildPayments, getChildReceipt, type FeeReceipt } from "../../../api/parentPortalApi";
+import { getChildPayments, getChildReceipt, type FeeReceipt } from "../../../api/parent/parentPortalApi";
 import { PARENT_POLICIES, useParentChildren, useParentResource } from "../../utils/parentChildSelection";
 import { downloadCsv } from "../../utils/csvExport";
 import { ChildPicker, EmptyState, ErrorBox, PageTitle, StatCard, StatusPill } from "../../components/parent/ParentPortalUi";

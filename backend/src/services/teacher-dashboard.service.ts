@@ -18,7 +18,7 @@ import type {
 
 import type {
   TeacherDashboardQuery,
-} from "../validations/teacher-dashboard.validation";
+} from "../validations/teacher/teacher-dashboard.validation";
 
 interface TeacherRecord {
   id: string;

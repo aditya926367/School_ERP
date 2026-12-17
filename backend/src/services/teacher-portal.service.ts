@@ -9,7 +9,7 @@ import { StudentError } from "./student.service";
 import {
   ATTENDANCE_HISTORY_MAX_DAYS,
   type AttendanceHistoryQuery,
-} from "../validations/teacher-portal.validation";
+} from "../validations/teacher/teacher-portal.validation";
 
 import type { CommunicationActor } from "./notification.service";
 

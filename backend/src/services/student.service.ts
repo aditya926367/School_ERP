@@ -10,7 +10,7 @@ import type {
   StudentQueryInput,
   GuardianLinkInput,
   StudentDocumentInput,
-} from "../validations/student.validation";
+} from "../validations/admin/student.validation";
 
 export class StudentError extends Error {
   constructor(

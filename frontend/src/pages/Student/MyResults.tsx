@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Award, FileText, Printer, Search } from 'lucide-react';
 import StudentAcademicRequest from '../../components/student/StudentAcademicRequest';
-import { loadPublishedExams, loadReportCard, examDate, type PublishedExam, type ReportCard } from '../../../api/studentExamsApi';
+import { loadPublishedExams, loadReportCard, examDate, type PublishedExam, type ReportCard } from '../../../api/student/studentExamsApi';
 
 export default function MyResults() {
   const [refresh, setRefresh] = useState(0);

@@ -6,7 +6,7 @@ import { StudentError } from "./student.service";
 import type {
   NotificationQueryInput,
   NotificationType,
-} from "../validations/notification.validation";
+} from "../validations/common/notification.validation";
 
 export interface CommunicationActor {
   schoolId: string;

@@ -2,8 +2,8 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import Pagination from "../../../components/common/Pagination";
-import { createAuthor, getAuthors, updateAuthor } from "../../../../api/libraryApi";
-import type { LibraryAuthor } from "../../../../api/libraryApi";
+import { createAuthor, getAuthors, updateAuthor } from "../../../../api/library/libraryApi";
+import type { LibraryAuthor } from "../../../../api/library/libraryApi";
 import {
   PAGE_SIZES,
   errorText,

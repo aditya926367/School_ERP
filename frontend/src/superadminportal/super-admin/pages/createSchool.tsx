@@ -18,7 +18,7 @@ import {
   createSchool,
   getSchoolFormOptions,
   getNextSchoolCode,
-} from "../api/school.api";
+} from "../../../../api/super-admin/school.api";
 import type {
   CreateSchoolPayload,
   CreateSchoolResponse,
