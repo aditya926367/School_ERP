@@ -84,8 +84,8 @@ export default function CertificateRegister({ mode = "manage" }: { mode?: "manag
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">{mode === "lock" ? "Lock Certificates" : "Manage Certificates"}</h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <h1 className="text-2xl font-bold bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">{mode === "lock" ? "Lock Certificates" : "Manage Certificates"}</h1>
+          <p className="mt-1 text-sm text-slate-500">
             {mode === "lock"
               ? "Lock draft certificates to make them final. Locked certificates cannot be unlocked; revoke one if it was issued by mistake."
               : "Every certificate issued to students, with its status."}
@@ -94,23 +94,23 @@ export default function CertificateRegister({ mode = "manage" }: { mode?: "manag
         <button
           type="button"
           onClick={() => navigate("/individualCertificate")}
-          className="inline-flex items-center gap-2 self-start rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white"
+          className="inline-flex items-center gap-2 self-start rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-medium text-white"
         >
           <Plus size={16} /> Issue certificate
         </button>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Tile label="Total" value={summary?.total ?? 0} icon={<Files size={20} />} tone="bg-blue-50 text-blue-700" />
+        <Tile label="Total" value={summary?.total ?? 0} icon={<Files size={20} />} tone="bg-indigo-50 text-indigo-700" />
         <Tile label="Drafts (unlocked)" value={summary?.draft_count ?? 0} icon={<FilePen size={20} />} tone="bg-amber-50 text-amber-700" />
         <Tile label="Issued (locked)" value={summary?.issued_count ?? 0} icon={<FileCheck2 size={20} />} tone="bg-emerald-50 text-emerald-700" />
         <Tile label="Revoked" value={summary?.revoked_count ?? 0} icon={<FileX2 size={20} />} tone="bg-red-50 text-red-700" />
       </div>
 
-      <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="grid grid-cols-1 gap-3 border-b border-gray-200 p-4 sm:grid-cols-[2fr_1fr_1fr_auto]">
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="grid grid-cols-1 gap-3 border-b border-slate-200 p-4 sm:grid-cols-[2fr_1fr_1fr_auto]">
           <label className="relative">
-            <Search size={16} className="absolute left-3 top-3 text-gray-400" />
+            <Search size={16} className="absolute left-3 top-3 text-slate-400" />
             <input
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
@@ -147,21 +147,21 @@ export default function CertificateRegister({ mode = "manage" }: { mode?: "manag
                 <th className="px-4 py-3 text-right font-semibold">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-slate-100">
               {records.map((c) => (
-                <tr key={c.id} className="hover:bg-gray-50">
+                <tr key={c.id} className="hover:bg-slate-50">
                   <td className="px-4 py-3">
-                    <p className="font-medium text-gray-900">{c.display_title}</p>
-                    <p className="font-mono text-xs text-gray-500">{c.certificate_no}</p>
+                    <p className="font-medium text-slate-900">{c.display_title}</p>
+                    <p className="font-mono text-xs text-slate-500">{c.certificate_no}</p>
                   </td>
                   <td className="px-4 py-3">
-                    <p className="capitalize text-gray-800">{c.student_name}</p>
-                    <p className="text-xs text-gray-500">{c.admission_no}</p>
+                    <p className="capitalize text-slate-800">{c.student_name}</p>
+                    <p className="text-xs text-slate-500">{c.admission_no}</p>
                   </td>
-                  <td className="px-4 py-3 capitalize text-gray-600">{c.display_type}</td>
-                  <td className="px-4 py-3 text-gray-600">
+                  <td className="px-4 py-3 capitalize text-slate-600">{c.display_type}</td>
+                  <td className="px-4 py-3 text-slate-600">
                     {formatDate(c.issue_date)}
-                    {c.issued_by_name && <span className="block text-xs text-gray-400">by {c.issued_by_name}</span>}
+                    {c.issued_by_name && <span className="block text-xs text-slate-400">by {c.issued_by_name}</span>}
                   </td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${statusStyle[c.status] ?? ""}`}>{c.status}</span>
@@ -182,7 +182,7 @@ export default function CertificateRegister({ mode = "manage" }: { mode?: "manag
               ))}
               {!loading && records.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-sm text-gray-500">No certificates match these filters.</td>
+                  <td colSpan={6} className="px-4 py-12 text-center text-sm text-slate-500">No certificates match these filters.</td>
                 </tr>
               )}
             </tbody>
@@ -204,16 +204,16 @@ export default function CertificateRegister({ mode = "manage" }: { mode?: "manag
       {viewing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && setViewing(null)}>
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white shadow-xl">
-            <div className="flex items-start justify-between border-b border-gray-200 p-5">
+            <div className="flex items-start justify-between border-b border-slate-200 p-5">
               <div>
-                <h2 className="text-lg font-semibold text-gray-900">{viewing.display_title}</h2>
-                <p className="mt-1 text-sm text-gray-500">{viewing.certificate_no} · {viewing.student_name}</p>
+                <h2 className="text-lg font-semibold text-slate-900">{viewing.display_title}</h2>
+                <p className="mt-1 text-sm text-slate-500">{viewing.certificate_no} · {viewing.student_name}</p>
               </div>
-              <button type="button" onClick={() => setViewing(null)} className="rounded-lg p-2 hover:bg-gray-100" aria-label="Close"><X size={18} /></button>
+              <button type="button" onClick={() => setViewing(null)} className="rounded-lg p-2 hover:bg-slate-100" aria-label="Close"><X size={18} /></button>
             </div>
             <div className="space-y-4 p-5">
-              <p className="whitespace-pre-line rounded-lg border border-gray-200 p-4 font-serif text-sm leading-7 text-gray-800">{viewing.rendered_body}</p>
-              {viewing.remarks && <p className="text-sm text-gray-600"><strong>Remarks:</strong> {viewing.remarks}</p>}
+              <p className="whitespace-pre-line rounded-lg border border-slate-200 p-4 font-serif text-sm leading-7 text-slate-800">{viewing.rendered_body}</p>
+              {viewing.remarks && <p className="text-sm text-slate-600"><strong>Remarks:</strong> {viewing.remarks}</p>}
               {viewing.revoked_at && (
                 <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
                   Revoked on {formatDate(viewing.revoked_at)}{viewing.revocation_reason ? `: ${viewing.revocation_reason}` : ""}
@@ -260,19 +260,19 @@ function RevokeDialog({ cert, onClose, onDone }: { cert: IssuedCertificate; onCl
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <div className="w-full max-w-md rounded-xl bg-white shadow-xl">
-        <div className="border-b border-gray-200 p-5">
-          <h2 className="text-lg font-semibold text-gray-900">Revoke certificate</h2>
-          <p className="mt-1 text-sm text-gray-500">{cert.certificate_no} · {cert.student_name}</p>
+        <div className="border-b border-slate-200 p-5">
+          <h2 className="text-lg font-semibold text-slate-900">Revoke certificate</h2>
+          <p className="mt-1 text-sm text-slate-500">{cert.certificate_no} · {cert.student_name}</p>
         </div>
         <div className="space-y-3 p-5">
-          <label className="block text-sm font-medium text-gray-700">
+          <label className="block text-sm font-medium text-slate-700">
             Reason *
             <textarea autoFocus rows={3} maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} className={`${inputClass} mt-1`} />
           </label>
           {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         </div>
-        <div className="flex justify-end gap-2 border-t border-gray-100 bg-gray-50 p-4">
-          <button type="button" onClick={onClose} className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700">Cancel</button>
+        <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50 p-4">
+          <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700">Cancel</button>
           <button type="button" onClick={submit} disabled={saving} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-60">
             {saving ? "Revoking…" : "Revoke"}
           </button>
@@ -289,7 +289,7 @@ function IconButton({ title, onClick, disabled, danger, children }: { title: str
       title={title}
       onClick={onClick}
       disabled={disabled}
-      className={`rounded-lg p-2 text-gray-500 disabled:opacity-30 ${danger ? "hover:bg-red-50 hover:text-red-600" : "hover:bg-blue-50 hover:text-blue-700"}`}
+      className={`rounded-lg p-2 text-slate-500 disabled:opacity-30 ${danger ? "hover:bg-red-50 hover:text-red-600" : "hover:bg-indigo-50 hover:text-indigo-700"}`}
     >
       {children}
     </button>
@@ -298,12 +298,12 @@ function IconButton({ title, onClick, disabled, danger, children }: { title: str
 
 function Tile({ label, value, icon, tone }: { label: string; value: number; icon: ReactNode; tone: string }) {
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex items-center justify-between">
-        <p className="text-sm font-medium text-gray-500">{label}</p>
+        <p className="text-sm font-medium text-slate-500">{label}</p>
         <span className={`rounded-lg p-2.5 ${tone}`}>{icon}</span>
       </div>
-      <p className="mt-3 text-2xl font-bold text-gray-900">{value}</p>
+      <p className="mt-3 text-2xl font-bold text-slate-900">{value}</p>
     </div>
   );
 }

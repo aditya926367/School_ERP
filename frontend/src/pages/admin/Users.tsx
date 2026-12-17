@@ -16,6 +16,8 @@ import {
   resetUserPassword,
 } from "../../../api/userApi";
 import type { Role, UserAccount, UserStatus } from "../../../api/userApi";
+import { statCardClass, statChip } from "../../components/admin/statCardStyles";
+import { StatGlow } from "../../components/admin/StatGlow";
 
 type FormState = {
   full_name: string;
@@ -32,7 +34,7 @@ const PAGE_SIZES = [10, 20, 50, 100];
 
 const roleTones = [
   "bg-violet-50 text-violet-700 ring-violet-200",
-  "bg-blue-50 text-blue-700 ring-blue-200",
+  "bg-indigo-50 text-indigo-700 ring-indigo-200",
   "bg-emerald-50 text-emerald-700 ring-emerald-200",
   "bg-amber-50 text-amber-700 ring-amber-200",
   "bg-rose-50 text-rose-700 ring-rose-200",
@@ -239,12 +241,12 @@ export default function Users() {
             <div className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-500">
               <UsersRound size={16} /> Administration <span>/</span> User accounts
             </div>
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900">Users Management</h1>
+            <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">Users Management</h1>
             <p className="mt-1 text-slate-500">Create accounts, update user details, and assign roles to each person.</p>
           </div>
           <button
             onClick={openCreate}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#27348b] px-4 py-3 text-sm font-semibold text-white shadow-sm transition "
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-3 text-sm font-semibold text-white shadow-sm transition "
           >
             <Plus size={18} /> Add user
           </button>
@@ -389,7 +391,7 @@ export default function Users() {
                           <button
                             title="Reset password"
                             onClick={() => setPasswordFor(u)}
-                            className="rounded-lg p-2 text-slate-500 hover:bg-blue-50 hover:text-blue-700"
+                            className="rounded-lg p-2 text-slate-500 hover:bg-indigo-50 hover:text-indigo-700"
                           >
                             <KeyRound size={16} />
                           </button>
@@ -524,7 +526,7 @@ export default function Users() {
                         key={r.id}
                         onClick={() => toggleRole(r.id)}
                         className={`rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-inset transition ${
-                          on ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50"
+                          on ? "bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 text-white ring-indigo-600" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50"
                         }`}
                       >
                         {r.role_name}
@@ -546,7 +548,7 @@ export default function Users() {
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-semibold text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:opacity-60"
               >
                 <Save size={16} />
                 {saving ? "Saving…" : editing ? "Save changes" : "Create account"}
@@ -626,7 +628,7 @@ function ResetPasswordDialog({ user, onClose }: { user: UserAccount; onClose: ()
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+              className="rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-semibold text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:opacity-60"
             >
               {saving ? "Saving…" : "Reset password"}
             </button>
@@ -657,12 +659,13 @@ function Stat({ label, value, note, icon, tone }: { label: string; value: number
     violet: "bg-violet-50 text-violet-700",
   };
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className={statCardClass}>
+      <StatGlow tone={tones[tone]} />
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium text-slate-500">{label}</span>
-        <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${tones[tone]}`}>{icon}</span>
+        <span className={`${statChip(tones[tone])} h-10 w-10`}>{icon}</span>
       </div>
-      <div className="mt-4 text-3xl font-bold tracking-tight text-slate-900">{value}</div>
+      <div className="mt-4 text-2xl font-bold tracking-tight text-slate-900">{value}</div>
       <p className="mt-1 text-xs text-slate-500">{note}</p>
     </div>
   );

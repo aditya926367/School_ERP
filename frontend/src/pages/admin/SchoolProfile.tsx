@@ -79,7 +79,7 @@ const TYPE_NAMES: Record<string, string> = {
 };
 
 const inputClassName =
-  "w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-800 outline-none transition focus:border-[#27348b] focus:ring-2 focus:ring-[#27348b]/10";
+  "w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10";
 
 function toForm(data: SchoolProfileData): SchoolForm {
   const p = data.profile;
@@ -133,9 +133,9 @@ function errorText(error: unknown) {
 function Field({ label, children, className = "", hint }: { label: string; children: ReactNode; className?: string; hint?: string }) {
   return (
     <div className={className}>
-      <label className="mb-2 block text-sm font-medium text-gray-700">{label}</label>
+      <label className="mb-2 block text-sm font-medium text-slate-700">{label}</label>
       {children}
-      {hint && <p className="mt-1 text-xs text-gray-500">{hint}</p>}
+      {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
     </div>
   );
 }
@@ -175,7 +175,7 @@ function BrandingCard({
   };
 
   return (
-    <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
       <input
         ref={inputRef}
         type="file"
@@ -186,10 +186,10 @@ function BrandingCard({
       />
 
       <div className="mb-4 flex items-center gap-3">
-        <div className="rounded-lg bg-[#27348b]/10 p-2 text-[#27348b]">{icon}</div>
+        <div className="rounded-lg bg-indigo-600/10 p-2 text-indigo-700">{icon}</div>
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold text-gray-800">{title}</h3>
-          <p className="mt-1 text-xs text-gray-500">{description}</p>
+          <h3 className="text-sm font-semibold text-slate-800">{title}</h3>
+          <p className="mt-1 text-xs text-slate-500">{description}</p>
         </div>
       </div>
 
@@ -197,7 +197,7 @@ function BrandingCard({
         type="button"
         onClick={() => inputRef.current?.click()}
         disabled={busy}
-        className="flex h-40 w-full flex-col items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 p-3 text-center transition hover:border-[#27348b] hover:bg-[#27348b]/5 focus:outline-none focus:ring-2 focus:ring-[#27348b]/30 disabled:cursor-wait"
+        className="flex h-40 w-full flex-col items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 p-3 text-center transition hover:border-indigo-500 hover:bg-indigo-600/5 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:cursor-wait"
         aria-label={file ? `Replace ${title.toLowerCase()}` : `Upload ${title.toLowerCase()}`}
       >
         {busy ? (
@@ -205,21 +205,21 @@ function BrandingCard({
         ) : file ? (
           isPdf || !previewUrl ? (
             <>
-              <FileText size={40} className="text-[#27348b]" />
-              <span className="mt-2 max-w-full truncate text-xs font-medium text-gray-700">{file.file_name}</span>
-              <span className="mt-1 text-xs text-gray-500">Click to replace</span>
+              <FileText size={40} className="text-indigo-700" />
+              <span className="mt-2 max-w-full truncate text-xs font-medium text-slate-700">{file.file_name}</span>
+              <span className="mt-1 text-xs text-slate-500">Click to replace</span>
             </>
           ) : (
             <>
               <img src={previewUrl} alt={title} className="max-h-28 max-w-full object-contain" />
-              <span className="mt-2 max-w-full truncate text-xs text-gray-600">{file.file_name}</span>
+              <span className="mt-2 max-w-full truncate text-xs text-slate-600">{file.file_name}</span>
             </>
           )
         ) : (
           <>
-            <Upload size={28} className="mb-2 text-gray-400" />
-            <span className="text-sm font-medium text-gray-700">Click to upload</span>
-            <span className="mt-1 text-xs text-gray-500">
+            <Upload size={28} className="mb-2 text-slate-400" />
+            <span className="text-sm font-medium text-slate-700">Click to upload</span>
+            <span className="mt-1 text-xs text-slate-500">
               {formats} · Max {maxMb} MB
             </span>
           </>
@@ -231,7 +231,7 @@ function BrandingCard({
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={busy}
-          className="flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg border border-[#27348b] px-3 py-2 text-sm font-medium text-[#27348b] transition hover:bg-[#27348b]/5 disabled:opacity-60"
+          className="flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg border border-indigo-500 px-3 py-2 text-sm font-medium text-indigo-700 transition hover:bg-indigo-600/5 disabled:opacity-60"
         >
           <Upload size={16} />
           {file ? "Replace file" : "Choose file"}
@@ -252,10 +252,10 @@ function BrandingCard({
       </div>
 
       {file ? (
-        <p className="mt-2 break-all text-xs text-gray-500">
+        <p className="mt-2 break-all text-xs text-slate-500">
           {Math.max(1, Math.round(file.file_size / 1024))} KB · {file.file_name}
           {isPdf && previewUrl ? (
-            <a href={previewUrl} target="_blank" rel="noreferrer" className="ml-2 font-medium text-[#27348b] underline">
+            <a href={previewUrl} target="_blank" rel="noreferrer" className="ml-2 font-medium text-indigo-700 underline">
               Open PDF
             </a>
           ) : null}
@@ -456,8 +456,8 @@ export default function SchoolProfile() {
   return (
     <div className="mx-auto w-full max-w-6xl pb-8">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-800">School Profile</h1>
-        <p className="mt-1 text-sm text-gray-500">Manage your school information and official branding.</p>
+        <h1 className="text-2xl font-bold bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">School Profile</h1>
+        <p className="mt-1 text-sm text-slate-500">Manage your school information and official branding.</p>
       </div>
 
       {errorMessage ? (
@@ -477,7 +477,7 @@ export default function SchoolProfile() {
 
       {successMessage ? (
         <div
-          className="mb-4 flex items-start justify-between gap-3 rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-800"
+          className="mb-4 flex items-start justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800"
           role="status"
         >
           <div className="flex items-start gap-2">
@@ -487,7 +487,7 @@ export default function SchoolProfile() {
           <button
             type="button"
             onClick={() => setSuccessMessage("")}
-            className="rounded p-1 hover:bg-green-100"
+            className="rounded p-1 hover:bg-emerald-100"
             aria-label="Dismiss success message"
           >
             <X size={16} />
@@ -496,14 +496,14 @@ export default function SchoolProfile() {
       ) : null}
 
       <form onSubmit={saveChanges} noValidate>
-        <section className="mb-6 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-          <div className="flex items-center gap-3 border-b border-gray-200 px-6 py-5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#27348b]/10 text-[#27348b]">
+        <section className="mb-6 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex items-center gap-3 border-b border-slate-200 px-6 py-5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-600/10 text-indigo-700">
               <School size={21} />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-gray-800">School Information</h2>
-              <p className="text-sm text-gray-500">Basic details about your school</p>
+              <h2 className="text-lg font-semibold text-slate-800">School Information</h2>
+              <p className="text-sm text-slate-500">Basic details about your school</p>
             </div>
           </div>
 
@@ -521,8 +521,8 @@ export default function SchoolProfile() {
 
             <Field label="School Code" hint="Used to log in. Only the super admin can change it.">
               <div className="relative">
-                <Lock size={16} className="absolute left-3 top-3 text-gray-400" />
-                <input className={`${inputClassName} cursor-not-allowed bg-gray-100 pl-9`} value={data.profile.school_code} readOnly />
+                <Lock size={16} className="absolute left-3 top-3 text-slate-400" />
+                <input className={`${inputClassName} cursor-not-allowed bg-slate-100 pl-9`} value={data.profile.school_code} readOnly />
               </div>
             </Field>
 
@@ -557,7 +557,7 @@ export default function SchoolProfile() {
 
             <Field label="Address" className="md:col-span-2">
               <div className="relative">
-                <MapPin size={16} className="absolute left-3 top-3 text-gray-400" />
+                <MapPin size={16} className="absolute left-3 top-3 text-slate-400" />
                 <textarea
                   className={`${inputClassName} resize-y pl-9`}
                   rows={3}
@@ -589,7 +589,7 @@ export default function SchoolProfile() {
 
             <Field label="Contact Number">
               <div className="relative">
-                <Phone size={16} className="absolute left-3 top-3 text-gray-400" />
+                <Phone size={16} className="absolute left-3 top-3 text-slate-400" />
                 <input
                   className={`${inputClassName} pl-9`}
                   type="tel"
@@ -604,7 +604,7 @@ export default function SchoolProfile() {
 
             <Field label="Email Address">
               <div className="relative">
-                <Mail size={16} className="absolute left-3 top-3 text-gray-400" />
+                <Mail size={16} className="absolute left-3 top-3 text-slate-400" />
                 <input
                   className={`${inputClassName} pl-9`}
                   type="email"
@@ -618,7 +618,7 @@ export default function SchoolProfile() {
 
             <Field label="Website" className="md:col-span-2">
               <div className="relative">
-                <Globe size={16} className="absolute left-3 top-3 text-gray-400" />
+                <Globe size={16} className="absolute left-3 top-3 text-slate-400" />
                 <input
                   className={`${inputClassName} pl-9`}
                   type="url"
@@ -632,11 +632,11 @@ export default function SchoolProfile() {
             </Field>
           </div>
 
-          <div className="flex justify-end border-t border-gray-200 px-6 py-4">
+          <div className="flex justify-end border-t border-slate-200 px-6 py-4">
             <button
               type="submit"
               disabled={isSaving}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#27348b] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#1f2a70] focus:outline-none focus:ring-2 focus:ring-[#27348b]/30 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-5 py-2.5 text-sm font-medium text-white transition hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSaving ? <DotsLoader size="sm" tone="inherit" decorative /> : <Save size={17} />}
               {isSaving ? "Saving…" : "Save Changes"}
@@ -645,14 +645,14 @@ export default function SchoolProfile() {
         </section>
       </form>
 
-      <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="flex items-center gap-3 border-b border-gray-200 px-6 py-5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#27348b]/10 text-[#27348b]">
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex items-center gap-3 border-b border-slate-200 px-6 py-5">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-600/10 text-indigo-700">
             <ImageIcon size={21} />
           </div>
           <div>
-            <h2 className="text-lg font-semibold text-gray-800">School Branding</h2>
-            <p className="text-sm text-gray-500">
+            <h2 className="text-lg font-semibold text-slate-800">School Branding</h2>
+            <p className="text-sm text-slate-500">
               Upload the official logo, signature, stamp and letterhead. Files are saved as soon as you choose them.
             </p>
           </div>

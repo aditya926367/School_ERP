@@ -51,7 +51,7 @@ const SETTABLE_STATUSES: Exclude<AdmissionStatus, "converted">[] = [
 const PAGE_SIZES = [5, 10, 20, 50];
 
 const inputClass =
-  "mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
+  "mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
 
 const emptyForm = {
   applicant_name: "",
@@ -269,7 +269,7 @@ export default function Admissions() {
         actions={
           <button
             onClick={openAddForm}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white "
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-medium text-white "
           >
             <Plus size={18} />
             New Application
@@ -283,8 +283,8 @@ export default function Admissions() {
           label="Total Applications"
           value={counts.total}
           icon={<Users size={22} />}
-          iconClassName="text-blue-600"
-          iconBackgroundClassName="bg-blue-50"
+          iconClassName="text-indigo-600"
+          iconBackgroundClassName="bg-indigo-50"
         />
         <SummaryCard
           label="Pending Review"
@@ -297,8 +297,8 @@ export default function Admissions() {
           label="Approved / Enrolled"
           value={counts.approved}
           icon={<CheckCircle size={22} />}
-          iconClassName="text-green-600"
-          iconBackgroundClassName="bg-green-50"
+          iconClassName="text-emerald-600"
+          iconBackgroundClassName="bg-emerald-50"
         />
         <SummaryCard
           label="Rejected"
@@ -310,12 +310,12 @@ export default function Admissions() {
       </div>
 
       {/* Application directory */}
-      <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="border-b border-gray-200 p-4">
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="border-b border-slate-200 p-4">
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
-              <h2 className="font-semibold text-gray-900">Admission Applications</h2>
-              <p className="mt-1 text-sm text-gray-500">Search, review and update applications.</p>
+              <h2 className="font-semibold text-slate-900">Admission Applications</h2>
+              <p className="mt-1 text-sm text-slate-500">Search, review and update applications.</p>
             </div>
             {loading && <DotsLoader size="sm" />}
           </div>
@@ -359,7 +359,7 @@ export default function Admissions() {
               key: "application",
               header: "Application",
               render: (admission: Admission) => (
-                <span className="text-sm font-medium text-blue-700">{admission.application_no}</span>
+                <span className="text-sm font-medium text-indigo-700">{admission.application_no}</span>
               ),
             },
             {
@@ -367,8 +367,8 @@ export default function Admissions() {
               header: "Student",
               render: (admission: Admission) => (
                 <div>
-                  <p className="text-sm font-medium capitalize text-gray-900">{admission.applicant_name}</p>
-                  <p className="mt-1 text-xs text-gray-500">DOB {formatDate(admission.date_of_birth)}</p>
+                  <p className="text-sm font-medium capitalize text-slate-900">{admission.applicant_name}</p>
+                  <p className="mt-1 text-xs text-slate-500">DOB {formatDate(admission.date_of_birth)}</p>
                 </div>
               ),
             },
@@ -376,7 +376,7 @@ export default function Admissions() {
               key: "class",
               header: "Class",
               render: (admission: Admission) => (
-                <span className="text-sm text-gray-600">{admission.applying_for_class || "—"}</span>
+                <span className="text-sm text-slate-600">{admission.applying_for_class || "—"}</span>
               ),
             },
             {
@@ -384,8 +384,8 @@ export default function Admissions() {
               header: "Parent / Guardian",
               render: (admission: Admission) => (
                 <div>
-                  <p className="text-sm text-gray-800">{admission.parent_name || "—"}</p>
-                  <p className="mt-1 text-xs text-gray-500">{admission.parent_phone || ""}</p>
+                  <p className="text-sm text-slate-800">{admission.parent_name || "—"}</p>
+                  <p className="mt-1 text-xs text-slate-500">{admission.parent_phone || ""}</p>
                 </div>
               ),
             },
@@ -393,7 +393,7 @@ export default function Admissions() {
               key: "appliedDate",
               header: "Applied On",
               render: (admission: Admission) => (
-                <span className="text-sm text-gray-600">{formatDate(admission.application_date)}</span>
+                <span className="text-sm text-slate-600">{formatDate(admission.application_date)}</span>
               ),
             },
             {
@@ -424,9 +424,9 @@ export default function Admissions() {
               <DotsLoader block label="Loading applications" />
             ) : (
               <div>
-                <FileText size={32} className="mx-auto text-gray-300" />
-                <p className="mt-2 text-sm font-medium text-gray-700">No applications found</p>
-                <p className="mt-1 text-sm text-gray-500">Try another search or status filter.</p>
+                <FileText size={32} className="mx-auto text-slate-300" />
+                <p className="mt-2 text-sm font-medium text-slate-700">No applications found</p>
+                <p className="mt-1 text-sm text-slate-500">Try another search or status filter.</p>
               </div>
             )
           }
@@ -451,25 +451,25 @@ export default function Admissions() {
       {showForm && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/40 p-4">
           <div className="my-auto w-full max-w-3xl rounded-xl bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-gray-200 p-5">
+            <div className="flex items-center justify-between border-b border-slate-200 p-5">
               <div>
-                <h2 className="text-lg font-semibold text-gray-900">
+                <h2 className="text-lg font-semibold text-slate-900">
                   {editing ? `Edit Application ${editing.application_no}` : "New Admission Application"}
                 </h2>
-                <p className="mt-1 text-sm text-gray-500">Enter the student and guardian information.</p>
+                <p className="mt-1 text-sm text-slate-500">Enter the student and guardian information.</p>
               </div>
 
-              <button onClick={closeForm} className="rounded-lg p-2 hover:bg-gray-100" aria-label="Close form">
+              <button onClick={closeForm} className="rounded-lg p-2 hover:bg-slate-100" aria-label="Close form">
                 <X size={20} />
               </button>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-6 p-5">
               <div>
-                <h3 className="mb-3 font-semibold text-gray-800">Student Information</h3>
+                <h3 className="mb-3 font-semibold text-slate-800">Student Information</h3>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <label className="text-sm font-medium text-gray-700">
+                  <label className="text-sm font-medium text-slate-700">
                     Student Full Name *
                     <input
                       required
@@ -481,7 +481,7 @@ export default function Admissions() {
                     />
                   </label>
 
-                  <label className="text-sm font-medium text-gray-700">
+                  <label className="text-sm font-medium text-slate-700">
                     Date of Birth
                     <input
                       type="date"
@@ -492,7 +492,7 @@ export default function Admissions() {
                     />
                   </label>
 
-                  <label className="text-sm font-medium text-gray-700">
+                  <label className="text-sm font-medium text-slate-700">
                     Class Applying For *
                     <select
                       required
@@ -516,10 +516,10 @@ export default function Admissions() {
               </div>
 
               <div>
-                <h3 className="mb-3 font-semibold text-gray-800">Parent / Guardian Information</h3>
+                <h3 className="mb-3 font-semibold text-slate-800">Parent / Guardian Information</h3>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <label className="text-sm font-medium text-gray-700">
+                  <label className="text-sm font-medium text-slate-700">
                     Parent / Guardian Name *
                     <input
                       required
@@ -531,7 +531,7 @@ export default function Admissions() {
                     />
                   </label>
 
-                  <label className="text-sm font-medium text-gray-700">
+                  <label className="text-sm font-medium text-slate-700">
                     Phone Number *
                     <input
                       required
@@ -545,7 +545,7 @@ export default function Admissions() {
                     />
                   </label>
 
-                  <label className="text-sm font-medium text-gray-700 sm:col-span-2">
+                  <label className="text-sm font-medium text-slate-700 sm:col-span-2">
                     Email Address
                     <input
                       type="email"
@@ -556,7 +556,7 @@ export default function Admissions() {
                     />
                   </label>
 
-                  <label className="text-sm font-medium text-gray-700 sm:col-span-2">
+                  <label className="text-sm font-medium text-slate-700 sm:col-span-2">
                     Remarks
                     <textarea
                       rows={3}
@@ -576,11 +576,11 @@ export default function Admissions() {
                 </p>
               )}
 
-              <div className="flex justify-end gap-3 border-t border-gray-100 pt-4">
+              <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
                 <button
                   type="button"
                   onClick={closeForm}
-                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
                 </button>
@@ -588,7 +588,7 @@ export default function Admissions() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg bg-[#27348b] px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                  className="rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2 text-sm font-medium text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:opacity-60"
                 >
                   {saving ? "Saving…" : editing ? "Save Changes" : "Submit Application"}
                 </button>
@@ -602,15 +602,15 @@ export default function Admissions() {
       {selected && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/40 p-4">
           <div className="my-auto w-full max-w-xl rounded-xl bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-gray-200 p-5">
+            <div className="flex items-center justify-between border-b border-slate-200 p-5">
               <div>
-                <h2 className="text-lg font-semibold text-gray-900">Application Details</h2>
-                <p className="mt-1 text-sm text-gray-500">{selected.application_no}</p>
+                <h2 className="text-lg font-semibold text-slate-900">Application Details</h2>
+                <p className="mt-1 text-sm text-slate-500">{selected.application_no}</p>
               </div>
 
               <button
                 onClick={() => setSelected(null)}
-                className="rounded-lg p-2 hover:bg-gray-100"
+                className="rounded-lg p-2 hover:bg-slate-100"
                 aria-label="Close details"
               >
                 <X size={20} />
@@ -631,22 +631,22 @@ export default function Admissions() {
               ].map(([label, value]) => (
                 <div
                   key={label}
-                  className="flex flex-col gap-1 border-b border-gray-100 pb-3 sm:flex-row sm:justify-between"
+                  className="flex flex-col gap-1 border-b border-slate-100 pb-3 sm:flex-row sm:justify-between"
                 >
-                  <span className="text-sm text-gray-500">{label}</span>
-                  <span className="whitespace-pre-line text-sm font-medium text-gray-900 sm:text-right">{value}</span>
+                  <span className="text-sm text-slate-500">{label}</span>
+                  <span className="whitespace-pre-line text-sm font-medium text-slate-900 sm:text-right">{value}</span>
                 </div>
               ))}
 
               {selected.status === "converted" ? (
-                <div className="rounded-lg bg-green-50 p-4 text-sm text-green-800">
+                <div className="rounded-lg bg-emerald-50 p-4 text-sm text-emerald-800">
                   Enrolled as student
                   {selected.students ? ` ${selected.students.admission_no}` : ""}. Manage them from Admin &gt;
                   Students.
                 </div>
               ) : (
                 <div>
-                  <p className="mb-2 text-sm font-medium text-gray-700">Update application status</p>
+                  <p className="mb-2 text-sm font-medium text-slate-700">Update application status</p>
 
                   <div className="flex flex-wrap gap-2">
                     {SETTABLE_STATUSES.map((status) => (
@@ -656,8 +656,8 @@ export default function Admissions() {
                         onClick={() => changeStatus(selected, status)}
                         className={`rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-60 ${
                           selected.status === status
-                            ? "border-blue-600 bg-blue-50 text-blue-700"
-                            : "border-gray-300 text-gray-600 hover:bg-gray-50"
+                            ? "border-indigo-600 bg-indigo-50 text-indigo-700"
+                            : "border-slate-300 text-slate-600 hover:bg-slate-50"
                         }`}
                       >
                         {busyStatus === status ? "Saving…" : STATUS_LABELS[status]}
@@ -687,7 +687,7 @@ export default function Admissions() {
               <div className="flex justify-end">
                 <button
                   onClick={() => setSelected(null)}
-                  className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                  className="rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2 text-sm font-medium text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30"
                 >
                   Close
                 </button>
@@ -761,14 +761,14 @@ function EnrollForm({
   }
 
   return (
-    <form onSubmit={handleEnroll} className="space-y-3 rounded-lg border border-green-200 bg-green-50/50 p-4">
+    <form onSubmit={handleEnroll} className="space-y-3 rounded-lg border border-emerald-200 bg-emerald-50/50 p-4">
       <div className="flex items-center gap-2">
-        <UserCheck size={18} className="text-green-700" />
-        <h3 className="font-medium text-gray-800">Enroll as student{year ? ` · ${year.name}` : ""}</h3>
+        <UserCheck size={18} className="text-emerald-700" />
+        <h3 className="font-medium text-slate-800">Enroll as student{year ? ` · ${year.name}` : ""}</h3>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="text-sm font-medium text-gray-700">
+        <label className="text-sm font-medium text-slate-700">
           Admission No *
           <input
             required
@@ -777,7 +777,7 @@ function EnrollForm({
             className={inputClass}
           />
         </label>
-        <label className="text-sm font-medium text-gray-700">
+        <label className="text-sm font-medium text-slate-700">
           Gender
           <select
             value={form.gender}
@@ -792,7 +792,7 @@ function EnrollForm({
             ))}
           </select>
         </label>
-        <label className="text-sm font-medium text-gray-700">
+        <label className="text-sm font-medium text-slate-700">
           First Name *
           <input
             required
@@ -801,7 +801,7 @@ function EnrollForm({
             className={inputClass}
           />
         </label>
-        <label className="text-sm font-medium text-gray-700">
+        <label className="text-sm font-medium text-slate-700">
           Last Name
           <input
             value={form.last_name}
@@ -809,7 +809,7 @@ function EnrollForm({
             className={inputClass}
           />
         </label>
-        <label className="text-sm font-medium text-gray-700">
+        <label className="text-sm font-medium text-slate-700">
           Class *
           <select
             required
@@ -825,7 +825,7 @@ function EnrollForm({
             ))}
           </select>
         </label>
-        <label className="text-sm font-medium text-gray-700">
+        <label className="text-sm font-medium text-slate-700">
           Section *
           <select
             required
@@ -845,7 +845,7 @@ function EnrollForm({
             ))}
           </select>
         </label>
-        <label className="text-sm font-medium text-gray-700">
+        <label className="text-sm font-medium text-slate-700">
           Roll No
           <input
             value={form.roll_no}
@@ -865,7 +865,7 @@ function EnrollForm({
         <button
           type="submit"
           disabled={saving}
-          className="rounded-lg bg-green-700 px-4 py-2 text-sm font-medium text-white hover:bg-green-800 disabled:opacity-60"
+          className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-60"
         >
           {saving ? "Enrolling…" : "Enroll Student"}
         </button>

@@ -29,6 +29,7 @@ import {
   updateExamStatus,
 } from "../../../api/examApi";
 import type { Exam, ExamPaper, GradingScale } from "../../../api/examApi";
+import SummaryCard from "../../components/common/SummaryCard";
 
 type ExamForm = {
   name: string;
@@ -53,11 +54,11 @@ type PaperForm = {
 const EXAM_TYPES = ["Unit Test", "Periodic Test", "Half Yearly", "Annual", "Pre-Board", "Practical"];
 
 const STATUS_STYLES: Record<string, string> = {
-  planned: "bg-gray-100 text-gray-700",
-  scheduled: "bg-blue-100 text-blue-700",
+  planned: "bg-slate-100 text-slate-700",
+  scheduled: "bg-indigo-100 text-indigo-700",
   ongoing: "bg-amber-100 text-amber-700",
-  completed: "bg-green-100 text-green-700",
-  published: "bg-purple-100 text-purple-700",
+  completed: "bg-emerald-100 text-emerald-700",
+  published: "bg-violet-100 text-violet-700",
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -99,7 +100,7 @@ const emptyPaperForm: PaperForm = {
 };
 
 const inputClass =
-  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none transition focus:border-[#27348b] focus:ring-2 focus:ring-[#27348b]/10 disabled:bg-gray-100";
+  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 disabled:bg-slate-100";
 
 function errorText(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback;
@@ -139,7 +140,7 @@ function StatusBadge({ status }: { status: string }) {
   return (
     <span
       className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
-        STATUS_STYLES[status] ?? "bg-gray-100 text-gray-700"
+        STATUS_STYLES[status] ?? "bg-slate-100 text-slate-700"
       }`}
     >
       {STATUS_LABELS[status] ?? status}
@@ -147,16 +148,9 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
+// Same card as the rest of the admin pages (colourful on admin pages)
 function StatCard({ title, value, icon, iconClass }: { title: string; value: number; icon: ReactNode; iconClass: string }) {
-  return (
-    <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-      <div>
-        <p className="text-sm text-gray-500">{title}</p>
-        <p className="mt-2 text-2xl font-bold text-gray-900">{value}</p>
-      </div>
-      <div className={`rounded-xl p-3 ${iconClass}`}>{icon}</div>
-    </div>
-  );
+  return <SummaryCard label={title} value={value} icon={icon} iconClassName={iconClass} iconBackgroundClassName="" />;
 }
 
 export default function AdminExams() {
@@ -453,10 +447,10 @@ export default function AdminExams() {
       {/* Page heading */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Exam Management</h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <h1 className="text-2xl font-bold bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">Exam Management</h1>
+          <p className="mt-1 text-sm text-slate-500">
             Schedule examinations and manage exam details.
-            {year && <span className="ml-1 font-medium text-gray-700">Academic year: {year.name}</span>}
+            {year && <span className="ml-1 font-medium text-slate-700">Academic year: {year.name}</span>}
           </p>
         </div>
 
@@ -464,7 +458,7 @@ export default function AdminExams() {
           type="button"
           onClick={openAddExam}
           disabled={!year || yearLocked || activeScales.length === 0}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1f2a70] disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-semibold text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Plus size={18} />
           Create Exam
@@ -496,7 +490,7 @@ export default function AdminExams() {
             type="button"
             onClick={() => void handleCreateScale()}
             disabled={creatingScale}
-            className="shrink-0 rounded-lg bg-[#27348b] px-3 py-2 text-xs font-semibold text-white hover:bg-[#1f2a70] disabled:opacity-60"
+            className="shrink-0 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-3 py-2 text-xs font-semibold text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:opacity-60"
           >
             {creatingScale ? <DotsLoader size="sm" tone="inherit" label="Creating..." /> : "Create standard grading scale (A1–E)"}
           </button>
@@ -509,7 +503,7 @@ export default function AdminExams() {
           className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm ${
             notice.kind === "error"
               ? "border-red-200 bg-red-50 text-red-700"
-              : "border-green-200 bg-green-50 text-green-700"
+              : "border-emerald-200 bg-emerald-50 text-emerald-700"
           }`}
         >
           <span>{notice.text}</span>
@@ -521,17 +515,17 @@ export default function AdminExams() {
 
       {/* Summary cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard title="Total Exams" value={stats.total} icon={<FileText size={22} />} iconClass="bg-blue-100 text-blue-600" />
-        <StatCard title="Upcoming" value={stats.upcoming} icon={<CalendarDays size={22} />} iconClass="bg-purple-100 text-purple-600" />
+        <StatCard title="Total Exams" value={stats.total} icon={<FileText size={22} />} iconClass="bg-indigo-100 text-indigo-600" />
+        <StatCard title="Upcoming" value={stats.upcoming} icon={<CalendarDays size={22} />} iconClass="bg-violet-100 text-violet-600" />
         <StatCard title="Ongoing" value={stats.ongoing} icon={<Clock size={22} />} iconClass="bg-amber-100 text-amber-600" />
-        <StatCard title="Completed" value={stats.completed} icon={<CheckCircle2 size={22} />} iconClass="bg-green-100 text-green-600" />
+        <StatCard title="Completed" value={stats.completed} icon={<CheckCircle2 size={22} />} iconClass="bg-emerald-100 text-emerald-600" />
       </div>
 
       {/* Search and filters */}
-      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-col gap-3 md:flex-row">
           <div className="relative flex-1">
-            <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="search"
               value={search}
@@ -567,8 +561,8 @@ export default function AdminExams() {
       <div className="space-y-4">
         <div className="flex items-end justify-between">
           <div>
-            <h2 className="font-semibold text-gray-900">Exams &amp; Date Sheets</h2>
-            <p className="mt-1 text-sm text-gray-500">
+            <h2 className="font-semibold text-slate-900">Exams &amp; Date Sheets</h2>
+            <p className="mt-1 text-sm text-slate-500">
               {filteredExams.length} exam{filteredExams.length === 1 ? "" : "s"} found
             </p>
           </div>
@@ -580,15 +574,15 @@ export default function AdminExams() {
           const papers = sortedPapers(exam);
           const canEditPapers = planned && !yearLocked;
           return (
-            <div key={exam.id} className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+            <div key={exam.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
               {/* Exam header */}
-              <div className="flex flex-col gap-3 border-b border-gray-200 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-base font-bold text-gray-900">{exam.name}</h3>
+                    <h3 className="text-base font-bold text-slate-900">{exam.name}</h3>
                     <StatusBadge status={exam.status} />
                   </div>
-                  <p className="mt-1 text-sm text-gray-500">
+                  <p className="mt-1 text-sm text-slate-500">
                     {exam.exam_type && <span>{exam.exam_type} · </span>}
                     {formatDate(exam.start_date)}
                     {exam.end_date && exam.end_date !== exam.start_date && <> – {formatDate(exam.end_date)}</>}
@@ -601,7 +595,7 @@ export default function AdminExams() {
                   <button
                     type="button"
                     onClick={() => openPapers(exam)}
-                    className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                   >
                     {canEditPapers ? "Add / Remove Papers" : "View Papers"}
                   </button>
@@ -611,7 +605,7 @@ export default function AdminExams() {
                       onClick={() => void handleNextStep(exam)}
                       disabled={busyId === exam.id || (planned && papers.length === 0)}
                       title={planned && papers.length === 0 ? "Add at least one paper first" : step.confirm}
-                      className="rounded-lg bg-[#27348b] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1f2a70] disabled:cursor-not-allowed disabled:opacity-50"
+                      className="rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-3 py-1.5 text-xs font-semibold text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {busyId === exam.id ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : step.label}
                     </button>
@@ -643,25 +637,25 @@ export default function AdminExams() {
                         <th className="px-5 py-2.5 font-semibold">Marks</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-100">
+                    <tbody className="divide-y divide-slate-100">
                       {papers.map((paper) => (
-                        <tr key={paper.id} className="hover:bg-gray-50">
-                          <td className="whitespace-nowrap px-5 py-2.5 font-medium text-gray-800">
+                        <tr key={paper.id} className="hover:bg-slate-50">
+                          <td className="whitespace-nowrap px-5 py-2.5 font-medium text-slate-800">
                             {formatDate(paper.exam_date)}
                           </td>
-                          <td className="whitespace-nowrap px-5 py-2.5 text-gray-600">
+                          <td className="whitespace-nowrap px-5 py-2.5 text-slate-600">
                             {formatTime(paper.start_time)} – {formatTime(paper.end_time)}
                           </td>
                           <td className="px-5 py-2.5">
-                            <span className="rounded-md bg-[#27348b]/10 px-2 py-0.5 text-xs font-semibold text-[#27348b]">
+                            <span className="rounded-md bg-indigo-600/10 px-2 py-0.5 text-xs font-semibold text-indigo-700">
                               {paper.sections.classes.name}-{paper.sections.name}
                             </span>
                           </td>
-                          <td className="px-5 py-2.5 text-gray-800">{paper.subjects.name}</td>
-                          <td className="px-5 py-2.5 text-gray-600">{paper.room_no || "—"}</td>
-                          <td className="whitespace-nowrap px-5 py-2.5 text-gray-600">
+                          <td className="px-5 py-2.5 text-slate-800">{paper.subjects.name}</td>
+                          <td className="px-5 py-2.5 text-slate-600">{paper.room_no || "—"}</td>
+                          <td className="whitespace-nowrap px-5 py-2.5 text-slate-600">
                             {Number(paper.max_marks)}
-                            <span className="text-xs text-gray-400"> (pass {Number(paper.pass_marks)})</span>
+                            <span className="text-xs text-slate-400"> (pass {Number(paper.pass_marks)})</span>
                           </td>
                         </tr>
                       ))}
@@ -669,10 +663,10 @@ export default function AdminExams() {
                   </table>
                 </div>
               ) : (
-                <p className="px-5 py-6 text-center text-sm text-gray-500">
+                <p className="px-5 py-6 text-center text-sm text-slate-500">
                   No papers yet.{" "}
                   {canEditPapers && (
-                    <button type="button" onClick={() => openPapers(exam)} className="font-medium text-[#27348b] underline">
+                    <button type="button" onClick={() => openPapers(exam)} className="font-medium text-indigo-700 underline">
                       Add the first paper
                     </button>
                   )}
@@ -683,17 +677,17 @@ export default function AdminExams() {
         })}
 
         {filteredExams.length === 0 && (
-          <div className="rounded-xl border border-gray-200 bg-white px-5 py-12 text-center shadow-sm">
-            <FileText size={32} className="mx-auto mb-3 text-gray-300" />
-            <p className="font-medium text-gray-700">No exams found</p>
-            <p className="mt-1 text-sm text-gray-500">
+          <div className="rounded-xl border border-slate-200 bg-white px-5 py-12 text-center shadow-sm">
+            <FileText size={32} className="mx-auto mb-3 text-slate-300" />
+            <p className="font-medium text-slate-700">No exams found</p>
+            <p className="mt-1 text-sm text-slate-500">
               {exams.length === 0 ? "Click \"Create Exam\" to add the first exam." : "Change your search or filter."}
             </p>
           </div>
         )}
 
         {filteredExams.length > 0 && (
-          <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
+          <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
             <Pagination
               currentPage={page}
               totalPages={totalPages}
@@ -719,16 +713,16 @@ export default function AdminExams() {
           }}
         >
           <div role="dialog" aria-modal="true" aria-labelledby="exam-modal-title" className="my-6 w-full max-w-2xl rounded-2xl bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <div>
-                <h2 id="exam-modal-title" className="text-lg font-bold text-gray-900">
+                <h2 id="exam-modal-title" className="text-lg font-bold text-slate-900">
                   {editingId ? "Edit Exam" : "Create New Exam"}
                 </h2>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-slate-500">
                   {year.name}: {formatDate(year.start_date)} to {formatDate(year.end_date)}
                 </p>
               </div>
-              <button type="button" onClick={closeExamForm} aria-label="Close dialog" className="rounded-lg p-2 text-gray-500 hover:bg-gray-100">
+              <button type="button" onClick={closeExamForm} aria-label="Close dialog" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
                 <X size={20} />
               </button>
             </div>
@@ -736,7 +730,7 @@ export default function AdminExams() {
             <form onSubmit={handleExamSubmit} className="space-y-5 p-6">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <label className="space-y-1.5">
-                  <span className="text-sm font-medium text-gray-700">Exam Name *</span>
+                  <span className="text-sm font-medium text-slate-700">Exam Name *</span>
                   <input
                     value={examForm.name}
                     onChange={(e) => setExamForm({ ...examForm, name: e.target.value })}
@@ -747,7 +741,7 @@ export default function AdminExams() {
                 </label>
 
                 <label className="space-y-1.5">
-                  <span className="text-sm font-medium text-gray-700">Exam Type *</span>
+                  <span className="text-sm font-medium text-slate-700">Exam Type *</span>
                   <input
                     list="exam-type-options"
                     value={examForm.exam_type}
@@ -764,7 +758,7 @@ export default function AdminExams() {
                 </label>
 
                 <label className="space-y-1.5">
-                  <span className="text-sm font-medium text-gray-700">Start Date *</span>
+                  <span className="text-sm font-medium text-slate-700">Start Date *</span>
                   <input
                     type="date"
                     value={examForm.start_date}
@@ -776,7 +770,7 @@ export default function AdminExams() {
                 </label>
 
                 <label className="space-y-1.5">
-                  <span className="text-sm font-medium text-gray-700">End Date *</span>
+                  <span className="text-sm font-medium text-slate-700">End Date *</span>
                   <input
                     type="date"
                     value={examForm.end_date}
@@ -788,7 +782,7 @@ export default function AdminExams() {
                 </label>
 
                 <label className="space-y-1.5 sm:col-span-2">
-                  <span className="text-sm font-medium text-gray-700">Grading Scale *</span>
+                  <span className="text-sm font-medium text-slate-700">Grading Scale *</span>
                   <select
                     value={examForm.grading_scale_id}
                     onChange={(e) => setExamForm({ ...examForm, grading_scale_id: e.target.value })}
@@ -810,18 +804,18 @@ export default function AdminExams() {
                 </p>
               )}
 
-              <div className="flex justify-end gap-3 border-t border-gray-100 pt-4">
+              <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
                 <button
                   type="button"
                   onClick={closeExamForm}
-                  className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                  className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg bg-[#27348b] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1f2a70] disabled:opacity-60"
+                  className="rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-5 py-2.5 text-sm font-semibold text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:opacity-60"
                 >
                   {saving ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : editingId ? "Save Changes" : "Create Exam"}
                 </button>
@@ -840,12 +834,12 @@ export default function AdminExams() {
           }}
         >
           <div role="dialog" aria-modal="true" aria-labelledby="papers-title" className="my-6 w-full max-w-4xl rounded-2xl bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <div>
-                <h2 id="papers-title" className="text-lg font-bold text-gray-900">
+                <h2 id="papers-title" className="text-lg font-bold text-slate-900">
                   {papersExam.name} – Papers
                 </h2>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-slate-500">
                   {formatDate(papersExam.start_date)} to {formatDate(papersExam.end_date)} ·{" "}
                   <StatusBadge status={papersExam.status} />
                 </p>
@@ -854,7 +848,7 @@ export default function AdminExams() {
                 type="button"
                 onClick={() => setPapersExamId(null)}
                 aria-label="Close dialog"
-                className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
+                className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
               >
                 <X size={20} />
               </button>
@@ -867,7 +861,7 @@ export default function AdminExams() {
                 </p>
               )}
 
-              <div className="overflow-x-auto rounded-lg border border-gray-200">
+              <div className="overflow-x-auto rounded-lg border border-slate-200">
                 <table className="w-full min-w-[700px] text-left text-sm">
                   <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
                     <tr>
@@ -879,23 +873,23 @@ export default function AdminExams() {
                       <th className="px-4 py-3" />
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-100">
+                  <tbody className="divide-y divide-slate-100">
                     {papersExam.exam_subjects.map((paper) => (
                       <tr key={paper.id}>
-                        <td className="px-4 py-3 text-gray-800">
+                        <td className="px-4 py-3 text-slate-800">
                           {paper.sections.classes.name}-{paper.sections.name}
                         </td>
-                        <td className="px-4 py-3 font-medium text-gray-900">{paper.subjects.name}</td>
-                        <td className="px-4 py-3 text-gray-600">
+                        <td className="px-4 py-3 font-medium text-slate-900">{paper.subjects.name}</td>
+                        <td className="px-4 py-3 text-slate-600">
                           {formatDate(paper.exam_date)}
-                          <p className="text-xs text-gray-500">
+                          <p className="text-xs text-slate-500">
                             {formatTime(paper.start_time)} – {formatTime(paper.end_time)}
                           </p>
                         </td>
-                        <td className="px-4 py-3 text-gray-600">
+                        <td className="px-4 py-3 text-slate-600">
                           {Number(paper.max_marks)} / {Number(paper.pass_marks)}
                         </td>
-                        <td className="px-4 py-3 text-gray-600">{paper.room_no || "—"}</td>
+                        <td className="px-4 py-3 text-slate-600">{paper.room_no || "—"}</td>
                         <td className="px-4 py-3 text-right">
                           {papersExam.status === "planned" && !yearLocked && (
                             <button
@@ -913,7 +907,7 @@ export default function AdminExams() {
                     ))}
                     {papersExam.exam_subjects.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="px-4 py-8 text-center text-sm text-gray-500">
+                        <td colSpan={6} className="px-4 py-8 text-center text-sm text-slate-500">
                           No papers yet. Add one below.
                         </td>
                       </tr>
@@ -923,8 +917,8 @@ export default function AdminExams() {
               </div>
 
               {papersExam.status === "planned" && !yearLocked ? (
-                <form onSubmit={handleAddPaper} className="rounded-xl border border-gray-200 bg-gray-50 p-4">
-                  <h3 className="mb-3 text-sm font-semibold text-gray-800">Add paper</h3>
+                <form onSubmit={handleAddPaper} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <h3 className="mb-3 text-sm font-semibold text-slate-800">Add paper</h3>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <select
                       value={paperForm.class_id}
@@ -973,7 +967,7 @@ export default function AdminExams() {
                     </select>
 
                     <label className="space-y-1">
-                      <span className="text-xs text-gray-500">Date</span>
+                      <span className="text-xs text-slate-500">Date</span>
                       <input
                         type="date"
                         value={paperForm.exam_date}
@@ -983,14 +977,14 @@ export default function AdminExams() {
                         className={inputClass}
                       />
                       {/* Paper dates must fall inside the exam's dates */}
-                      <span className="block text-xs text-gray-500">
+                      <span className="block text-xs text-slate-500">
                         {papersExam.start_date?.slice(0, 10) === papersExam.end_date?.slice(0, 10)
                           ? `Only ${formatDate(papersExam.start_date)}: this exam is one day. Edit the exam's end date to allow more days.`
                           : `Allowed: ${formatDate(papersExam.start_date)} to ${formatDate(papersExam.end_date)}`}
                       </span>
                     </label>
                     <label className="space-y-1">
-                      <span className="text-xs text-gray-500">Start time</span>
+                      <span className="text-xs text-slate-500">Start time</span>
                       <input
                         type="time"
                         value={paperForm.start_time}
@@ -999,7 +993,7 @@ export default function AdminExams() {
                       />
                     </label>
                     <label className="space-y-1">
-                      <span className="text-xs text-gray-500">End time</span>
+                      <span className="text-xs text-slate-500">End time</span>
                       <input
                         type="time"
                         value={paperForm.end_time}
@@ -1009,7 +1003,7 @@ export default function AdminExams() {
                     </label>
 
                     <label className="space-y-1">
-                      <span className="text-xs text-gray-500">Max marks</span>
+                      <span className="text-xs text-slate-500">Max marks</span>
                       <input
                         type="number"
                         min="1"
@@ -1020,7 +1014,7 @@ export default function AdminExams() {
                       />
                     </label>
                     <label className="space-y-1">
-                      <span className="text-xs text-gray-500">Pass marks</span>
+                      <span className="text-xs text-slate-500">Pass marks</span>
                       <input
                         type="number"
                         min="0"
@@ -1031,7 +1025,7 @@ export default function AdminExams() {
                       />
                     </label>
                     <label className="space-y-1">
-                      <span className="text-xs text-gray-500">Room (optional)</span>
+                      <span className="text-xs text-slate-500">Room (optional)</span>
                       <input
                         value={paperForm.room_no}
                         maxLength={60}
@@ -1053,7 +1047,7 @@ export default function AdminExams() {
                     <button
                       type="submit"
                       disabled={savingPaper}
-                      className="inline-flex items-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1f2a70] disabled:opacity-60"
+                      className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-semibold text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:opacity-60"
                     >
                       <Plus size={16} />
                       {savingPaper ? <DotsLoader size="sm" tone="inherit" label="Adding..." /> : "Add Paper"}
@@ -1061,7 +1055,7 @@ export default function AdminExams() {
                   </div>
                 </form>
               ) : (
-                <p className="rounded-lg bg-gray-50 px-4 py-3 text-sm text-gray-600">
+                <p className="rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-600">
                   Papers are locked because this exam is {STATUS_LABELS[papersExam.status]?.toLowerCase() ?? papersExam.status}.
                 </p>
               )}

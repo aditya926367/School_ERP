@@ -191,7 +191,7 @@ const [payments, setPayments] =
         actions={
           <button
             onClick={() => setModalOpen(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white "
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-semibold text-white "
           >
             <Plus size={18} />
             Collect Fee
@@ -200,13 +200,13 @@ const [payments, setPayments] =
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard label="Total Collected" value={money(totalCollected)} icon={<IndianRupee size={22} />} iconClassName="text-green-600" iconBackgroundClassName="bg-green-50" />
+        <SummaryCard label="Total Collected" value={money(totalCollected)} icon={<IndianRupee size={22} />} iconClassName="text-emerald-600" iconBackgroundClassName="bg-emerald-50" />
         <SummaryCard label="Outstanding Dues" value={money(totalOutstanding)} icon={<Wallet size={22} />} iconClassName="text-red-600" iconBackgroundClassName="bg-red-50" />
-        <SummaryCard label="Students Listed" value={students.length} icon={<CreditCard size={22} />} iconClassName="text-blue-600" iconBackgroundClassName="bg-blue-50" />
-        <SummaryCard label="Fully Paid" value={paidStudents} icon={<CheckCircle2 size={22} />} iconClassName="text-purple-600" iconBackgroundClassName="bg-purple-50" />
+        <SummaryCard label="Students Listed" value={students.length} icon={<CreditCard size={22} />} iconClassName="text-indigo-600" iconBackgroundClassName="bg-indigo-50" />
+        <SummaryCard label="Fully Paid" value={paidStudents} icon={<CheckCircle2 size={22} />} iconClassName="text-violet-600" iconBackgroundClassName="bg-violet-50" />
       </div>
 
-      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row">
           <div className="flex-1"><SearchBar
             value={search}
@@ -234,14 +234,14 @@ const [payments, setPayments] =
               header: "Student",
               render: (student) => (
                 <div>
-                  <p className="font-semibold text-gray-900">{student.studentName}</p>
-                  <p className="mt-1 text-xs text-gray-500">{student.studentId}</p>
+                  <p className="font-semibold text-slate-900">{student.studentName}</p>
+                  <p className="mt-1 text-xs text-slate-500">{student.studentId}</p>
                 </div>
               ),
             },
-            { key: "class", header: "Class", render: (student) => <span className="text-gray-600">{student.className}</span> },
+            { key: "class", header: "Class", render: (student) => <span className="text-slate-600">{student.className}</span> },
             { key: "totalFee", header: "Total Fee", render: (student) => money(student.totalFee) },
-            { key: "paid", header: "Paid", render: (student) => <span className="font-medium text-green-700">{money(student.paid)}</span> },
+            { key: "paid", header: "Paid", render: (student) => <span className="font-medium text-emerald-700">{money(student.paid)}</span> },
             { key: "due", header: "Due", render: (student) => <span className="font-semibold text-red-600">{money(Math.max(0, student.totalFee - student.paid))}</span> },
             { key: "status", header: "Status", render: (student) => <StatusBadge status={student.paid >= student.totalFee ? "Paid" : "Due"} /> },
             {
@@ -257,7 +257,7 @@ const [payments, setPayments] =
                       setForm({ ...emptyForm, studentId: student.studentId });
                       setModalOpen(true);
                     }}
-                    className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="rounded-lg bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Collect
                   </button>
@@ -265,7 +265,7 @@ const [payments, setPayments] =
               },
             },
           ]}
-          emptyState={<p className="text-sm text-gray-500">No students found.</p>}
+          emptyState={<p className="text-sm text-slate-500">No students found.</p>}
         />
         <Pagination
           currentPage={currentPage}
@@ -279,9 +279,9 @@ const [payments, setPayments] =
 
       <div className="overflow-hidden rounded-xl border border-gray-200
        bg-white shadow-sm">
-        <div className="border-b border-gray-200 px-5 py-4">
-          <h2 className="font-semibold text-gray-900">Recent Payments</h2>
-          <p className="mt-1 text-sm text-gray-500">Latest recorded transactions</p>
+        <div className="border-b border-slate-200 px-5 py-4">
+          <h2 className="font-semibold text-slate-900">Recent Payments</h2>
+          <p className="mt-1 text-sm text-slate-500">Latest recorded transactions</p>
         </div>
         <DataTable<Payment>
           data={payments}
@@ -295,11 +295,11 @@ const [payments, setPayments] =
               render: (payment) => (
                 <div>
                   <p className="font-medium">{payment.studentName}</p>
-                  <p className="mt-1 text-xs text-gray-500">{payment.studentId}</p>
+                  <p className="mt-1 text-xs text-slate-500">{payment.studentId}</p>
                 </div>
               ),
             },
-            { key: "date", header: "Date", render: (payment) => <span className="text-gray-600">{payment.date}</span> },
+            { key: "date", header: "Date", render: (payment) => <span className="text-slate-600">{payment.date}</span> },
             { key: "mode", header: "Mode", render: (payment) => <StatusBadge status={payment.mode} /> },
             { key: "amount", header: "Amount", render: (payment) => <span className="font-semibold">{money(payment.amount)}</span> },
             {
@@ -325,15 +325,15 @@ const [payments, setPayments] =
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-gray-200 bg-white shadow-xl">            
-            <div className="flex items-center justify-between border-b border-gray-200 p-5">
+          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-xl">            
+            <div className="flex items-center justify-between border-b border-slate-200 p-5">
             <div>
-              <h2 className="text-lg font-bold text-gray-900">Collect Student Fee</h2>
-              <p className="mt-1 text-sm text-gray-500">Enter payment details.</p>
+              <h2 className="text-lg font-bold text-slate-900">Collect Student Fee</h2>
+              <p className="mt-1 text-sm text-slate-500">Enter payment details.</p>
             </div>
             <button
               onClick={() => setModalOpen(false)}
-              className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
+              className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
               aria-label="Close dialog"
             >
               <X size={20} />
@@ -342,7 +342,7 @@ const [payments, setPayments] =
 
             <form onSubmit={collectFee} className="space-y-4 p-5">
               <label className="block space-y-1.5">
-                <span className="text-sm font-medium text-gray-700">Student</span>
+                <span className="text-sm font-medium text-slate-700">Student</span>
                 <select
                   required
                   value={form.studentId}
@@ -359,7 +359,7 @@ const [payments, setPayments] =
               </label>
 
               <label className="block space-y-1.5">
-                <span className="text-sm font-medium text-gray-700">Amount (₹)</span>
+                <span className="text-sm font-medium text-slate-700">Amount (₹)</span>
                 <input
                   required
                   type="number"
@@ -374,7 +374,7 @@ const [payments, setPayments] =
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <label className="block space-y-1.5">
-                  <span className="text-sm font-medium text-gray-700">Payment Mode</span>
+                  <span className="text-sm font-medium text-slate-700">Payment Mode</span>
                   <select
                     value={form.mode}
                     onChange={(event) => setForm({ ...form, mode: event.target.value as PaymentMode })}
@@ -388,7 +388,7 @@ const [payments, setPayments] =
                 </label>
 
                 <label className="block space-y-1.5">
-                  <span className="text-sm font-medium text-gray-700">Payment Date</span>
+                  <span className="text-sm font-medium text-slate-700">Payment Date</span>
                   <input
                     required
                     type="date"
@@ -403,13 +403,13 @@ const [payments, setPayments] =
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-lg border px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                  className="rounded-lg border px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+                  className="rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-semibold text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30"
                 >
                   Save Payment
                 </button>
@@ -420,23 +420,23 @@ const [payments, setPayments] =
       )}
 
       {selectedReceipt && (
-        <div className="fixed bottom-5 right-5 z-40 flex max-w-sm items-start gap-3 rounded-xl border border-green-200 bg-white p-4 shadow-lg">
-          <CheckCircle2 className="mt-0.5 shrink-0 text-green-600" size={20} />
+        <div className="fixed bottom-5 right-5 z-40 flex max-w-sm items-start gap-3 rounded-xl border border-emerald-200 bg-white p-4 shadow-lg">
+          <CheckCircle2 className="mt-0.5 shrink-0 text-emerald-600" size={20} />
           <div className="flex-1">
-            <p className="font-semibold text-gray-900">Payment recorded</p>
-            <p className="mt-1 text-sm text-gray-600">
+            <p className="font-semibold text-slate-900">Payment recorded</p>
+            <p className="mt-1 text-sm text-slate-600">
               Receipt {selectedReceipt.receiptNo} · {money(selectedReceipt.amount)}
             </p>
             <button
               onClick={() => printReceipt(selectedReceipt)}
-              className="mt-2 text-sm font-semibold text-blue-600 hover:underline"
+              className="mt-2 text-sm font-semibold text-indigo-600 hover:underline"
             >
               Print receipt
             </button>
           </div>
           <button
             onClick={() => setSelectedReceipt(null)}
-            className="text-gray-400 hover:text-gray-600"
+            className="text-slate-400 hover:text-slate-600"
             aria-label="Dismiss notification"
           >
             <X size={16} />

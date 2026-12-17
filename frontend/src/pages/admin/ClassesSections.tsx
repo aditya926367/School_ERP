@@ -33,13 +33,13 @@ import type {
 import { addTeacherOption } from "../../../api/teacherApi";
 
 const inputClass =
-  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none focus:border-[#27348b] focus:ring-2 focus:ring-[#27348b]/10 disabled:bg-gray-100";
+  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 disabled:bg-slate-100";
 
 const primaryButton =
-  "inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#1f2a70] disabled:opacity-60";
+  "inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-medium text-white transition hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:opacity-60";
 
 const secondaryButton =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60";
+  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60";
 
 function errorText(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong";
@@ -49,7 +49,7 @@ function StatusPill({ status }: { status: RecordStatus }) {
   return (
     <span
       className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${
-        status === "active" ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"
+        status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"
       }`}
     >
       {status === "active" ? "Active" : "Inactive"}
@@ -84,16 +84,16 @@ function Modal({
         aria-modal="true"
         className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white shadow-xl"
       >
-        <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
           <div>
-            <h2 className="text-lg font-semibold text-gray-800">{title}</h2>
-            {subtitle && <p className="mt-1 text-sm text-gray-500">{subtitle}</p>}
+            <h2 className="text-lg font-semibold text-slate-800">{title}</h2>
+            {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-lg p-2 text-gray-400 hover:bg-gray-100"
+            className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"
           >
             <X size={19} />
           </button>
@@ -107,9 +107,9 @@ function Modal({
 function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
     <div>
-      <label className="mb-1.5 block text-sm font-medium text-gray-700">{label}</label>
+      <label className="mb-1.5 block text-sm font-medium text-slate-700">{label}</label>
       {children}
-      {hint && <p className="mt-1 text-xs text-gray-500">{hint}</p>}
+      {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
     </div>
   );
 }
@@ -124,7 +124,7 @@ function FormFooter({
   onCancel: () => void;
 }) {
   return (
-    <div className="flex justify-end gap-3 border-t border-gray-200 pt-4">
+    <div className="flex justify-end gap-3 border-t border-slate-200 pt-4">
       <button type="button" onClick={onCancel} className={secondaryButton}>
         Cancel
       </button>
@@ -557,18 +557,18 @@ function ClassCard({
   const active = schoolClass.status === "active";
 
   return (
-    <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-      <div className="flex flex-col gap-3 border-b border-gray-200 p-5 sm:flex-row sm:items-center sm:justify-between">
+    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex flex-col gap-3 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#27348b]/10 text-[#27348b]">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-600/10 text-indigo-700">
             <GraduationCap size={20} />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-lg font-semibold text-gray-800">{schoolClass.name}</h2>
+              <h2 className="text-lg font-semibold text-slate-800">{schoolClass.name}</h2>
               <StatusPill status={schoolClass.status} />
             </div>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-slate-500">
               {schoolClass.sections.length} section(s) · {schoolClass.student_count} student(s) ·{" "}
               {schoolClass.subjects.length} subject(s)
             </p>
@@ -592,19 +592,19 @@ function ClassCard({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-0 lg:grid-cols-2 lg:divide-x lg:divide-gray-200">
+      <div className="grid grid-cols-1 gap-0 lg:grid-cols-2 lg:divide-x lg:divide-slate-200">
         {/* Sections */}
         <div className="p-5">
-          <h3 className="mb-3 text-sm font-semibold text-gray-700">Sections</h3>
+          <h3 className="mb-3 text-sm font-semibold text-slate-700">Sections</h3>
           {schoolClass.sections.length === 0 ? (
-            <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-500">
+            <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
               No sections yet. Use "+ Section" to add one (e.g. A, B).
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-xs uppercase tracking-wide text-gray-500">
+                  <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
                     <th className="pb-2 pr-3 font-medium">Section</th>
                     <th className="pb-2 pr-3 font-medium">Students</th>
                     <th className="pb-2 pr-3 font-medium">Class teacher</th>
@@ -612,18 +612,18 @@ function ClassCard({
                     <th className="pb-2 text-right font-medium">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
+                <tbody className="divide-y divide-slate-100">
                   {schoolClass.sections.map((section) => {
                     const full = section.capacity != null && section.student_count >= section.capacity;
                     return (
                       <tr key={section.id}>
-                        <td className="py-2.5 pr-3 font-medium text-gray-800">{section.name}</td>
-                        <td className={`py-2.5 pr-3 ${full ? "font-medium text-red-600" : "text-gray-600"}`}>
+                        <td className="py-2.5 pr-3 font-medium text-slate-800">{section.name}</td>
+                        <td className={`py-2.5 pr-3 ${full ? "font-medium text-red-600" : "text-slate-600"}`}>
                           {section.student_count}
                           {section.capacity != null ? ` / ${section.capacity}` : ""}
                         </td>
-                        <td className="py-2.5 pr-3 text-gray-600">
-                          {section.class_teacher_name ?? <span className="text-gray-400">Not assigned</span>}
+                        <td className="py-2.5 pr-3 text-slate-600">
+                          {section.class_teacher_name ?? <span className="text-slate-400">Not assigned</span>}
                         </td>
                         <td className="py-2.5 pr-3">
                           <StatusPill status={section.status} />
@@ -650,24 +650,24 @@ function ClassCard({
         </div>
 
         {/* Subjects */}
-        <div className="border-t border-gray-200 p-5 lg:border-t-0">
-          <h3 className="mb-3 text-sm font-semibold text-gray-700">
+        <div className="border-t border-slate-200 p-5 lg:border-t-0">
+          <h3 className="mb-3 text-sm font-semibold text-slate-700">
             Subjects & teachers
             {overview.current_academic_year && (
-              <span className="ml-2 font-normal text-gray-400">{overview.current_academic_year.name}</span>
+              <span className="ml-2 font-normal text-slate-400">{overview.current_academic_year.name}</span>
             )}
           </h3>
           {schoolClass.subjects.length === 0 ? (
-            <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-500">
+            <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
               No subjects yet. Use "+ Subject" to add the subjects taught in this class.
             </p>
           ) : (
-            <ul className="divide-y divide-gray-100">
+            <ul className="divide-y divide-slate-100">
               {schoolClass.subjects.map((subject) => (
                 <li key={subject.id} className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center">
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium text-gray-800">{subject.name}</p>
-                    <p className="text-xs text-gray-400">{subject.code}</p>
+                    <p className="font-medium text-slate-800">{subject.name}</p>
+                    <p className="text-xs text-slate-400">{subject.code}</p>
                   </div>
                   <div className="flex items-center gap-1 sm:w-64">
                     <TeacherSelect
@@ -816,7 +816,7 @@ export default function ClassesSections() {
         <div
           role={notice.type === "error" ? "alert" : "status"}
           className={`flex items-start justify-between gap-3 rounded-lg p-3 text-sm ${
-            notice.type === "error" ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"
+            notice.type === "error" ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"
           }`}
         >
           <span>{notice.text}</span>
@@ -831,23 +831,23 @@ export default function ClassesSections() {
           label="Classes"
           value={totals.classes}
           icon={<GraduationCap size={22} />}
-          iconBackgroundClassName="bg-[#27348b]/10"
-          iconClassName="text-[#27348b]"
+          iconBackgroundClassName="bg-indigo-600/10"
+          iconClassName="text-indigo-700"
         />
         <SummaryCard label="Sections" value={totals.sections} icon={<Layers size={22} />} />
         <SummaryCard
           label="Students"
           value={totals.students}
           icon={<Users size={22} />}
-          iconBackgroundClassName="bg-green-50"
-          iconClassName="text-green-600"
+          iconBackgroundClassName="bg-emerald-50"
+          iconClassName="text-emerald-600"
         />
         <SummaryCard
           label="Class subjects"
           value={totals.subjects}
           icon={<BookOpen size={22} />}
-          iconBackgroundClassName="bg-purple-50"
-          iconClassName="text-purple-600"
+          iconBackgroundClassName="bg-violet-50"
+          iconClassName="text-violet-600"
         />
       </div>
 
@@ -872,18 +872,18 @@ export default function ClassesSections() {
       )}
 
       {!overview && !loaded.error && (
-        <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
           <DotsLoader block size="lg" label="Loading classes" />
         </div>
       )}
 
       {overview && visibleClasses.length === 0 && (
-        <div className="rounded-xl border border-gray-200 bg-white p-10 text-center">
-          <p className="text-sm font-medium text-gray-700">
+        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center">
+          <p className="text-sm font-medium text-slate-700">
             {overview.classes.length === 0 ? "No classes yet." : "No classes match your search."}
           </p>
           {overview.classes.length === 0 && (
-            <p className="mt-1 text-sm text-gray-500">Click "Add Class" to create your first class.</p>
+            <p className="mt-1 text-sm text-slate-500">Click "Add Class" to create your first class.</p>
           )}
         </div>
       )}

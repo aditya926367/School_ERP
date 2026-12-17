@@ -24,6 +24,8 @@ import type {
   ReportRange,
   StaffAttendanceReport,
 } from "../../../api/attendanceReportApi";
+import { statCardClass, statChip } from "../../components/admin/statCardStyles";
+import { StatGlow } from "../../components/admin/StatGlow";
 
 type Tab = "classes" | "monthly" | "low" | "staff";
 
@@ -34,7 +36,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "staff", label: "Staff" },
 ];
 
-const inputClass = "h-10 rounded-lg border border-gray-300 bg-white px-3 text-sm outline-none focus:border-[#27348b]";
+const inputClass = "h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-indigo-500";
 
 function todayIso() {
   const d = new Date();
@@ -191,17 +193,17 @@ export default function AttendanceReports() {
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div>
-          <p className="mb-1 flex items-center gap-2 text-sm font-medium text-gray-500">
+          <p className="mb-1 flex items-center gap-2 text-sm font-medium text-slate-500">
             <FileBarChart size={16} /> Reports / Attendance
           </p>
-          <h1 className="text-2xl font-bold text-gray-900">Attendance Reports</h1>
-          <p className="mt-1 text-sm text-gray-500">{year ? `Academic year ${year.name}` : "Student and staff attendance summaries"}</p>
+          <h1 className="text-2xl font-bold bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">Attendance Reports</h1>
+          <p className="mt-1 text-sm text-slate-500">{year ? `Academic year ${year.name}` : "Student and staff attendance summaries"}</p>
         </div>
         <button
           type="button"
           onClick={exportCurrent}
           disabled={activeLoading || Boolean(activeError)}
-          className="inline-flex items-center gap-2 self-start rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+          className="inline-flex items-center gap-2 self-start rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
         >
           <Download size={16} /> Export CSV
         </button>
@@ -211,8 +213,8 @@ export default function AttendanceReports() {
       {options && !year && <Alert>No current academic year is set. Set one in Academic Years to see attendance reports.</Alert>}
 
       {/* Filters */}
-      <section className="grid grid-cols-1 gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
-        <label className="text-sm font-medium text-gray-700">
+      <section className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+        <label className="text-sm font-medium text-slate-700">
           From
           <input
             type="date"
@@ -223,7 +225,7 @@ export default function AttendanceReports() {
             className={`${inputClass} mt-1 w-full`}
           />
         </label>
-        <label className="text-sm font-medium text-gray-700">
+        <label className="text-sm font-medium text-slate-700">
           To
           <input
             type="date"
@@ -234,7 +236,7 @@ export default function AttendanceReports() {
             className={`${inputClass} mt-1 w-full`}
           />
         </label>
-        <label className="text-sm font-medium text-gray-700">
+        <label className="text-sm font-medium text-slate-700">
           Class
           <select value={classId} onChange={(e) => { setClassId(e.target.value); setSectionId(""); setLowPage(1); }} className={`${inputClass} mt-1 w-full`}>
             <option value="">All classes</option>
@@ -243,7 +245,7 @@ export default function AttendanceReports() {
             ))}
           </select>
         </label>
-        <label className="text-sm font-medium text-gray-700">
+        <label className="text-sm font-medium text-slate-700">
           Section
           <select disabled={!classId} value={sectionId} onChange={(e) => { setSectionId(e.target.value); setLowPage(1); }} className={`${inputClass} mt-1 w-full`}>
             <option value="">All sections</option>
@@ -259,7 +261,7 @@ export default function AttendanceReports() {
       {overview.error && <Alert>{overview.error}</Alert>}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <Tile label="Attendance" value={pct(summary?.attendance_percentage)} note="Present + late, leave not counted" icon={<CheckCircle2 size={20} />} tone="bg-emerald-50 text-emerald-700" loading={overview.loading} />
-        <Tile label="Present" value={summary?.present_days ?? 0} note="Student-days" icon={<Users size={20} />} tone="bg-blue-50 text-blue-700" loading={overview.loading} />
+        <Tile label="Present" value={summary?.present_days ?? 0} note="Student-days" icon={<Users size={20} />} tone="bg-indigo-50 text-indigo-700" loading={overview.loading} />
         <Tile label="Late" value={summary?.late_days ?? 0} note="Student-days" icon={<Clock size={20} />} tone="bg-amber-50 text-amber-700" loading={overview.loading} />
         <Tile label="Absent" value={summary?.absent_days ?? 0} note="Student-days" icon={<XCircle size={20} />} tone="bg-red-50 text-red-700" loading={overview.loading} />
         <Tile
@@ -273,15 +275,15 @@ export default function AttendanceReports() {
       </div>
 
       {/* Detail tabs */}
-      <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 p-4">
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4">
           <div className="flex flex-wrap gap-2">
             {TABS.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`rounded-lg px-3 py-2 text-sm font-medium ${tab === t.id ? "bg-[#27348b] text-white" : "text-gray-600 hover:bg-gray-100"}`}
+                className={`rounded-lg px-3 py-2 text-sm font-medium ${tab === t.id ? "bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 text-white" : "text-slate-600 hover:bg-slate-100"}`}
               >
                 {t.label}
               </button>
@@ -315,7 +317,7 @@ export default function AttendanceReports() {
             headers={["Date", "Recorded", "Present", "Late", "Absent", "Leave", "Attendance"]}
             rows={monthly.data.daily_records.map((r) => [
               formatDate(r.attendance_date),
-              r.recording_status === "not_recorded" ? <span className="text-gray-400">Not marked</span> : r.recorded_count,
+              r.recording_status === "not_recorded" ? <span className="text-slate-400">Not marked</span> : r.recorded_count,
               r.present_count,
               r.late_count,
               r.absent_count,
@@ -328,7 +330,7 @@ export default function AttendanceReports() {
 
         {tab === "low" && low.data && (
           <>
-            <p className="border-b border-gray-100 px-4 py-2 text-xs text-gray-500">
+            <p className="border-b border-slate-100 px-4 py-2 text-xs text-slate-500">
               Students below {pct(low.data.threshold)} attendance
               {low.data.threshold_source === "school_settings" ? " (minimum set in Admin Settings)" : ""}.
             </p>
@@ -343,15 +345,15 @@ export default function AttendanceReports() {
 
         {tab === "staff" && staff.data && (
           <>
-            <p className="border-b border-gray-100 px-4 py-2 text-xs text-gray-500">
+            <p className="border-b border-slate-100 px-4 py-2 text-xs text-slate-500">
               {staff.data.summary.total_staff} staff · overall {pct(staff.data.summary.attendance_percentage)}
             </p>
             <Table
               headers={["Staff", "Type", "Designation", "Present", "Late", "Absent", "Leave", "Attendance"]}
               rows={staff.data.records.map((r) => [
                 <span>
-                  <span className="font-medium text-gray-900">{r.staff_name}</span>
-                  {r.staff_code && <span className="block text-xs text-gray-500">{r.staff_code}</span>}
+                  <span className="font-medium text-slate-900">{r.staff_name}</span>
+                  {r.staff_code && <span className="block text-xs text-slate-500">{r.staff_code}</span>}
                 </span>,
                 <span className="capitalize">{(r.staff_type ?? "—").replace("_", " ")}</span>,
                 r.designation ?? "—",
@@ -382,17 +384,17 @@ function Table({ headers, rows, empty }: { headers: string[]; rows: ReactNode[][
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-100">
+        <tbody className="divide-y divide-slate-100">
           {rows.map((row, i) => (
-            <tr key={i} className="hover:bg-gray-50">
+            <tr key={i} className="hover:bg-slate-50">
               {row.map((cell, j) => (
-                <td key={j} className="px-4 py-3 text-gray-700">{cell}</td>
+                <td key={j} className="px-4 py-3 text-slate-700">{cell}</td>
               ))}
             </tr>
           ))}
           {rows.length === 0 && (
             <tr>
-              <td colSpan={headers.length} className="px-4 py-12 text-center text-sm text-gray-500">{empty}</td>
+              <td colSpan={headers.length} className="px-4 py-12 text-center text-sm text-slate-500">{empty}</td>
             </tr>
           )}
         </tbody>
@@ -403,13 +405,14 @@ function Table({ headers, rows, empty }: { headers: string[]; rows: ReactNode[][
 
 function Tile({ label, value, note, icon, tone, loading }: { label: string; value: ReactNode; note: string; icon: ReactNode; tone: string; loading: boolean }) {
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+    <div className={statCardClass}>
+      <StatGlow tone={tone} />
       <div className="flex items-center justify-between">
-        <p className="text-sm font-medium text-gray-500">{label}</p>
-        <span className={`rounded-lg p-2.5 ${tone}`}>{icon}</span>
+        <p className="text-sm font-medium text-slate-500">{label}</p>
+        <span className={`${statChip(tone)} p-2.5`}>{icon}</span>
       </div>
-      <p className="mt-3 text-2xl font-bold text-gray-900">{loading ? "…" : value}</p>
-      <p className="mt-1 text-xs text-gray-500">{note}</p>
+      <p className="mt-3 text-2xl font-bold text-slate-900">{loading ? "…" : value}</p>
+      <p className="mt-1 text-xs text-slate-500">{note}</p>
     </div>
   );
 }

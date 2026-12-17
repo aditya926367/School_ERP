@@ -10,6 +10,8 @@ import {
   IndianRupee,
 } from "lucide-react";
 import { usePersistentState } from "../../utils/usePersistentState";
+import { statCardClass, statChip } from "../../components/admin/statCardStyles";
+import { StatGlow } from "../../components/admin/StatGlow";
 
 type FeeStructureItem = {
   id: number;
@@ -122,15 +124,15 @@ const [fees, setFees] =
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Fee Structure</h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <h1 className="text-2xl font-bold bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">Fee Structure</h1>
+          <p className="mt-1 text-sm text-slate-500">
             Manage class-wise fees and payment frequencies.
           </p>
         </div>
 
         <button
           onClick={openAddModal}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white "
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-semibold text-white "
         >
           <Plus size={18} />
           Add Fee Structure
@@ -138,53 +140,56 @@ const [fees, setFees] =
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border-gray-200 bg-white p-5 shadow-sm">
+        <div className={statCardClass}>
+          <StatGlow tone="text-indigo-600" />
           <div className="flex items-center justify-between">
-            <p className="text-sm text-gray-500">Total Fee Structures</p>
-            <WalletCards className="text-blue-600" size={22} />
+            <p className="text-sm text-slate-500">Total Fee Structures</p>
+            <span className={`${statChip("text-indigo-600")} h-10 w-10`}><WalletCards size={20} /></span>
           </div>
-          <p className="mt-3 text-2xl font-bold text-gray-900">{fees.length}</p>
+          <p className="mt-3 text-2xl font-bold text-slate-900">{fees.length}</p>
         </div>
 
-        <div className="rounded-xl border-gray-200 bg-white p-5 shadow-sm">
+        <div className={statCardClass}>
+          <StatGlow tone="text-emerald-600" />
           <div className="flex items-center justify-between">
-            <p className="text-sm text-gray-500">Active Structures</p>
-            <Users className="text-green-600" size={22} />
+            <p className="text-sm text-slate-500">Active Structures</p>
+            <span className={`${statChip("text-emerald-600")} h-10 w-10`}><Users size={20} /></span>
           </div>
-          <p className="mt-3 text-2xl font-bold text-gray-900">{activeCount}</p>
+          <p className="mt-3 text-2xl font-bold text-slate-900">{activeCount}</p>
         </div>
 
-        <div className="rounded-xl border-gray-200 bg-white p-5 shadow-sm">
+        <div className={statCardClass}>
+          <StatGlow tone="text-violet-600" />
           <div className="flex items-center justify-between">
-            <p className="text-sm text-gray-500">Sum of Active Fee Amounts</p>
-            <IndianRupee className="text-purple-600" size={22} />
+            <p className="text-sm text-slate-500">Sum of Active Fee Amounts</p>
+            <span className={`${statChip("text-violet-600")} h-10 w-10`}><IndianRupee size={20} /></span>
           </div>
-          <p className="mt-3 text-2xl font-bold text-gray-900">
+          <p className="mt-3 text-2xl font-bold text-slate-900">
             ₹{totalAmount.toLocaleString("en-IN")}
           </p>
-          <p className="mt-1 text-xs text-gray-500">
+          <p className="mt-1 text-xs text-slate-500">
             Mixed frequencies; not total revenue.
           </p>
         </div>
       </div>
 
-      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2">          <div className="relative flex-1">
           <Search
             size={18}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
           />
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search fee type, class or year..."
-            className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+            className="w-full rounded-lg border border-slate-300 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" />
         </div>
 
           <select
             value={classFilter}
             onChange={(event) => setClassFilter(event.target.value)}
-className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"  >        
+className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"  >        
   <option value="All">All Classes</option>
             {([] as string[]).map(
               (className) => (
@@ -196,7 +201,7 @@ className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm
           </select>
         </div>
 
-<div className="overflow-x-auto rounded-lg border border-gray-200">          <table className="w-full min-w-[850px] text-left text-sm">
+<div className="overflow-x-auto rounded-lg border border-slate-200">          <table className="w-full min-w-[850px] text-left text-sm">
             <thead className="bg-gray-50 text-xs uppercase text-gray-500">
               <tr>
                 <th className="px-4 py-3">Class</th>
@@ -209,25 +214,25 @@ className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm
               </tr>
             </thead>
 
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-slate-100">
               {filteredFees.map((fee) => (
-                <tr key={fee.id} className="hover:bg-gray-50">
-                  <td className="px-4 py-4 font-medium text-gray-900">
+                <tr key={fee.id} className="hover:bg-slate-50">
+                  <td className="px-4 py-4 font-medium text-slate-900">
                     {fee.className}
                   </td>
-                  <td className="px-4 py-4 text-gray-600">
+                  <td className="px-4 py-4 text-slate-600">
                     {fee.academicYear}
                   </td>
-                  <td className="px-4 py-4 text-gray-600">{fee.feeType}</td>
-                  <td className="px-4 py-4 font-semibold text-gray-900">
+                  <td className="px-4 py-4 text-slate-600">{fee.feeType}</td>
+                  <td className="px-4 py-4 font-semibold text-slate-900">
                     ₹{fee.amount.toLocaleString("en-IN")}
                   </td>
-                  <td className="px-4 py-4 text-gray-600">{fee.frequency}</td>
+                  <td className="px-4 py-4 text-slate-600">{fee.frequency}</td>
                   <td className="px-4 py-4">
                     <span
                       className={`rounded-full px-3 py-1 text-xs font-semibold ${fee.status === "Active"
-                        ? "bg-green-100 text-green-700"
-                        : "bg-gray-100 text-gray-600"
+                        ? "bg-emerald-100 text-emerald-700"
+                        : "bg-slate-100 text-slate-600"
                         }`}
                     >
                       {fee.status}
@@ -251,7 +256,7 @@ className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm
 
               {filteredFees.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-gray-500">
+                  <td colSpan={7} className="px-4 py-12 text-center text-slate-500">
                     No fee structures found.
                   </td>
                 </tr>
@@ -265,18 +270,18 @@ className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4">
-<div className="w-full max-w-lg rounded-2xl border border-gray-200 bg-white shadow-xl">            <div className="flex items-center justify-between border-b p-5">
+<div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-xl">            <div className="flex items-center justify-between border-b p-5">
               <div>
-                <h2 className="text-lg font-bold text-gray-900">
+                <h2 className="text-lg font-bold text-slate-900">
                   {editingId !== null ? "Edit Fee Structure" : "Add Fee Structure"}
                 </h2>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-slate-500">
                   Enter the fee details below.
                 </p>
               </div>
               <button
                 onClick={() => setModalOpen(false)}
-                className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
+                className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
                 aria-label="Close dialog"
               >
                 <X size={20} />
@@ -286,7 +291,7 @@ className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm
             <form onSubmit={handleSubmit} className="space-y-4 p-5">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <label className="space-y-1.5">
-                  <span className="block text-sm font-medium text-gray-700">
+                  <span className="block text-sm font-medium text-slate-700">
                     Class
                   </span>
                   <select
@@ -306,7 +311,7 @@ className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm
                 </label>
 
                 <label className="space-y-1.5">
-                  <span className="block text-sm font-medium text-gray-700">
+                  <span className="block text-sm font-medium text-slate-700">
                     Academic Year
                   </span>
                   <select
@@ -321,7 +326,7 @@ className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm
                 </label>
 
                 <label className="space-y-1.5">
-                  <span className="block text-sm font-medium text-gray-700">
+                  <span className="block text-sm font-medium text-slate-700">
                     Fee Type
                   </span>
                   <select
@@ -344,7 +349,7 @@ className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm
                 </label>
 
                 <label className="space-y-1.5">
-                  <span className="block text-sm font-medium text-gray-700">
+                  <span className="block text-sm font-medium text-slate-700">
                     Amount (₹)
                   </span>
                   <input
@@ -362,7 +367,7 @@ className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm
                 </label>
 
                 <label className="space-y-1.5">
-                  <span className="block text-sm font-medium text-gray-700">
+                  <span className="block text-sm font-medium text-slate-700">
                     Frequency
                   </span>
                   <select
@@ -382,7 +387,7 @@ className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm
                 </label>
 
                 <label className="space-y-1.5">
-                  <span className="block text-sm font-medium text-gray-700">
+                  <span className="block text-sm font-medium text-slate-700">
                     Status
                   </span>
                   <select
@@ -405,13 +410,13 @@ className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-lg border px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                  className="rounded-lg border px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+                  className="rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-semibold text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30"
                 >
                   {editingId !== null ? "Update Fee" : "Save Fee"}
                 </button>

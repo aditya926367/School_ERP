@@ -13,6 +13,7 @@ import {
   deleteSubject,
 } from "../../../api/subjectApi";
 import type { Subject, SubjectStatus, SubjectType } from "../../../api/subjectApi";
+import SummaryCard from "../../components/common/SummaryCard";
 
 interface SubjectForm {
   name: string;
@@ -33,13 +34,13 @@ const TYPE_OPTIONS: { value: SubjectType; label: string }[] = [
 ];
 
 const typeStyle: Record<string, string> = {
-  core: "bg-blue-50 text-blue-700",
-  elective: "bg-purple-50 text-purple-700",
+  core: "bg-indigo-50 text-indigo-700",
+  elective: "bg-violet-50 text-violet-700",
   optional: "bg-orange-50 text-orange-700",
 };
 
 const inputClass =
-  "w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none focus:border-[#27348b] focus:ring-2 focus:ring-[#27348b]/10";
+  "w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10";
 
 const errorText = (error: unknown, fallback: string) =>
   error instanceof Error && error.message ? error.message : fallback;
@@ -226,14 +227,14 @@ function Subjects() {
       {/* Header */}
       <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800">Subjects</h1>
-          <p className="mt-1 text-sm text-gray-500">Manage the school's subject master.</p>
+          <h1 className="text-2xl font-bold bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">Subjects</h1>
+          <p className="mt-1 text-sm text-slate-500">Manage the school's subject master.</p>
         </div>
 
         <button
           type="button"
           onClick={openAddForm}
-          className="flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#1f2a70]"
+          className="flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-medium text-white transition hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30"
         >
           <Plus size={18} />
           Add Subject
@@ -252,7 +253,7 @@ function Subjects() {
           className={`rounded-lg border px-4 py-3 text-sm ${
             notice.kind === "error"
               ? "border-red-200 bg-red-50 text-red-700"
-              : "border-green-200 bg-green-50 text-green-700"
+              : "border-emerald-200 bg-emerald-50 text-emerald-700"
           }`}
         >
           {notice.text}
@@ -261,8 +262,8 @@ function Subjects() {
 
       {/* Summary */}
       <div className="mb-6 grid grid-cols-1 gap-5 sm:grid-cols-3">
-        <SummaryTile label="Total Subjects" value={totalSubjects} iconClass="bg-[#27348b]/10 text-[#27348b]" />
-        <SummaryTile label="Core Subjects" value={coreSubjects} iconClass="bg-blue-50 text-blue-600" />
+        <SummaryTile label="Total Subjects" value={totalSubjects} iconClass="bg-indigo-600/10 text-indigo-700" />
+        <SummaryTile label="Core Subjects" value={coreSubjects} iconClass="bg-emerald-50 text-emerald-600" />
         <SummaryTile
           label="Elective / Optional Subjects"
           value={electiveSubjects}
@@ -272,14 +273,14 @@ function Subjects() {
 
       {/* Next step of the flow: give subjects to classes */}
       {unmappedActive > 0 && (
-        <div className="flex flex-col gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-800 sm:flex-row sm:items-center sm:justify-between">
           <span>
             {plural(unmappedActive, "active subject")} {unmappedActive === 1 ? "is" : "are"} not assigned to any
             class yet. Assign them to classes and teachers to use them in the timetable and exams.
           </span>
           <Link
             to="/admin/class-subject-teacher"
-            className="inline-flex shrink-0 items-center gap-1.5 font-medium text-[#27348b] hover:underline"
+            className="inline-flex shrink-0 items-center gap-1.5 font-medium text-indigo-700 hover:underline"
           >
             Class-Subject-Teacher
             <ArrowRight size={16} />
@@ -288,23 +289,23 @@ function Subjects() {
       )}
 
       {/* Subject List */}
-      <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="flex flex-col gap-4 border-b border-gray-200 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-col gap-4 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-gray-800">Subject Master</h2>
-            <p className="mt-1 text-sm text-gray-500">All subjects configured for the school.</p>
+            <h2 className="text-lg font-semibold text-slate-800">Subject Master</h2>
+            <p className="mt-1 text-sm text-slate-500">All subjects configured for the school.</p>
           </div>
 
           <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
             <div className="relative w-full sm:w-72">
-              <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 placeholder="Search subjects..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 aria-label="Search subjects"
-                className="w-full rounded-lg border border-gray-300 py-2.5 pl-9 pr-4 text-sm outline-none focus:border-[#27348b] focus:ring-2 focus:ring-[#27348b]/10"
+                className="w-full rounded-lg border border-slate-300 py-2.5 pl-9 pr-4 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10"
               />
             </div>
             <select
@@ -327,55 +328,55 @@ function Subjects() {
                 {["Subject", "Code", "Type", "Description", "Used In", "Status"].map((heading) => (
                   <th
                     key={heading}
-                    className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500"
+                    className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500"
                   >
                     {heading}
                   </th>
                 ))}
-                <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">
+                <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">
                   Actions
                 </th>
               </tr>
             </thead>
 
-            <tbody className="divide-y divide-gray-200">
+            <tbody className="divide-y divide-slate-200">
               {filteredSubjects.map((subject) => (
-                <tr key={subject.id} className="hover:bg-gray-50">
+                <tr key={subject.id} className="hover:bg-slate-50">
                   <td className="px-5 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#27348b]/10 text-[#27348b]">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600/10 text-indigo-700">
                         <BookOpen size={17} />
                       </div>
-                      <span className="text-sm font-medium capitalize text-gray-800">{subject.name}</span>
+                      <span className="text-sm font-medium capitalize text-slate-800">{subject.name}</span>
                     </div>
                   </td>
 
-                  <td className="px-5 py-4 text-sm font-medium text-gray-600">{subject.code}</td>
+                  <td className="px-5 py-4 text-sm font-medium text-slate-600">{subject.code}</td>
 
                   <td className="px-5 py-4">
                     <span
                       className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                        typeStyle[subject.subject_type] ?? "bg-gray-100 text-gray-600"
+                        typeStyle[subject.subject_type] ?? "bg-slate-100 text-slate-600"
                       }`}
                     >
                       {typeLabel(subject.subject_type)}
                     </span>
                   </td>
 
-                  <td className="max-w-xs px-5 py-4 text-sm text-gray-500">{subject.description || "—"}</td>
+                  <td className="max-w-xs px-5 py-4 text-sm text-slate-500">{subject.description || "—"}</td>
 
                   <td className="px-5 py-4 text-sm">
                     {usageParts(subject).length > 0 ? (
-                      <span className="text-gray-600">{usageParts(subject).join(", ")}</span>
+                      <span className="text-slate-600">{usageParts(subject).join(", ")}</span>
                     ) : (
-                      <span className="text-gray-400">Not assigned</span>
+                      <span className="text-slate-400">Not assigned</span>
                     )}
                   </td>
 
                   <td className="px-5 py-4">
                     <span
                       className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${
-                        subject.status === "active" ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"
+                        subject.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"
                       }`}
                     >
                       {subject.status}
@@ -402,7 +403,7 @@ function Subjects() {
 
               {filteredSubjects.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-5 py-10 text-center text-sm text-gray-500">
+                  <td colSpan={7} className="px-5 py-10 text-center text-sm text-slate-500">
                     {subjects.length === 0 ? "No subjects yet. Add your first subject." : "No subjects found."}
                   </td>
                 </tr>
@@ -416,12 +417,12 @@ function Subjects() {
       {showForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <div>
-                <h2 className="text-lg font-semibold text-gray-800">
+                <h2 className="text-lg font-semibold text-slate-800">
                   {editingSubjectId ? "Edit Subject" : "Add Subject"}
                 </h2>
-                <p className="mt-1 text-xs text-gray-500">
+                <p className="mt-1 text-xs text-slate-500">
                   {editingSubjectId ? "Update the subject details." : "Add a new subject to the subject master."}
                 </p>
               </div>
@@ -430,7 +431,7 @@ function Subjects() {
                 type="button"
                 onClick={handleCloseForm}
                 aria-label="Close subject form"
-                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100"
+                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"
               >
                 <X size={19} />
               </button>
@@ -450,7 +451,7 @@ function Subjects() {
               )}
 
               <div>
-                <label htmlFor="subject-name" className="mb-2 block text-sm font-medium text-gray-700">
+                <label htmlFor="subject-name" className="mb-2 block text-sm font-medium text-slate-700">
                   Subject Name
                   <RequiredMark />
                 </label>
@@ -466,7 +467,7 @@ function Subjects() {
               </div>
 
               <div>
-                <label htmlFor="subject-code" className="mb-2 block text-sm font-medium text-gray-700">
+                <label htmlFor="subject-code" className="mb-2 block text-sm font-medium text-slate-700">
                   Subject Code
                   <RequiredMark />
                 </label>
@@ -483,7 +484,7 @@ function Subjects() {
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="subject-type" className="mb-2 block text-sm font-medium text-gray-700">
+                  <label htmlFor="subject-type" className="mb-2 block text-sm font-medium text-slate-700">
                     Subject Type
                     <RequiredMark />
                   </label>
@@ -502,7 +503,7 @@ function Subjects() {
                 </div>
 
                 <div>
-                  <label htmlFor="subject-status" className="mb-2 block text-sm font-medium text-gray-700">
+                  <label htmlFor="subject-status" className="mb-2 block text-sm font-medium text-slate-700">
                     Status
                     <RequiredMark />
                   </label>
@@ -527,7 +528,7 @@ function Subjects() {
               )}
 
               <div>
-                <label htmlFor="subject-description" className="mb-2 block text-sm font-medium text-gray-700">
+                <label htmlFor="subject-description" className="mb-2 block text-sm font-medium text-slate-700">
                   Description
                 </label>
                 <textarea
@@ -541,18 +542,18 @@ function Subjects() {
                 />
               </div>
 
-              <div className="flex justify-end gap-3 border-t border-gray-200 pt-4">
+              <div className="flex justify-end gap-3 border-t border-slate-200 pt-4">
                 <button
                   type="button"
                   onClick={handleCloseForm}
-                  className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1f2a70] disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-medium text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:opacity-60"
                 >
                   {saving && <DotsLoader size="sm" tone="inherit" decorative />}
                   {editingSubjectId ? "Update Subject" : "Add Subject"}
@@ -566,20 +567,9 @@ function Subjects() {
   );
 }
 
+// Same card as the rest of the admin pages (colourful on admin pages)
 function SummaryTile({ label, value, iconClass }: { label: string; value: number; iconClass: string }) {
-  return (
-    <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-gray-500">{label}</p>
-          <p className="mt-1 text-2xl font-bold text-gray-800">{value}</p>
-        </div>
-        <div className={`flex h-11 w-11 items-center justify-center rounded-lg ${iconClass}`}>
-          <BookOpen size={22} />
-        </div>
-      </div>
-    </div>
-  );
+  return <SummaryCard label={label} value={value} icon={<BookOpen size={20} />} iconClassName={iconClass} iconBackgroundClassName="" />;
 }
 
 export default Subjects;

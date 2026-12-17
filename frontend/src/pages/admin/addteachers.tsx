@@ -52,6 +52,8 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { statCardClass, statChip } from "../../components/admin/statCardStyles";
+import { StatGlow } from "../../components/admin/StatGlow";
 
 // All dropdown values come from the backend (GET /api/admin/teachers/form-options):
 //   designations, departments, qualifications -> staff_lookup_values table
@@ -233,13 +235,13 @@ function withCurrent(options: string[], current: string): string[] {
 }
 
 const statusColor: Record<TeacherStatus, string> = {
-  active: "bg-green-100 text-green-700",
-  inactive: "bg-gray-200 text-gray-600",
+  active: "bg-emerald-100 text-emerald-700",
+  inactive: "bg-slate-200 text-slate-600",
   on_leave: "bg-yellow-100 text-yellow-700",
 };
 
 const inputStyle =
-  "h-11 w-full rounded-xl border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10";
+  "h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10";
 
 // Label + input + error message
 function Field({
@@ -255,7 +257,7 @@ function Field({
 }) {
   return (
     <div>
-      <label className="mb-1.5 block text-[13px] font-semibold text-gray-700">
+      <label className="mb-1.5 block text-[13px] font-semibold text-slate-700">
         {label}
         {required && <span className="ml-0.5 text-red-500">*</span>}
       </label>
@@ -324,7 +326,7 @@ function AddOptionInline({
           type="button"
           onClick={save}
           disabled={saving}
-          className="h-11 shrink-0 rounded-xl bg-[#27348b] px-4 text-sm font-semibold text-white disabled:opacity-60"
+          className="h-11 shrink-0 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 text-sm font-semibold text-white disabled:opacity-60"
         >
           {saving ? <DotsLoader size="sm" tone="inherit" label="Adding..." /> : "Add"}
         </button>
@@ -332,7 +334,7 @@ function AddOptionInline({
           type="button"
           onClick={onCancel}
           disabled={saving}
-          className="h-11 shrink-0 rounded-xl border border-gray-200 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          className="h-11 shrink-0 rounded-xl border border-slate-200 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
         >
           Cancel
         </button>
@@ -438,7 +440,7 @@ function TeacherAvatar({ teacher, size }: { teacher: ApiTeacher; size: "sm" | "l
   }
 
   return (
-    <div className={`flex ${box} shrink-0 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-700`}>
+    <div className={`flex ${box} shrink-0 items-center justify-center rounded-full bg-indigo-100 font-bold text-indigo-700`}>
       {initials(teacher)}
     </div>
   );
@@ -470,7 +472,7 @@ function CredentialsBox({
   }
 
   return (
-    <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-4 text-sm text-blue-900">
+    <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-4 text-sm text-indigo-900">
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-1">
           <p className="font-semibold">Login details for {name}</p>
@@ -485,7 +487,7 @@ function CredentialsBox({
               Password: <span className="font-mono font-semibold">{credentials.password}</span>
             </p>
           )}
-          <p className="text-xs text-blue-700">
+          <p className="text-xs text-indigo-700">
             Share these with the teacher now. The password is shown only once and is stored encrypted.
           </p>
         </div>
@@ -493,12 +495,12 @@ function CredentialsBox({
           <button
             type="button"
             onClick={copy}
-            className="flex h-9 items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-3 text-xs font-semibold text-blue-800 hover:bg-blue-100"
+            className="flex h-9 items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-3 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
           >
             <Copy size={14} />
             {copied ? "Copied" : "Copy"}
           </button>
-          <button onClick={onClose} aria-label="Dismiss" className="text-blue-700 hover:text-blue-900">
+          <button onClick={onClose} aria-label="Dismiss" className="text-indigo-700 hover:text-indigo-900">
             <X size={18} />
           </button>
         </div>
@@ -655,13 +657,13 @@ function TeacherForm({ initial, options, onOptionAdded, onSaved, onCancel }: For
       {/* Page heading */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-slate-500">
             School Management / Teachers / {isEdit ? "Edit Teacher" : "Add Teacher"}
           </p>
-          <h1 className="mt-1 text-3xl font-bold text-gray-900">
+          <h1 className="mt-1 text-3xl font-bold bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">
             {isEdit ? "Edit Teacher" : "Add Teacher"}
           </h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <p className="mt-1 text-sm text-slate-500">
             Fields marked with <span className="text-red-500">*</span> are required.
           </p>
         </div>
@@ -670,14 +672,14 @@ function TeacherForm({ initial, options, onOptionAdded, onSaved, onCancel }: For
             type="button"
             onClick={onCancel}
             disabled={saving}
-            className="inline-flex h-11 w-full items-center justify-center rounded-lg border border-gray-200 bg-white px-5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-60 sm:w-auto"
+            className="inline-flex h-11 w-full items-center justify-center rounded-lg border border-slate-200 bg-white px-5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 sm:w-auto"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#27348b] px-5 text-sm font-medium text-white transition hover:bg-[#1f2a70] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-5 text-sm font-medium text-white transition hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
           >
             {saving && <DotsLoader size="sm" tone="inherit" decorative />}
             {saveLabel}
@@ -707,12 +709,12 @@ function TeacherForm({ initial, options, onOptionAdded, onSaved, onCancel }: For
       )}
 
       {/* ---------------- Personal information ---------------- */}
-      <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-        <h2 className="mb-4 text-base font-bold text-gray-900">Personal Information</h2>
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="mb-4 text-base font-bold text-slate-900">Personal Information</h2>
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[200px_1fr]">
           {/* Photo */}
           <div className="flex flex-col items-center gap-3">
-            <div className="flex h-32 w-32 items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-gray-300 bg-gray-50 text-gray-400">
+            <div className="flex h-32 w-32 items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-slate-300 bg-slate-50 text-slate-400">
               {previewUrl ? (
                 <img src={previewUrl} alt="Teacher" className="h-full w-full object-cover" />
               ) : hasSavedPhoto && initial ? (
@@ -726,7 +728,7 @@ function TeacherForm({ initial, options, onOptionAdded, onSaved, onCancel }: For
             <button
               type="button"
               onClick={() => setCameraOpen(true)}
-              className="flex h-10 items-center gap-2 rounded-xl border border-gray-200 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+              className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
               <Camera size={16} />
               {previewUrl || hasSavedPhoto ? "Retake photo" : "Take photo"}
@@ -740,7 +742,7 @@ function TeacherForm({ initial, options, onOptionAdded, onSaved, onCancel }: For
                 Remove photo
               </button>
             )}
-            <p className="text-center text-xs text-gray-400">Taken with the laptop or phone camera</p>
+            <p className="text-center text-xs text-slate-400">Taken with the laptop or phone camera</p>
           </div>
 
           {/* Details */}
@@ -774,8 +776,8 @@ function TeacherForm({ initial, options, onOptionAdded, onSaved, onCancel }: For
       </section>
 
       {/* ---------------- Contact details ---------------- */}
-      <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-        <h2 className="mb-4 text-base font-bold text-gray-900">Contact Details</h2>
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="mb-4 text-base font-bold text-slate-900">Contact Details</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <Field label="Phone number" required error={errors.phone}>
             <input value={form.phone} maxLength={10} inputMode="numeric" onChange={(e) => set("phone", e.target.value.replace(/\D/g, ""))} placeholder="10 digit mobile number" className={inputStyle} />
@@ -804,14 +806,14 @@ function TeacherForm({ initial, options, onOptionAdded, onSaved, onCancel }: For
       </section>
 
       {/* ---------------- Professional details ---------------- */}
-      <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-        <h2 className="mb-4 text-base font-bold text-gray-900">Professional Details</h2>
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="mb-4 text-base font-bold text-slate-900">Professional Details</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <Field label="Employee ID">
             <input
               value={initial ? initial.employee_id : "Generated on save (T001, T002...)"}
               disabled
-              className={`${inputStyle} bg-gray-100 text-gray-500`}
+              className={`${inputStyle} bg-slate-100 text-slate-500`}
             />
           </Field>
           <Field label="Designation" required error={errors.designation}>
@@ -873,15 +875,15 @@ function TeacherForm({ initial, options, onOptionAdded, onSaved, onCancel }: For
               )}
             </select>
             {classes.every((c) => c.sections.length === 0) ? (
-              <p className="mt-1 text-xs text-gray-400">
+              <p className="mt-1 text-xs text-slate-400">
                 This school has no active classes/sections in the database yet.
               </p>
             ) : options.current_academic_year ? (
-              <p className="mt-1 text-xs text-gray-400">
+              <p className="mt-1 text-xs text-slate-400">
                 Student counts are for {options.current_academic_year}.
               </p>
             ) : (
-              <p className="mt-1 text-xs text-gray-400">
+              <p className="mt-1 text-xs text-slate-400">
                 No current academic year is set, so student counts are not shown.
               </p>
             )}
@@ -908,8 +910,8 @@ function TeacherForm({ initial, options, onOptionAdded, onSaved, onCancel }: For
                     onClick={() => toggleSubject(s)}
                     className={`rounded-full border px-4 py-1.5 text-sm font-medium transition ${
                       active
-                        ? "border-blue-600 bg-[#27348b] text-white"
-                        : "border-gray-200 bg-white text-gray-700 hover:border-blue-300 hover:bg-blue-50"
+                        ? "border-indigo-600 bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 text-white"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50"
                     }`}
                   >
                     {s}
@@ -920,14 +922,14 @@ function TeacherForm({ initial, options, onOptionAdded, onSaved, onCancel }: For
                 <button
                   type="button"
                   onClick={() => setAddingSubject(true)}
-                  className="rounded-full border border-dashed border-gray-300 px-4 py-1.5 text-sm font-medium text-gray-600 hover:border-blue-300 hover:bg-blue-50"
+                  className="rounded-full border border-dashed border-slate-300 px-4 py-1.5 text-sm font-medium text-slate-600 hover:border-indigo-300 hover:bg-indigo-50"
                 >
                   + Add subject
                 </button>
               )}
             </div>
             {subjectChips.length === 0 && !addingSubject && (
-              <p className="mt-2 text-xs text-gray-400">
+              <p className="mt-2 text-xs text-slate-400">
                 This school has no subjects yet. Click "+ Add subject" to create one.
               </p>
             )}
@@ -947,7 +949,7 @@ function TeacherForm({ initial, options, onOptionAdded, onSaved, onCancel }: For
         </div>
 
         {!isEdit && (
-          <p className="mt-5 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-500">
+          <p className="mt-5 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
             A login account is created automatically: username = Employee ID, with a generated
             password that is shown once after saving.
           </p>
@@ -960,14 +962,14 @@ function TeacherForm({ initial, options, onOptionAdded, onSaved, onCancel }: For
           type="button"
           onClick={onCancel}
           disabled={saving}
-          className="inline-flex h-11 w-full items-center justify-center rounded-lg border border-gray-200 bg-white px-5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-60 sm:w-auto"
+          className="inline-flex h-11 w-full items-center justify-center rounded-lg border border-slate-200 bg-white px-5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 sm:w-auto"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#27348b] px-5 text-sm font-medium text-white transition hover:bg-[#1f2a70] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-5 text-sm font-medium text-white transition hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
         >
           {saving && <DotsLoader size="sm" tone="inherit" decorative />}
           {saveLabel}
@@ -982,7 +984,7 @@ function TeacherForm({ initial, options, onOptionAdded, onSaved, onCancel }: For
 // =====================================================================
 const PAGE_SIZES = [5, 10, 25, 50];
 const filterStyle =
-  "h-11 rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-800 outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10";
+  "h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10";
 
 type Notice = { kind: "success" | "error"; text: string } | null;
 
@@ -1195,10 +1197,10 @@ export default function Teachers() {
             <>
               <p className="text-red-600">Could not load form options: {optionsError}</p>
               <div className="flex gap-2">
-                <button onClick={reloadOptions} className="rounded-lg bg-[#27348b] px-4 py-2 font-semibold text-white">
+                <button onClick={reloadOptions} className="rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2 font-semibold text-white">
                   Retry
                 </button>
-                <button onClick={closeForm} className="rounded-lg border border-gray-200 px-4 py-2 font-medium text-gray-700">
+                <button onClick={closeForm} className="rounded-lg border border-slate-200 px-4 py-2 font-medium text-slate-700">
                   Back
                 </button>
               </div>
@@ -1227,7 +1229,7 @@ export default function Teachers() {
   // (so the cards never show 0 while the API is still loading)
   if (!result && !loadError) {
     return (
-      <div className="flex min-h-[70vh] items-center justify-center bg-gray-50 p-6">
+      <div className="flex min-h-[70vh] items-center justify-center bg-slate-50 p-6">
         <DotsLoader block size="lg" label="Loading teachers" />
       </div>
     );
@@ -1241,10 +1243,10 @@ export default function Teachers() {
     search !== "" || subjectFilter !== "" || designationFilter !== "" || genderFilter !== "" || statusFilter !== "";
 
   const stats = [
-    { label: "Total Teachers", value: result?.stats.total ?? 0, icon: Users, tile: "bg-blue-50 text-blue-600" },
-    { label: "Active Teachers", value: result?.stats.active ?? 0, icon: UserCheck, tile: "bg-green-50 text-green-600" },
-    { label: "Male Teachers", value: result?.stats.male ?? 0, icon: User, tile: "bg-indigo-50 text-indigo-600" },
-    { label: "Female Teachers", value: result?.stats.female ?? 0, icon: UserPlus, tile: "bg-purple-50 text-purple-600" },
+    { label: "Total Teachers", value: result?.stats.total ?? 0, icon: Users, tile: "bg-indigo-50 text-indigo-600" },
+    { label: "Active Teachers", value: result?.stats.active ?? 0, icon: UserCheck, tile: "bg-emerald-50 text-emerald-600" },
+    { label: "Male Teachers", value: result?.stats.male ?? 0, icon: User, tile: "bg-sky-50 text-sky-600" },
+    { label: "Female Teachers", value: result?.stats.female ?? 0, icon: UserPlus, tile: "bg-violet-50 text-violet-600" },
   ];
 
   const subjectFilterOptions = options?.subjects.map((s) => s.name) ?? [];
@@ -1335,16 +1337,16 @@ export default function Teachers() {
   }
 
   const actionButton =
-    "flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#27348b] text-sm font-semibold text-white disabled:opacity-60";
+    "flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 text-sm font-semibold text-white disabled:opacity-60";
 
   return (
     <div className="min-h-screen space-y-6 bg-gray-50 p-4 sm:p-6">
       {/* ---------------- Page heading ---------------- */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <p className="text-sm text-gray-500">School Management / Teachers</p>
-          <h1 className="mt-1 text-3xl font-bold text-gray-900">Teacher Management</h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <p className="text-sm text-slate-500">School Management / Teachers</p>
+          <h1 className="mt-1 text-3xl font-bold bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">Teacher Management</h1>
+          <p className="mt-1 text-sm text-slate-500">
             Manage teacher records, qualifications, subjects, classes and logins in one place.
           </p>
         </div>
@@ -1399,7 +1401,7 @@ export default function Teachers() {
           className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium ${
             notice.kind === "error"
               ? "border-red-200 bg-red-50 text-red-700"
-              : "border-green-200 bg-green-50 text-green-800"
+              : "border-emerald-200 bg-emerald-50 text-emerald-800"
           }`}
         >
           <span>{notice.text}</span>
@@ -1414,32 +1416,33 @@ export default function Teachers() {
         {stats.map(({ label: statLabel, value, icon: Icon, tile }) => (
           <div
             key={statLabel}
-            className="flex items-center justify-between rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+            className={`${statCardClass} flex items-center justify-between`}
           >
+          <StatGlow tone={tile} />
             <div>
-              <div className="text-[15px] text-gray-500">{statLabel}</div>
-              <div className="mt-1 text-3xl font-bold text-gray-900">{value}</div>
+              <div className="text-[15px] text-slate-500">{statLabel}</div>
+              <div className="mt-1 text-2xl font-bold tracking-tight text-slate-900">{value}</div>
             </div>
-            <div className={`flex h-14 w-14 items-center justify-center rounded-xl ${tile}`}>
-              <Icon size={26} />
+            <div className={`${statChip(tile)} h-11 w-11`}>
+              <Icon size={20} />
             </div>
           </div>
         ))}
       </div>
 
       {/* ---------------- Directory ---------------- */}
-      <div className="rounded-2xl border border-gray-200 bg-white shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="p-5">
           <div className="mb-4 flex items-center gap-2">
-            <Filter size={20} className="text-blue-600" />
-            <h2 className="text-lg font-bold text-gray-900">Teacher Directory</h2>
-            <span className="text-sm text-gray-500">({totalItems} results)</span>
+            <Filter size={20} className="text-indigo-600" />
+            <h2 className="text-lg font-bold text-slate-900">Teacher Directory</h2>
+            <span className="text-sm text-slate-500">({totalItems} results)</span>
           </div>
 
           {/* Search and filters */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[1.6fr_1fr_1fr_1fr_1fr_auto]">
             <div className="relative">
-              <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+              <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 value={search}
                 onChange={(e) => {
@@ -1482,7 +1485,7 @@ export default function Teachers() {
             <button
               onClick={clearFilters}
               disabled={!hasFilters}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:text-gray-300"
+              className="flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300"
             >
               <X size={16} />
               Clear Filters
@@ -1491,8 +1494,8 @@ export default function Teachers() {
         </div>
 
         {/* Table */}
-        <div className="overflow-x-auto border-t border-gray-200">
-          <table className="w-full min-w-[900px] text-left text-sm text-gray-800">
+        <div className="overflow-x-auto border-t border-slate-200">
+          <table className="w-full min-w-[900px] text-left text-sm text-slate-800">
             <thead className="bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500">
               <tr>
                 <th className="px-5 py-3">Employee ID</th>
@@ -1508,21 +1511,21 @@ export default function Teachers() {
             </thead>
             <tbody>
               {teachers.map((t) => (
-                <tr key={t.id} className="border-t border-gray-100 hover:bg-gray-50">
-                  <td className="px-5 py-3.5 text-gray-500">{t.employee_id}</td>
+                <tr key={t.id} className="border-t border-slate-100 hover:bg-slate-50">
+                  <td className="px-5 py-3.5 text-slate-500">{t.employee_id}</td>
                   <td className="px-5 py-3.5">
                     <div className="flex items-center gap-3">
                       <TeacherAvatar teacher={t} size="sm" />
                       <div className="min-w-0">
-                        <div className="truncate font-semibold text-gray-900">{fullName(t)}</div>
-                        <div className="truncate text-xs text-gray-500">{t.email}</div>
+                        <div className="truncate font-semibold text-slate-900">{fullName(t)}</div>
+                        <div className="truncate text-xs text-slate-500">{t.email}</div>
                       </div>
                     </div>
                   </td>
                   <td className="px-5 py-3.5">
                     {t.subjects.slice(0, 2).join(", ")}
                     {t.subjects.length > 2 && (
-                      <span className="ml-1 text-xs text-gray-500">+{t.subjects.length - 2}</span>
+                      <span className="ml-1 text-xs text-slate-500">+{t.subjects.length - 2}</span>
                     )}
                   </td>
                   <td className="px-5 py-3.5">{t.designation ?? "-"}</td>
@@ -1551,7 +1554,7 @@ export default function Teachers() {
                 <tr>
                   <td colSpan={9} className="px-5 py-12 text-center">
                     <p className="text-red-600">{loadError}</p>
-                    <button onClick={reload} className="mt-3 rounded-lg bg-[#27348b] px-4 py-2 text-sm font-semibold text-white">
+                    <button onClick={reload} className="mt-3 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2 text-sm font-semibold text-white">
                       Retry
                     </button>
                   </td>
@@ -1559,7 +1562,7 @@ export default function Teachers() {
               )}
               {!loading && !loadError && teachers.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-5 py-12 text-center text-gray-500">
+                  <td colSpan={9} className="px-5 py-12 text-center text-slate-500">
                     {hasFilters ? "No teachers match your filters." : "No teachers added yet. Click Add Teacher to start."}
                   </td>
                 </tr>
@@ -1600,12 +1603,12 @@ export default function Teachers() {
             className="max-h-[90vh] w-full max-w-[640px] overflow-y-auto rounded-2xl bg-white shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
-              <h2 className="text-lg font-bold text-gray-900">Teacher Details</h2>
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+              <h2 className="text-lg font-bold text-slate-900">Teacher Details</h2>
               <button
                 onClick={() => setViewing(null)}
                 aria-label="Close"
-                className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
                 <X size={22} />
               </button>
@@ -1614,8 +1617,8 @@ export default function Teachers() {
               <div className="mb-5 flex items-center gap-4">
                 <TeacherAvatar teacher={viewing} size="lg" />
                 <div>
-                  <div className="text-lg font-bold text-gray-900">{fullName(viewing)}</div>
-                  <div className="text-sm text-gray-500">
+                  <div className="text-lg font-bold text-slate-900">{fullName(viewing)}</div>
+                  <div className="text-sm text-slate-500">
                     {viewing.employee_id} · {viewing.designation ?? "-"}
                   </div>
                   <span className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColor[viewing.status] ?? statusColor.inactive}`}>
@@ -1651,18 +1654,18 @@ export default function Teachers() {
                   ],
                 ].map(([itemLabel, value]) => (
                   <div key={itemLabel}>
-                    <dt className="text-xs font-semibold uppercase text-gray-500">{itemLabel}</dt>
-                    <dd className="mt-0.5 font-medium text-gray-900">{value}</dd>
+                    <dt className="text-xs font-semibold uppercase text-slate-500">{itemLabel}</dt>
+                    <dd className="mt-0.5 font-medium text-slate-900">{value}</dd>
                   </div>
                 ))}
               </dl>
             </div>
-            <div className="flex flex-wrap justify-end gap-3 border-t border-gray-200 px-6 py-4">
+            <div className="flex flex-wrap justify-end gap-3 border-t border-slate-200 px-6 py-4">
               {viewing.login && (
                 <button
                   onClick={() => handleResetPassword(viewing)}
                   disabled={busy}
-                  className="mr-auto flex h-10 items-center gap-2 rounded-xl border border-gray-200 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+                  className="mr-auto flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
                 >
                   <KeyRound size={16} />
                   Reset password
@@ -1670,13 +1673,13 @@ export default function Teachers() {
               )}
               <button
                 onClick={() => setViewing(null)}
-                className="h-10 rounded-xl border border-gray-200 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                className="h-10 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
                 Close
               </button>
               <button
                 onClick={() => openEdit(viewing)}
-                className="h-10 rounded-xl bg-[#27348b] px-4 text-sm font-semibold text-white hover:bg-[#1f2a70]"
+                className="h-10 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 text-sm font-semibold text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30"
               >
                 Edit Teacher
               </button>

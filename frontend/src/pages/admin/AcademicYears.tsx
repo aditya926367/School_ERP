@@ -42,13 +42,13 @@ const STATUS_OPTIONS: { value: AcademicYearStatus; label: string }[] = [
 ];
 
 const statusStyle: Record<string, string> = {
-  planned: "bg-blue-50 text-blue-700",
+  planned: "bg-indigo-50 text-indigo-700",
   active: "bg-emerald-50 text-emerald-700",
-  completed: "bg-gray-100 text-gray-600",
+  completed: "bg-slate-100 text-slate-600",
 };
 
 const inputClass =
-  "w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none focus:border-[#27348b] focus:ring-2 focus:ring-[#27348b]/10";
+  "w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10";
 
 // API dates come as "2026-04-01T00:00:00.000Z"
 const day = (value: string) => value.slice(0, 10);
@@ -327,15 +327,15 @@ function AcademicYears() {
       {/* Page Header */}
       <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800">Academic Years & Terms</h1>
-          <p className="mt-1 text-sm text-gray-500">Manage academic years and their term dates.</p>
+          <h1 className="text-2xl font-bold bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">Academic Years & Terms</h1>
+          <p className="mt-1 text-sm text-slate-500">Manage academic years and their term dates.</p>
         </div>
 
         <button
           type="button"
           onClick={openAddYearForm}
           disabled={loading}
-          className="flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#1f2a70] disabled:opacity-60"
+          className="flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-medium text-white transition hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:opacity-60"
         >
           <Plus size={18} />
           Add Academic Year
@@ -354,7 +354,7 @@ function AcademicYears() {
           className={`rounded-lg border px-4 py-3 text-sm ${
             notice.kind === "error"
               ? "border-red-200 bg-red-50 text-red-700"
-              : "border-green-200 bg-green-50 text-green-700"
+              : "border-emerald-200 bg-emerald-50 text-emerald-700"
           }`}
         >
           {notice.text}
@@ -364,27 +364,27 @@ function AcademicYears() {
       {/* Academic Year Cards */}
       <div className="space-y-6">
         {loading && (
-          <div className="rounded-xl border border-gray-200 bg-white">
+          <div className="rounded-xl border border-slate-200 bg-white">
             <DotsLoader block size="lg" label="Loading academic years" />
           </div>
         )}
 
         {!loading &&
           paginatedAcademicYears.map((year) => (
-            <div key={year.id} className="rounded-xl border border-gray-200 bg-white shadow-sm">
+            <div key={year.id} className="rounded-xl border border-slate-200 bg-white shadow-sm">
               {/* Year Header */}
-              <div className="flex flex-col gap-4 border-b border-gray-200 px-6 py-5 md:flex-row md:items-center md:justify-between">
+              <div className="flex flex-col gap-4 border-b border-slate-200 px-6 py-5 md:flex-row md:items-center md:justify-between">
                 <div className="flex items-center gap-4">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#27348b]/10 text-[#27348b]">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-indigo-600/10 text-indigo-700">
                     <CalendarDays size={21} />
                   </div>
 
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-lg font-semibold text-gray-800">{year.name}</h2>
+                      <h2 className="text-lg font-semibold text-slate-800">{year.name}</h2>
 
                       {year.is_current && (
-                        <span className="flex items-center gap-1 rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-700">
+                        <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
                           <CheckCircle2 size={13} />
                           Current
                         </span>
@@ -392,14 +392,14 @@ function AcademicYears() {
 
                       <span
                         className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${
-                          statusStyle[year.status] ?? "bg-gray-100 text-gray-600"
+                          statusStyle[year.status] ?? "bg-slate-100 text-slate-600"
                         }`}
                       >
                         {year.status}
                       </span>
                     </div>
 
-                    <p className="mt-1 text-sm text-gray-500">
+                    <p className="mt-1 text-sm text-slate-500">
                       {day(year.start_date)} → {day(year.end_date)}
                     </p>
                   </div>
@@ -414,7 +414,7 @@ function AcademicYears() {
                       type="button"
                       onClick={() => void setCurrentYear(year)}
                       disabled={busyId !== null}
-                      className="rounded-lg border border-green-200 px-3 py-2 text-xs font-medium text-green-700 transition hover:bg-green-50 disabled:opacity-50"
+                      className="rounded-lg border border-emerald-200 px-3 py-2 text-xs font-medium text-emerald-700 transition hover:bg-emerald-50 disabled:opacity-50"
                     >
                       Set as Current
                     </button>
@@ -432,14 +432,14 @@ function AcademicYears() {
               <div className="p-6">
                 <div className="mb-4 flex items-center justify-between">
                   <div>
-                    <h3 className="text-sm font-semibold text-gray-800">Terms</h3>
-                    <p className="mt-1 text-xs text-gray-500">Manage terms within this academic year.</p>
+                    <h3 className="text-sm font-semibold text-slate-800">Terms</h3>
+                    <p className="mt-1 text-xs text-slate-500">Manage terms within this academic year.</p>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => openAddTermForm(year.id)}
-                    className="flex items-center gap-1.5 rounded-lg border border-[#27348b] px-3 py-2 text-xs font-medium text-[#27348b] transition hover:bg-[#27348b]/5"
+                    className="flex items-center gap-1.5 rounded-lg border border-indigo-500 px-3 py-2 text-xs font-medium text-indigo-700 transition hover:bg-indigo-600/5"
                   >
                     <Plus size={15} />
                     Add Term
@@ -447,27 +447,27 @@ function AcademicYears() {
                 </div>
 
                 {year.academic_terms.length === 0 ? (
-                  <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 py-8 text-center">
-                    <p className="text-sm text-gray-500">No terms added yet.</p>
+                  <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 py-8 text-center">
+                    <p className="text-sm text-slate-500">No terms added yet.</p>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto rounded-lg border border-gray-200">
+                  <div className="overflow-x-auto rounded-lg border border-slate-200">
                     <table className="w-full min-w-[600px] text-left">
                       <thead className="bg-gray-50">
                         <tr>
-                          <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Term</th>
-                          <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Start Date</th>
-                          <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">End Date</th>
-                          <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">Actions</th>
+                          <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Term</th>
+                          <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Start Date</th>
+                          <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">End Date</th>
+                          <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Actions</th>
                         </tr>
                       </thead>
 
-                      <tbody className="divide-y divide-gray-200">
+                      <tbody className="divide-y divide-slate-200">
                         {year.academic_terms.map((term) => (
                           <tr key={term.id}>
-                            <td className="px-4 py-3 text-sm font-medium text-gray-800">{term.name}</td>
-                            <td className="px-4 py-3 text-sm text-gray-600">{day(term.start_date)}</td>
-                            <td className="px-4 py-3 text-sm text-gray-600">{day(term.end_date)}</td>
+                            <td className="px-4 py-3 text-sm font-medium text-slate-800">{term.name}</td>
+                            <td className="px-4 py-3 text-sm text-slate-600">{day(term.start_date)}</td>
+                            <td className="px-4 py-3 text-sm text-slate-600">{day(term.end_date)}</td>
                             <td className="px-4 py-3">
                               <div className="flex items-center justify-end gap-2">
                                 {busyId === term.id && <DotsLoader size="sm" tone="inherit" />}
@@ -504,8 +504,8 @@ function AcademicYears() {
         )}
 
         {!loading && !loadError && academicYears.length === 0 && (
-          <div className="rounded-xl border border-dashed border-gray-300 bg-white py-10 text-center">
-            <p className="text-sm text-gray-500">No academic years available. Add an academic year to get started.</p>
+          <div className="rounded-xl border border-dashed border-slate-300 bg-white py-10 text-center">
+            <p className="text-sm text-slate-500">No academic years available. Add an academic year to get started.</p>
           </div>
         )}
       </div>
@@ -514,12 +514,12 @@ function AcademicYears() {
       {showYearForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-lg rounded-xl bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <div>
-                <h2 className="text-lg font-semibold text-gray-800">
+                <h2 className="text-lg font-semibold text-slate-800">
                   {editingYearId ? "Edit Academic Year" : "Add Academic Year"}
                 </h2>
-                <p className="mt-1 text-xs text-gray-500">
+                <p className="mt-1 text-xs text-slate-500">
                   {editingYearId ? "Update the academic year details." : "Create a new academic year."}
                 </p>
               </div>
@@ -527,7 +527,7 @@ function AcademicYears() {
               <button
                 type="button"
                 onClick={closeYearForm}
-                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
                 aria-label="Close academic year form"
               >
                 <X size={19} />
@@ -542,7 +542,7 @@ function AcademicYears() {
               )}
 
               <div>
-                <label htmlFor="year-name" className="mb-2 block text-sm font-medium text-gray-700">
+                <label htmlFor="year-name" className="mb-2 block text-sm font-medium text-slate-700">
                   Academic Year<span className="ml-0.5 text-red-500">*</span>
                 </label>
                 <input
@@ -558,7 +558,7 @@ function AcademicYears() {
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="year-start" className="mb-2 block text-sm font-medium text-gray-700">
+                  <label htmlFor="year-start" className="mb-2 block text-sm font-medium text-slate-700">
                     Start Date<span className="ml-0.5 text-red-500">*</span>
                   </label>
                   <input
@@ -571,7 +571,7 @@ function AcademicYears() {
                 </div>
 
                 <div>
-                  <label htmlFor="year-end" className="mb-2 block text-sm font-medium text-gray-700">
+                  <label htmlFor="year-end" className="mb-2 block text-sm font-medium text-slate-700">
                     End Date<span className="ml-0.5 text-red-500">*</span>
                   </label>
                   <input
@@ -585,7 +585,7 @@ function AcademicYears() {
               </div>
 
               <div>
-                <label htmlFor="year-status" className="mb-2 block text-sm font-medium text-gray-700">
+                <label htmlFor="year-status" className="mb-2 block text-sm font-medium text-slate-700">
                   Status<span className="ml-0.5 text-red-500">*</span>
                 </label>
                 <select
@@ -603,11 +603,11 @@ function AcademicYears() {
               </div>
             </div>
 
-            <div className="flex justify-end gap-3 border-t border-gray-200 px-6 py-4">
+            <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
               <button
                 type="button"
                 onClick={closeYearForm}
-                className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
               >
                 Cancel
               </button>
@@ -616,7 +616,7 @@ function AcademicYears() {
                 type="button"
                 onClick={() => void handleSaveYear()}
                 disabled={saving}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1f2a70] disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-medium text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:opacity-60"
               >
                 {saving && <DotsLoader size="sm" tone="inherit" decorative />}
                 {editingYearId ? "Save Changes" : "Add Academic Year"}
@@ -630,12 +630,12 @@ function AcademicYears() {
       {showTermForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-lg rounded-xl bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <div>
-                <h2 className="text-lg font-semibold text-gray-800">
+                <h2 className="text-lg font-semibold text-slate-800">
                   {editingTermId ? "Edit Term" : "Add Term"}
                 </h2>
-                <p className="mt-1 text-xs text-gray-500">
+                <p className="mt-1 text-xs text-slate-500">
                   {selectedYear
                     ? `${selectedYear.name}: ${day(selectedYear.start_date)} to ${day(selectedYear.end_date)}`
                     : "Add a term to the selected academic year."}
@@ -645,7 +645,7 @@ function AcademicYears() {
               <button
                 type="button"
                 onClick={closeTermForm}
-                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
                 aria-label="Close term form"
               >
                 <X size={19} />
@@ -660,7 +660,7 @@ function AcademicYears() {
               )}
 
               <div>
-                <label htmlFor="term-name" className="mb-2 block text-sm font-medium text-gray-700">
+                <label htmlFor="term-name" className="mb-2 block text-sm font-medium text-slate-700">
                   Term Name<span className="ml-0.5 text-red-500">*</span>
                 </label>
                 <input
@@ -676,7 +676,7 @@ function AcademicYears() {
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="term-start" className="mb-2 block text-sm font-medium text-gray-700">
+                  <label htmlFor="term-start" className="mb-2 block text-sm font-medium text-slate-700">
                     Start Date<span className="ml-0.5 text-red-500">*</span>
                   </label>
                   <input
@@ -691,7 +691,7 @@ function AcademicYears() {
                 </div>
 
                 <div>
-                  <label htmlFor="term-end" className="mb-2 block text-sm font-medium text-gray-700">
+                  <label htmlFor="term-end" className="mb-2 block text-sm font-medium text-slate-700">
                     End Date<span className="ml-0.5 text-red-500">*</span>
                   </label>
                   <input
@@ -707,11 +707,11 @@ function AcademicYears() {
               </div>
             </div>
 
-            <div className="flex justify-end gap-3 border-t border-gray-200 px-6 py-4">
+            <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
               <button
                 type="button"
                 onClick={closeTermForm}
-                className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
               >
                 Cancel
               </button>
@@ -720,7 +720,7 @@ function AcademicYears() {
                 type="button"
                 onClick={() => void handleSaveTerm()}
                 disabled={saving}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1f2a70] disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-medium text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:opacity-60"
               >
                 {saving && <DotsLoader size="sm" tone="inherit" decorative />}
                 {editingTermId ? "Save Changes" : "Add Term"}

@@ -25,6 +25,7 @@ import type {
   TimetableEntry,
   TimetableOptions,
 } from "../../../api/timetableApi";
+import SummaryCard from "../../components/common/SummaryCard";
 
 type FormState = {
   section_id: string;
@@ -295,7 +296,7 @@ export default function AdminTimetable() {
               <CalendarDays size={18} />
               Admin Portal
             </div>
-            <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
+            <h1 className="text-2xl font-bold bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent sm:text-3xl">
               Timetable Management
             </h1>
             <p className="mt-1 text-sm text-slate-500">
@@ -311,7 +312,7 @@ export default function AdminTimetable() {
           <button
             onClick={openCreate}
             disabled={loading || !academicYear || yearLocked || sections.length === 0}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#27348b] px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Plus size={18} />
             Create Timetable Entry
@@ -347,8 +348,8 @@ export default function AdminTimetable() {
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <StatCard title="Classes" value={totalClasses} icon={<Users size={20} />} />
-          <StatCard title="Subjects" value={totalSubjects} icon={<BookOpen size={20} />} />
-          <StatCard title="Teachers" value={totalTeachers} icon={<Users size={20} />} />
+          <StatCard title="Subjects" value={totalSubjects} icon={<BookOpen size={20} />} iconClass="bg-violet-50 text-violet-600" />
+          <StatCard title="Teachers" value={totalTeachers} icon={<Users size={20} />} iconClass="bg-emerald-50 text-emerald-600" />
         </div>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
@@ -718,7 +719,7 @@ export default function AdminTimetable() {
                   <button
                     type="submit"
                     disabled={saving}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-5 py-3 text-sm font-semibold text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:opacity-60"
                   >
                     {saving && <DotsLoader size="sm" tone="inherit" decorative />}
                     {editing ? "Save Changes" : "Create Entry"}
@@ -734,20 +735,9 @@ export default function AdminTimetable() {
   );
 }
 
-function StatCard({ title, value, icon }: { title: string; value: number; icon: ReactNode }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-slate-500">{title}</p>
-          <p className="mt-2 text-2xl font-bold text-slate-900">{value}</p>
-        </div>
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-          {icon}
-        </div>
-      </div>
-    </div>
-  );
+// Same card as the rest of the admin pages (colourful on admin pages)
+function StatCard({ title, value, icon, iconClass = "bg-indigo-50 text-indigo-600" }: { title: string; value: number; icon: ReactNode; iconClass?: string }) {
+  return <SummaryCard label={title} value={value} icon={icon} iconClassName={iconClass} iconBackgroundClassName="" />;
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {

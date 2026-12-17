@@ -6,14 +6,14 @@ type StatusBadgeProps = {
 
 const STATUS_COLORS: Record<string, string> = {
   // Success statuses
-  active: "text-green-700 border-green-700",
-  approved: "text-green-700 border-green-700",
-  present: "text-green-700 border-green-700",
-  paid: "text-green-700 border-green-700",
-  completed: "text-green-700 border-green-700",
-  passed: "text-green-700 border-green-700",
-  returned: "text-green-700 border-green-700",
-  success: "text-green-700 border-green-700",
+  active: "text-green-700 admin:text-emerald-700 border-green-700 admin:border-emerald-700",
+  approved: "text-green-700 admin:text-emerald-700 border-green-700 admin:border-emerald-700",
+  present: "text-green-700 admin:text-emerald-700 border-green-700 admin:border-emerald-700",
+  paid: "text-green-700 admin:text-emerald-700 border-green-700 admin:border-emerald-700",
+  completed: "text-green-700 admin:text-emerald-700 border-green-700 admin:border-emerald-700",
+  passed: "text-green-700 admin:text-emerald-700 border-green-700 admin:border-emerald-700",
+  returned: "text-green-700 admin:text-emerald-700 border-green-700 admin:border-emerald-700",
+  success: "text-green-700 admin:text-emerald-700 border-green-700 admin:border-emerald-700",
 
   // Warning statuses
   pending: "text-yellow-700 border-yellow-700",
@@ -34,9 +34,9 @@ const STATUS_COLORS: Record<string, string> = {
   expired: "text-red-700 border-red-700",
 
   // Information statuses
-  leave: "text-blue-600 border-blue-600",
-  scheduled: "text-blue-600 border-blue-600",
-  published: "text-blue-600 border-blue-600",
+  leave: "text-blue-600 admin:text-indigo-600 border-blue-600 admin:border-indigo-600",
+  scheduled: "text-blue-600 admin:text-indigo-600 border-blue-600 admin:border-indigo-600",
+  published: "text-blue-600 admin:text-indigo-600 border-blue-600 admin:border-indigo-600",
 
   // Neutral statuses
   inactive: "text-slate-500 border-slate-500",

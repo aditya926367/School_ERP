@@ -591,6 +591,10 @@ export default function DashboardLayout() {
 })();
 
 
+// Colourful theme: signed-in admin on admin pages (library pages resolve to
+// the "library" view above, so they keep their own look)
+const adminTheme = currentRole === "admin" && storedRole === "admin";
+
 const currentMenuGroups = roleMenus[currentRole] ?? roleMenus.admin;
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
   const initial: Record<string, boolean> = {};
@@ -804,7 +808,12 @@ const currentMenuGroups = roleMenus[currentRole] ?? roleMenus.admin;
           sidebarOpen ? "lg:ml-[270px]" : "lg:ml-0"
         }`}
       >
-        <div className="min-h-[calc(100vh-72px)] bg-gray-100 p-5 lg:p-8 print:min-h-0 print:bg-white print:p-0">
+        <div
+          // Admin pages get colourful cards and buttons (admin: classes, see
+          // index.css); library pages and every other role keep their own look.
+          data-theme={adminTheme ? "admin" : undefined}
+          className="min-h-[calc(100vh-72px)] bg-gray-100 p-5 lg:p-8 print:min-h-0 print:bg-white print:p-0"
+        >
           <div className="mx-auto max-w-[1500px]">
             <Outlet />
           </div>

@@ -22,7 +22,7 @@ export function EditButton({
       disabled={disabled || !onClick}
       aria-label={title}
       title={title}
-      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#27348b] bg-[#27348b]/10 text-[#27348b] transition hover:bg-[#27348b]/20 focus:outline-none focus:ring-2 focus:ring-[#27348b]/30 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#27348b] admin:border-indigo-500 bg-[#27348b]/10 admin:bg-indigo-600/10 text-[#27348b] admin:text-indigo-700 transition hover:bg-[#27348b]/20 admin:hover:bg-indigo-600/20 focus:outline-none focus:ring-2 focus:ring-[#27348b]/30 admin:focus:ring-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
     >
       <Pencil size={18} strokeWidth={1.8} />
     </button>
@@ -149,7 +149,7 @@ export default function ActionButtons({
           disabled={disabled || !onPrint}
           aria-label={printTitle}
           title={printTitle}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-purple-300 bg-purple-50 text-purple-600 transition hover:bg-purple-100 focus:outline-none focus:ring-2 focus:ring-purple-200 disabled:cursor-not-allowed disabled:opacity-50"  >
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-purple-300 admin:border-violet-300 bg-purple-50 admin:bg-violet-50 text-purple-600 admin:text-violet-600 transition hover:bg-purple-100 admin:hover:bg-violet-100 focus:outline-none focus:ring-2 focus:ring-purple-200 admin:focus:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-50"  >
           <Printer size={18} strokeWidth={1.8} />
         </button>
       )}
@@ -161,7 +161,7 @@ export default function ActionButtons({
     disabled={disabled || !onDownload}
     aria-label={downloadTitle}
     title={downloadTitle}
-    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-blue-300 bg-blue-50 text-blue-600 transition hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-50"
+    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-blue-300 admin:border-indigo-300 bg-blue-50 admin:bg-indigo-50 text-blue-600 admin:text-indigo-600 transition hover:bg-blue-100 admin:hover:bg-indigo-100 focus:outline-none focus:ring-2 focus:ring-blue-200 admin:focus:ring-indigo-200 disabled:cursor-not-allowed disabled:opacity-50"
   >
     <Download size={18} strokeWidth={1.8} />
   </button>

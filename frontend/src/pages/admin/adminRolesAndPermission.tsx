@@ -25,6 +25,8 @@ import {
   Settings2,
   LayoutDashboard,
 } from "lucide-react";
+import { statCardClass, statChip } from "../../components/admin/statCardStyles";
+import { StatGlow } from "../../components/admin/StatGlow";
 
 type Permission = {
   key: string;
@@ -248,7 +250,7 @@ function readRoles(): Role[] {
 
 const roleColors = [
   "bg-violet-100 text-violet-700",
-  "bg-blue-100 text-blue-700",
+  "bg-indigo-100 text-indigo-700",
   "bg-emerald-100 text-emerald-700",
   "bg-amber-100 text-amber-700",
   "bg-pink-100 text-pink-700",
@@ -441,7 +443,7 @@ export default function RolesPermissions() {
               Administration <span>/</span> Access control
             </div>
 
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">
               Roles & Permissions
             </h1>
 
@@ -453,7 +455,7 @@ export default function RolesPermissions() {
 
           <button
             onClick={openNew}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#27348b] px-4 py-3 text-sm font-semibold text-white shadow-sm "
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-3 text-sm font-semibold text-white shadow-sm "
           >
             <Plus size={18} />
             Create role
@@ -907,7 +909,7 @@ export default function RolesPermissions() {
 
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-semibold text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30"
               >
                 <Save size={16} />
                 Save role
@@ -932,18 +934,19 @@ function Stat({
   detail: string;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className={statCardClass}>
+      <StatGlow tone="text-indigo-700" />
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium text-slate-500">
           {label}
         </span>
 
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
+        <span className={`${statChip("text-indigo-700")} h-10 w-10`}>
           {icon}
         </span>
       </div>
 
-      <p className="mt-4 text-3xl font-bold tracking-tight text-slate-900">
+      <p className="mt-4 text-2xl font-bold tracking-tight text-slate-900">
         {value}
       </p>
 

@@ -62,6 +62,8 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { statCardClass, statChip } from "../../components/admin/statCardStyles";
+import { StatGlow } from "../../components/admin/StatGlow";
 
 // Display label for a value, e.g. "on_leave" -> "On Leave"
 const label = <T extends string>(list: Option<T>[] | undefined, value: T | null | undefined) =>
@@ -221,13 +223,13 @@ const DASHBOARD_NAME: Record<string, string | undefined> = {
 };
 
 const statusColor: Record<StaffStatus, string> = {
-  active: "bg-green-100 text-green-700",
-  inactive: "bg-gray-200 text-gray-600",
+  active: "bg-emerald-100 text-emerald-700",
+  inactive: "bg-slate-200 text-slate-600",
   on_leave: "bg-yellow-100 text-yellow-700",
 };
 
 const inputStyle =
-  "h-11 w-full rounded-xl border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10";
+  "h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10";
 
 function Field({
   label: fieldLabel,
@@ -244,7 +246,7 @@ function Field({
 }) {
   return (
     <div>
-      <label className="mb-1.5 block text-[13px] font-semibold text-gray-700">
+      <label className="mb-1.5 block text-[13px] font-semibold text-slate-700">
         {fieldLabel}
         {required && <span className="ml-0.5 text-red-500">*</span>}
       </label>
@@ -252,7 +254,7 @@ function Field({
       {error ? (
         <p className="mt-1 text-xs font-medium text-red-600">{error}</p>
       ) : (
-        hint && <p className="mt-1 text-xs text-gray-400">{hint}</p>
+        hint && <p className="mt-1 text-xs text-slate-400">{hint}</p>
       )}
     </div>
   );
@@ -298,7 +300,7 @@ function StaffAvatar({ staff, size }: { staff: ApiStaff; size: "sm" | "lg" }) {
   }
 
   return (
-    <div className={`flex ${box} shrink-0 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-700`}>
+    <div className={`flex ${box} shrink-0 items-center justify-center rounded-full bg-indigo-100 font-bold text-indigo-700`}>
       {initials(staff)}
     </div>
   );
@@ -335,7 +337,7 @@ function CredentialsBox({
   }
 
   return (
-    <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-4 text-sm text-blue-900">
+    <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-4 text-sm text-indigo-900">
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-1">
           <p className="font-semibold">
@@ -353,7 +355,7 @@ function CredentialsBox({
               Password: <span className="font-mono font-semibold">{credentials.password}</span>
             </p>
           )}
-          <p className="text-xs text-blue-700">
+          <p className="text-xs text-indigo-700">
             Share these with the staff member now. The password is shown only once and is stored encrypted.
           </p>
         </div>
@@ -361,12 +363,12 @@ function CredentialsBox({
           <button
             type="button"
             onClick={copy}
-            className="flex h-9 items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-3 text-xs font-semibold text-blue-800 hover:bg-blue-100"
+            className="flex h-9 items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-3 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
           >
             <Copy size={14} />
             {copied ? "Copied" : "Copy"}
           </button>
-          <button onClick={onClose} aria-label="Dismiss" className="text-blue-700 hover:text-blue-900">
+          <button onClick={onClose} aria-label="Dismiss" className="text-indigo-700 hover:text-indigo-900">
             <X size={18} />
           </button>
         </div>
@@ -446,7 +448,7 @@ function AddRoleInline({
           type="button"
           onClick={save}
           disabled={saving}
-          className="h-11 shrink-0 rounded-xl bg-[#27348b] px-4 text-sm font-semibold text-white disabled:opacity-60"
+          className="h-11 shrink-0 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 text-sm font-semibold text-white disabled:opacity-60"
         >
           {saving ? <DotsLoader size="sm" tone="inherit" label="Adding..." /> : "Add"}
         </button>
@@ -454,7 +456,7 @@ function AddRoleInline({
           type="button"
           onClick={onCancel}
           disabled={saving}
-          className="h-11 shrink-0 rounded-xl border border-gray-200 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          className="h-11 shrink-0 rounded-xl border border-slate-200 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
         >
           Cancel
         </button>
@@ -580,14 +582,14 @@ function StaffForm({ initial, presetRole, options, onRoleAdded, onSaved, onCance
         type="button"
         onClick={onCancel}
         disabled={saving}
-        className="inline-flex h-11 w-full items-center justify-center rounded-lg border border-gray-200 bg-white px-5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-60 sm:w-auto"
+        className="inline-flex h-11 w-full items-center justify-center rounded-lg border border-slate-200 bg-white px-5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 sm:w-auto"
       >
         Cancel
       </button>
       <button
         type="submit"
         disabled={saving}
-        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#27348b] px-5 text-sm font-medium text-white transition hover:bg-[#1f2a70] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-5 text-sm font-medium text-white transition hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
       >
         {saving && <DotsLoader size="sm" tone="inherit" decorative />}
         {saveLabel}
@@ -599,11 +601,11 @@ function StaffForm({ initial, presetRole, options, onRoleAdded, onSaved, onCance
     <form onSubmit={handleSubmit} className="min-h-screen space-y-6 bg-gray-50 p-4 sm:p-6" noValidate>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-slate-500">
             School Management / Staff / {isEdit ? "Edit Staff" : "Add Staff"}
           </p>
-          <h1 className="mt-1 text-3xl font-bold text-gray-900">{isEdit ? "Edit Staff" : "Add Staff"}</h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <h1 className="mt-1 text-3xl font-bold bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">{isEdit ? "Edit Staff" : "Add Staff"}</h1>
+          <p className="mt-1 text-sm text-slate-500">
             Fields marked with <span className="text-red-500">*</span> are required.
           </p>
         </div>
@@ -634,8 +636,8 @@ function StaffForm({ initial, presetRole, options, onRoleAdded, onSaved, onCance
       )}
 
       {/* ---------------- Role ---------------- */}
-      <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-        <h2 className="mb-4 text-base font-bold text-gray-900">Staff Role</h2>
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="mb-4 text-base font-bold text-slate-900">Staff Role</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <Field
             label="Role"
@@ -653,7 +655,7 @@ function StaffForm({ initial, presetRole, options, onRoleAdded, onSaved, onCance
                 }
                 set("staffRole", e.target.value as StaffRole);
               }}
-              className={`${inputStyle} ${isEdit ? "bg-gray-100 text-gray-500" : ""}`}
+              className={`${inputStyle} ${isEdit ? "bg-slate-100 text-slate-500" : ""}`}
             >
               <option value="">Select role</option>
               {savedRoleMissing && (
@@ -682,7 +684,7 @@ function StaffForm({ initial, presetRole, options, onRoleAdded, onSaved, onCance
               />
             )}
             {!isEdit && !addingRole && schoolRoles.length === 0 && (
-              <p className="mt-1 text-xs text-gray-400">
+              <p className="mt-1 text-xs text-slate-400">
                 No other roles yet. Choose "+ Add new role..." to add Driver, Peon, Cook, etc.
               </p>
             )}
@@ -691,7 +693,7 @@ function StaffForm({ initial, presetRole, options, onRoleAdded, onSaved, onCance
             <input
               value={initial ? initial.employee_id : "Generated on save (S001, S002...)"}
               disabled
-              className={`${inputStyle} bg-gray-100 text-gray-500`}
+              className={`${inputStyle} bg-slate-100 text-slate-500`}
             />
           </Field>
         </div>
@@ -699,7 +701,7 @@ function StaffForm({ initial, presetRole, options, onRoleAdded, onSaved, onCance
         {form.staffRole && (
           <p
             className={`mt-4 rounded-lg px-3 py-2 text-xs ${
-              getsLogin ? "bg-blue-50 text-blue-800" : "bg-gray-50 text-gray-500"
+              getsLogin ? "bg-indigo-50 text-indigo-800" : "bg-slate-50 text-slate-500"
             }`}
           >
             {isEdit
@@ -716,11 +718,11 @@ function StaffForm({ initial, presetRole, options, onRoleAdded, onSaved, onCance
       </section>
 
       {/* ---------------- Personal information ---------------- */}
-      <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-        <h2 className="mb-4 text-base font-bold text-gray-900">Personal Information</h2>
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="mb-4 text-base font-bold text-slate-900">Personal Information</h2>
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[200px_1fr]">
           <div className="flex flex-col items-center gap-3">
-            <div className="flex h-32 w-32 items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-gray-300 bg-gray-50 text-gray-400">
+            <div className="flex h-32 w-32 items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-slate-300 bg-slate-50 text-slate-400">
               {previewUrl ? (
                 <img src={previewUrl} alt="Staff" className="h-full w-full object-cover" />
               ) : hasSavedPhoto && initial ? (
@@ -734,7 +736,7 @@ function StaffForm({ initial, presetRole, options, onRoleAdded, onSaved, onCance
             <button
               type="button"
               onClick={() => setCameraOpen(true)}
-              className="flex h-10 items-center gap-2 rounded-xl border border-gray-200 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+              className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
               <Camera size={16} />
               {previewUrl || hasSavedPhoto ? "Retake photo" : "Take photo"}
@@ -780,8 +782,8 @@ function StaffForm({ initial, presetRole, options, onRoleAdded, onSaved, onCance
       </section>
 
       {/* ---------------- Contact details ---------------- */}
-      <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-        <h2 className="mb-4 text-base font-bold text-gray-900">Contact Details</h2>
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="mb-4 text-base font-bold text-slate-900">Contact Details</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <Field label="Phone number" required error={errors.phone}>
             <input value={form.phone} maxLength={10} inputMode="numeric" onChange={(e) => set("phone", e.target.value.replace(/\D/g, ""))} placeholder="10 digit mobile number" className={inputStyle} />
@@ -815,8 +817,8 @@ function StaffForm({ initial, presetRole, options, onRoleAdded, onSaved, onCance
       </section>
 
       {/* ---------------- Employment details ---------------- */}
-      <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-        <h2 className="mb-4 text-base font-bold text-gray-900">Employment Details</h2>
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="mb-4 text-base font-bold text-slate-900">Employment Details</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <Field label="Department">
             <input value={form.department} onChange={(e) => set("department", e.target.value)} maxLength={100} placeholder="e.g. Administration, Transport" className={inputStyle} />
@@ -847,7 +849,7 @@ function StaffForm({ initial, presetRole, options, onRoleAdded, onSaved, onCance
 // =====================================================================
 const PAGE_SIZES = [5, 10, 25, 50];
 const filterStyle =
-  "h-11 rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-800 outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10";
+  "h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10";
 
 type Notice = { kind: "success" | "error"; text: string } | null;
 
@@ -1045,10 +1047,10 @@ export default function AddStaff() {
             <>
               <p className="text-red-600">Could not load form options: {optionsError}</p>
               <div className="flex gap-2">
-                <button onClick={() => setOptionsKey((k) => k + 1)} className="rounded-lg bg-[#27348b] px-4 py-2 font-semibold text-white">
+                <button onClick={() => setOptionsKey((k) => k + 1)} className="rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2 font-semibold text-white">
                   Retry
                 </button>
-                <button onClick={closeForm} className="rounded-lg border border-gray-200 px-4 py-2 font-medium text-gray-700">
+                <button onClick={closeForm} className="rounded-lg border border-slate-200 px-4 py-2 font-medium text-slate-700">
                   Back
                 </button>
               </div>
@@ -1080,7 +1082,7 @@ export default function AddStaff() {
   // (so the cards never show 0 while the API is still loading)
   if (!result && !loadError) {
     return (
-      <div className="flex min-h-[70vh] items-center justify-center bg-gray-50 p-6">
+      <div className="flex min-h-[70vh] items-center justify-center bg-slate-50 p-6">
         <DotsLoader block size="lg" label="Loading staff" />
       </div>
     );
@@ -1093,10 +1095,10 @@ export default function AddStaff() {
   const hasFilters = search !== "" || roleFilter !== "" || genderFilter !== "" || statusFilter !== "";
 
   const stats = [
-    { label: "Total Staff", value: result?.stats.total ?? 0, icon: Users, tile: "bg-blue-50 text-blue-600" },
-    { label: "Active Staff", value: result?.stats.active ?? 0, icon: UserCheck, tile: "bg-green-50 text-green-600" },
-    { label: "With Dashboard Login", value: result?.stats.with_login ?? 0, icon: KeyRound, tile: "bg-indigo-50 text-indigo-600" },
-    { label: "Inactive Staff", value: result?.stats.inactive ?? 0, icon: UserX, tile: "bg-gray-100 text-gray-600" },
+    { label: "Total Staff", value: result?.stats.total ?? 0, icon: Users, tile: "bg-indigo-50 text-indigo-600" },
+    { label: "Active Staff", value: result?.stats.active ?? 0, icon: UserCheck, tile: "bg-emerald-50 text-emerald-600" },
+    { label: "With Dashboard Login", value: result?.stats.with_login ?? 0, icon: KeyRound, tile: "bg-sky-50 text-sky-600" },
+    { label: "Inactive Staff", value: result?.stats.inactive ?? 0, icon: UserX, tile: "bg-slate-100 text-slate-600" },
   ];
 
   async function handleExport() {
@@ -1131,15 +1133,15 @@ export default function AddStaff() {
   }
 
   const actionButton =
-    "flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#27348b] text-sm font-semibold text-white disabled:opacity-60";
+    "flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 text-sm font-semibold text-white disabled:opacity-60";
 
   return (
     <div className="min-h-screen space-y-6 bg-gray-50 p-4 sm:p-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <p className="text-sm text-gray-500">School Management / Staff</p>
-          <h1 className="mt-1 text-3xl font-bold text-gray-900">Staff Management</h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <p className="text-sm text-slate-500">School Management / Staff</p>
+          <h1 className="mt-1 text-3xl font-bold bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">Staff Management</h1>
+          <p className="mt-1 text-sm text-slate-500">
             Add accountants, librarians, drivers and other non-teaching staff. Accountants and
             librarians get a login for their dashboard.
           </p>
@@ -1171,7 +1173,7 @@ export default function AddStaff() {
           className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium ${
             notice.kind === "error"
               ? "border-red-200 bg-red-50 text-red-700"
-              : "border-green-200 bg-green-50 text-green-800"
+              : "border-emerald-200 bg-emerald-50 text-emerald-800"
           }`}
         >
           <span>{notice.text}</span>
@@ -1183,29 +1185,29 @@ export default function AddStaff() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map(({ label: statLabel, value, icon: Icon, tile }) => (
-          <div key={statLabel} className="flex items-center justify-between rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div key={statLabel} className={`${statCardClass} flex items-center justify-between`}><StatGlow tone={tile} />
             <div>
-              <div className="text-[15px] text-gray-500">{statLabel}</div>
-              <div className="mt-1 text-3xl font-bold text-gray-900">{value}</div>
+              <div className="text-[15px] text-slate-500">{statLabel}</div>
+              <div className="mt-1 text-2xl font-bold tracking-tight text-slate-900">{value}</div>
             </div>
-            <div className={`flex h-14 w-14 items-center justify-center rounded-xl ${tile}`}>
-              <Icon size={26} />
+            <div className={`${statChip(tile)} h-11 w-11`}>
+              <Icon size={20} />
             </div>
           </div>
         ))}
       </div>
 
-      <div className="rounded-2xl border border-gray-200 bg-white shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="p-5">
           <div className="mb-4 flex items-center gap-2">
-            <Filter size={20} className="text-blue-600" />
-            <h2 className="text-lg font-bold text-gray-900">Staff Directory</h2>
-            <span className="text-sm text-gray-500">({totalItems} results)</span>
+            <Filter size={20} className="text-indigo-600" />
+            <h2 className="text-lg font-bold text-slate-900">Staff Directory</h2>
+            <span className="text-sm text-slate-500">({totalItems} results)</span>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[1.6fr_1fr_1fr_1fr_auto]">
             <div className="relative">
-              <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+              <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 value={search}
                 onChange={(e) => {
@@ -1241,7 +1243,7 @@ export default function AddStaff() {
             <button
               onClick={clearFilters}
               disabled={!hasFilters}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:text-gray-300"
+              className="flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300"
             >
               <X size={16} />
               Clear Filters
@@ -1249,8 +1251,8 @@ export default function AddStaff() {
           </div>
         </div>
 
-        <div className="overflow-x-auto border-t border-gray-200">
-          <table className="w-full min-w-[900px] text-left text-sm text-gray-800">
+        <div className="overflow-x-auto border-t border-slate-200">
+          <table className="w-full min-w-[900px] text-left text-sm text-slate-800">
             <thead className="bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500">
               <tr>
                 <th className="px-5 py-3">Employee ID</th>
@@ -1265,14 +1267,14 @@ export default function AddStaff() {
             </thead>
             <tbody>
               {staffList.map((s) => (
-                <tr key={s.id} className="border-t border-gray-100 hover:bg-gray-50">
-                  <td className="px-5 py-3.5 text-gray-500">{s.employee_id}</td>
+                <tr key={s.id} className="border-t border-slate-100 hover:bg-slate-50">
+                  <td className="px-5 py-3.5 text-slate-500">{s.employee_id}</td>
                   <td className="px-5 py-3.5">
                     <div className="flex items-center gap-3">
                       <StaffAvatar staff={s} size="sm" />
                       <div className="min-w-0">
-                        <div className="truncate font-semibold text-gray-900">{fullName(s)}</div>
-                        <div className="truncate text-xs text-gray-500">{s.email ?? "-"}</div>
+                        <div className="truncate font-semibold text-slate-900">{fullName(s)}</div>
+                        <div className="truncate text-xs text-slate-500">{s.email ?? "-"}</div>
                       </div>
                     </div>
                   </td>
@@ -1281,7 +1283,7 @@ export default function AddStaff() {
                     {s.login ? (
                       <span className="font-mono text-xs">{s.login.username}</span>
                     ) : (
-                      <span className="text-xs text-gray-400">No login</span>
+                      <span className="text-xs text-slate-400">No login</span>
                     )}
                   </td>
                   <td className="px-5 py-3.5">{s.phone ?? "-"}</td>
@@ -1308,7 +1310,7 @@ export default function AddStaff() {
                 <tr>
                   <td colSpan={8} className="px-5 py-12 text-center">
                     <p className="text-red-600">{loadError}</p>
-                    <button onClick={reload} className="mt-3 rounded-lg bg-[#27348b] px-4 py-2 text-sm font-semibold text-white">
+                    <button onClick={reload} className="mt-3 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2 text-sm font-semibold text-white">
                       Retry
                     </button>
                   </td>
@@ -1316,7 +1318,7 @@ export default function AddStaff() {
               )}
               {!loading && !loadError && staffList.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-5 py-12 text-center text-gray-500">
+                  <td colSpan={8} className="px-5 py-12 text-center text-slate-500">
                     {hasFilters ? "No staff match your filters." : "No staff added yet. Click Add Staff to start."}
                   </td>
                 </tr>
@@ -1353,12 +1355,12 @@ export default function AddStaff() {
             className="max-h-[90vh] w-full max-w-[640px] overflow-y-auto rounded-2xl bg-white shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
-              <h2 className="text-lg font-bold text-gray-900">Staff Details</h2>
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+              <h2 className="text-lg font-bold text-slate-900">Staff Details</h2>
               <button
                 onClick={() => setViewing(null)}
                 aria-label="Close"
-                className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
                 <X size={22} />
               </button>
@@ -1367,8 +1369,8 @@ export default function AddStaff() {
               <div className="mb-5 flex items-center gap-4">
                 <StaffAvatar staff={viewing} size="lg" />
                 <div>
-                  <div className="text-lg font-bold text-gray-900">{fullName(viewing)}</div>
-                  <div className="text-sm text-gray-500">
+                  <div className="text-lg font-bold text-slate-900">{fullName(viewing)}</div>
+                  <div className="text-sm text-slate-500">
                     {viewing.employee_id} · {jobTitle(viewing)}
                   </div>
                   <span className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColor[viewing.status] ?? statusColor.inactive}`}>
@@ -1399,18 +1401,18 @@ export default function AddStaff() {
                   ],
                 ].map(([itemLabel, value]) => (
                   <div key={itemLabel}>
-                    <dt className="text-xs font-semibold uppercase text-gray-500">{itemLabel}</dt>
-                    <dd className="mt-0.5 font-medium text-gray-900">{value}</dd>
+                    <dt className="text-xs font-semibold uppercase text-slate-500">{itemLabel}</dt>
+                    <dd className="mt-0.5 font-medium text-slate-900">{value}</dd>
                   </div>
                 ))}
               </dl>
             </div>
-            <div className="flex flex-wrap justify-end gap-3 border-t border-gray-200 px-6 py-4">
+            <div className="flex flex-wrap justify-end gap-3 border-t border-slate-200 px-6 py-4">
               {viewing.login && (
                 <button
                   onClick={() => handleResetPassword(viewing)}
                   disabled={busy}
-                  className="mr-auto flex h-10 items-center gap-2 rounded-xl border border-gray-200 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+                  className="mr-auto flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
                 >
                   <KeyRound size={16} />
                   Reset password
@@ -1418,13 +1420,13 @@ export default function AddStaff() {
               )}
               <button
                 onClick={() => setViewing(null)}
-                className="h-10 rounded-xl border border-gray-200 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                className="h-10 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
                 Close
               </button>
               <button
                 onClick={() => openEdit(viewing)}
-                className="h-10 rounded-xl bg-[#27348b] px-4 text-sm font-semibold text-white hover:bg-[#1f2a70]"
+                className="h-10 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 text-sm font-semibold text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30"
               >
                 Edit Staff
               </button>

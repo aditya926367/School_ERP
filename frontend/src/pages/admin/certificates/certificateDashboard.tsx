@@ -84,19 +84,19 @@ function CertificateCard({ item }: { item: CardItem }) {
   return (
     <button
       onClick={handleClick}
-      className="block h-full w-full text-left bg-white border border-[#b9b9e6] rounded-[3px] px-4 pt-4 pb-5 shadow-[0_12px_14px_-10px_rgba(39,52,139,0.35)] hover:border-[#27348b] transition-colors"
+      className="block h-full w-full text-left bg-white border border-indigo-200 rounded-[3px] px-4 pt-4 pb-5 shadow-[0_12px_14px_-10px_rgba(39,52,139,0.35)] hover:border-indigo-500 transition-colors"
     >
       {/* Icon */}
-      <div className="text-[24px] text-[#2a2a63]">{item.icon}</div>
+      <div className="text-[24px] text-indigo-950">{item.icon}</div>
 
       {/* Title + arrow on the right */}
       <div className="mt-3 flex items-center justify-between">
-        <span className="text-[15px] font-bold text-[#2a2a63]">{item.title}</span>
-        <span className="inline-flex text-[14px] text-[#2a2a63]"><FaChevronRight /></span>
+        <span className="text-[15px] font-bold text-indigo-950">{item.title}</span>
+        <span className="inline-flex text-[14px] text-indigo-950"><FaChevronRight /></span>
       </div>
 
       {/* Description */}
-      <p className="mt-1 text-[13px] leading-[1.3] text-[#2a2a63]">
+      <p className="mt-1 text-[13px] leading-[1.3] text-indigo-950">
         {item.description}
       </p>
     </button>
@@ -106,8 +106,8 @@ function CertificateCard({ item }: { item: CardItem }) {
 // ---------- Page (no wrapper needed, DashboardLayout adds header and sidebar) ----------
 export default function CertificateDashboard() {
   return (
-    <div className="bg-white border border-gray-200 rounded-[4px] px-4 pt-6 pb-8">
-      <h1 className="text-center text-[22px] font-bold text-[#2a2a63]">
+    <div className="bg-white border border-slate-200 rounded-[4px] px-4 pt-6 pb-8">
+      <h1 className="text-center text-[22px] font-bold text-indigo-950">
         Welcome, Certificate Management
       </h1>
 

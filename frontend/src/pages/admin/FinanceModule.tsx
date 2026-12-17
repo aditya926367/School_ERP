@@ -10,6 +10,8 @@ import {
   Receipt,
   IndianRupee,
 } from "lucide-react";
+import { statCardClass, statChip } from "../../components/admin/statCardStyles";
+import { StatGlow } from "../../components/admin/StatGlow";
 
 export type FinanceRow = {
   id: string;
@@ -121,10 +123,10 @@ export default function FinanceModule({
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">
+          <h1 className="text-2xl font-bold bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">
             {config.title}
           </h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <p className="mt-1 text-sm text-slate-500">
             {config.description}
           </p>
         </div>
@@ -132,7 +134,7 @@ export default function FinanceModule({
         <div className="flex flex-wrap gap-2">
           <button
             onClick={exportCSV}
-            className="inline-flex items-center gap-2 rounded-lg border bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+            className="inline-flex items-center gap-2 rounded-lg border bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
             <Download size={17} />
             Export CSV
@@ -144,7 +146,7 @@ export default function FinanceModule({
                 setNotice("");
                 setShowForm((value) => !value);
               }}
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+              className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-semibold text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30"
             >
               <Plus size={17} />
               {config.actionLabel}
@@ -156,7 +158,7 @@ export default function FinanceModule({
       {notice && (
         <div
           role="status"
-          className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800"
+          className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-800"
         >
           {notice}
         </div>
@@ -205,7 +207,7 @@ export default function FinanceModule({
           <div className="flex gap-2 sm:col-span-3">
             <button
               type="submit"
-              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white"
+              className="rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2 text-sm font-semibold text-white"
             >
               Save Record
             </button>
@@ -221,26 +223,29 @@ export default function FinanceModule({
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border bg-white p-5 shadow-sm">
+        <div className={statCardClass}>
+          <StatGlow tone="text-indigo-600" />
           <div className="flex items-center justify-between">
-            <span className="text-sm text-gray-500">Total Records</span>
-            <Users className="text-blue-600" size={21} />
+            <span className="text-sm text-slate-500">Total Records</span>
+            <span className={`${statChip("text-indigo-600")} h-10 w-10`}><Users size={20} /></span>
           </div>
           <p className="mt-3 text-2xl font-bold">{filtered.length}</p>
         </div>
 
-        <div className="rounded-xl border bg-white p-5 shadow-sm">
+        <div className={statCardClass}>
+          <StatGlow tone="text-emerald-600" />
           <div className="flex items-center justify-between">
-            <span className="text-sm text-gray-500">Total Amount</span>
-            <IndianRupee className="text-green-600" size={21} />
+            <span className="text-sm text-slate-500">Total Amount</span>
+            <span className={`${statChip("text-emerald-600")} h-10 w-10`}><IndianRupee size={20} /></span>
           </div>
           <p className="mt-3 text-2xl font-bold">{money(total)}</p>
         </div>
 
-        <div className="rounded-xl border bg-white p-5 shadow-sm">
+        <div className={statCardClass}>
+          <StatGlow tone="text-amber-600" />
           <div className="flex items-center justify-between">
-            <span className="text-sm text-gray-500">Pending Amount</span>
-            <Wallet className="text-amber-600" size={21} />
+            <span className="text-sm text-slate-500">Pending Amount</span>
+            <span className={`${statChip("text-amber-600")} h-10 w-10`}><Wallet size={20} /></span>
           </div>
           <p className="mt-3 text-2xl font-bold">{money(pending)}</p>
         </div>
@@ -249,10 +254,10 @@ export default function FinanceModule({
       <div className="overflow-hidden rounded-xl border bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-semibold text-gray-900">
+            <h2 className="font-semibold text-slate-900">
               {config.title} Records
             </h2>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-slate-500">
               {filtered.length} records found
             </p>
           </div>
@@ -260,7 +265,7 @@ export default function FinanceModule({
           <div className="relative w-full sm:max-w-xs">
             <Search
               size={17}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
             />
             <input
               value={search}
@@ -287,7 +292,7 @@ export default function FinanceModule({
 
             <tbody className="divide-y">
               {filtered.map((row) => (
-                <tr key={row.id} className="hover:bg-gray-50">
+                <tr key={row.id} className="hover:bg-slate-50">
                   <td className="px-5 py-4 font-medium">{row.id}</td>
                   <td className="px-5 py-4">{row.name}</td>
                   <td className="px-5 py-4">{row.detail}</td>
@@ -295,7 +300,7 @@ export default function FinanceModule({
                     {money(row.amount)}
                   </td>
                   <td className="px-5 py-4">
-                    <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+                    <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
                       {row.status}
                     </span>
                   </td>
@@ -306,7 +311,7 @@ export default function FinanceModule({
                 <tr>
                   <td
                     colSpan={config.columns.length + 2}
-                    className="px-5 py-12 text-center text-gray-500"
+                    className="px-5 py-12 text-center text-slate-500"
                   >
                     <Receipt className="mx-auto mb-2" size={24} />
                     No matching records found.
@@ -317,7 +322,7 @@ export default function FinanceModule({
           </table>
         </div>
 
-        <div className="border-t px-5 py-3 text-xs text-gray-500">
+        <div className="border-t px-5 py-3 text-xs text-slate-500">
           Demo data only. Records added here are not saved to the database.
         </div>
       </div>

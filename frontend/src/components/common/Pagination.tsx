@@ -12,7 +12,7 @@ type PaginationProps = {
 };
 
 const buttonClass =
-  "inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 admin:border-slate-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 admin:text-slate-700 transition hover:bg-gray-50 admin:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40";
 
 export default function Pagination({
   currentPage,
@@ -34,7 +34,7 @@ export default function Pagination({
     <div className="flex flex-col gap-3  px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
       {/* Left: Showing count and page size */}
       <div className="flex flex-wrap items-center gap-3">
-        <span className="whitespace-nowrap text-sm text-gray-600">
+        <span className="whitespace-nowrap text-sm text-gray-600 admin:text-slate-600">
           Showing {start}-{end} of {totalItems} 
         </span>
 
@@ -44,7 +44,7 @@ export default function Pagination({
             onPageSizeChange?.(Number(e.target.value));
             onPageChange(1);
           }}
-          className="h-9 rounded-xl border border-gray-200 px-2 text-sm text-gray-600 outline-none focus:border-blue-600"
+          className="h-9 rounded-xl border border-gray-200 admin:border-slate-200 px-2 text-sm text-gray-600 admin:text-slate-600 outline-none focus:border-blue-600 admin:focus:border-indigo-600"
           aria-label="Items per page"
         >
           {pageSizes.map((size) => (
@@ -70,7 +70,7 @@ export default function Pagination({
           Prev
         </button>
 
-        <span className="whitespace-nowrap px-2 text-sm text-gray-600">
+        <span className="whitespace-nowrap px-2 text-sm text-gray-600 admin:text-slate-600">
           {currentPage} of {safeTotalPages}
         </span>
 

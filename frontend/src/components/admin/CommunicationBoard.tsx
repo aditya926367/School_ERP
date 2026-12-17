@@ -287,12 +287,12 @@ export default function CommunicationBoard({
             <div className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-500">
               <Megaphone size={16} /> {breadcrumb}
             </div>
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900">{title}</h1>
+            <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">{title}</h1>
             <p className="mt-1 text-slate-500">{description}</p>
           </div>
           <button
             onClick={openCreate}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#27348b] px-4 py-3 text-sm font-semibold text-white shadow-sm"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-3 text-sm font-semibold text-white shadow-sm"
           >
             <Plus size={18} /> New {noun}
           </button>
@@ -594,7 +594,7 @@ export default function CommunicationBoard({
                   if (formEl && !formEl.reportValidity()) return;
                   void submit(e as unknown as FormEvent, true);
                 }}
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-semibold text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:opacity-60"
               >
                 <Send size={16} />
                 {saving === "publish" ? "Publishing…" : "Publish"}
@@ -662,7 +662,7 @@ function ActionButton({
       onClick={onClick}
       disabled={disabled}
       className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50 ${
-        primary ? "bg-indigo-600 text-white hover:bg-indigo-700" : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+        primary ? "bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30" : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
       }`}
     >
       {icon}

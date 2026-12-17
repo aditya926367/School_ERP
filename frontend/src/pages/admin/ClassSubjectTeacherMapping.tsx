@@ -211,13 +211,13 @@ export default function ClassSubjectTeacherMapping() {
     {
       key: "className",
       header: "Class",
-      render: (m: Mapping) => <span className="font-medium text-gray-800">{m.className}</span>,
+      render: (m: Mapping) => <span className="font-medium text-slate-800">{m.className}</span>,
     },
     {
       key: "section",
       header: "Sections",
       render: (m: Mapping) => (
-        <span className="rounded-md bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700">{m.sections}</span>
+        <span className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">{m.sections}</span>
       ),
     },
     {
@@ -225,8 +225,8 @@ export default function ClassSubjectTeacherMapping() {
       header: "Subject",
       render: (m: Mapping) => (
         <div>
-          <p className="font-medium text-gray-800">{m.subject}</p>
-          <p className="mt-0.5 text-xs text-gray-400">{m.subjectCode}</p>
+          <p className="font-medium text-slate-800">{m.subject}</p>
+          <p className="mt-0.5 text-xs text-slate-400">{m.subjectCode}</p>
         </div>
       ),
     },
@@ -236,7 +236,7 @@ export default function ClassSubjectTeacherMapping() {
       render: (m: Mapping) => (
         <StatusBadge
           status={m.type}
-          className={m.type === "Core" ? "bg-blue-50 text-blue-700" : "bg-purple-50 text-purple-700"}
+          className={m.type === "Core" ? "bg-indigo-50 text-indigo-700" : "bg-violet-50 text-violet-700"}
         />
       ),
     },
@@ -245,7 +245,7 @@ export default function ClassSubjectTeacherMapping() {
       header: "Teacher",
       render: (m: Mapping) =>
         m.teacherId ? (
-          <span className="text-gray-600">{m.teacher}</span>
+          <span className="text-slate-600">{m.teacher}</span>
         ) : (
           <span className="text-amber-600">Not assigned</span>
         ),
@@ -286,7 +286,7 @@ export default function ClassSubjectTeacherMapping() {
             type="button"
             onClick={openAddForm}
             disabled={yearLocked}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#1f2a70] disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-medium text-white transition hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:opacity-60"
           >
             <Plus size={18} />
             Add Mapping
@@ -318,7 +318,7 @@ export default function ClassSubjectTeacherMapping() {
           className={`rounded-lg border px-4 py-3 text-sm ${
             notice.kind === "error"
               ? "border-red-200 bg-red-50 text-red-700"
-              : "border-green-200 bg-green-50 text-green-700"
+              : "border-emerald-200 bg-emerald-50 text-emerald-700"
           }`}
         >
           {notice.text}
@@ -330,30 +330,30 @@ export default function ClassSubjectTeacherMapping() {
           label="Total Mappings"
           value={mappings.length}
           icon={<BookOpen size={22} />}
-          iconBackgroundClassName="bg-[#27348b]/10"
-          iconClassName="text-[#27348b]"
+          iconBackgroundClassName="bg-indigo-600/10"
+          iconClassName="text-indigo-700"
         />
         <SummaryCard
           label="Classes Covered"
           value={classesCovered}
           icon={<GraduationCap size={22} />}
-          iconBackgroundClassName="bg-blue-50"
-          iconClassName="text-blue-600"
+          iconBackgroundClassName="bg-indigo-50"
+          iconClassName="text-indigo-600"
         />
         <SummaryCard
           label="Teachers Assigned"
           value={teachersAssigned}
           icon={<Users size={22} />}
-          iconBackgroundClassName="bg-green-50"
-          iconClassName="text-green-600"
+          iconBackgroundClassName="bg-emerald-50"
+          iconClassName="text-emerald-600"
         />
       </div>
 
-      <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="flex flex-col gap-4 border-b border-gray-200 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-col gap-4 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-gray-800">Mapping List</h2>
-            <p className="mt-1 text-sm text-gray-500">
+            <h2 className="text-lg font-semibold text-slate-800">Mapping List</h2>
+            <p className="mt-1 text-sm text-slate-500">
               Each teacher teaches the subject in all sections of the class.
             </p>
           </div>
@@ -375,8 +375,8 @@ export default function ClassSubjectTeacherMapping() {
           rowKey={(m: Mapping) => m.id}
           emptyState={
             <div className="px-5 py-10 text-center">
-              <p className="text-sm font-medium text-gray-700">No mappings found.</p>
-              <p className="mt-1 text-sm text-gray-500">Try another search or add a mapping.</p>
+              <p className="text-sm font-medium text-slate-700">No mappings found.</p>
+              <p className="mt-1 text-sm text-slate-500">Try another search or add a mapping.</p>
             </div>
           }
         />
@@ -403,10 +403,10 @@ export default function ClassSubjectTeacherMapping() {
           }}
         >
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <div>
-                <h2 className="text-lg font-semibold text-gray-800">{editing ? "Change Teacher" : "Add Mapping"}</h2>
-                <p className="mt-1 text-xs text-gray-500">
+                <h2 className="text-lg font-semibold text-slate-800">{editing ? "Change Teacher" : "Add Mapping"}</h2>
+                <p className="mt-1 text-xs text-slate-500">
                   {editing
                     ? `${editing.subject} in ${editing.className}`
                     : "Assign a subject and its teacher to a class."}
@@ -416,7 +416,7 @@ export default function ClassSubjectTeacherMapping() {
                 type="button"
                 onClick={closeForm}
                 aria-label="Close mapping form"
-                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100"
+                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"
               >
                 <X size={19} />
               </button>
@@ -447,7 +447,7 @@ export default function ClassSubjectTeacherMapping() {
               />
 
               {formClass && (
-                <p className="-mt-3 text-xs text-gray-500">
+                <p className="-mt-3 text-xs text-slate-500">
                   Sections:{" "}
                   {formClass.sections.length > 0
                     ? formClass.sections.map((s) => s.name).join(", ")
@@ -475,18 +475,18 @@ export default function ClassSubjectTeacherMapping() {
                 onChange={(value) => setForm((current) => ({ ...current, teacherId: value }))}
               />
 
-              <div className="flex justify-end gap-3 border-t border-gray-200 pt-4">
+              <div className="flex justify-end gap-3 border-t border-slate-200 pt-4">
                 <button
                   type="button"
                   onClick={closeForm}
-                  className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1f2a70] disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-medium text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:opacity-60"
                 >
                   {saving && <DotsLoader size="sm" tone="inherit" decorative />}
                   {editing ? "Save Changes" : "Add Mapping"}
@@ -517,7 +517,7 @@ function FormSelect({
 }) {
   return (
     <div>
-      <label className="mb-2 block text-sm font-medium text-gray-700">
+      <label className="mb-2 block text-sm font-medium text-slate-700">
         {label}
         <span className="ml-0.5 text-red-500" aria-hidden="true">*</span>
       </label>
@@ -525,7 +525,7 @@ function FormSelect({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         disabled={disabled}
-        className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm outline-none focus:border-[#27348b] focus:ring-2 focus:ring-[#27348b]/10 disabled:bg-gray-100"
+        className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 disabled:bg-slate-100"
       >
         <option value="">{placeholder}</option>
         {options.map((option) => (

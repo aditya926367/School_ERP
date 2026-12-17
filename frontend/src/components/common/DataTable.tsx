@@ -25,10 +25,10 @@ export default function DataTable<T>({
   rowKey,
   emptyState,
   tableClassName = "",
-  rowClassName = "hover:bg-gray-50",
+  rowClassName = "hover:bg-gray-50 admin:hover:bg-slate-50",
 }: DataTableProps<T>) {
   return (
-    <div className="w-full overflow-x-auto rounded-lg border border-gray-200">
+    <div className="w-full overflow-x-auto rounded-lg border border-gray-200 admin:border-slate-200">
       <table className={`w-full text-left ${tableClassName}`}>
         <thead className="bg-gray-50">
           <tr>
@@ -46,7 +46,7 @@ export default function DataTable<T>({
           </tr>
         </thead>
 
-        <tbody className="divide-y divide-gray-100 bg-white">
+        <tbody className="divide-y divide-gray-100 admin:divide-slate-100 bg-white">
           {data.map((row) => (
             <tr key={rowKey(row)} className={rowClassName}>
               {columns.map((column) => (
@@ -69,7 +69,7 @@ export default function DataTable<T>({
                 className="px-5 py-12 text-center"
               >
                 {emptyState ?? (
-                  <p className="text-sm text-gray-500">
+                  <p className="text-sm text-gray-500 admin:text-slate-500">
                     No records found.
                   </p>
                 )}

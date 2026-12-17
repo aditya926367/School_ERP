@@ -15,6 +15,11 @@ body {
 
 @import "tailwindcss";
 
+/* admin:… classes apply only inside the admin's pages (DashboardLayout sets
+   data-theme="admin" for the admin, except on library pages). Shared
+   components use it so other roles keep their own look. */
+@custom-variant admin (&:where([data-theme=admin], [data-theme=admin] *));
+
 * {
   box-sizing: border-box;
 }
