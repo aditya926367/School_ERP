@@ -10,6 +10,8 @@ import { getStudentFormOptions } from "../../../api/studentApi";
 import type { StudentFormOptions } from "../../../api/studentApi";
 import { getAcademicOverview, getClassPerformance, getSubjectPerformance, getRankReport } from "../../../api/academicReportApi";
 import type { AcademicOverview, ClassPerformance, ExamFilter, RankReport, SubjectPerformance } from "../../../api/academicReportApi";
+import { statCardClass, statChip } from "../../components/admin/statCardStyles";
+import { StatGlow } from "../../components/admin/StatGlow";
 
 type Tab = "classes" | "subjects" | "ranks";
 
@@ -19,7 +21,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "ranks", label: "Ranks" },
 ];
 
-const inputClass = "h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm outline-none focus:border-[#27348b]";
+const inputClass = "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-indigo-500";
 
 function pct(value: string | number | null | undefined) {
   if (value === null || value === undefined || value === "") return "—";
@@ -110,17 +112,17 @@ export default function AcademicReports() {
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div>
-          <p className="mb-1 flex items-center gap-2 text-sm font-medium text-gray-500">
+          <p className="mb-1 flex items-center gap-2 text-sm font-medium text-slate-500">
             <FileBarChart size={16} /> Reports / Academic
           </p>
-          <h1 className="text-2xl font-bold text-gray-900">Academic Reports</h1>
-          <p className="mt-1 text-sm text-gray-500">{year ? `Academic year ${year.name} · published results only` : "Exam performance by class, subject and student"}</p>
+          <h1 className="text-2xl font-bold bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">Academic Reports</h1>
+          <p className="mt-1 text-sm text-slate-500">{year ? `Academic year ${year.name} · published results only` : "Exam performance by class, subject and student"}</p>
         </div>
         <button
           type="button"
           onClick={exportCurrent}
           disabled={activeLoading || Boolean(activeError) || !filter}
-          className="inline-flex items-center gap-2 self-start rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+          className="inline-flex items-center gap-2 self-start rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
         >
           <Download size={16} /> Export CSV
         </button>
@@ -131,14 +133,14 @@ export default function AcademicReports() {
       {overview.error && <Alert>{overview.error}</Alert>}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Tile label="Students enrolled" value={summary?.active_enrollments ?? 0} note={`${summary?.total_enrolled_students ?? 0} enrolled this year`} icon={<Users size={20} />} tone="bg-blue-50 text-blue-700" loading={overview.loading} />
+        <Tile label="Students enrolled" value={summary?.active_enrollments ?? 0} note={`${summary?.total_enrolled_students ?? 0} enrolled this year`} icon={<Users size={20} />} tone="bg-indigo-50 text-indigo-700" loading={overview.loading} />
         <Tile label="Classes" value={summary?.enrolled_classes ?? 0} note={`${summary?.enrolled_sections ?? 0} sections`} icon={<GraduationCap size={20} />} tone="bg-violet-50 text-violet-700" loading={overview.loading} />
         <Tile label="Subjects assigned" value={summary?.assigned_subjects ?? 0} note="Across all classes" icon={<BookOpen size={20} />} tone="bg-amber-50 text-amber-700" loading={overview.loading} />
         <Tile label="Exams" value={summary?.total_exams ?? 0} note={`${summary?.published_exams ?? 0} published`} icon={<ClipboardList size={20} />} tone="bg-emerald-50 text-emerald-700" loading={overview.loading} />
       </div>
 
-      <section className="grid grid-cols-1 gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:grid-cols-3">
-        <label className="text-sm font-medium text-gray-700">
+      <section className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-3">
+        <label className="text-sm font-medium text-slate-700">
           Exam
           <select value={activeExamId} onChange={(e) => { setExamId(e.target.value); setRankPage(1); }} className={`${inputClass} mt-1`}>
             {exams.length === 0 && <option value="">No exams this year</option>}
@@ -150,7 +152,7 @@ export default function AcademicReports() {
             ))}
           </select>
         </label>
-        <label className="text-sm font-medium text-gray-700">
+        <label className="text-sm font-medium text-slate-700">
           Class
           <select value={classId} onChange={(e) => { setClassId(e.target.value); setSectionId(""); setRankPage(1); }} className={`${inputClass} mt-1`}>
             <option value="">All classes</option>
@@ -159,7 +161,7 @@ export default function AcademicReports() {
             ))}
           </select>
         </label>
-        <label className="text-sm font-medium text-gray-700">
+        <label className="text-sm font-medium text-slate-700">
           Section
           <select disabled={!classId} value={sectionId} onChange={(e) => { setSectionId(e.target.value); setRankPage(1); }} className={`${inputClass} mt-1`}>
             <option value="">All sections</option>
@@ -173,15 +175,15 @@ export default function AcademicReports() {
         )}
       </section>
 
-      <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 p-4">
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4">
           <div className="flex flex-wrap gap-2">
             {TABS.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`rounded-lg px-3 py-2 text-sm font-medium ${tab === t.id ? "bg-[#27348b] text-white" : "text-gray-600 hover:bg-gray-100"}`}
+                className={`rounded-lg px-3 py-2 text-sm font-medium ${tab === t.id ? "bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 text-white" : "text-slate-600 hover:bg-slate-100"}`}
               >
                 {t.label}
               </button>
@@ -191,7 +193,7 @@ export default function AcademicReports() {
         </div>
 
         {activeError && <div className="p-4"><Alert>{activeError}</Alert></div>}
-        {!filter && !overview.loading && <p className="p-6 text-center text-sm text-gray-500">Choose an exam to see results.</p>}
+        {!filter && !overview.loading && <p className="p-6 text-center text-sm text-slate-500">Choose an exam to see results.</p>}
 
         {tab === "classes" && classes.data && (
           <Table
@@ -211,14 +213,14 @@ export default function AcademicReports() {
 
         {tab === "ranks" && ranks.data && (
           <>
-            <p className="border-b border-gray-100 px-4 py-2 text-xs text-gray-500">Ranked within each section; only students who passed every subject are ranked.</p>
+            <p className="border-b border-slate-100 px-4 py-2 text-xs text-slate-500">Ranked within each section; only students who passed every subject are ranked.</p>
             <Table
               headers={["Rank", "Student", "Admission No", "Class", "Section", "Marks", "Percentage"]}
               rows={ranks.data.records.map((r) => [
-                <span className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${r.rank <= 3 ? "bg-amber-100 text-amber-800" : "bg-gray-100 text-gray-700"}`}>
+                <span className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${r.rank <= 3 ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700"}`}>
                   {r.rank <= 3 ? <Trophy size={13} /> : r.rank}
                 </span>,
-                <span className="font-medium capitalize text-gray-900">{r.student_name}</span>,
+                <span className="font-medium capitalize text-slate-900">{r.student_name}</span>,
                 r.admission_no,
                 r.class_name,
                 r.section_name,
@@ -246,17 +248,17 @@ function Table({ headers, rows, empty }: { headers: string[]; rows: ReactNode[][
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-100">
+        <tbody className="divide-y divide-slate-100">
           {rows.map((row, i) => (
-            <tr key={i} className="hover:bg-gray-50">
+            <tr key={i} className="hover:bg-slate-50">
               {row.map((cell, j) => (
-                <td key={j} className="px-4 py-3 text-gray-700">{cell}</td>
+                <td key={j} className="px-4 py-3 text-slate-700">{cell}</td>
               ))}
             </tr>
           ))}
           {rows.length === 0 && (
             <tr>
-              <td colSpan={headers.length} className="px-4 py-12 text-center text-sm text-gray-500">{empty}</td>
+              <td colSpan={headers.length} className="px-4 py-12 text-center text-sm text-slate-500">{empty}</td>
             </tr>
           )}
         </tbody>
@@ -267,13 +269,14 @@ function Table({ headers, rows, empty }: { headers: string[]; rows: ReactNode[][
 
 function Tile({ label, value, note, icon, tone, loading }: { label: string; value: ReactNode; note: string; icon: ReactNode; tone: string; loading: boolean }) {
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+    <div className={statCardClass}>
+      <StatGlow tone={tone} />
       <div className="flex items-center justify-between">
-        <p className="text-sm font-medium text-gray-500">{label}</p>
-        <span className={`rounded-lg p-2.5 ${tone}`}>{icon}</span>
+        <p className="text-sm font-medium text-slate-500">{label}</p>
+        <span className={`${statChip(tone)} p-2.5`}>{icon}</span>
       </div>
-      <p className="mt-3 text-2xl font-bold text-gray-900">{loading ? "…" : value}</p>
-      <p className="mt-1 text-xs text-gray-500">{note}</p>
+      <p className="mt-3 text-2xl font-bold text-slate-900">{loading ? "…" : value}</p>
+      <p className="mt-1 text-xs text-slate-500">{note}</p>
     </div>
   );
 }

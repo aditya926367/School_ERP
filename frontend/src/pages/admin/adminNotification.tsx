@@ -89,7 +89,7 @@ function typeStyles(type: string): string {
   if (type === "fee" || type === "payroll") return "bg-emerald-50 text-emerald-700";
   if (type === "attendance" || type === "exam") return "bg-amber-50 text-amber-700";
   if (type === "announcement" || type === "notice") return "bg-violet-50 text-violet-700";
-  return "bg-blue-50 text-blue-700";
+  return "bg-indigo-50 text-indigo-700";
 }
 
 function typeLabel(type: string) {
@@ -186,7 +186,7 @@ export default function AdminNotifications() {
             <div className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-500">
               <Bell size={16} /> Administration <span>/</span> Notifications
             </div>
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900">Notifications</h1>
+            <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">Notifications</h1>
             <p className="mt-1 text-slate-500">
               {unread > 0 ? `You have ${unread} unread notification${unread === 1 ? "" : "s"}.` : "You're all caught up."}
             </p>
@@ -201,7 +201,7 @@ export default function AdminNotifications() {
             <button
               onClick={markAll}
               disabled={unread === 0 || markingAll}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
             >
               <CheckCheck size={16} /> {markingAll ? "Marking…" : "Mark all as read"}
             </button>
@@ -220,7 +220,7 @@ export default function AdminNotifications() {
                       setUnreadOnly(f === "Unread");
                       setPage(1);
                     }}
-                    className={`rounded-lg px-3 py-1.5 text-sm font-medium ${on ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                    className={`rounded-lg px-3 py-1.5 text-sm font-medium ${on ? "bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 text-white" : "text-slate-600 hover:bg-slate-100"}`}
                   >
                     {f}
                     {f === "Unread" && unread > 0 ? ` (${unread})` : ""}
@@ -261,7 +261,7 @@ export default function AdminNotifications() {
                 <button type="button" onClick={() => open(item)} className="min-w-0 flex-1 text-left">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className={`text-sm ${item.is_read ? "font-medium text-slate-700" : "font-semibold text-slate-900"}`}>{item.title}</p>
-                    {!item.is_read && <span className="h-2 w-2 rounded-full bg-indigo-600" aria-label="Unread" />}
+                    {!item.is_read && <span className="h-2 w-2 rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20" aria-label="Unread" />}
                   </div>
                   <p className="mt-1 line-clamp-2 text-sm text-slate-600">{item.body}</p>
                   <p className="mt-1.5 text-xs text-slate-400">

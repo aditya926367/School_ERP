@@ -30,6 +30,7 @@ import {
   type ExamResults,
   type StudentExamResult,
 } from "../../../api/resultApi";
+import SummaryCard from "../../components/common/SummaryCard";
 
 type StatusFilter = "All" | "pass" | "fail" | "pending";
 
@@ -70,19 +71,20 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const STATUS_STYLE: Record<string, string> = {
-  pass: "bg-green-100 text-green-700",
+  pass: "bg-emerald-100 text-emerald-700",
   fail: "bg-red-100 text-red-700",
   pending: "bg-amber-100 text-amber-700",
-  absent: "bg-gray-100 text-gray-600",
+  absent: "bg-slate-100 text-slate-600",
 };
 
 const EXAM_STATUS_STYLE: Record<string, string> = {
-  scheduled: "bg-blue-100 text-blue-700",
+  scheduled: "bg-indigo-100 text-indigo-700",
   ongoing: "bg-amber-100 text-amber-700",
   completed: "bg-indigo-100 text-indigo-700",
-  published: "bg-green-100 text-green-700",
+  published: "bg-emerald-100 text-emerald-700",
 };
 
+// Same card as the rest of the admin pages (colourful on admin pages)
 function StatCard({
   title,
   value,
@@ -94,15 +96,7 @@ function StatCard({
   icon: ReactNode;
   color: string;
 }) {
-  return (
-    <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-      <div>
-        <p className="text-sm text-gray-500">{title}</p>
-        <p className="mt-2 text-2xl font-bold text-gray-900">{value}</p>
-      </div>
-      <div className={`rounded-xl p-3 ${color}`}>{icon}</div>
-    </div>
-  );
+  return <SummaryCard label={title} value={value} icon={icon} iconClassName={color} iconBackgroundClassName="" />;
 }
 
 function Badge({ children, color }: { children: ReactNode; color: string }) {
@@ -117,7 +111,7 @@ function Badge({ children, color }: { children: ReactNode; color: string }) {
 
 function StatusBadge({ status }: { status: string }) {
   return (
-    <Badge color={STATUS_STYLE[status] ?? "bg-gray-100 text-gray-600"}>
+    <Badge color={STATUS_STYLE[status] ?? "bg-slate-100 text-slate-600"}>
       {status === "pass" && <CheckCircle2 size={14} className="mr-1" />}
       {status === "fail" && <XCircle size={14} className="mr-1" />}
       {status === "pending" && <Clock size={14} className="mr-1" />}
@@ -346,8 +340,8 @@ export default function AdminResults() {
       {/* Heading */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Examination Results</h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <h1 className="text-2xl font-bold bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">Examination Results</h1>
+          <p className="mt-1 text-sm text-slate-500">
             Review student performance and publish results
             {yearName ? ` for ${yearName}` : ""}.
           </p>
@@ -357,7 +351,7 @@ export default function AdminResults() {
           type="button"
           onClick={exportCSV}
           disabled={filteredResults.length === 0}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Download size={18} />
           Export CSV
@@ -370,27 +364,27 @@ export default function AdminResults() {
           {examsError}
         </div>
       ) : exams.length === 0 ? (
-        <div className="rounded-xl border border-gray-200 bg-white px-5 py-12 text-center">
-          <FileText size={32} className="mx-auto mb-3 text-gray-300" />
-          <p className="font-medium text-gray-700">No exams with students yet</p>
-          <p className="mt-1 text-sm text-gray-500">
+        <div className="rounded-xl border border-slate-200 bg-white px-5 py-12 text-center">
+          <FileText size={32} className="mx-auto mb-3 text-slate-300" />
+          <p className="font-medium text-slate-700">No exams with students yet</p>
+          <p className="mt-1 text-sm text-slate-500">
             Create an exam and move it to Scheduled on the Exams page, then enter marks.
           </p>
         </div>
       ) : (
         <>
           {/* Exam picker + publish */}
-          <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <label htmlFor="exam" className="text-sm font-medium text-gray-700">
+                <label htmlFor="exam" className="text-sm font-medium text-slate-700">
                   Examination
                 </label>
                 <select
                   id="exam"
                   value={examId}
                   onChange={(event) => changeExam(event.target.value)}
-                  className="min-w-[240px] rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                  className="min-w-[240px] rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500"
                 >
                   {exams.map((exam) => (
                     <option key={exam.id} value={exam.id}>
@@ -399,7 +393,7 @@ export default function AdminResults() {
                   ))}
                 </select>
                 {examStatus && (
-                  <Badge color={EXAM_STATUS_STYLE[examStatus] ?? "bg-gray-100 text-gray-600"}>
+                  <Badge color={EXAM_STATUS_STYLE[examStatus] ?? "bg-slate-100 text-slate-600"}>
                     {examStatus}
                   </Badge>
                 )}
@@ -411,7 +405,7 @@ export default function AdminResults() {
                     type="button"
                     onClick={handlePublish}
                     disabled={!canPublish || publishing || resultsLoading}
-                    className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:bg-gray-300"
+                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"
                   >
                     <Send size={16} />
                     {publishing ? "Publishing..." : "Publish Results"}
@@ -419,7 +413,7 @@ export default function AdminResults() {
                 )}
                 <p
                   className={`text-xs ${
-                    examStatus === "published" ? "font-semibold text-green-700" : "text-gray-500"
+                    examStatus === "published" ? "font-semibold text-emerald-700" : "text-slate-500"
                   }`}
                 >
                   {examStatus === "published" && <CheckCircle2 size={13} className="mr-1 inline" />}
@@ -431,7 +425,7 @@ export default function AdminResults() {
             {notice && (
               <div
                 className={`mt-3 rounded-lg px-3 py-2 text-sm ${
-                  notice.type === "success" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"
+                  notice.type === "success" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
                 }`}
               >
                 {notice.text}
@@ -445,13 +439,13 @@ export default function AdminResults() {
               title="Students"
               value={data?.total_students ?? 0}
               icon={<Users size={22} />}
-              color="bg-blue-100 text-blue-600"
+              color="bg-indigo-100 text-indigo-600"
             />
             <StatCard
               title="Pass Rate"
               value={passRate === null ? "--" : `${passRate.toFixed(1)}%`}
               icon={<GraduationCap size={22} />}
-              color="bg-green-100 text-green-600"
+              color="bg-emerald-100 text-emerald-600"
             />
             <StatCard
               title="Average Percentage"
@@ -463,17 +457,17 @@ export default function AdminResults() {
               title="Pending Marks"
               value={data?.pending ?? 0}
               icon={<Clock size={22} />}
-              color="bg-purple-100 text-purple-600"
+              color="bg-violet-100 text-violet-600"
             />
           </div>
 
           {/* Filters */}
-          <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
               <div className="relative">
                 <Search
                   size={18}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
                 />
                 <input
                   type="search"
@@ -484,7 +478,7 @@ export default function AdminResults() {
                   }}
                   placeholder="Search name or admission no..."
                   aria-label="Search results"
-                  className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  className="w-full rounded-lg border border-slate-300 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
                 />
               </div>
 
@@ -495,7 +489,7 @@ export default function AdminResults() {
                   setPage(1);
                 }}
                 aria-label="Filter by class"
-                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500"
               >
                 <option value="All">All classes</option>
                 {classes.map((name) => (
@@ -512,7 +506,7 @@ export default function AdminResults() {
                   setPage(1);
                 }}
                 aria-label="Filter by result"
-                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500"
               >
                 <option value="All">All results</option>
                 <option value="pass">Pass</option>
@@ -523,15 +517,15 @@ export default function AdminResults() {
           </div>
 
           {/* Results table */}
-          <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-            <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
               <div>
-                <h2 className="font-semibold text-gray-900">Student Results</h2>
-                <p className="mt-1 text-sm text-gray-500">
+                <h2 className="font-semibold text-slate-900">Student Results</h2>
+                <p className="mt-1 text-sm text-slate-500">
                   {filteredResults.length} record(s) found · click a student to see subject marks
                 </p>
               </div>
-              <GraduationCap size={22} className="text-gray-400" />
+              <GraduationCap size={22} className="text-slate-400" />
             </div>
 
             {resultsLoading ? (
@@ -567,43 +561,43 @@ export default function AdminResults() {
                       </tr>
                     </thead>
 
-                    <tbody className="divide-y divide-gray-100">
+                    <tbody className="divide-y divide-slate-100">
                       {paginatedResults.map((r) => {
                         const open = expanded === r.student.id;
                         return (
                           <Fragment key={r.student.id}>
                             <tr
                               onClick={() => setExpanded(open ? null : r.student.id)}
-                              className="cursor-pointer hover:bg-gray-50"
+                              className="cursor-pointer hover:bg-slate-50"
                             >
                               <td className="px-5 py-4">
                                 <div className="flex items-start gap-2">
                                   {open ? (
-                                    <ChevronDown size={16} className="mt-0.5 text-gray-400" />
+                                    <ChevronDown size={16} className="mt-0.5 text-slate-400" />
                                   ) : (
-                                    <ChevronRight size={16} className="mt-0.5 text-gray-400" />
+                                    <ChevronRight size={16} className="mt-0.5 text-slate-400" />
                                   )}
                                   <div>
-                                    <p className="font-semibold text-gray-900">{studentName(r)}</p>
-                                    <p className="mt-1 text-xs text-gray-500">
+                                    <p className="font-semibold text-slate-900">{studentName(r)}</p>
+                                    <p className="mt-1 text-xs text-slate-500">
                                       {r.student.admission_no}
                                     </p>
                                   </div>
                                 </div>
                               </td>
-                              <td className="px-5 py-4 text-gray-600">{classLabel(r)}</td>
-                              <td className="px-5 py-4 text-gray-600">{r.subjects.length}</td>
-                              <td className="px-5 py-4 font-medium text-gray-800">
+                              <td className="px-5 py-4 text-slate-600">{classLabel(r)}</td>
+                              <td className="px-5 py-4 text-slate-600">{r.subjects.length}</td>
+                              <td className="px-5 py-4 font-medium text-slate-800">
                                 {num(r.total_obtained_marks)} / {num(r.total_maximum_marks)}
                               </td>
-                              <td className="px-5 py-4 text-gray-700">
+                              <td className="px-5 py-4 text-slate-700">
                                 {r.percentage === null ? "--" : `${r.percentage.toFixed(1)}%`}
                               </td>
                               <td className="px-5 py-4">
                                 {r.overall_grade ? (
-                                  <Badge color="bg-blue-100 text-blue-700">{r.overall_grade}</Badge>
+                                  <Badge color="bg-indigo-100 text-indigo-700">{r.overall_grade}</Badge>
                                 ) : (
-                                  <span className="text-gray-400">--</span>
+                                  <span className="text-slate-400">--</span>
                                 )}
                               </td>
                               <td className="px-5 py-4">
@@ -625,29 +619,29 @@ export default function AdminResults() {
                                         <th className="py-1.5 font-semibold">Remarks</th>
                                       </tr>
                                     </thead>
-                                    <tbody className="divide-y divide-gray-200">
+                                    <tbody className="divide-y divide-slate-200">
                                       {r.subjects.map((s) => (
                                         <tr key={s.exam_subject_id}>
-                                          <td className="py-1.5 pr-4 font-medium capitalize text-gray-800">
+                                          <td className="py-1.5 pr-4 font-medium capitalize text-slate-800">
                                             {s.subject.name}
                                           </td>
-                                          <td className="py-1.5 pr-4 text-gray-700">
+                                          <td className="py-1.5 pr-4 text-slate-700">
                                             {s.attendance_status === "absent"
                                               ? "Absent"
                                               : `${num(s.marks_obtained)} / ${num(s.max_marks)}`}
                                           </td>
-                                          <td className="py-1.5 pr-4 text-gray-500">{num(s.pass_marks)}</td>
-                                          <td className="py-1.5 pr-4 text-gray-700">{s.grade ?? "--"}</td>
+                                          <td className="py-1.5 pr-4 text-slate-500">{num(s.pass_marks)}</td>
+                                          <td className="py-1.5 pr-4 text-slate-700">{s.grade ?? "--"}</td>
                                           <td className="py-1.5 pr-4">
                                             <span
                                               className={`rounded-full px-2 py-0.5 font-semibold ${
-                                                STATUS_STYLE[s.result_status] ?? "bg-gray-100 text-gray-600"
+                                                STATUS_STYLE[s.result_status] ?? "bg-slate-100 text-slate-600"
                                               }`}
                                             >
                                               {STATUS_LABEL[s.result_status] ?? s.result_status}
                                             </span>
                                           </td>
-                                          <td className="py-1.5 text-gray-500">{s.remarks ?? ""}</td>
+                                          <td className="py-1.5 text-slate-500">{s.remarks ?? ""}</td>
                                         </tr>
                                       ))}
                                     </tbody>
@@ -662,9 +656,9 @@ export default function AdminResults() {
                       {filteredResults.length === 0 && (
                         <tr>
                           <td colSpan={7} className="px-5 py-12 text-center">
-                            <FileText size={32} className="mx-auto mb-3 text-gray-300" />
-                            <p className="font-medium text-gray-700">No results found</p>
-                            <p className="mt-1 text-sm text-gray-500">
+                            <FileText size={32} className="mx-auto mb-3 text-slate-300" />
+                            <p className="font-medium text-slate-700">No results found</p>
+                            <p className="mt-1 text-sm text-slate-500">
                               {results.length === 0
                                 ? "No marks have been entered for this exam yet."
                                 : "Try changing your search or filters."}

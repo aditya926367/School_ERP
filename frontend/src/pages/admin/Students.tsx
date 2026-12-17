@@ -72,11 +72,11 @@ import {
 type Tab = "Overview" | "Academics" | "Attendance" | "Fees" | "Documents";
 
 const inputClass =
-  "mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
+  "mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
 const buttonClass =
-  "inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-[#27348b] px-3 py-2 text-sm font-medium text-white disabled:opacity-60";
+  "inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-3 py-2 text-sm font-medium text-white disabled:opacity-60";
 const lightButtonClass =
-  "inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60";
+  "inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60";
 
 const tabs: Tab[] = ["Overview", "Academics", "Attendance", "Fees", "Documents"];
 
@@ -123,8 +123,8 @@ function todayIso() {
 function Detail({ label: itemLabel, value }: { label: string; value: string | number | null | undefined }) {
   return (
     <div className="min-w-0">
-      <p className="text-xs font-medium text-gray-500">{itemLabel}</p>
-      <p className="mt-1 break-words text-sm font-medium text-gray-900">
+      <p className="text-xs font-medium text-slate-500">{itemLabel}</p>
+      <p className="mt-1 break-words text-sm font-medium text-slate-900">
         {value === undefined || value === null || value === "" ? "Not provided" : value}
       </p>
     </div>
@@ -133,10 +133,10 @@ function Detail({ label: itemLabel, value }: { label: string; value: string | nu
 
 function SectionCard({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="mb-5 flex items-center gap-2">
-        <span className="text-blue-600">{icon}</span>
-        <h3 className="font-semibold text-gray-900">{title}</h3>
+        <span className="text-indigo-600">{icon}</span>
+        <h3 className="font-semibold text-slate-900">{title}</h3>
       </div>
       {children}
     </section>
@@ -176,13 +176,13 @@ function AcademicYearSetup({ onCreated }: { onCreated: () => void }) {
         Students are enrolled in a class for an academic year. This school has none yet.
       </p>
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-4">
-        <label className="text-sm font-medium text-gray-700">Name
+        <label className="text-sm font-medium text-slate-700">Name
           <input value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
         </label>
-        <label className="text-sm font-medium text-gray-700">Start date
+        <label className="text-sm font-medium text-slate-700">Start date
           <input type="date" value={start} onChange={(e) => setStart(e.target.value)} className={inputClass} />
         </label>
-        <label className="text-sm font-medium text-gray-700">End date
+        <label className="text-sm font-medium text-slate-700">End date
           <input type="date" value={end} onChange={(e) => setEnd(e.target.value)} className={inputClass} />
         </label>
         <div className="flex items-end">
@@ -252,7 +252,7 @@ function InlineAdd({
           }}
           onKeyDown={onKeyDown}
           placeholder={placeholder}
-          className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
+          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500"
         />
         {withCapacity && (
           <input
@@ -262,7 +262,7 @@ function InlineAdd({
             onChange={(e) => setCapacity(e.target.value)}
             onKeyDown={onKeyDown}
             placeholder="Seats"
-            className="w-20 rounded-lg border border-gray-300 px-2 py-2 text-sm outline-none focus:border-blue-500"
+            className="w-20 rounded-lg border border-slate-300 px-2 py-2 text-sm outline-none focus:border-indigo-500"
           />
         )}
         <button type="button" onClick={save} disabled={saving} className={buttonClass}>
@@ -412,14 +412,14 @@ function CredentialsBox({
   }
 
   return (
-    <div role="status" className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-4 text-sm text-blue-900 print:hidden">
+    <div role="status" className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-4 text-sm text-indigo-900 print:hidden">
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-1">
           <p className="flex items-center gap-2 font-semibold"><KeyRound size={16} /> Student login for {name}</p>
           <p>School code: <span className="font-mono font-semibold">{schoolCode}</span></p>
           <p>Username: <span className="font-mono font-semibold">{credentials.username}</span></p>
           <p>Password: <span className="font-mono font-semibold">{credentials.password}</span></p>
-          <p className="text-xs text-blue-700">
+          <p className="text-xs text-indigo-700">
             Username is the first name; password is the admission number. If the student forgets
             them, use Reset login in the Login column.
           </p>
@@ -428,12 +428,12 @@ function CredentialsBox({
           <button
             type="button"
             onClick={copy}
-            className="flex h-9 items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-3 text-xs font-semibold text-blue-800 hover:bg-blue-100"
+            className="flex h-9 items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-3 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
           >
             <Copy size={14} />
             {copied ? "Copied" : "Copy"}
           </button>
-          <button onClick={onClose} aria-label="Dismiss" className="text-blue-700 hover:text-blue-900">
+          <button onClick={onClose} aria-label="Dismiss" className="text-indigo-700 hover:text-indigo-900">
             <X size={18} />
           </button>
         </div>
@@ -593,16 +593,16 @@ function StudentForm({
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/40 p-4 print:hidden">
       <div className="my-auto max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white shadow-xl">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-white p-5">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white p-5">
           <div>
-            <h2 className="text-lg font-semibold text-gray-900">{isEdit ? "Edit Student" : "Add Student"}</h2>
-            <p className="mt-1 text-sm text-gray-500">
+            <h2 className="text-lg font-semibold text-slate-900">{isEdit ? "Edit Student" : "Add Student"}</h2>
+            <p className="mt-1 text-sm text-slate-500">
               {options.current_academic_year
                 ? `Academic year ${options.current_academic_year.name}`
                 : "No current academic year yet"}
             </p>
           </div>
-          <button onClick={onCancel} className="rounded-lg p-2 hover:bg-gray-100" aria-label="Close form"><X size={20} /></button>
+          <button onClick={onCancel} className="rounded-lg p-2 hover:bg-slate-100" aria-label="Close form"><X size={20} /></button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6 p-5" noValidate>
@@ -615,16 +615,16 @@ function StudentForm({
           )}
 
           <div>
-            <h3 className="mb-3 font-semibold text-gray-900">Personal & Admission Details</h3>
+            <h3 className="mb-3 font-semibold text-slate-900">Personal & Admission Details</h3>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <label className="text-sm font-medium text-gray-700">First Name<RequiredMark />
+              <label className="text-sm font-medium text-slate-700">First Name<RequiredMark />
                 <input value={form.firstName} onChange={(e) => set("firstName", e.target.value)} className={inputClass} />
                 {err("firstName")}
               </label>
-              <label className="text-sm font-medium text-gray-700">Last Name
+              <label className="text-sm font-medium text-slate-700">Last Name
                 <input value={form.lastName} onChange={(e) => set("lastName", e.target.value)} className={inputClass} />
               </label>
-              <label className="text-sm font-medium text-gray-700">Admission Number
+              <label className="text-sm font-medium text-slate-700">Admission Number
                 {isEdit ? (
                   <input
                     value={form.admissionNo}
@@ -637,14 +637,14 @@ function StudentForm({
                       value={admissionPreview}
                       readOnly
                       tabIndex={-1}
-                      className={`${inputClass} cursor-not-allowed bg-gray-100 text-gray-600`}
+                      className={`${inputClass} cursor-not-allowed bg-slate-100 text-slate-600`}
                     />
                   </>
                 )}
               </label>
 
               {/* Class (classes table) */}
-              <div className="text-sm font-medium text-gray-700">
+              <div className="text-sm font-medium text-slate-700">
                 <label htmlFor="student-class">Class<RequiredMark /></label>
                 <select
                   id="student-class"
@@ -684,7 +684,7 @@ function StudentForm({
               </div>
 
               {/* Section (sections table) */}
-              <div className="text-sm font-medium text-gray-700">
+              <div className="text-sm font-medium text-slate-700">
                 <label htmlFor="student-section">Section<RequiredMark /></label>
                 <select
                   id="student-section"
@@ -698,7 +698,7 @@ function StudentForm({
                     setAddingSection(false);
                     chooseSection(e.target.value);
                   }}
-                  className={`${inputClass} disabled:bg-gray-100`}
+                  className={`${inputClass} disabled:bg-slate-100`}
                 >
                   <option value="">{form.classId ? "Select section" : "Select a class first"}</option>
                   {sections.map((s) => (
@@ -724,7 +724,7 @@ function StudentForm({
                 )}
               </div>
 
-              <label className="text-sm font-medium text-gray-700">Roll Number{star}
+              <label className="text-sm font-medium text-slate-700">Roll Number{star}
                 <input
                   value={form.rollNo}
                   onChange={(e) => {
@@ -736,32 +736,32 @@ function StudentForm({
                 />
                 {err("rollNo")}
                 {rollAuto && form.rollNo && (
-                  <span className="mt-1 block text-xs font-normal text-gray-500">
+                  <span className="mt-1 block text-xs font-normal text-slate-500">
                     Next roll no. in this section (you can change it)
                   </span>
                 )}
               </label>
-              <label className="text-sm font-medium text-gray-700">Date of Birth{star}
+              <label className="text-sm font-medium text-slate-700">Date of Birth{star}
                 <input type="date" max={todayIso()} value={form.dateOfBirth} onChange={(e) => set("dateOfBirth", e.target.value)} className={inputClass} />
                 {err("dateOfBirth")}
               </label>
-              <label className="text-sm font-medium text-gray-700">Gender<RequiredMark />
+              <label className="text-sm font-medium text-slate-700">Gender<RequiredMark />
                 <select value={form.gender} onChange={(e) => set("gender", e.target.value as StudentGender)} className={inputClass}>
                   {options.genders.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
                 </select>
               </label>
-              <label className="text-sm font-medium text-gray-700">Blood Group{star}
+              <label className="text-sm font-medium text-slate-700">Blood Group{star}
                 <select value={form.bloodGroup} onChange={(e) => set("bloodGroup", e.target.value)} className={inputClass}>
                   <option value="">{isEdit ? "Unknown" : "Select blood group"}</option>
                   {options.blood_groups.map((b) => <option key={b} value={b}>{b}</option>)}
                 </select>
                 {err("bloodGroup")}
               </label>
-              <label className="text-sm font-medium text-gray-700">Admission Date{star}
+              <label className="text-sm font-medium text-slate-700">Admission Date{star}
                 <input type="date" max={todayIso()} value={form.admissionDate} onChange={(e) => set("admissionDate", e.target.value)} className={inputClass} />
                 {err("admissionDate")}
               </label>
-              <label className="text-sm font-medium text-gray-700">Status{star}
+              <label className="text-sm font-medium text-slate-700">Status{star}
                 <select value={form.status} onChange={(e) => set("status", e.target.value as "active" | "inactive")} className={inputClass}>
                   {options.statuses.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                 </select>
@@ -770,17 +770,17 @@ function StudentForm({
           </div>
 
           <div>
-            <h3 className="mb-3 font-semibold text-gray-900">Contact & Guardian Details</h3>
+            <h3 className="mb-3 font-semibold text-slate-900">Contact & Guardian Details</h3>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <label className="text-sm font-medium text-gray-700">Student Phone{star}
+              <label className="text-sm font-medium text-slate-700">Student Phone{star}
                 <input type="tel" maxLength={10} inputMode="numeric" value={form.phone} onChange={(e) => set("phone", e.target.value.replace(/\D/g, ""))} className={inputClass} />
                 {err("phone")}
               </label>
-              <label className="text-sm font-medium text-gray-700">Student Email{star}
+              <label className="text-sm font-medium text-slate-700">Student Email{star}
                 <input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} className={inputClass} />
                 {err("email")}
               </label>
-              <label className="text-sm font-medium text-gray-700">Guardian Email <span className="font-normal text-gray-400">(optional)</span>
+              <label className="text-sm font-medium text-slate-700">Guardian Email <span className="font-normal text-slate-400">(optional)</span>
                 <input type="email" value={form.guardianEmail} onChange={(e) => set("guardianEmail", e.target.value)} className={inputClass} />
                 {err("guardianEmail")}
               </label>
@@ -792,22 +792,22 @@ function StudentForm({
                 const phoneStar = !isEdit && which === "father" ? <RequiredMark /> : null;
                 return (
                   <div key={which} className="contents">
-                    <label className="text-sm font-medium text-gray-700">{title}'s Name{nameStar}
+                    <label className="text-sm font-medium text-slate-700">{title}'s Name{nameStar}
                       <input value={form[which].name} onChange={(e) => setParent(which, "name", e.target.value)} className={inputClass} />
                       {err(which)}
                     </label>
-                    <label className="text-sm font-medium text-gray-700">{title}'s Phone{phoneStar}
+                    <label className="text-sm font-medium text-slate-700">{title}'s Phone{phoneStar}
                       <input type="tel" maxLength={10} inputMode="numeric" value={form[which].phone} onChange={(e) => setParent(which, "phone", e.target.value.replace(/\D/g, ""))} className={inputClass} />
                       {err(`${which}Phone`)}
                     </label>
-                    <label className="text-sm font-medium text-gray-700">{title}'s Occupation <span className="font-normal text-gray-400">(optional)</span>
+                    <label className="text-sm font-medium text-slate-700">{title}'s Occupation <span className="font-normal text-slate-400">(optional)</span>
                       <input value={form[which].occupation} onChange={(e) => setParent(which, "occupation", e.target.value)} className={inputClass} />
                     </label>
                   </div>
                 );
               })}
 
-              <label className="text-sm font-medium text-gray-700 sm:col-span-2 lg:col-span-3">Address{star}
+              <label className="text-sm font-medium text-slate-700 sm:col-span-2 lg:col-span-3">Address{star}
                 <textarea rows={2} value={form.address} onChange={(e) => set("address", e.target.value)} className={inputClass} />
                 {err("address")}
               </label>
@@ -815,19 +815,19 @@ function StudentForm({
           </div>
 
           <div>
-            <h3 className="mb-3 font-semibold text-gray-900">Previous Academics</h3>
+            <h3 className="mb-3 font-semibold text-slate-900">Previous Academics</h3>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <label className="text-sm font-medium text-gray-700">Previous Result
+              <label className="text-sm font-medium text-slate-700">Previous Result
                 <input value={form.previousResult} onChange={(e) => set("previousResult", e.target.value)} placeholder="e.g. Passed Class 5" className={inputClass} />
               </label>
-              <label className="text-sm font-medium text-gray-700">Previous Percentage
+              <label className="text-sm font-medium text-slate-700">Previous Percentage
                 <input type="number" min="0" max="100" step="0.01" value={form.previousPercentage} onChange={(e) => set("previousPercentage", e.target.value)} className={inputClass} />
                 {err("previousPercentage")}
               </label>
             </div>
           </div>
 
-          <div className="flex flex-col-reverse justify-end gap-3 border-t border-gray-100 pt-4 sm:flex-row">
+          <div className="flex flex-col-reverse justify-end gap-3 border-t border-slate-100 pt-4 sm:flex-row">
             <button type="button" onClick={onCancel} disabled={saving} className={lightButtonClass}>Cancel</button>
             <button type="submit" disabled={saving} className={buttonClass}>
               {saving ? <DotsLoader size="sm" tone="inherit" decorative /> : <Save size={16} />}
@@ -1056,7 +1056,7 @@ export default function Students() {
   // (so the cards never show 0 while the API is still loading)
   if (!result && !loadError) {
     return (
-      <div className="flex min-h-[70vh] items-center justify-center bg-gray-50 p-6">
+      <div className="flex min-h-[70vh] items-center justify-center bg-slate-50 p-6">
         <DotsLoader block size="lg" label="Loading students" />
       </div>
     );
@@ -1103,7 +1103,7 @@ export default function Students() {
         <div
           role={notice.kind === "error" ? "alert" : "status"}
           className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium print:hidden ${
-            notice.kind === "error" ? "border-red-200 bg-red-50 text-red-700" : "border-green-200 bg-green-50 text-green-800"
+            notice.kind === "error" ? "border-red-200 bg-red-50 text-red-700" : "border-emerald-200 bg-emerald-50 text-emerald-800"
           }`}
         >
           <span>{notice.text}</span>
@@ -1127,20 +1127,20 @@ export default function Students() {
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard label="Total Students" value={result?.stats.total ?? 0} icon={<Users size={22} />} iconClassName="text-blue-600" iconBackgroundClassName="bg-blue-50" />
-        <SummaryCard label="Active Students" value={result?.stats.active ?? 0} icon={<UserCheck size={22} />} iconClassName="text-green-600" iconBackgroundClassName="bg-green-50" />
+        <SummaryCard label="Total Students" value={result?.stats.total ?? 0} icon={<Users size={22} />} iconClassName="text-indigo-600" iconBackgroundClassName="bg-indigo-50" />
+        <SummaryCard label="Active Students" value={result?.stats.active ?? 0} icon={<UserCheck size={22} />} iconClassName="text-emerald-600" iconBackgroundClassName="bg-emerald-50" />
         <SummaryCard label="Male Students" value={result?.stats.male ?? 0} icon={<UserRound size={22} />} iconClassName="text-indigo-600" iconBackgroundClassName="bg-indigo-50" />
-        <SummaryCard label="Female Students" value={result?.stats.female ?? 0} icon={<UserPlus size={22} />} iconClassName="text-purple-600" iconBackgroundClassName="bg-purple-50" />
+        <SummaryCard label="Female Students" value={result?.stats.female ?? 0} icon={<UserPlus size={22} />} iconClassName="text-violet-600" iconBackgroundClassName="bg-violet-50" />
       </div>
 
-      <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm print:hidden">
-        <div className="border-b border-gray-200 p-4">
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm print:hidden">
+        <div className="border-b border-slate-200 p-4">
           <div className="mb-4 flex items-center gap-2">
-            <Filter size={18} className="text-blue-600" />
-            <h2 className="font-semibold text-gray-900">Student Directory</h2>
-            <span className="text-sm text-gray-500">({totalItems} results)</span>
+            <Filter size={18} className="text-indigo-600" />
+            <h2 className="font-semibold text-slate-900">Student Directory</h2>
+            <span className="text-sm text-slate-500">({totalItems} results)</span>
             {options?.current_academic_year && (
-              <span className="ml-auto text-xs text-gray-500">Academic year {options.current_academic_year.name}</span>
+              <span className="ml-auto text-xs text-slate-500">Academic year {options.current_academic_year.name}</span>
             )}
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
@@ -1197,30 +1197,30 @@ export default function Students() {
                 header: "Student",
                 render: (s: StudentRecord) => (
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-semibold text-blue-700">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700">
                       {initials(s)}
                     </div>
                     <div>
-                      <p className="text-sm font-medium text-gray-900">{fullName(s)}</p>
-                      <p className="text-xs text-gray-500">Roll No. {s.enrollment?.roll_no || "—"}</p>
+                      <p className="text-sm font-medium text-slate-900">{fullName(s)}</p>
+                      <p className="text-xs text-slate-500">Roll No. {s.enrollment?.roll_no || "—"}</p>
                     </div>
                   </div>
                 ),
               },
-              { key: "admissionNo", header: "Admission No.", render: (s: StudentRecord) => <span className="text-sm text-gray-600">{s.admission_no}</span> },
-              { key: "class", header: "Class / Section", render: (s: StudentRecord) => <span className="text-sm text-gray-600">{classLabel(s)}</span> },
+              { key: "admissionNo", header: "Admission No.", render: (s: StudentRecord) => <span className="text-sm text-slate-600">{s.admission_no}</span> },
+              { key: "class", header: "Class / Section", render: (s: StudentRecord) => <span className="text-sm text-slate-600">{classLabel(s)}</span> },
               {
                 key: "parent",
                 header: "Parent / Guardian",
                 render: (s: StudentRecord) => (
-                  <span className="text-sm text-gray-600">{s.father?.name ?? s.mother?.name ?? "—"}</span>
+                  <span className="text-sm text-slate-600">{s.father?.name ?? s.mother?.name ?? "—"}</span>
                 ),
               },
               {
                 key: "phone",
                 header: "Phone",
                 render: (s: StudentRecord) => (
-                  <span className="text-sm text-gray-600">{s.phone || s.father?.phone || s.mother?.phone || "—"}</span>
+                  <span className="text-sm text-slate-600">{s.phone || s.father?.phone || s.mother?.phone || "—"}</span>
                 ),
               },
               { key: "status", header: "Status", render: (s: StudentRecord) => <StatusBadge status={label(options?.statuses as Option[] | undefined, s.status) || s.status} /> },
@@ -1230,9 +1230,9 @@ export default function Students() {
                 render: (s: StudentRecord) => (
                   <div className="flex flex-col items-start gap-1">
                     {s.login ? (
-                      <span className="font-mono text-xs text-gray-700">
+                      <span className="font-mono text-xs text-slate-700">
                         {s.login.username}
-                        {s.login.status !== "active" && <span className="ml-1 font-sans text-gray-400">(off)</span>}
+                        {s.login.status !== "active" && <span className="ml-1 font-sans text-slate-400">(off)</span>}
                       </span>
                     ) : (
                       <span className="text-xs text-amber-600">No login</span>
@@ -1242,7 +1242,7 @@ export default function Students() {
                         type="button"
                         onClick={() => void handleIssueLogin(s)}
                         disabled={loginBusyId === s.id}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline disabled:opacity-50"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 hover:underline disabled:opacity-50"
                       >
                         <KeyRound size={12} />
                         {loginBusyId === s.id ? "Working..." : s.login ? "Reset login" : "Create login"}
@@ -1279,10 +1279,10 @@ export default function Students() {
                 <DotsLoader block label="Loading students" />
               ) : (
               <>
-                <Users className="mx-auto text-gray-300" size={32} />
-                <p className="mt-2 text-sm font-medium text-gray-700">No students found</p>
+                <Users className="mx-auto text-slate-300" size={32} />
+                <p className="mt-2 text-sm font-medium text-slate-700">No students found</p>
                 {!loading && (
-                  <p className="mt-1 text-sm text-gray-500">
+                  <p className="mt-1 text-sm text-slate-500">
                     {totalItems === 0 && !filters.search && classFilter === "All"
                       ? "Click Add Student to add the first student."
                       : "Try changing your search or filters."}
@@ -1308,7 +1308,7 @@ export default function Students() {
 
       {/* ---------------- Profile ---------------- */}
       {selectedId && !student && (
-        <section className="rounded-xl border border-gray-200 bg-white p-6 text-center text-sm shadow-sm print:hidden">
+        <section className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm shadow-sm print:hidden">
           {selected?.error ? (
             <p className="text-red-600">{selected.error}</p>
           ) : (
@@ -1318,18 +1318,18 @@ export default function Students() {
       )}
 
       {student && (
-        <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm" id="student-profile">
-          <div className="h-2 bg-blue-600" />
+        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" id="student-profile">
+          <div className="h-2 bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20" />
           <div className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center sm:p-6">
             <div className="flex items-center gap-4">
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-700"><UserRound size={32} /></div>
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-indigo-700"><UserRound size={32} /></div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-xl font-bold text-gray-900">{fullName(student)}</h2>
+                  <h2 className="text-xl font-bold text-slate-900">{fullName(student)}</h2>
                   <StatusBadge status={label(options?.statuses as Option[] | undefined, student.status) || student.status} />
                 </div>
-                <p className="mt-1 text-sm text-gray-500">{student.admission_no}</p>
-                <p className="mt-1 text-sm font-medium text-blue-700">
+                <p className="mt-1 text-sm text-slate-500">{student.admission_no}</p>
+                <p className="mt-1 text-sm font-medium text-indigo-700">
                   {student.enrollment
                     ? `${student.enrollment.class_name} · Section ${student.enrollment.section_name ?? "-"}`
                     : "Not enrolled in the current academic year"}
@@ -1343,10 +1343,10 @@ export default function Students() {
             </div>
           </div>
 
-          <div className="overflow-x-auto border-b border-gray-200 print:hidden">
+          <div className="overflow-x-auto border-b border-slate-200 print:hidden">
             <div className="flex min-w-max gap-1 px-4">
               {tabs.map((tab) => (
-                <button key={tab} onClick={() => setActiveTab(tab)} className={`border-b-2 px-4 py-3 text-sm font-medium transition ${activeTab === tab ? "border-blue-600 text-blue-700" : "border-transparent text-gray-500 hover:text-gray-900"}`}>{tab}</button>
+                <button key={tab} onClick={() => setActiveTab(tab)} className={`border-b-2 px-4 py-3 text-sm font-medium transition ${activeTab === tab ? "border-indigo-600 text-indigo-700" : "border-transparent text-slate-500 hover:text-slate-900"}`}>{tab}</button>
               ))}
             </div>
           </div>
@@ -1378,7 +1378,7 @@ export default function Students() {
                       />
                     </div>
                   ) : (
-                    <p className="text-sm text-gray-500">
+                    <p className="text-sm text-slate-500">
                       No login yet. Use Create login in the student list (username: first name, password: admission number).
                     </p>
                   )}
@@ -1395,24 +1395,24 @@ export default function Students() {
                   </div>
                 </SectionCard>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                  <div className="rounded-xl border border-gray-200 p-5">
-                    <div className="flex items-center gap-2 text-gray-500"><ClipboardCheck size={18} /><span className="text-sm">Attendance</span></div>
-                    <p className="mt-3 text-2xl font-bold text-gray-900">
+                  <div className="rounded-xl border border-slate-200 p-5">
+                    <div className="flex items-center gap-2 text-slate-500"><ClipboardCheck size={18} /><span className="text-sm">Attendance</span></div>
+                    <p className="mt-3 text-2xl font-bold text-slate-900">
                       {student.attendance.percentage !== null ? `${student.attendance.percentage}%` : "No records"}
                     </p>
-                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-blue-600" style={{ width: `${student.attendance.percentage ?? 0}%` }} /></div>
+                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20" style={{ width: `${student.attendance.percentage ?? 0}%` }} /></div>
                   </div>
-                  <div className="rounded-xl border border-gray-200 p-5">
-                    <div className="flex items-center gap-2 text-gray-500"><IndianRupee size={18} /><span className="text-sm">Pending Fees</span></div>
-                    <p className="mt-3 text-2xl font-bold text-gray-900">{rupees(student.fees.pending)}</p>
-                    <p className="mt-1 text-xs text-gray-500">Out of {rupees(student.fees.total)}</p>
+                  <div className="rounded-xl border border-slate-200 p-5">
+                    <div className="flex items-center gap-2 text-slate-500"><IndianRupee size={18} /><span className="text-sm">Pending Fees</span></div>
+                    <p className="mt-3 text-2xl font-bold text-slate-900">{rupees(student.fees.pending)}</p>
+                    <p className="mt-1 text-xs text-slate-500">Out of {rupees(student.fees.total)}</p>
                   </div>
-                  <div className="rounded-xl border border-gray-200 p-5">
-                    <div className="flex items-center gap-2 text-gray-500"><GraduationCap size={18} /><span className="text-sm">Previous Result</span></div>
-                    <p className="mt-3 text-2xl font-bold text-gray-900">
+                  <div className="rounded-xl border border-slate-200 p-5">
+                    <div className="flex items-center gap-2 text-slate-500"><GraduationCap size={18} /><span className="text-sm">Previous Result</span></div>
+                    <p className="mt-3 text-2xl font-bold text-slate-900">
                       {student.previous_percentage !== null ? `${student.previous_percentage}%` : "—"}
                     </p>
-                    <p className="mt-1 text-xs text-gray-500">{student.previous_result ?? "Not available"}</p>
+                    <p className="mt-1 text-xs text-slate-500">{student.previous_result ?? "Not available"}</p>
                   </div>
                 </div>
               </>
@@ -1434,7 +1434,7 @@ export default function Students() {
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm">
                       <thead className="bg-gray-50 text-gray-500"><tr><th className="px-4 py-3">Session</th><th className="px-4 py-3">Result</th><th className="px-4 py-3">Percentage</th></tr></thead>
-                      <tbody><tr className="border-t border-gray-100"><td className="px-4 py-3">Previous Session</td><td className="px-4 py-3">{student.previous_result ?? "Not available"}</td><td className="px-4 py-3">{student.previous_percentage !== null ? `${student.previous_percentage}%` : "—"}</td></tr></tbody>
+                      <tbody><tr className="border-t border-slate-100"><td className="px-4 py-3">Previous Session</td><td className="px-4 py-3">{student.previous_result ?? "Not available"}</td><td className="px-4 py-3">{student.previous_percentage !== null ? `${student.previous_percentage}%` : "—"}</td></tr></tbody>
                     </table>
                   </div>
                 </SectionCard>
@@ -1448,7 +1448,7 @@ export default function Students() {
                     { title: "Attendance", value: student.attendance.percentage !== null ? `${student.attendance.percentage}%` : "—" },
                     { title: "Present Days", value: student.attendance.present_days },
                     { title: "Absent Days", value: student.attendance.absent_days },
-                  ].map((item) => <div key={item.title} className="rounded-xl border border-gray-200 p-5"><p className="text-sm text-gray-500">{item.title}</p><p className="mt-2 text-2xl font-bold text-gray-900">{item.value}</p></div>)}
+                  ].map((item) => <div key={item.title} className="rounded-xl border border-slate-200 p-5"><p className="text-sm text-slate-500">{item.title}</p><p className="mt-2 text-2xl font-bold text-slate-900">{item.value}</p></div>)}
                 </div>
                 <SectionCard title="Attendance Summary" icon={<CalendarDays size={19} />}>
                   <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -1456,7 +1456,7 @@ export default function Students() {
                     <Detail label="Days Marked" value={student.attendance.total_days} />
                     <Detail label="Present Days (incl. late)" value={student.attendance.present_days} />
                   </div>
-                  <p className="mt-4 text-xs text-gray-500">From attendance marked in the Attendance module.</p>
+                  <p className="mt-4 text-xs text-slate-500">From attendance marked in the Attendance module.</p>
                 </SectionCard>
               </div>
             )}
@@ -1464,17 +1464,17 @@ export default function Students() {
             {activeTab === "Fees" && (
               <div className="space-y-5">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <div className="rounded-xl border border-gray-200 p-5"><p className="text-sm text-gray-500">Total Fees</p><p className="mt-2 text-2xl font-bold">{rupees(student.fees.total)}</p></div>
-                  <div className="rounded-xl border border-gray-200 p-5"><p className="text-sm text-gray-500">Paid Amount</p><p className="mt-2 text-2xl font-bold text-green-700">{rupees(student.fees.paid)}</p></div>
-                  <div className="rounded-xl border border-gray-200 p-5"><p className="text-sm text-gray-500">Pending Amount</p><p className="mt-2 text-2xl font-bold text-red-600">{rupees(student.fees.pending)}</p></div>
+                  <div className="rounded-xl border border-slate-200 p-5"><p className="text-sm text-slate-500">Total Fees</p><p className="mt-2 text-2xl font-bold">{rupees(student.fees.total)}</p></div>
+                  <div className="rounded-xl border border-slate-200 p-5"><p className="text-sm text-slate-500">Paid Amount</p><p className="mt-2 text-2xl font-bold text-emerald-700">{rupees(student.fees.paid)}</p></div>
+                  <div className="rounded-xl border border-slate-200 p-5"><p className="text-sm text-slate-500">Pending Amount</p><p className="mt-2 text-2xl font-bold text-red-600">{rupees(student.fees.pending)}</p></div>
                 </div>
                 <SectionCard title="Fee Payment Summary" icon={<IndianRupee size={19} />}>
                   {(() => {
                     const pct = student.fees.total > 0 ? Math.min(100, (student.fees.paid / student.fees.total) * 100) : 0;
                     return (
                       <>
-                        <div className="mb-3 flex items-center justify-between"><span className="text-sm text-gray-600">Fees paid</span><span className="text-sm font-semibold">{pct.toFixed(0)}%</span></div>
-                        <div className="h-3 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-green-600" style={{ width: `${pct}%` }} /></div>
+                        <div className="mb-3 flex items-center justify-between"><span className="text-sm text-slate-600">Fees paid</span><span className="text-sm font-semibold">{pct.toFixed(0)}%</span></div>
+                        <div className="h-3 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-600" style={{ width: `${pct}%` }} /></div>
                       </>
                     );
                   })()}
@@ -1493,7 +1493,7 @@ export default function Students() {
                     />
                     <Detail label="Academic Session" value={student.fees.academic_year} />
                   </div>
-                  <p className="mt-4 text-xs text-gray-500">From invoices and payments in the Fees module.</p>
+                  <p className="mt-4 text-xs text-slate-500">From invoices and payments in the Fees module.</p>
                 </SectionCard>
               </div>
             )}
@@ -1503,16 +1503,16 @@ export default function Students() {
                 {student.documents.length ? (
                   <div className="space-y-3">
                     {student.documents.map((doc) => (
-                      <div key={doc.id} className="flex items-center gap-3 rounded-lg border border-gray-200 p-4">
-                        <div className="rounded-lg bg-blue-50 p-2 text-blue-600"><FileText size={20} /></div>
+                      <div key={doc.id} className="flex items-center gap-3 rounded-lg border border-slate-200 p-4">
+                        <div className="rounded-lg bg-indigo-50 p-2 text-indigo-600"><FileText size={20} /></div>
                         <div>
-                          <p className="text-sm font-medium text-gray-900">{doc.title ?? doc.doc_type ?? "Document"}</p>
-                          <p className="text-xs text-gray-500">{doc.doc_type ?? "Document"} · {formatDate(doc.created_at.slice(0, 10))}</p>
+                          <p className="text-sm font-medium text-slate-900">{doc.title ?? doc.doc_type ?? "Document"}</p>
+                          <p className="text-xs text-slate-500">{doc.doc_type ?? "Document"} · {formatDate(doc.created_at.slice(0, 10))}</p>
                         </div>
                       </div>
                     ))}
                   </div>
-                ) : <p className="text-sm text-gray-500">No documents uploaded yet.</p>}
+                ) : <p className="text-sm text-slate-500">No documents uploaded yet.</p>}
               </SectionCard>
             )}
           </div>

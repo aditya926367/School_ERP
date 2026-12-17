@@ -48,16 +48,16 @@ export function StudentPicker({
 
   if (value) {
     return (
-      <div className="flex items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5">
+      <div className="flex items-center justify-between gap-3 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2.5">
         <div>
-          <p className="text-sm font-semibold capitalize text-gray-900">{studentName(value)}</p>
-          <p className="text-xs text-gray-600">
+          <p className="text-sm font-semibold capitalize text-slate-900">{studentName(value)}</p>
+          <p className="text-xs text-slate-600">
             {value.admission_no}
             {value.enrollment ? ` · ${value.enrollment.class_name}${value.enrollment.section_name ? ` ${value.enrollment.section_name}` : ""}` : " · not enrolled this year"}
           </p>
         </div>
         {!disabled && (
-          <button type="button" onClick={() => onChange(null)} className="rounded p-1 text-gray-500 hover:bg-white" aria-label="Change student">
+          <button type="button" onClick={() => onChange(null)} className="rounded p-1 text-slate-500 hover:bg-white" aria-label="Change student">
             <X size={16} />
           </button>
         )}
@@ -67,7 +67,7 @@ export function StudentPicker({
 
   return (
     <div className="relative">
-      <Search size={16} className="absolute left-3 top-3 text-gray-400" />
+      <Search size={16} className="absolute left-3 top-3 text-slate-400" />
       <input
         disabled={disabled}
         value={query}
@@ -76,10 +76,10 @@ export function StudentPicker({
         className={`${inputClass} pl-9`}
       />
       {searching && (
-        <div className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg">
-          {loading && <p className="px-3 py-2 text-sm text-gray-500">Searching…</p>}
+        <div className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
+          {loading && <p className="px-3 py-2 text-sm text-slate-500">Searching…</p>}
           {error && <p className="px-3 py-2 text-sm text-red-600">{error}</p>}
-          {!loading && !error && results.length === 0 && <p className="px-3 py-2 text-sm text-gray-500">No active student found.</p>}
+          {!loading && !error && results.length === 0 && <p className="px-3 py-2 text-sm text-slate-500">No active student found.</p>}
           {results.map((s) => (
             <button
               key={s.id}
@@ -89,10 +89,10 @@ export function StudentPicker({
                 setQuery("");
                 setResults([]);
               }}
-              className="block w-full px-3 py-2 text-left hover:bg-gray-50"
+              className="block w-full px-3 py-2 text-left hover:bg-slate-50"
             >
-              <span className="block text-sm font-medium capitalize text-gray-900">{studentName(s)}</span>
-              <span className="block text-xs text-gray-500">
+              <span className="block text-sm font-medium capitalize text-slate-900">{studentName(s)}</span>
+              <span className="block text-xs text-slate-500">
                 {s.admission_no}
                 {s.enrollment ? ` · ${s.enrollment.class_name}${s.enrollment.section_name ? ` ${s.enrollment.section_name}` : ""}` : ""}
               </span>

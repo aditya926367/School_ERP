@@ -83,7 +83,7 @@ export default function HolidayMonthGrid({
   const title = first.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 
   const navButton =
-    "inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40";
+    "inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40";
 
   return (
     <div>
@@ -107,13 +107,13 @@ export default function HolidayMonthGrid({
           >
             <ChevronRight size={18} />
           </button>
-          <h3 className="ml-1 text-lg font-semibold text-gray-800">{title}</h3>
+          <h3 className="ml-1 text-lg font-semibold text-slate-800">{title}</h3>
         </div>
         {todayInYear && month !== todayMonth && (
           <button
             type="button"
             onClick={() => onMonthChange(todayMonth)}
-            className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             Today
           </button>
@@ -121,13 +121,13 @@ export default function HolidayMonthGrid({
       </div>
 
       <div className="overflow-x-auto">
-        <div className="min-w-[640px] overflow-hidden rounded-lg border border-gray-200">
-          <div className="grid grid-cols-7 border-b border-gray-200 bg-gray-50">
+        <div className="min-w-[640px] overflow-hidden rounded-lg border border-slate-200">
+          <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50">
             {WEEKDAYS.map((name, i) => (
               <div
                 key={name}
                 className={`px-2 py-2 text-center text-xs font-semibold uppercase tracking-wide ${
-                  i === 6 ? "text-red-500" : "text-gray-500"
+                  i === 6 ? "text-red-500" : "text-slate-500"
                 }`}
               >
                 {name}
@@ -162,21 +162,21 @@ export default function HolidayMonthGrid({
                   title={canAdd ? "Add holiday / event on this day" : undefined}
                   className={`group min-h-[104px] border-b border-r border-gray-100 p-1.5 text-left align-top [&:nth-child(7n)]:border-r-0 ${
                     !cell.inMonth || !inYear
-                      ? "bg-gray-50/70 text-gray-300"
+                      ? "bg-slate-50/70 text-slate-300"
                       : cell.sunday
                         ? "bg-red-50/40"
                         : "bg-white"
-                  } ${canAdd ? "cursor-pointer hover:bg-[#27348b]/5" : ""}`}
+                  } ${canAdd ? "cursor-pointer hover:bg-indigo-600/5" : ""}`}
                 >
                   <div className="mb-1 flex items-center justify-between">
                     <span
                       className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-sm ${
                         isToday
-                          ? "bg-[#27348b] font-semibold text-white"
+                          ? "bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 font-semibold text-white"
                           : cell.inMonth && inYear
                             ? cell.sunday
                               ? "text-red-500"
-                              : "text-gray-700"
+                              : "text-slate-700"
                             : ""
                       }`}
                     >
@@ -199,7 +199,7 @@ export default function HolidayMonthGrid({
                         {h.title}
                       </button>
                     ))}
-                    {extra > 0 && <p className="px-1.5 text-xs text-gray-500">+{extra} more</p>}
+                    {extra > 0 && <p className="px-1.5 text-xs text-slate-500">+{extra} more</p>}
                   </div>
                 </div>
               );

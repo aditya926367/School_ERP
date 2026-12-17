@@ -37,8 +37,8 @@ const tabs: { id: SettingsTab; label: string; icon: typeof Settings2 }[] = [
 ];
 
 const inputClass =
-  "mt-1 h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-800 outline-none transition focus:border-[#27348b] focus:ring-2 focus:ring-[#27348b]/10 disabled:bg-gray-50 disabled:text-gray-500";
-const labelClass = "block text-sm font-medium text-gray-700";
+  "mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 disabled:bg-slate-50 disabled:text-slate-500";
+const labelClass = "block text-sm font-medium text-slate-700";
 
 function toForm(s: SystemSettings): FormState {
   return {
@@ -155,16 +155,16 @@ export default function SystemSettingsPage() {
     title: string,
     description: string
   ) => (
-    <label key={key} className="flex cursor-pointer items-start justify-between gap-4 rounded-lg border border-gray-200 p-4">
+    <label key={key} className="flex cursor-pointer items-start justify-between gap-4 rounded-lg border border-slate-200 p-4">
       <span>
-        <span className="block text-sm font-semibold text-gray-800">{title}</span>
-        <span className="mt-1 block text-sm text-gray-500">{description}</span>
+        <span className="block text-sm font-semibold text-slate-800">{title}</span>
+        <span className="mt-1 block text-sm text-slate-500">{description}</span>
       </span>
       <input
         type="checkbox"
         checked={form?.[key] ?? false}
         onChange={(event) => update(key, event.target.checked)}
-        className="mt-1 h-4 w-4 accent-[#27348b]"
+        className="mt-1 h-4 w-4 accent-indigo-600"
       />
     </label>
   );
@@ -207,8 +207,8 @@ export default function SystemSettingsPage() {
 
       {form && settings && (
         <form onSubmit={handleSubmit} className="space-y-5">
-          <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-            <div className="flex flex-col gap-4 border-b border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex flex-col gap-4 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
               <div className="flex flex-wrap gap-2">
                 {tabs.map((tab) => {
                   const Icon = tab.icon;
@@ -219,7 +219,7 @@ export default function SystemSettingsPage() {
                       type="button"
                       onClick={() => setActiveTab(tab.id)}
                       className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
-                        on ? "bg-[#27348b] text-white" : "text-gray-600 hover:bg-gray-100"
+                        on ? "bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 text-white" : "text-slate-600 hover:bg-slate-100"
                       }`}
                     >
                       <Icon size={16} />
@@ -228,7 +228,7 @@ export default function SystemSettingsPage() {
                   );
                 })}
               </div>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-slate-500">
                 Last saved {new Date(settings.updated_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
               </p>
             </div>
@@ -245,7 +245,7 @@ export default function SystemSettingsPage() {
                     <label className={labelClass}>
                       Timezone
                       <input disabled value={settings.general.timezone} className={inputClass} />
-                      <span className="mt-1 block text-xs text-gray-500">Set for the school; cannot be changed here.</span>
+                      <span className="mt-1 block text-xs text-slate-500">Set for the school; cannot be changed here.</span>
                     </label>
                     <label className={labelClass}>
                       Date format
@@ -341,7 +341,7 @@ export default function SystemSettingsPage() {
 
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end">
             {saved && (
-              <span className="inline-flex items-center gap-2 text-sm font-medium text-green-700">
+              <span className="inline-flex items-center gap-2 text-sm font-medium text-emerald-700">
                 <CheckCircle2 size={16} /> Settings saved
               </span>
             )}
@@ -349,14 +349,14 @@ export default function SystemSettingsPage() {
               type="button"
               onClick={discardChanges}
               disabled={!dirty || saving}
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
               <RotateCcw size={16} /> Discard changes
             </button>
             <button
               type="submit"
               disabled={!dirty || saving}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
             >
               <Save size={16} /> {saving ? "Saving…" : "Save settings"}
             </button>
@@ -372,22 +372,22 @@ function LinkCard({ title, description, onClick }: { title: string; description:
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center justify-between gap-4 rounded-lg border border-dashed border-gray-300 p-4 text-left hover:bg-gray-50"
+      className="flex w-full items-center justify-between gap-4 rounded-lg border border-dashed border-slate-300 p-4 text-left hover:bg-slate-50"
     >
       <span>
-        <span className="block text-sm font-semibold text-gray-800">{title}</span>
-        <span className="mt-1 block text-sm text-gray-500">{description}</span>
+        <span className="block text-sm font-semibold text-slate-800">{title}</span>
+        <span className="mt-1 block text-sm text-slate-500">{description}</span>
       </span>
-      <ExternalLink size={16} className="shrink-0 text-gray-400" />
+      <ExternalLink size={16} className="shrink-0 text-slate-400" />
     </button>
   );
 }
 
 function ReadOnlyRow({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="flex items-center justify-between rounded-lg border border-gray-200 p-4 text-sm">
-      <span className="text-gray-600">{label}</span>
-      <span className="font-semibold text-gray-900">{value}</span>
+    <div className="flex items-center justify-between rounded-lg border border-slate-200 p-4 text-sm">
+      <span className="text-slate-600">{label}</span>
+      <span className="font-semibold text-slate-900">{value}</span>
     </div>
   );
 }

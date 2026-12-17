@@ -11,6 +11,8 @@ import {
   Users,
   CalendarDays,
 } from "lucide-react";
+import { statCardClass, statChip } from "../../components/admin/statCardStyles";
+import { StatGlow } from "../../components/admin/StatGlow";
 
 type Payment = {
   id: number;
@@ -181,19 +183,19 @@ export default function FinanceReports() {
   };
 
   const cardClass =
-    "rounded-2xl border border-gray-200 bg-white p-5 shadow-sm";
-  const labelClass = "mb-1 block text-sm font-medium text-gray-600";
+    "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm";
+  const labelClass = "mb-1 block text-sm font-medium text-slate-600";
   const inputClass =
-    "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
+    "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
 
   return (
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800">
+          <h1 className="text-2xl font-bold bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">
             Finance Reports
           </h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <p className="mt-1 text-sm text-slate-500">
             Review fee collections, refunds and payment trends.
           </p>
         </div>
@@ -201,7 +203,7 @@ export default function FinanceReports() {
         <button
           type="button"
           onClick={exportCSV}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white "
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-semibold text-white "
         >
           <Download size={18} />
           Export CSV
@@ -210,7 +212,7 @@ export default function FinanceReports() {
 
       {/* Filters */}
       <div className={cardClass}>
-        <h2 className="mb-4 font-semibold text-gray-800">
+        <h2 className="mb-4 font-semibold text-slate-800">
           Report Filters
         </h2>
 
@@ -220,7 +222,7 @@ export default function FinanceReports() {
             <div className="relative">
               <Search
                 size={17}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
               />
               <input
                 value={search}
@@ -315,57 +317,61 @@ export default function FinanceReports() {
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className={cardClass}>
+        <div className={statCardClass}>
+          <StatGlow tone="text-emerald-700" />
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-500">Net Collection</p>
-              <p className="mt-2 text-2xl font-bold text-gray-800">
+              <p className="text-sm text-slate-500">Net Collection</p>
+              <p className="mt-2 text-2xl font-bold text-slate-800">
                 {currency(netCollection)}
               </p>
             </div>
-            <div className="rounded-xl bg-green-100 p-3 text-green-700">
+            <div className={`${statChip("text-emerald-700")} p-2.5`}>
               <TrendingUp size={22} />
             </div>
           </div>
         </div>
 
-        <div className={cardClass}>
+        <div className={statCardClass}>
+          <StatGlow tone="text-red-700" />
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-500">Refunded Amount</p>
-              <p className="mt-2 text-2xl font-bold text-gray-800">
+              <p className="text-sm text-slate-500">Refunded Amount</p>
+              <p className="mt-2 text-2xl font-bold text-slate-800">
                 {currency(refundedAmount)}
               </p>
             </div>
-            <div className="rounded-xl bg-red-100 p-3 text-red-700">
+            <div className={`${statChip("text-red-700")} p-2.5`}>
               <Wallet size={22} />
             </div>
           </div>
         </div>
 
-        <div className={cardClass}>
+        <div className={statCardClass}>
+          <StatGlow tone="text-indigo-700" />
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-500">Transactions</p>
-              <p className="mt-2 text-2xl font-bold text-gray-800">
+              <p className="text-sm text-slate-500">Transactions</p>
+              <p className="mt-2 text-2xl font-bold text-slate-800">
                 {paymentCount}
               </p>
             </div>
-            <div className="rounded-xl bg-blue-100 p-3 text-blue-700">
+            <div className={`${statChip("text-indigo-700")} p-2.5`}>
               <Banknote size={22} />
             </div>
           </div>
         </div>
 
-        <div className={cardClass}>
+        <div className={statCardClass}>
+          <StatGlow tone="text-violet-700" />
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-500">Students Included</p>
-              <p className="mt-2 text-2xl font-bold text-gray-800">
+              <p className="text-sm text-slate-500">Students Included</p>
+              <p className="mt-2 text-2xl font-bold text-slate-800">
                 {studentCount}
               </p>
             </div>
-            <div className="rounded-xl bg-purple-100 p-3 text-purple-700">
+            <div className={`${statChip("text-violet-700")} p-2.5`}>
               <Users size={22} />
             </div>
           </div>
@@ -375,13 +381,13 @@ export default function FinanceReports() {
       {/* Collection Breakdown */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <div className={cardClass}>
-          <h2 className="mb-4 flex items-center gap-2 font-semibold text-gray-800">
-            <CalendarDays size={19} className="text-blue-600" />
+          <h2 className="mb-4 flex items-center gap-2 font-semibold text-slate-800">
+            <CalendarDays size={19} className="text-indigo-600" />
             Collection by Class
           </h2>
 
           {classTotals.length === 0 ? (
-            <p className="py-6 text-center text-sm text-gray-500">
+            <p className="py-6 text-center text-sm text-slate-500">
               No collection data for the selected filters.
             </p>
           ) : (
@@ -397,17 +403,17 @@ export default function FinanceReports() {
                 return (
                   <div key={className}>
                     <div className="mb-2 flex justify-between gap-3 text-sm">
-                      <span className="font-medium text-gray-700">
+                      <span className="font-medium text-slate-700">
                         {className}
                       </span>
-                      <span className="font-semibold text-gray-800">
+                      <span className="font-semibold text-slate-800">
                         {currency(amount)}
                       </span>
                     </div>
 
-                    <div className="h-2.5 overflow-hidden rounded-full bg-gray-100">
+                    <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
                       <div
-                        className="h-full rounded-full bg-blue-600"
+                        className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20"
                         style={{ width: `${percentage}%` }}
                       />
                     </div>
@@ -419,13 +425,13 @@ export default function FinanceReports() {
         </div>
 
         <div className={cardClass}>
-          <h2 className="mb-4 flex items-center gap-2 font-semibold text-gray-800">
-            <Clock size={19} className="text-green-600" />
+          <h2 className="mb-4 flex items-center gap-2 font-semibold text-slate-800">
+            <Clock size={19} className="text-emerald-600" />
             Collection by Payment Mode
           </h2>
 
           {modeTotals.length === 0 ? (
-            <p className="py-6 text-center text-sm text-gray-500">
+            <p className="py-6 text-center text-sm text-slate-500">
               No collection data for the selected filters.
             </p>
           ) : (
@@ -440,17 +446,17 @@ export default function FinanceReports() {
                 return (
                   <div key={mode}>
                     <div className="mb-2 flex justify-between gap-3 text-sm">
-                      <span className="font-medium text-gray-700">
+                      <span className="font-medium text-slate-700">
                         {mode}
                       </span>
-                      <span className="font-semibold text-gray-800">
+                      <span className="font-semibold text-slate-800">
                         {currency(amount)}
                       </span>
                     </div>
 
-                    <div className="h-2.5 overflow-hidden rounded-full bg-gray-100">
+                    <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
                       <div
-                        className="h-full rounded-full bg-green-600"
+                        className="h-full rounded-full bg-emerald-600"
                         style={{ width: `${percentage}%` }}
                       />
                     </div>
@@ -466,10 +472,10 @@ export default function FinanceReports() {
       <div className={`${cardClass} overflow-hidden`}>
         <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
           <div>
-            <h2 className="font-semibold text-gray-800">
+            <h2 className="font-semibold text-slate-800">
               Transaction Details
             </h2>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-slate-500">
               {filteredPayments.length} transaction(s) found
             </p>
           </div>
@@ -490,50 +496,50 @@ export default function FinanceReports() {
               </tr>
             </thead>
 
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-slate-100">
               {filteredPayments.length === 0 ? (
                 <tr>
                   <td
                     colSpan={8}
-                    className="px-4 py-10 text-center text-gray-500"
+                    className="px-4 py-10 text-center text-slate-500"
                   >
                     No transactions match your filters.
                   </td>
                 </tr>
               ) : (
                 visiblePayments.map((payment) => (
-                  <tr key={payment.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3 font-medium text-blue-600">
+                  <tr key={payment.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3 font-medium text-indigo-600">
                       {payment.receiptNo}
                     </td>
                     <td className="px-4 py-3">
-                      <p className="font-medium text-gray-800">
+                      <p className="font-medium text-slate-800">
                         {payment.studentName}
                       </p>
-                      <p className="text-xs text-gray-500">
+                      <p className="text-xs text-slate-500">
                         {payment.admissionNo}
                       </p>
                     </td>
-                    <td className="px-4 py-3 text-gray-600">
+                    <td className="px-4 py-3 text-slate-600">
                       {payment.className}
                     </td>
-                    <td className="px-4 py-3 text-gray-600">
+                    <td className="px-4 py-3 text-slate-600">
                       {payment.category}
                     </td>
-                    <td className="px-4 py-3 font-semibold text-gray-800">
+                    <td className="px-4 py-3 font-semibold text-slate-800">
                       {currency(payment.amount)}
                     </td>
-                    <td className="px-4 py-3 text-gray-600">
+                    <td className="px-4 py-3 text-slate-600">
                       {payment.mode}
                     </td>
-                    <td className="px-4 py-3 text-gray-600">
+                    <td className="px-4 py-3 text-slate-600">
                       {payment.date}
                     </td>
                     <td className="px-4 py-3">
                       <span
                         className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
                           payment.status === "Paid"
-                            ? "bg-green-100 text-green-700"
+                            ? "bg-emerald-100 text-emerald-700"
                             : payment.status === "Partial"
                               ? "bg-amber-100 text-amber-700"
                               : "bg-red-100 text-red-700"

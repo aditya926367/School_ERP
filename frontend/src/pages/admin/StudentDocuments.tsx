@@ -14,6 +14,8 @@ import {
   Filter,
 } from "lucide-react";
 import Pagination from "../../components/common/Pagination";
+import { statCardClass, statChip } from "../../components/admin/statCardStyles";
+import { StatGlow } from "../../components/admin/StatGlow";
 
 
 function usePersistentState<T>(
@@ -121,13 +123,13 @@ const [page, setPage] = useState(1);
       label: "Total Documents",
       value: documents.length,
       icon: FileText,
-      color: "text-blue-600 bg-blue-50",
+      color: "text-indigo-600 bg-indigo-50",
     },
     {
       label: "Verified",
       value: documents.filter((doc) => doc.status === "Verified").length,
       icon: CheckCircle,
-      color: "text-green-600 bg-green-50",
+      color: "text-emerald-600 bg-emerald-50",
     },
     {
       label: "Pending Review",
@@ -196,7 +198,7 @@ const [page, setPage] = useState(1);
       <div className="mx-auto max-w-7xl space-y-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            <h1 className="text-2xl font-bold text-slate-800">
+            <h1 className="text-2xl font-bold bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">
               Student Documents
             </h1>
             <p className="mt-1 text-sm text-slate-500">
@@ -207,7 +209,7 @@ const [page, setPage] = useState(1);
           <button
             type="button"
             onClick={() => setShowUploadModal(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white shadow-sm "
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-semibold text-white shadow-sm "
           >
             <Upload size={18} />
             Upload Document
@@ -221,8 +223,9 @@ const [page, setPage] = useState(1);
             return (
               <div
                 key={stat.label}
-                className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+                className={statCardClass}
               >
+              <StatGlow tone={stat.color} />
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-slate-500">{stat.label}</p>
@@ -230,7 +233,7 @@ const [page, setPage] = useState(1);
                       {stat.value}
                     </p>
                   </div>
-                  <div className={`rounded-lg p-3 ${stat.color}`}>
+                  <div className={`${statChip(stat.color)} p-2.5`}>
                     <Icon size={22} />
                   </div>
                 </div>
@@ -253,7 +256,7 @@ const [page, setPage] = useState(1);
                   setPage(1);
                 }}
                 placeholder="Search student, admission number, or filename..."
-                className="w-full rounded-lg border border-slate-200 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                className="w-full rounded-lg border border-slate-200 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
               />
             </div>
 
@@ -265,7 +268,7 @@ const [page, setPage] = useState(1);
                   setStatusFilter(event.target.value);
                   setPage(1);
                 }}
-                className="rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                className="rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-indigo-500"
               >
                 <option value="All">All statuses</option>
                 <option value="Pending">Pending</option>
@@ -279,7 +282,7 @@ const [page, setPage] = useState(1);
                   setTypeFilter(event.target.value);
                   setPage(1);
                 }}
-                className="max-w-48 rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                className="max-w-48 rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-indigo-500"
               >
                 <option value="All">All types</option>
                 {documentTypes.map((type) => (
@@ -321,7 +324,7 @@ const [page, setPage] = useState(1);
 
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="rounded-lg bg-blue-50 p-2 text-blue-600">
+                        <div className="rounded-lg bg-indigo-50 p-2 text-indigo-600">
                           <FileText size={20} />
                         </div>
                         <div>
@@ -342,7 +345,7 @@ const [page, setPage] = useState(1);
                     <td className="px-5 py-4">
                       <span
                         className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${doc.status === "Verified"
-                            ? "bg-green-50 text-green-700"
+                            ? "bg-emerald-50 text-emerald-700"
                             : doc.status === "Pending"
                               ? "bg-amber-50 text-amber-700"
                               : "bg-red-50 text-red-700"
@@ -431,7 +434,7 @@ const [page, setPage] = useState(1);
                   value={studentName}
                   onChange={(event) => setStudentName(event.target.value)}
                   placeholder="Enter student name"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-indigo-500"
                 />
               </div>
 
@@ -445,7 +448,7 @@ const [page, setPage] = useState(1);
                     value={admissionNo}
                     onChange={(event) => setAdmissionNo(event.target.value)}
                     placeholder="ADM-2026-006"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-indigo-500"
                   />
                 </div>
 
@@ -458,7 +461,7 @@ const [page, setPage] = useState(1);
                     value={className}
                     onChange={(event) => setClassName(event.target.value)}
                     placeholder="Class 8-A"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-indigo-500"
                   />
                 </div>
               </div>
@@ -470,7 +473,7 @@ const [page, setPage] = useState(1);
                 <select
                   value={documentType}
                   onChange={(event) => setDocumentType(event.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-indigo-500"
                 >
                   {documentTypes.map((type) => (
                     <option key={type} value={type}>
@@ -491,13 +494,13 @@ const [page, setPage] = useState(1);
                   onChange={(event) =>
                     setFile(event.target.files?.[0] ?? null)
                   }
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:font-medium file:text-blue-700"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:font-medium file:text-indigo-700"
                 />
                 <p className="mt-1 text-xs text-slate-500">
                   Supported formats: PDF, JPG, JPEG, PNG.
                 </p>
                 {file && (
-                  <p className="mt-2 text-sm text-blue-700">
+                  <p className="mt-2 text-sm text-indigo-700">
                     Selected: {file.name}
                   </p>
                 )}
@@ -516,7 +519,7 @@ const [page, setPage] = useState(1);
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white "
+                  className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-semibold text-white "
                 >
                   <Upload size={16} />
                   Add Document
@@ -546,7 +549,7 @@ const [page, setPage] = useState(1);
 
             <div className="space-y-4 p-5">
               <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-4">
-                <div className="rounded-lg bg-blue-100 p-3 text-blue-700">
+                <div className="rounded-lg bg-indigo-100 p-3 text-indigo-700">
                   <FileText size={24} />
                 </div>
                 <div className="min-w-0">
@@ -589,7 +592,7 @@ const [page, setPage] = useState(1);
                       event.target.value as DocumentStatus,
                     )
                   }
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-indigo-500"
                 >
                   <option value="Pending">Pending</option>
                   <option value="Verified">Verified</option>
@@ -601,7 +604,7 @@ const [page, setPage] = useState(1);
                 <button
                   type="button"
                   onClick={() => setSelectedDocument(null)}
-                  className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+                  className="rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-semibold text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30"
                 >
                   Done
                 </button>

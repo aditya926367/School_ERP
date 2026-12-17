@@ -40,15 +40,15 @@ type HolidayForm = {
 const PAGE_SIZES = [5, 10, 20, 50];
 
 const TYPE_STYLES = [
-  "bg-blue-50 text-blue-700",
-  "bg-green-50 text-green-700",
-  "bg-purple-50 text-purple-700",
+  "bg-indigo-50 text-indigo-700",
+  "bg-emerald-50 text-emerald-700",
+  "bg-violet-50 text-violet-700",
   "bg-amber-50 text-amber-700",
   "bg-pink-50 text-pink-700",
 ];
 
 const inputClass =
-  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none focus:border-[#27348b] focus:ring-2 focus:ring-[#27348b]/10 disabled:bg-gray-100";
+  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 disabled:bg-slate-100";
 
 function toHoliday(row: ApiHoliday): Holiday {
   const start = row.holiday_date.slice(0, 10);
@@ -335,8 +335,8 @@ export default function HolidaysCalendar() {
       header: "Holiday / Event",
       render: (h) => (
         <div>
-          <p className="font-medium text-gray-800">{h.title}</p>
-          {h.description && <p className="mt-1 text-xs text-gray-500">{h.description}</p>}
+          <p className="font-medium text-slate-800">{h.title}</p>
+          {h.description && <p className="mt-1 text-xs text-slate-500">{h.description}</p>}
         </div>
       ),
     },
@@ -344,17 +344,17 @@ export default function HolidaysCalendar() {
       key: "date",
       header: "Date",
       render: (h) => (
-        <div className="whitespace-nowrap text-sm text-gray-600">
+        <div className="whitespace-nowrap text-sm text-slate-600">
           {formatDate(h.start)}
           {h.end && <> - {formatDate(h.end)}</>}
-          {(h.end ?? h.start) < today && <span className="ml-2 text-xs text-gray-400">(past)</span>}
+          {(h.end ?? h.start) < today && <span className="ml-2 text-xs text-slate-400">(past)</span>}
         </div>
       ),
     },
     {
       key: "days",
       header: "Days",
-      render: (h) => <span className="text-sm text-gray-600">{dayCount(h)}</span>,
+      render: (h) => <span className="text-sm text-slate-600">{dayCount(h)}</span>,
     },
     {
       key: "type",
@@ -396,12 +396,12 @@ export default function HolidaysCalendar() {
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div className="flex items-start gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#27348b]/10 text-[#27348b]">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-600/10 text-indigo-700">
             <CalendarDays size={22} />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-gray-800">Academic Calendar</h1>
-            <p className="mt-1 text-sm text-gray-500">Holidays and school events for each academic year.</p>
+            <h1 className="text-2xl font-bold bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">Academic Calendar</h1>
+            <p className="mt-1 text-sm text-slate-500">Holidays and school events for each academic year.</p>
           </div>
         </div>
 
@@ -431,7 +431,7 @@ export default function HolidaysCalendar() {
             onClick={() => openAddForm()}
             disabled={!year || yearClosed}
             title={yearClosed ? "This academic year is completed" : undefined}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#1f2a70] disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-medium text-white transition hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:opacity-60"
           >
             <Plus size={18} />
             Add Holiday / Event
@@ -453,7 +453,7 @@ export default function HolidaysCalendar() {
       )}
 
       {yearClosed && (
-        <p className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-600">
+        <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
           {year?.name} is completed, so its calendar is read-only.
         </p>
       )}
@@ -462,7 +462,7 @@ export default function HolidaysCalendar() {
         <div
           role={notice.type === "error" ? "alert" : "status"}
           className={`flex items-start justify-between gap-3 rounded-lg p-3 text-sm ${
-            notice.type === "error" ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"
+            notice.type === "error" ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"
           }`}
         >
           <span>{notice.text}</span>
@@ -477,32 +477,32 @@ export default function HolidaysCalendar() {
           label="Holidays & events"
           value={summary.total}
           icon={<CalendarDays size={22} />}
-          iconBackgroundClassName="bg-[#27348b]/10"
-          iconClassName="text-[#27348b]"
+          iconBackgroundClassName="bg-indigo-600/10"
+          iconClassName="text-indigo-700"
         />
         <SummaryCard
           label="Total days"
           value={summary.days}
           icon={<CalendarRange size={22} />}
-          iconBackgroundClassName="bg-green-50"
-          iconClassName="text-green-600"
+          iconBackgroundClassName="bg-emerald-50"
+          iconClassName="text-emerald-600"
         />
         <SummaryCard
           label={summary.next ? `Next: ${summary.next.title} (${formatDate(summary.next.start)})` : "Upcoming"}
           value={summary.upcoming}
           icon={<CalendarCheck size={22} />}
-          iconBackgroundClassName="bg-purple-50"
-          iconClassName="text-purple-600"
+          iconBackgroundClassName="bg-violet-50"
+          iconClassName="text-violet-600"
         />
       </div>
 
-      <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="text-base font-semibold text-gray-800">
+            <h2 className="text-base font-semibold text-slate-800">
               {year ? `Calendar ${year.name}` : "Calendar"}
             </h2>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-slate-500">
               {pageLoading
                 ? ""
                 : `${visibleCount} ${visibleCount === 1 ? "record" : "records"}${view === "calendar" ? " this month" : ""}`}
@@ -514,7 +514,7 @@ export default function HolidaysCalendar() {
               view === "list" ? "sm:grid-cols-[auto_1fr_1fr_1fr]" : "sm:grid-cols-[auto_1fr_1fr]"
             }`}
           >
-            <div className="inline-flex rounded-lg border border-gray-300 p-0.5" role="group" aria-label="View">
+            <div className="inline-flex rounded-lg border border-slate-300 p-0.5" role="group" aria-label="View">
               {(
                 [
                   ["calendar", "Calendar", LayoutGrid],
@@ -527,7 +527,7 @@ export default function HolidaysCalendar() {
                   onClick={() => setView(value)}
                   aria-pressed={view === value}
                   className={`inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition ${
-                    view === value ? "bg-[#27348b] text-white" : "text-gray-600 hover:bg-gray-50"
+                    view === value ? "bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 text-white" : "text-slate-600 hover:bg-slate-50"
                   }`}
                 >
                   <Icon size={16} />
@@ -617,7 +617,7 @@ export default function HolidaysCalendar() {
               pageLoading ? (
                 <DotsLoader block label="Loading calendar" />
               ) : (
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-slate-500">
                 {holidays.length === 0
                     ? "No holidays or events yet for this year. Click \"Add Holiday / Event\"."
                     : "Nothing matches your filters."}
@@ -655,12 +655,12 @@ export default function HolidaysCalendar() {
             aria-labelledby="holiday-form-title"
             className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white shadow-xl"
           >
-            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <div>
-                <h2 id="holiday-form-title" className="text-lg font-semibold text-gray-800">
+                <h2 id="holiday-form-title" className="text-lg font-semibold text-slate-800">
                   {editingId ? "Edit Holiday / Event" : "Add Holiday / Event"}
                 </h2>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-slate-500">
                   {year.name}: {formatDate(year.start_date)} to {formatDate(year.end_date)}
                 </p>
               </div>
@@ -668,7 +668,7 @@ export default function HolidaysCalendar() {
                 type="button"
                 onClick={closeForm}
                 aria-label="Close form"
-                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100"
+                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"
               >
                 <X size={19} />
               </button>
@@ -682,7 +682,7 @@ export default function HolidaysCalendar() {
               )}
 
               <div>
-                <label htmlFor="holiday-title" className="mb-1.5 block text-sm font-medium text-gray-700">
+                <label htmlFor="holiday-title" className="mb-1.5 block text-sm font-medium text-slate-700">
                   Title *
                 </label>
                 <input
@@ -698,7 +698,7 @@ export default function HolidaysCalendar() {
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="holiday-start" className="mb-1.5 block text-sm font-medium text-gray-700">
+                  <label htmlFor="holiday-start" className="mb-1.5 block text-sm font-medium text-slate-700">
                     Date *
                   </label>
                   <input
@@ -712,7 +712,7 @@ export default function HolidaysCalendar() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="holiday-end" className="mb-1.5 block text-sm font-medium text-gray-700">
+                  <label htmlFor="holiday-end" className="mb-1.5 block text-sm font-medium text-slate-700">
                     End date
                   </label>
                   <input
@@ -724,12 +724,12 @@ export default function HolidaysCalendar() {
                     onChange={(e) => setForm((f) => ({ ...f, end: e.target.value }))}
                     className={inputClass}
                   />
-                  <p className="mt-1 text-xs text-gray-500">Only for more than one day (e.g. vacations).</p>
+                  <p className="mt-1 text-xs text-slate-500">Only for more than one day (e.g. vacations).</p>
                 </div>
               </div>
 
               <div>
-                <label htmlFor="holiday-type" className="mb-1.5 block text-sm font-medium text-gray-700">
+                <label htmlFor="holiday-type" className="mb-1.5 block text-sm font-medium text-slate-700">
                   Type *
                 </label>
                 <select
@@ -751,7 +751,7 @@ export default function HolidaysCalendar() {
               </div>
 
               <div>
-                <label htmlFor="holiday-description" className="mb-1.5 block text-sm font-medium text-gray-700">
+                <label htmlFor="holiday-description" className="mb-1.5 block text-sm font-medium text-slate-700">
                   Description
                 </label>
                 <textarea
@@ -765,18 +765,18 @@ export default function HolidaysCalendar() {
                 />
               </div>
 
-              <div className="flex justify-end gap-3 border-t border-gray-200 pt-4">
+              <div className="flex justify-end gap-3 border-t border-slate-200 pt-4">
                 <button
                   type="button"
                   onClick={closeForm}
-                  className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1f2a70] disabled:opacity-60"
+                  className="rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-medium text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:opacity-60"
                 >
                   {saving ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : editingId ? "Save Changes" : "Add"}
                 </button>

@@ -18,6 +18,8 @@ import type { AchievementLevel, Award, AwardCategory, AwardList, AwardStatus } f
 import type { StudentRecord } from "../../../../api/studentApi";
 import { StudentPicker } from "../../../components/admin/certificates/shared";
 import { errorText, formatDate, inputClass } from "../../../components/admin/certificates/utils";
+import { statCardClass, statChip } from "../../../components/admin/statCardStyles";
+import { StatGlow } from "../../../components/admin/StatGlow";
 
 const statusStyle: Record<string, string> = {
   draft: "bg-slate-100 text-slate-700",
@@ -98,10 +100,10 @@ export default function Awards() {
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Awards & Achievements</h1>
-          <p className="mt-1 text-sm text-gray-500">Record student achievements and publish them to the student and parent portals.</p>
+          <h1 className="text-2xl font-bold bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">Awards & Achievements</h1>
+          <p className="mt-1 text-sm text-slate-500">Record student achievements and publish them to the student and parent portals.</p>
         </div>
-        <button type="button" onClick={() => setEditing("new")} className="inline-flex items-center gap-2 self-start rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-medium text-white">
+        <button type="button" onClick={() => setEditing("new")} className="inline-flex items-center gap-2 self-start rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-medium text-white">
           <Plus size={16} /> New award
         </button>
       </div>
@@ -109,14 +111,14 @@ export default function Awards() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Tile label="Total awards" value={summary?.total ?? 0} note={`${summary?.draft_count ?? 0} drafts`} icon={<Trophy size={20} />} tone="bg-amber-50 text-amber-700" />
         <Tile label="Published" value={summary?.published_count ?? 0} note={`${summary?.archived_count ?? 0} archived`} icon={<Send size={20} />} tone="bg-emerald-50 text-emerald-700" />
-        <Tile label="Academic" value={summary?.academic_count ?? 0} note="Category" icon={<FileText size={20} />} tone="bg-blue-50 text-blue-700" />
+        <Tile label="Academic" value={summary?.academic_count ?? 0} note="Category" icon={<FileText size={20} />} tone="bg-indigo-50 text-indigo-700" />
         <Tile label="Sports & cultural" value={(summary?.sports_count ?? 0) + (summary?.cultural_count ?? 0)} note="Categories" icon={<Medal size={20} />} tone="bg-violet-50 text-violet-700" />
       </div>
 
-      <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="grid grid-cols-1 gap-3 border-b border-gray-200 p-4 sm:grid-cols-[2fr_1fr_1fr_auto]">
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="grid grid-cols-1 gap-3 border-b border-slate-200 p-4 sm:grid-cols-[2fr_1fr_1fr_auto]">
           <label className="relative">
-            <Search size={16} className="absolute left-3 top-3 text-gray-400" />
+            <Search size={16} className="absolute left-3 top-3 text-slate-400" />
             <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search title, student or admission no." className={`${inputClass} pl-9`} />
           </label>
           <select value={category} onChange={(e) => { setCategory(e.target.value as "" | AwardCategory); setPage(1); }} className={inputClass}>
@@ -148,26 +150,26 @@ export default function Awards() {
                 <th className="px-4 py-3 text-right font-semibold">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-slate-100">
               {records.map((a) => (
-                <tr key={a.id} className="hover:bg-gray-50">
+                <tr key={a.id} className="hover:bg-slate-50">
                   <td className="px-4 py-3">
-                    <p className="font-medium text-gray-900">{a.title}</p>
+                    <p className="font-medium text-slate-900">{a.title}</p>
                     {(a.position || a.organized_by) && (
-                      <p className="text-xs text-gray-500">{[a.position, a.organized_by].filter(Boolean).join(" · ")}</p>
+                      <p className="text-xs text-slate-500">{[a.position, a.organized_by].filter(Boolean).join(" · ")}</p>
                     )}
                   </td>
                   <td className="px-4 py-3">
-                    <p className="capitalize text-gray-800">{a.student_name}</p>
-                    <p className="text-xs text-gray-500">
+                    <p className="capitalize text-slate-800">{a.student_name}</p>
+                    <p className="text-xs text-slate-500">
                       {[a.admission_no, a.class_name && `${a.class_name}${a.section_name ? ` ${a.section_name}` : ""}`].filter(Boolean).join(" · ")}
                     </p>
                   </td>
-                  <td className="px-4 py-3 text-gray-600">
+                  <td className="px-4 py-3 text-slate-600">
                     {label(AWARD_CATEGORIES, a.category)}
-                    <span className="block text-xs text-gray-400">{label(ACHIEVEMENT_LEVELS, a.achievement_level)}</span>
+                    <span className="block text-xs text-slate-400">{label(ACHIEVEMENT_LEVELS, a.achievement_level)}</span>
                   </td>
-                  <td className="px-4 py-3 text-gray-600">{formatDate(a.award_date)}</td>
+                  <td className="px-4 py-3 text-slate-600">{formatDate(a.award_date)}</td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${statusStyle[a.status] ?? ""}`}>{a.status}</span>
                   </td>
@@ -188,7 +190,7 @@ export default function Awards() {
               ))}
               {!loading && records.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-sm text-gray-500">No awards match these filters.</td>
+                  <td colSpan={6} className="px-4 py-12 text-center text-sm text-slate-500">No awards match these filters.</td>
                 </tr>
               )}
             </tbody>
@@ -266,25 +268,25 @@ function AwardForm({ award, onClose, onSaved }: { award: Award | null; onClose: 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <form onSubmit={(e) => save(e, false)} className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white shadow-xl">
-        <div className="flex items-start justify-between border-b border-gray-200 p-5">
+        <div className="flex items-start justify-between border-b border-slate-200 p-5">
           <div>
-            <h2 className="text-lg font-semibold text-gray-900">{award ? "Edit award" : "New award"}</h2>
-            <p className="mt-1 text-sm text-gray-500">{award ? `${award.student_name}` : "Save as a draft or publish straight away."}</p>
+            <h2 className="text-lg font-semibold text-slate-900">{award ? "Edit award" : "New award"}</h2>
+            <p className="mt-1 text-sm text-slate-500">{award ? `${award.student_name}` : "Save as a draft or publish straight away."}</p>
           </div>
-          <button type="button" onClick={onClose} className="rounded-lg p-2 hover:bg-gray-100" aria-label="Close"><X size={18} /></button>
+          <button type="button" onClick={onClose} className="rounded-lg p-2 hover:bg-slate-100" aria-label="Close"><X size={18} /></button>
         </div>
         <div className="grid gap-4 p-5 sm:grid-cols-2">
           {!award && (
-            <div className="text-sm font-medium text-gray-700 sm:col-span-2">
+            <div className="text-sm font-medium text-slate-700 sm:col-span-2">
               Student *
               <div className="mt-1"><StudentPicker value={student} onChange={setStudent} /></div>
             </div>
           )}
-          <label className="text-sm font-medium text-gray-700 sm:col-span-2">
+          <label className="text-sm font-medium text-slate-700 sm:col-span-2">
             Title *
             <input required minLength={3} maxLength={200} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className={`${inputClass} mt-1`} placeholder="e.g. First place, Inter-school Science Quiz" />
           </label>
-          <label className="text-sm font-medium text-gray-700">
+          <label className="text-sm font-medium text-slate-700">
             Category *
             <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as AwardCategory })} className={`${inputClass} mt-1`}>
               {AWARD_CATEGORIES.map((c) => (
@@ -292,7 +294,7 @@ function AwardForm({ award, onClose, onSaved }: { award: Award | null; onClose: 
               ))}
             </select>
           </label>
-          <label className="text-sm font-medium text-gray-700">
+          <label className="text-sm font-medium text-slate-700">
             Level *
             <select value={form.achievement_level} onChange={(e) => setForm({ ...form, achievement_level: e.target.value as AchievementLevel })} className={`${inputClass} mt-1`}>
               {ACHIEVEMENT_LEVELS.map((l) => (
@@ -300,27 +302,27 @@ function AwardForm({ award, onClose, onSaved }: { award: Award | null; onClose: 
               ))}
             </select>
           </label>
-          <label className="text-sm font-medium text-gray-700">
+          <label className="text-sm font-medium text-slate-700">
             Date *
             <input required type="date" value={form.award_date} onChange={(e) => setForm({ ...form, award_date: e.target.value })} className={`${inputClass} mt-1`} />
           </label>
-          <label className="text-sm font-medium text-gray-700">
+          <label className="text-sm font-medium text-slate-700">
             Position
             <input maxLength={60} value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} className={`${inputClass} mt-1`} placeholder="e.g. 1st, Gold, Runner-up" />
           </label>
-          <label className="text-sm font-medium text-gray-700 sm:col-span-2">
+          <label className="text-sm font-medium text-slate-700 sm:col-span-2">
             Organised by
             <input maxLength={180} value={form.organized_by} onChange={(e) => setForm({ ...form, organized_by: e.target.value })} className={`${inputClass} mt-1`} />
           </label>
-          <label className="text-sm font-medium text-gray-700 sm:col-span-2">
+          <label className="text-sm font-medium text-slate-700 sm:col-span-2">
             Description
             <textarea rows={3} maxLength={5000} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={`${inputClass} mt-1`} />
           </label>
           {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700 sm:col-span-2">{error}</p>}
         </div>
-        <div className="flex justify-end gap-2 border-t border-gray-100 bg-gray-50 p-4">
-          <button type="button" onClick={onClose} className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700">Cancel</button>
-          <button type="submit" disabled={saving !== ""} className="inline-flex items-center gap-2 rounded-lg border border-[#27348b]/30 bg-white px-4 py-2 text-sm font-medium text-[#27348b] disabled:opacity-60">
+        <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50 p-4">
+          <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700">Cancel</button>
+          <button type="submit" disabled={saving !== ""} className="inline-flex items-center gap-2 rounded-lg border border-indigo-500/30 bg-white px-4 py-2 text-sm font-medium text-indigo-700 disabled:opacity-60">
             <Save size={16} /> {saving === "draft" ? "Saving…" : "Save draft"}
           </button>
           <button
@@ -331,7 +333,7 @@ function AwardForm({ award, onClose, onSaved }: { award: Award | null; onClose: 
               if (formEl && !formEl.reportValidity()) return;
               void save(null, true);
             }}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#27348b] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
           >
             <Send size={16} /> {saving === "publish" ? "Publishing…" : "Publish"}
           </button>
@@ -348,7 +350,7 @@ function SmallButton({ children, icon, onClick, disabled, primary }: { children:
       onClick={onClick}
       disabled={disabled}
       className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-50 ${
-        primary ? "bg-[#27348b] text-white" : "border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+        primary ? "bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 text-white" : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
       }`}
     >
       {icon}
@@ -359,13 +361,14 @@ function SmallButton({ children, icon, onClick, disabled, primary }: { children:
 
 function Tile({ label, value, note, icon, tone }: { label: string; value: number; note: string; icon: ReactNode; tone: string }) {
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+    <div className={statCardClass}>
+      <StatGlow tone={tone} />
       <div className="flex items-center justify-between">
-        <p className="text-sm font-medium text-gray-500">{label}</p>
-        <span className={`rounded-lg p-2.5 ${tone}`}>{icon}</span>
+        <p className="text-sm font-medium text-slate-500">{label}</p>
+        <span className={`${statChip(tone)} p-2.5`}>{icon}</span>
       </div>
-      <p className="mt-3 text-2xl font-bold text-gray-900">{value}</p>
-      <p className="mt-1 text-xs text-gray-500">{note}</p>
+      <p className="mt-3 text-2xl font-bold text-slate-900">{value}</p>
+      <p className="mt-1 text-xs text-slate-500">{note}</p>
     </div>
   );
 }

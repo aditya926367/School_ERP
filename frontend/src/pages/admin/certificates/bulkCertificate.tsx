@@ -124,13 +124,13 @@ export default function BulkCertificate() {
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Bulk Certificates</h1>
-          <p className="mt-1 text-sm text-gray-500">Create draft certificates for a whole class or section in one go.</p>
+          <h1 className="text-2xl font-bold bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">Bulk Certificates</h1>
+          <p className="mt-1 text-sm text-slate-500">Create draft certificates for a whole class or section in one go.</p>
         </div>
         <button
           type="button"
           onClick={() => navigate("/lockUnlockCertificate")}
-          className="inline-flex items-center gap-2 self-start rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          className="inline-flex items-center gap-2 self-start rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
         >
           <FileCheck2 size={16} /> Review & lock drafts
         </button>
@@ -138,8 +138,8 @@ export default function BulkCertificate() {
 
       {setupError && <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{setupError}</p>}
 
-      <section className="grid grid-cols-1 gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
-        <label className="text-sm font-medium text-gray-700">
+      <section className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+        <label className="text-sm font-medium text-slate-700">
           Template *
           <select value={templateId} onChange={(e) => setTemplateId(e.target.value)} disabled={running} className={`${inputClass} mt-1`}>
             {templates.length === 0 && <option value="">No active templates</option>}
@@ -148,7 +148,7 @@ export default function BulkCertificate() {
             ))}
           </select>
         </label>
-        <label className="text-sm font-medium text-gray-700">
+        <label className="text-sm font-medium text-slate-700">
           Class *
           <select value={classId} onChange={(e) => chooseGroup(e.target.value, "")} disabled={running} className={`${inputClass} mt-1`}>
             <option value="">Select class</option>
@@ -157,7 +157,7 @@ export default function BulkCertificate() {
             ))}
           </select>
         </label>
-        <label className="text-sm font-medium text-gray-700">
+        <label className="text-sm font-medium text-slate-700">
           Section
           <select value={sectionId} onChange={(e) => chooseGroup(classId, e.target.value)} disabled={!classId || running} className={`${inputClass} mt-1`}>
             <option value="">All sections</option>
@@ -166,22 +166,22 @@ export default function BulkCertificate() {
             ))}
           </select>
         </label>
-        <label className="text-sm font-medium text-gray-700">
+        <label className="text-sm font-medium text-slate-700">
           Remarks
           <input value={remarks} maxLength={2000} onChange={(e) => setRemarks(e.target.value)} disabled={running} className={`${inputClass} mt-1`} placeholder="Optional, same for all" />
         </label>
       </section>
 
-      <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 p-4">
-          <div className="flex items-center gap-2 text-sm text-gray-700">
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4">
+          <div className="flex items-center gap-2 text-sm text-slate-700">
             <Users size={16} />
             {classId ? `${selected.size} of ${students.length} students selected` : "Choose a class to list its students"}
             {loadingStudents && <DotsLoader size="sm" />}
           </div>
           <div className="flex items-center gap-3">
             {done.length > 0 && (
-              <span className="text-sm text-gray-600">
+              <span className="text-sm text-slate-600">
                 {running ? `Working… ${progress}/${selected.size}` : `${succeeded} created${failed ? `, ${failed} failed` : ""}`}
               </span>
             )}
@@ -189,7 +189,7 @@ export default function BulkCertificate() {
               type="button"
               onClick={runBulk}
               disabled={running || !templateId || selected.size === 0}
-              className="rounded-lg bg-[#27348b] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+              className="rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
             >
               {running ? "Creating…" : `Create ${selected.size} certificate${selected.size === 1 ? "" : "s"}`}
             </button>
@@ -215,17 +215,17 @@ export default function BulkCertificate() {
                 <th className="px-4 py-3 font-semibold">Result</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-slate-100">
               {students.map((s) => {
                 const o = outcomes[s.id];
                 return (
-                  <tr key={s.id} className="hover:bg-gray-50">
+                  <tr key={s.id} className="hover:bg-slate-50">
                     <td className="px-4 py-3">
                       <input type="checkbox" checked={selected.has(s.id)} disabled={running} onChange={() => toggle(s.id)} aria-label={`Select ${studentName(s)}`} />
                     </td>
-                    <td className="px-4 py-3 font-medium capitalize text-gray-900">{studentName(s)}</td>
-                    <td className="px-4 py-3 text-gray-600">{s.admission_no}</td>
-                    <td className="px-4 py-3 text-gray-600">
+                    <td className="px-4 py-3 font-medium capitalize text-slate-900">{studentName(s)}</td>
+                    <td className="px-4 py-3 text-slate-600">{s.admission_no}</td>
+                    <td className="px-4 py-3 text-slate-600">
                       {s.enrollment ? `${s.enrollment.class_name}${s.enrollment.section_name ? ` ${s.enrollment.section_name}` : ""}` : "—"}
                     </td>
                     <td className="px-4 py-3">
@@ -241,7 +241,7 @@ export default function BulkCertificate() {
               })}
               {classId && !loadingStudents && students.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-12 text-center text-sm text-gray-500">No active students in this class.</td>
+                  <td colSpan={5} className="px-4 py-12 text-center text-sm text-slate-500">No active students in this class.</td>
                 </tr>
               )}
             </tbody>

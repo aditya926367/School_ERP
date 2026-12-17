@@ -45,11 +45,11 @@ type LoginFilter = "" | "with" | "without";
 
 const errorText = (error: unknown, fallback: string) => (error instanceof Error && error.message ? error.message : fallback);
 
-const input = "h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm outline-none focus:border-[#27348b]";
+const input = "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-indigo-500";
 const primaryBtn =
-  "inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1f2a73] disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-semibold text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-50";
 const smallBtn =
-  "inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50";
+  "inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50";
 
 export default function Parents() {
   const [query, setQuery] = useSearchParams();
@@ -168,8 +168,8 @@ export default function Parents() {
     <div className="min-h-screen space-y-6 bg-slate-50 p-4 sm:p-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Parents</h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <h1 className="text-2xl font-bold bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">Parents</h1>
+          <p className="mt-1 text-sm text-slate-500">
             Parents and guardians, their children, and their parent dashboard logins.
           </p>
         </div>
@@ -186,7 +186,7 @@ export default function Parents() {
         <div
           role={notice.kind === "error" ? "alert" : "status"}
           className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm ${
-            notice.kind === "error" ? "border-rose-200 bg-rose-50 text-rose-700" : "border-green-200 bg-green-50 text-green-800"
+            notice.kind === "error" ? "border-rose-200 bg-rose-50 text-rose-700" : "border-emerald-200 bg-emerald-50 text-emerald-800"
           }`}
         >
           <span>{notice.text}</span>
@@ -196,9 +196,9 @@ export default function Parents() {
         </div>
       )}
 
-      <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center">
         <div className="relative flex-1">
-          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             className={`${input} pl-9`}
             placeholder="Search by name, phone or email"
@@ -207,7 +207,7 @@ export default function Parents() {
             onChange={(event) => setSearchText(event.target.value)}
           />
         </div>
-        <div className="flex rounded-lg border border-gray-300 p-0.5 text-sm" role="group" aria-label="Login filter">
+        <div className="flex rounded-lg border border-slate-300 p-0.5 text-sm" role="group" aria-label="Login filter">
           {([
             ["", "All"],
             ["with", "With login"],
@@ -221,7 +221,7 @@ export default function Parents() {
                 setPage(1);
               }}
               aria-pressed={login === value}
-              className={`rounded-md px-3 py-1.5 font-medium ${login === value ? "bg-[#27348b] text-white" : "text-gray-600 hover:bg-gray-50"}`}
+              className={`rounded-md px-3 py-1.5 font-medium ${login === value ? "bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 text-white" : "text-slate-600 hover:bg-slate-50"}`}
             >
               {label}
             </button>
@@ -235,7 +235,7 @@ export default function Parents() {
         </p>
       )}
 
-      <div className="relative overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
+      <div className="relative overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
         {loading && (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/60">
             <DotsLoader />
@@ -250,54 +250,54 @@ export default function Parents() {
               <th className="px-4 py-3 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100">
+          <tbody className="divide-y divide-slate-100">
             {data.parents.map((parent) => {
               const busy = busyId === parent.id;
               const user = parent.users;
               return (
                 <tr key={parent.id} className="align-top">
                   <td className="px-4 py-3">
-                    <p className="font-semibold text-gray-900">{parentName(parent)}</p>
-                    <p className="text-xs capitalize text-gray-500">{parent.relationship ?? "Parent"}</p>
-                    <p className="mt-1 text-xs text-gray-500">{parent.phone || "No phone"}</p>
-                    {parent.email && <p className="text-xs text-gray-500">{parent.email}</p>}
+                    <p className="font-semibold text-slate-900">{parentName(parent)}</p>
+                    <p className="text-xs capitalize text-slate-500">{parent.relationship ?? "Parent"}</p>
+                    <p className="mt-1 text-xs text-slate-500">{parent.phone || "No phone"}</p>
+                    {parent.email && <p className="text-xs text-slate-500">{parent.email}</p>}
                   </td>
                   <td className="px-4 py-3">
                     <ul className="flex flex-wrap gap-1.5">
                       {parent.student_guardians.map((link) => {
                         const label = childLabel(link.students);
                         return (
-                          <li key={link.students.id} className="inline-flex items-center gap-1 rounded-full bg-blue-50 py-1 pl-2.5 pr-1.5 text-xs text-blue-800">
+                          <li key={link.students.id} className="inline-flex items-center gap-1 rounded-full bg-indigo-50 py-1 pl-2.5 pr-1.5 text-xs text-indigo-800">
                             {label}
                             <button
                               type="button"
                               disabled={busy}
                               onClick={() => unlink(parent, link.students.id, label)}
                               aria-label={`Remove ${label}`}
-                              className="rounded-full p-0.5 hover:bg-blue-100"
+                              className="rounded-full p-0.5 hover:bg-indigo-100"
                             >
                               <X size={12} />
                             </button>
                           </li>
                         );
                       })}
-                      {parent.student_guardians.length === 0 && <li className="text-xs text-gray-400">No child linked</li>}
+                      {parent.student_guardians.length === 0 && <li className="text-xs text-slate-400">No child linked</li>}
                     </ul>
                   </td>
                   <td className="px-4 py-3">
                     {user ? (
                       <>
-                        <p className="font-mono text-sm font-semibold text-gray-900">{user.username}</p>
+                        <p className="font-mono text-sm font-semibold text-slate-900">{user.username}</p>
                         <span
                           className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                            user.status === "active" ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"
+                            user.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"
                           }`}
                         >
                           {user.status === "active" ? "Active" : "Disabled"}
                         </span>
                       </>
                     ) : (
-                      <span className="text-xs text-gray-400">No login yet</span>
+                      <span className="text-xs text-slate-400">No login yet</span>
                     )}
                   </td>
                   <td className="px-4 py-3">
@@ -314,7 +314,7 @@ export default function Parents() {
                       ) : (
                         <button
                           type="button"
-                          className={`${smallBtn} border-[#27348b] text-[#27348b]`}
+                          className={`${smallBtn} border-indigo-500 text-indigo-700`}
                           disabled={busy || parent.student_guardians.length === 0}
                           title={parent.student_guardians.length === 0 ? "Link a child first" : undefined}
                           onClick={() => setLoginFor(parent)}
@@ -333,9 +333,9 @@ export default function Parents() {
             {data.parents.length === 0 && (
               <tr>
                 <td colSpan={4} className="px-4 py-12 text-center">
-                  <Users className="mx-auto text-gray-300" size={32} />
-                  <p className="mt-2 text-sm font-semibold text-gray-700">No parents found</p>
-                  <p className="text-xs text-gray-500">
+                  <Users className="mx-auto text-slate-300" size={32} />
+                  <p className="mt-2 text-sm font-semibold text-slate-700">No parents found</p>
+                  <p className="text-xs text-slate-500">
                     Parents added with a student's admission appear here. Use Add Parent for anyone else.
                   </p>
                 </td>
@@ -413,7 +413,7 @@ function CredentialsBox({ name, credentials, onClose }: { name: string; credenti
   }
 
   return (
-    <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-4 text-sm text-blue-900" role="status">
+    <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-4 text-sm text-indigo-900" role="status">
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-1">
           <p className="font-semibold">Parent dashboard login for {name}</p>
@@ -426,7 +426,7 @@ function CredentialsBox({ name, credentials, onClose }: { name: string; credenti
           <p>
             Password: <span className="font-mono font-semibold">{credentials.password}</span>
           </p>
-          <p className="text-xs text-blue-700">
+          <p className="text-xs text-indigo-700">
             Share these with the parent now. The password is shown only once and is stored encrypted.
           </p>
         </div>
@@ -434,11 +434,11 @@ function CredentialsBox({ name, credentials, onClose }: { name: string; credenti
           <button
             type="button"
             onClick={copy}
-            className="flex h-9 items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-3 text-xs font-semibold text-blue-800 hover:bg-blue-100"
+            className="flex h-9 items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-3 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
           >
             <Copy size={14} /> {copied ? "Copied" : "Copy"}
           </button>
-          <button type="button" onClick={onClose} aria-label="Dismiss" className="text-blue-700 hover:text-blue-900">
+          <button type="button" onClick={onClose} aria-label="Dismiss" className="text-indigo-700 hover:text-indigo-900">
             <X size={18} />
           </button>
         </div>
@@ -452,9 +452,9 @@ function Dialog({ title, onClose, children, wide = false }: { title: string; onC
   return (
     <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:items-center">
       <div role="dialog" aria-modal="true" aria-label={title} className={`w-full ${wide ? "max-w-2xl" : "max-w-md"} rounded-xl bg-white shadow-xl`}>
-        <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
-          <h2 className="text-lg font-bold text-gray-900">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="text-gray-500 hover:text-gray-800">
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+          <h2 className="text-lg font-bold text-slate-900">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="text-slate-500 hover:text-slate-800">
             <X size={20} />
           </button>
         </div>
@@ -467,9 +467,9 @@ function Dialog({ title, onClose, children, wide = false }: { title: string; onC
 function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
     <label className="block text-sm">
-      <span className="mb-1 block font-medium text-gray-700">{label}</span>
+      <span className="mb-1 block font-medium text-slate-700">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-gray-500">{hint}</span>}
+      {hint && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
     </label>
   );
 }
@@ -523,14 +523,14 @@ function StudentPicker({
       {selected.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
           {selected.map((s) => (
-            <li key={s.id} className="inline-flex items-center gap-1 rounded-full bg-blue-50 py-1 pl-2.5 pr-1.5 text-xs text-blue-800">
+            <li key={s.id} className="inline-flex items-center gap-1 rounded-full bg-indigo-50 py-1 pl-2.5 pr-1.5 text-xs text-indigo-800">
               {s.first_name} {s.last_name} ({s.admission_no})
               <button
                 type="button"
                 disabled={disabled}
                 onClick={() => onChange(selected.filter((x) => x.id !== s.id))}
                 aria-label={`Remove ${s.first_name}`}
-                className="rounded-full p-0.5 hover:bg-blue-100"
+                className="rounded-full p-0.5 hover:bg-indigo-100"
               >
                 <X size={12} />
               </button>
@@ -547,9 +547,9 @@ function StudentPicker({
         onChange={(event) => setText(event.target.value)}
       />
       {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
-      {searching && <p className="text-xs text-gray-500">Searching…</p>}
+      {searching && <p className="text-xs text-slate-500">Searching…</p>}
       {term && results?.text === term && (
-        <ul className="max-h-48 divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200">
+        <ul className="max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
           {shown.map((s) => (
             <li key={s.id}>
               <button
@@ -559,18 +559,18 @@ function StudentPicker({
                   onChange([...selected, s]);
                   setText("");
                 }}
-                className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-gray-50"
+                className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50"
               >
                 <span>
-                  {s.first_name} {s.last_name} <span className="text-gray-500">({s.admission_no})</span>
+                  {s.first_name} {s.last_name} <span className="text-slate-500">({s.admission_no})</span>
                 </span>
-                <span className="text-xs text-gray-500">
+                <span className="text-xs text-slate-500">
                   {s.enrollment ? `Class ${s.enrollment.class_name}${s.enrollment.section_name ? `-${s.enrollment.section_name}` : ""}` : "Not enrolled"}
                 </span>
               </button>
             </li>
           ))}
-          {shown.length === 0 && <li className="px-3 py-2 text-xs text-gray-500">No matching students.</li>}
+          {shown.length === 0 && <li className="px-3 py-2 text-xs text-slate-500">No matching students.</li>}
         </ul>
       )}
     </div>
@@ -682,9 +682,9 @@ function AddParentDialog({
         </fieldset>
 
         <div>
-          <p className="mb-1 text-sm font-medium text-gray-700">Children *</p>
+          <p className="mb-1 text-sm font-medium text-slate-700">Children *</p>
           <StudentPicker selected={children} onChange={setChildren} disabled={saving} />
-          <p className="mt-1 text-xs text-gray-500">
+          <p className="mt-1 text-xs text-slate-500">
             The name and phone above must match the father / mother saved in each child's admission record, otherwise
             the child is not linked.
           </p>
@@ -694,14 +694,14 @@ function AddParentDialog({
           <input type="checkbox" className="mt-0.5" checked={createLogin} disabled={saving} onChange={(e) => setCreateLogin(e.target.checked)} />
           <span>
             <b>Create parent dashboard login</b>
-            <span className="block text-xs text-gray-500">A username (P001…) and password are generated and shown once after saving.</span>
+            <span className="block text-xs text-slate-500">A username (P001…) and password are generated and shown once after saving.</span>
           </span>
         </label>
 
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} disabled={saving} className="rounded-lg px-4 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-100">
+          <button type="button" onClick={onClose} disabled={saving} className="rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">
             Cancel
           </button>
           <button type="submit" disabled={saving} className={primaryBtn}>
@@ -744,7 +744,7 @@ function CreateLoginDialog({
   return (
     <Dialog title="Create parent login" onClose={onClose}>
       <form onSubmit={submit} className="space-y-4 p-5">
-        <p className="text-sm text-gray-600">
+        <p className="text-sm text-slate-600">
           <b>{parentName(parent)}</b> will be able to log in to the parent dashboard and see{" "}
           {parent.student_guardians.map((l) => childLabel(l.students)).join(", ")}.
         </p>
@@ -753,7 +753,7 @@ function CreateLoginDialog({
         </Field>
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} disabled={saving} className="rounded-lg px-4 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-100">
+          <button type="button" onClick={onClose} disabled={saving} className="rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">
             Cancel
           </button>
           <button type="submit" disabled={saving} className={primaryBtn}>
@@ -803,7 +803,7 @@ function LinkChildDialog({
         />
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} disabled={saving} className="rounded-lg px-4 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-100">
+          <button type="button" onClick={onClose} disabled={saving} className="rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">
             Cancel
           </button>
           <button type="button" onClick={save} disabled={saving || children.length === 0} className={primaryBtn}>

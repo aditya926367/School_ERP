@@ -20,6 +20,7 @@ import { getExams } from "../../../api/examApi";
 import type { Exam } from "../../../api/examApi";
 import { getMarksRoster, saveMarks } from "../../../api/marksApi";
 import type { MarksInput, MarksRecord, MarksRoster } from "../../../api/marksApi";
+import SummaryCard from "../../components/common/SummaryCard";
 
 type Draft = {
   status: "pending" | "present" | "absent";
@@ -35,7 +36,7 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 const inputClass =
-  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none transition focus:border-[#27348b] focus:ring-2 focus:ring-[#27348b]/10 disabled:bg-gray-100";
+  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 disabled:bg-slate-100";
 
 function errorText(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback;
@@ -63,16 +64,9 @@ function sameDraft(a: Draft, b: Draft) {
   return a.status === b.status && a.marks === b.marks && a.remarks.trim() === b.remarks.trim();
 }
 
+// Same card as the rest of the admin pages (colourful on admin pages)
 function StatCard({ title, value, icon, iconClass }: { title: string; value: string; icon: ReactNode; iconClass: string }) {
-  return (
-    <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-      <div>
-        <p className="text-sm text-gray-500">{title}</p>
-        <p className="mt-2 text-2xl font-bold text-gray-900">{value}</p>
-      </div>
-      <div className={`rounded-xl p-3 ${iconClass}`}>{icon}</div>
-    </div>
-  );
+  return <SummaryCard label={title} value={value} icon={icon} iconClassName={iconClass} iconBackgroundClassName="" />;
 }
 
 export default function AdminMarksGrades() {
@@ -293,10 +287,10 @@ export default function AdminMarksGrades() {
       {/* Heading */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Marks &amp; Grades</h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <h1 className="text-2xl font-bold bg-gradient-to-r from-indigo-700 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">Marks &amp; Grades</h1>
+          <p className="mt-1 text-sm text-slate-500">
             Enter student marks for each exam paper. Grades are worked out from the exam's grading scale.
-            {yearName && <span className="ml-1 font-medium text-gray-700">Academic year: {yearName}</span>}
+            {yearName && <span className="ml-1 font-medium text-slate-700">Academic year: {yearName}</span>}
           </p>
         </div>
         {editable && (
@@ -304,7 +298,7 @@ export default function AdminMarksGrades() {
             type="button"
             onClick={() => void handleSave()}
             disabled={saving || dirtyIds.length === 0}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1f2a70] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 shadow-md shadow-indigo-500/20 px-4 py-2.5 text-sm font-semibold text-white hover:from-indigo-700 hover:to-violet-700 hover:shadow-lg hover:shadow-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Save size={18} />
             {saving ? <DotsLoader size="sm" tone="inherit" label="Saving..." /> : dirtyIds.length ? `Save Marks (${dirtyIds.length})` : "Save Marks"}
@@ -334,7 +328,7 @@ export default function AdminMarksGrades() {
           className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm ${
             notice.kind === "error"
               ? "border-red-200 bg-red-50 text-red-700"
-              : "border-green-200 bg-green-50 text-green-700"
+              : "border-emerald-200 bg-emerald-50 text-emerald-700"
           }`}
         >
           <span>{notice.text}</span>
@@ -347,10 +341,10 @@ export default function AdminMarksGrades() {
       {exams.length > 0 && (
         <>
           {/* Exam + paper selection */}
-          <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
               <label className="space-y-1.5">
-                <span className="text-sm font-medium text-gray-700">Exam</span>
+                <span className="text-sm font-medium text-slate-700">Exam</span>
                 <select value={examId} onChange={(e) => selectExam(e.target.value)} className={inputClass}>
                   {exams.map((e) => (
                     <option key={e.id} value={e.id}>
@@ -360,7 +354,7 @@ export default function AdminMarksGrades() {
                 </select>
               </label>
               <label className="space-y-1.5">
-                <span className="text-sm font-medium text-gray-700">Paper (class + subject)</span>
+                <span className="text-sm font-medium text-slate-700">Paper (class + subject)</span>
                 <select value={paperId} onChange={(e) => selectPaper(e.target.value)} className={inputClass}>
                   {papers.length === 0 && <option value="">No papers</option>}
                   {papers.map((p) => (
@@ -372,9 +366,9 @@ export default function AdminMarksGrades() {
                 </select>
               </label>
               <label className="space-y-1.5">
-                <span className="text-sm font-medium text-gray-700">Search student</span>
+                <span className="text-sm font-medium text-slate-700">Search student</span>
                 <div className="relative">
-                  <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
                     type="search"
                     value={search}
@@ -389,23 +383,23 @@ export default function AdminMarksGrades() {
 
           {/* Summary of the selected paper (saved data) */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard title="Students" value={String(stats.total)} icon={<Users size={22} />} iconClass="bg-blue-100 text-blue-600" />
+            <StatCard title="Students" value={String(stats.total)} icon={<Users size={22} />} iconClass="bg-indigo-100 text-indigo-600" />
             <StatCard title="Pending" value={String(stats.pending)} icon={<Clock size={22} />} iconClass="bg-amber-100 text-amber-600" />
-            <StatCard title="Average Percentage" value={stats.average} icon={<Award size={22} />} iconClass="bg-purple-100 text-purple-600" />
-            <StatCard title="Pass Rate" value={stats.passRate} icon={<CheckCircle2 size={22} />} iconClass="bg-green-100 text-green-600" />
+            <StatCard title="Average Percentage" value={stats.average} icon={<Award size={22} />} iconClass="bg-violet-100 text-violet-600" />
+            <StatCard title="Pass Rate" value={stats.passRate} icon={<CheckCircle2 size={22} />} iconClass="bg-emerald-100 text-emerald-600" />
           </div>
 
           {/* Marks sheet */}
-          <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-            <div className="flex flex-col gap-3 border-b border-gray-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h2 className="font-semibold text-gray-900">
+                <h2 className="font-semibold text-slate-900">
                   {roster
                     ? `${roster.exam_subject.sections.classes.name}-${roster.exam_subject.sections.name} · ${roster.exam_subject.subjects.name}`
                     : "Student Marks"}
                 </h2>
                 {roster && (
-                  <p className="mt-1 text-sm text-gray-500">
+                  <p className="mt-1 text-sm text-slate-500">
                     Max marks {maxMarks} · Pass marks {passMarks} · {roster.exam_subject.exams.name}
                   </p>
                 )}
@@ -414,7 +408,7 @@ export default function AdminMarksGrades() {
                 <button
                   type="button"
                   onClick={markPendingPresent}
-                  className="rounded-lg border border-[#27348b] px-3 py-1.5 text-xs font-semibold text-[#27348b] hover:bg-[#27348b]/10"
+                  className="rounded-lg border border-indigo-500 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-600/10"
                 >
                   Mark all pending as Present
                 </button>
@@ -422,7 +416,7 @@ export default function AdminMarksGrades() {
             </div>
 
             {roster && !editable && (
-              <p className="border-b border-gray-100 bg-gray-50 px-5 py-3 text-sm text-gray-600">
+              <p className="border-b border-slate-100 bg-slate-50 px-5 py-3 text-sm text-slate-600">
                 {examStatus === "scheduled"
                   ? "This exam is scheduled. Click Start on the Exams page to begin entering marks."
                   : `This exam is ${STATUS_LABELS[examStatus]?.toLowerCase() ?? examStatus}, so marks are read-only.`}
@@ -448,20 +442,20 @@ export default function AdminMarksGrades() {
                       <th className="px-5 py-3 font-semibold">Remarks</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-100">
+                  <tbody className="divide-y divide-slate-100">
                     {rows.map(({ record, draft }) => {
                       const locked = !editable || Boolean(record.published_at);
                       const changed = dirtyIds.includes(record.student_id);
                       const marksNum = draft.status === "present" && draft.marks !== "" ? Number(draft.marks) : null;
                       const percent = marksNum !== null && maxMarks ? (marksNum / maxMarks) * 100 : null;
                       return (
-                        <tr key={record.id} className={changed ? "bg-amber-50/60" : "hover:bg-gray-50"}>
+                        <tr key={record.id} className={changed ? "bg-amber-50/60" : "hover:bg-slate-50"}>
                           <td className="px-5 py-3">
-                            <p className="font-medium text-gray-900">{studentName(record)}</p>
-                            <p className="text-xs text-gray-500">{record.students.admission_no ?? "—"}</p>
+                            <p className="font-medium text-slate-900">{studentName(record)}</p>
+                            <p className="text-xs text-slate-500">{record.students.admission_no ?? "—"}</p>
                           </td>
                           <td className="px-5 py-3">
-                            <div className="inline-flex rounded-lg border border-gray-300 p-0.5" role="group" aria-label="Attendance">
+                            <div className="inline-flex rounded-lg border border-slate-300 p-0.5" role="group" aria-label="Attendance">
                               {(["present", "absent"] as const).map((value) => (
                                 <button
                                   key={value}
@@ -472,9 +466,9 @@ export default function AdminMarksGrades() {
                                   className={`rounded-md px-2.5 py-1 text-xs font-semibold capitalize transition disabled:cursor-not-allowed ${
                                     draft.status === value
                                       ? value === "present"
-                                        ? "bg-green-600 text-white"
+                                        ? "bg-emerald-600 text-white"
                                         : "bg-red-600 text-white"
-                                      : "text-gray-600 hover:bg-gray-100"
+                                      : "text-slate-600 hover:bg-slate-100"
                                   }`}
                                 >
                                   {value}
@@ -496,10 +490,10 @@ export default function AdminMarksGrades() {
                                 aria-label={`Marks for ${studentName(record)}`}
                                 className={`${inputClass} w-24 py-1.5`}
                               />
-                              <span className="text-xs text-gray-500">/ {maxMarks}</span>
+                              <span className="text-xs text-slate-500">/ {maxMarks}</span>
                             </div>
                           </td>
-                          <td className="px-5 py-3 text-gray-700">
+                          <td className="px-5 py-3 text-slate-700">
                             {percent === null ? "—" : `${percent.toFixed(1)}%`}
                             {marksNum !== null && marksNum < passMarks && (
                               <span className="ml-2 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-600">Fail</span>
@@ -507,15 +501,15 @@ export default function AdminMarksGrades() {
                           </td>
                           <td className="px-5 py-3">
                             {changed ? (
-                              <span className="text-xs text-gray-400" title="Grade is worked out when saved">
+                              <span className="text-xs text-slate-400" title="Grade is worked out when saved">
                                 after save
                               </span>
                             ) : record.grade ? (
-                              <span className="rounded-full bg-[#27348b]/10 px-2.5 py-1 text-xs font-bold text-[#27348b]">
+                              <span className="rounded-full bg-indigo-600/10 px-2.5 py-1 text-xs font-bold text-indigo-700">
                                 {record.grade}
                               </span>
                             ) : (
-                              <span className="text-gray-400">—</span>
+                              <span className="text-slate-400">—</span>
                             )}
                           </td>
                           <td className="px-5 py-3">
@@ -536,8 +530,8 @@ export default function AdminMarksGrades() {
                     {rows.length === 0 && (
                       <tr>
                         <td colSpan={6} className="px-5 py-12 text-center">
-                          <GraduationCap size={32} className="mx-auto mb-3 text-gray-300" />
-                          <p className="text-sm text-gray-500">
+                          <GraduationCap size={32} className="mx-auto mb-3 text-slate-300" />
+                          <p className="text-sm text-slate-500">
                             {!paperId
                               ? "This exam has no papers."
                               : (roster?.records.length ?? 0) === 0
@@ -554,7 +548,7 @@ export default function AdminMarksGrades() {
           </div>
 
           {editable && roster && stats.pending === 0 && roster.records.length > 0 && dirtyIds.length === 0 && (
-            <p className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+            <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
               All marks for this paper are entered. When every paper of {roster.exam_subject.exams.name} is done,
               click <b>Complete</b> on the{" "}
               <Link to="/admin/exams" className="font-medium underline">
