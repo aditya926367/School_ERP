@@ -7,6 +7,7 @@ import {
 import prisma from "../lib/prisma";
 
 import { StudentError } from "./student.service";
+import { transportOutflow } from "./transport.service";
 
 import type {
   FinanceActor,
@@ -538,7 +539,7 @@ export async function getFinancialSummary(
   // Each part is included only if its module is enabled
   const features = await loadFeatureAccess(
     actor.schoolId,
-    ["FEES", "EXPENSE", "PAYROLL"] as const
+    ["FEES", "EXPENSE", "PAYROLL", "TRANSPORT"] as const
   );
   const zeroTotal = [{ total: "0" }];
 
@@ -633,8 +634,13 @@ const salariesPaid = new Prisma.Decimal(
   salaryPayments[0]?.total ?? 0
 );
 
+// Bus fuel (daily logs) + bus expenses (tyres, service, ...)
+const transportSpent = new Prisma.Decimal(
+  await whenEnabled(features.TRANSPORT, () => transportOutflow(tx, actor.schoolId, filters.from_date, filters.to_date), "0")
+);
+
 const totalOutflow =
-  spent.plus(salariesPaid);
+  spent.plus(salariesPaid).plus(transportSpent);
   
       return {
 
@@ -650,6 +656,9 @@ const totalOutflow =
 
   total_salary_payments:
     salariesPaid.toFixed(2),
+
+  total_transport_expenses:
+    transportSpent.toFixed(2),
 
   total_outflow:
     totalOutflow.toFixed(2),

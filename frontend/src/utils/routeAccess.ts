@@ -37,6 +37,8 @@ const RULES: Rule[] = [
       "/accountantdashboard", "/feestructure", "/feecollection", "/receipts", "/pendingdues",
       "/financereports", "/feelogs", "/studentfeebill", "/feechallan", "/reconciliation",
       "/misstatus", "/monthlyprojection", "/daybookreport", "/expensemanagement",
+      // Transport (backend /api/accountant/transport)
+      "/transport",
       // Payroll
       "/salarystructure", "/monthlypayroll", "/salarypayments", "/payslips",
       // Messages (backend /api/accountant/messages)

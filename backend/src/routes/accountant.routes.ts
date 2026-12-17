@@ -9,6 +9,7 @@ import feeStructureRoutes from "./fee-structure.routes";
 import feeCollectionRoutes from "./fee-collection.routes";
 import { Router } from "express";
 import expenseRoutes from "./expense.routes";
+import transportRoutes from "./transport.routes";
 import salaryStructureRoutes
   from "./salary-structure.routes";
 import payrollRoutes from "./payroll.routes";
@@ -83,6 +84,8 @@ router.use("/pending-dues", requireFeature("FEES"), pendingDuesRoutes);
 router.use("/finance-reports", requireFeature("FINANCE_REPORTS"), financeReportRoutes);
 
 router.use("/expenses", requireFeature("EXPENSE"), expenseRoutes);
+// Buses, daily km + fuel, bus expenses, routes, students on buses
+router.use("/transport", requireFeature("TRANSPORT"), transportRoutes);
 router.use("/salary-structures", requireFeature("PAYROLL"), salaryStructureRoutes);
 
 router.use("/salary-payments", requireFeature("PAYROLL"), salaryPaymentRoutes);
