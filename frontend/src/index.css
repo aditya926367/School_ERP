@@ -14,6 +14,7 @@ body {
 
 
 @import "tailwindcss";
+@import "./dashboardPalette.css";
 
 /* admin:… classes apply only inside the admin's pages (DashboardLayout sets
    data-theme="admin" for the admin, except on library pages). Shared
