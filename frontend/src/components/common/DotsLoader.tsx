@@ -36,6 +36,7 @@ export default function DotsLoader({ label, size = "md", block = false, classNam
   return (
     <span
       role={decorative ? undefined : "status"}
+      data-dots-loader
       aria-live={decorative ? undefined : "polite"}
       aria-hidden={decorative || undefined}
       className={`${

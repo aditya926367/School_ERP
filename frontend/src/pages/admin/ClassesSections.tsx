@@ -147,6 +147,7 @@ function FormError({ message }: { message: string }) {
 // Teacher dropdown. A teacher can be class teacher of one section only, so
 // teachers already used elsewhere are shown but disabled.
 function TeacherSelect({
+  label,
   value,
   onChange,
   teachers,
@@ -156,11 +157,12 @@ function TeacherSelect({
   value: string;
   onChange: (value: string) => void;
   teachers: ClassOverview["teachers"];
+  label?: string;
   busyTeachers?: Map<string, string>;
   emptyLabel: string;
 }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className={inputClass}>
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={inputClass + " min-w-0"}>
       <option value="">{emptyLabel}</option>
       {teachers.map((t) => {
         const busyWith = busyTeachers?.get(t.id);
@@ -529,6 +531,9 @@ function SubjectForm({
 // One class card
 // ---------------------------------------------------------------------
 
+const addButton = "inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50";
+const emptyState = "rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 text-center text-sm text-slate-500";
+
 function ClassCard({
   schoolClass,
   overview,
@@ -557,127 +562,113 @@ function ClassCard({
   const active = schoolClass.status === "active";
 
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="flex flex-col gap-3 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-600/10 text-indigo-700">
-            <GraduationCap size={20} />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-lg font-semibold text-slate-800">{schoolClass.name}</h2>
+    <section className="@container overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-indigo-50/50 px-4 py-4 sm:px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white">
+            <GraduationCap size={23} aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="break-words text-lg font-bold text-slate-900">
+                {/^[0-9]+$/.test(schoolClass.name) ? "Class " : ""}{schoolClass.name}
+              </h2>
               <StatusPill status={schoolClass.status} />
             </div>
-            <p className="text-sm text-slate-500">
-              {schoolClass.sections.length} section(s) · {schoolClass.student_count} student(s) ·{" "}
-              {schoolClass.subjects.length} subject(s)
+            <p className="mt-0.5 text-xs text-slate-600">
+              {schoolClass.sections.length} {schoolClass.sections.length === 1 ? "section" : "sections"} ?{" "}
+              {schoolClass.student_count} {schoolClass.student_count === 1 ? "student" : "students"} ?{" "}
+              {schoolClass.subjects.length} {schoolClass.subjects.length === 1 ? "subject" : "subjects"}
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={onAddSection} disabled={!active || busy} className={secondaryButton}>
-            <Plus size={16} /> Section
-          </button>
-          <button
-            type="button"
-            onClick={onAddSubject}
-            disabled={!active || busy || !overview.current_academic_year}
-            title={overview.current_academic_year ? undefined : "Set up the current academic year first"}
-            className={secondaryButton}
-          >
-            <Plus size={16} /> Subject
-          </button>
+        <div className="flex items-center gap-2">
           <EditButton title="Edit class" onClick={busy ? undefined : onEditClass} />
           <DeleteButton title="Delete class" onClick={busy ? undefined : onDeleteClass} />
         </div>
-      </div>
+      </header>
 
-      <div className="grid grid-cols-1 gap-0 lg:grid-cols-2 lg:divide-x lg:divide-slate-200">
-        {/* Sections */}
-        <div className="p-5">
-          <h3 className="mb-3 text-sm font-semibold text-slate-700">Sections</h3>
+      <div className="space-y-5 p-4 sm:p-5">
+        <div>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <Layers size={17} className="text-indigo-600" aria-hidden /> Sections
+            </h3>
+            <button type="button" onClick={onAddSection} disabled={!active || busy} className={addButton}>
+              <Plus size={15} /> Add section
+            </button>
+          </div>
           {schoolClass.sections.length === 0 ? (
-            <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
-              No sections yet. Use "+ Section" to add one (e.g. A, B).
-            </p>
+            <p className={emptyState}>No sections added yet.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
-                    <th className="pb-2 pr-3 font-medium">Section</th>
-                    <th className="pb-2 pr-3 font-medium">Students</th>
-                    <th className="pb-2 pr-3 font-medium">Class teacher</th>
-                    <th className="pb-2 pr-3 font-medium">Status</th>
-                    <th className="pb-2 text-right font-medium">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {schoolClass.sections.map((section) => {
-                    const full = section.capacity != null && section.student_count >= section.capacity;
-                    return (
-                      <tr key={section.id}>
-                        <td className="py-2.5 pr-3 font-medium text-slate-800">{section.name}</td>
-                        <td className={`py-2.5 pr-3 ${full ? "font-medium text-red-600" : "text-slate-600"}`}>
-                          {section.student_count}
-                          {section.capacity != null ? ` / ${section.capacity}` : ""}
-                        </td>
-                        <td className="py-2.5 pr-3 text-slate-600">
-                          {section.class_teacher_name ?? <span className="text-slate-400">Not assigned</span>}
-                        </td>
-                        <td className="py-2.5 pr-3">
-                          <StatusPill status={section.status} />
-                        </td>
-                        <td className="py-2.5">
-                          <div className="flex justify-end gap-1">
-                            <EditButton
-                              title="Edit section"
-                              onClick={busy ? undefined : () => onEditSection(section)}
-                            />
-                            <DeleteButton
-                              title="Delete section"
-                              onClick={busy ? undefined : () => onDeleteSection(section)}
-                            />
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <ul className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200">
+              {schoolClass.sections.map((section) => {
+                const full = section.capacity != null && section.student_count >= section.capacity;
+                return (
+                  <li key={section.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-3 py-3 @min-[660px]:grid-cols-[1.5fr_1fr_2fr_auto] @min-[660px]:px-4">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span className="break-all text-sm font-bold text-slate-900">Section {section.name}</span>
+                      <StatusPill status={section.status} />
+                    </div>
+                    <div className="text-sm tabular-nums">
+                      <p className="text-xs text-slate-500">Students</p>
+                      <span className={full ? "font-semibold text-red-700" : "font-medium text-slate-800"}>
+                        {section.student_count}{section.capacity != null ? ` / ${section.capacity}` : ""}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs text-slate-500">Class teacher</p>
+                      <p className="break-words text-sm font-medium text-slate-800">
+                        {section.class_teacher_name ?? <span className="font-normal text-slate-500">Not assigned</span>}
+                      </p>
+                    </div>
+                    <div className="col-start-2 row-start-1 flex justify-end gap-2 @min-[660px]:col-start-4">
+                      <EditButton title="Edit section" onClick={busy ? undefined : () => onEditSection(section)} />
+                      <DeleteButton title="Delete section" onClick={busy ? undefined : () => onDeleteSection(section)} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
 
-        {/* Subjects */}
-        <div className="border-t border-slate-200 p-5 lg:border-t-0">
-          <h3 className="mb-3 text-sm font-semibold text-slate-700">
-            Subjects & teachers
-            {overview.current_academic_year && (
-              <span className="ml-2 font-normal text-slate-400">{overview.current_academic_year.name}</span>
-            )}
-          </h3>
+        <div>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900">
+              <BookOpen size={17} className="text-indigo-600" aria-hidden /> Subjects & teachers
+              {overview.current_academic_year && (
+                <span className="rounded-md bg-indigo-50 px-2 py-1 text-xs font-medium text-indigo-700">
+                  {overview.current_academic_year.name}
+                </span>
+              )}
+            </h3>
+            <button type="button" onClick={onAddSubject} className={addButton}
+              disabled={!active || busy || !overview.current_academic_year}
+              title={overview.current_academic_year ? undefined : "Set up the current academic year first"}>
+              <Plus size={15} /> Add subject
+            </button>
+          </div>
           {schoolClass.subjects.length === 0 ? (
-            <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
-              No subjects yet. Use "+ Subject" to add the subjects taught in this class.
-            </p>
+            <p className={emptyState}>No subjects added yet.</p>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-3">
               {schoolClass.subjects.map((subject) => (
-                <li key={subject.id} className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium text-slate-800">{subject.name}</p>
-                    <p className="text-xs text-slate-400">{subject.code}</p>
+                <li key={subject.id} className="flex min-w-0 flex-col justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="break-all text-sm font-semibold text-slate-900">{subject.name}</span>
+                    {subject.code && <span className="break-all rounded bg-slate-200/75 px-1.5 py-0.5 text-[11px] font-medium tracking-wide text-slate-600">{subject.code}</span>}
                   </div>
-                  <div className="flex items-center gap-1 sm:w-64">
+                  <div className="flex min-w-0 items-center gap-2">
                     <TeacherSelect
+                      label={`Teacher for ${subject.name}, class ${schoolClass.name}`}
                       value={subject.teacher_staff_id ?? ""}
                       onChange={(value) => onChangeSubjectTeacher(subject.id, value || null)}
                       teachers={overview.teachers}
                       emptyLabel="No teacher"
                     />
                     <DeleteButton
-                      title="Remove subject"
+                      title={`Remove ${subject.name}`}
                       onClick={busy ? undefined : () => onRemoveSubject(subject.id, subject.name)}
                     />
                   </div>
@@ -804,6 +795,8 @@ export default function ClassesSections() {
           </button>
         }
       />
+
+      {overview && loaded.key !== reloadKey && <DotsLoader size="sm" label="Updating classes" />}
 
       {overview && !overview.current_academic_year && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">

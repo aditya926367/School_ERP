@@ -1,3 +1,4 @@
+import DotsLoader from "../components/common/DotsLoader";
 // Header bell: unread count for the signed-in user; click to see the latest notifications.
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -167,7 +168,7 @@ function FeeRequestActions({ status, deciding, note, busy, error, onChoose, onNo
       <div className="flex gap-2">
         <button type="submit" disabled={busy}
           className={`rounded-md px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-60 ${approve ? "bg-emerald-600 hover:bg-emerald-700" : "bg-red-600 hover:bg-red-700"}`}>
-          {busy ? "Saving…" : approve ? "Confirm approval" : "Confirm rejection"}
+          {busy ? <DotsLoader size="sm" tone="inherit" label="Saving" /> : approve ? "Confirm approval" : "Confirm rejection"}
         </button>
         <button type="button" onClick={onBack} disabled={busy}
           className="rounded-md px-3 py-1.5 text-[12px] font-semibold text-slate-600 hover:bg-slate-100">
@@ -332,7 +333,7 @@ export default function NotificationBell({ role, open, onToggle, onClose }: {
             {error ? (
               <p role="alert" className="px-4 py-6 text-center text-[13px] text-red-600">{error}</p>
             ) : !items ? (
-              <p className="px-4 py-6 text-center text-[13px] text-slate-500">Loading…</p>
+              <DotsLoader block size="sm" label="Loading notifications" />
             ) : items.length === 0 ? (
               <p className="px-4 py-6 text-center text-[13px] text-slate-500">No new notifications today.</p>
             ) : (

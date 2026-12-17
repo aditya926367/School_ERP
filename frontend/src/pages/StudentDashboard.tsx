@@ -276,7 +276,7 @@ function DashboardBody({
               aria-label="Refresh dashboard"
               className="rounded-xl border border-white/20 bg-white/15 p-2.5 hover:bg-white/25 disabled:opacity-60"
             >
-              <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
+              {loading ? <DotsLoader size="sm" tone="inherit" /> : <RefreshCw size={18} />}
             </button>
             <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/15 sm:h-24 sm:w-24">
               <GraduationCap size={48} strokeWidth={1.5} />

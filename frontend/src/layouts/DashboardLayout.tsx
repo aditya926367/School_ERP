@@ -595,30 +595,14 @@ export default function DashboardLayout() {
 // the "library" view above, so they keep their own look)
 const adminTheme = currentRole === "admin" && storedRole === "admin";
 
-const currentMenuGroups = roleMenus[currentRole] ?? roleMenus.admin;
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
-  const initial: Record<string, boolean> = {};
-
-  currentMenuGroups.forEach((group) => {
-    initial[group.title] = true;
-  });
-
-  return initial;
-});
-
- useEffect(() => {
-  setOpenGroups((prev) => {
-    const updated = { ...prev };
-
-    currentMenuGroups.forEach((group) => {
-      if (updated[group.title] === undefined) {
-        updated[group.title] = true;
-      }
-    });
-
-    return updated;
-  });
-}, [currentRole]);
+  const currentMenuGroups = roleMenus[currentRole] ?? roleMenus.admin;
+  const [menuChoice, setMenuChoice] = useState<{ key: string; title: string | null }>();
+  const pageKey = currentRole + ":" + location.key;
+  const currentPath = location.pathname.toLowerCase().replace(/\/$/, "");
+  const activeGroup = currentMenuGroups.find(group =>
+    group.items.some(item => item.path.toLowerCase() === currentPath)
+  );
+  const openGroup = menuChoice?.key === pageKey ? menuChoice.title : activeGroup?.title;
 
   // Real name of the logged-in user (saved at login); the role's title stays
   const user = useMemo(() => {
@@ -639,10 +623,7 @@ const currentMenuGroups = roleMenus[currentRole] ?? roleMenus.admin;
   }, [currentRole]);
 
   const toggleGroup = (title: string) => {
-    setOpenGroups((prev) => ({
-      ...prev,
-      [title]: !prev[title],
-    }));
+    setMenuChoice({ key: pageKey, title: openGroup === title ? null : title });
   };
 
   // const handleLogout = () => {
@@ -669,7 +650,8 @@ const currentMenuGroups = roleMenus[currentRole] ?? roleMenus.admin;
 
   return (
     <div
-      data-palette={adminTheme || currentRole === "accountant" ? "navy" : undefined}
+      data-palette={adminTheme || currentRole === "accountant" ? "indigo" : undefined}
+      data-overview={adminTheme && isDashboardActive ? "school" : undefined}
       className="min-h-screen bg-slate-50 text-slate-800 print:min-h-0 print:bg-white"
     >
       {/* Header - hamburger toggles the sidebar (open <-> close) */}
@@ -740,11 +722,13 @@ const currentMenuGroups = roleMenus[currentRole] ?? roleMenus.admin;
           </NavLink>
 
           {currentMenuGroups.map((group) => {
-            const isOpen = openGroups[group.title];
+            const isOpen = openGroup === group.title;
 
             return (
               <div key={group.title} className="mb-4">
                 <button
+                  type="button"
+                  aria-expanded={isOpen}
                   onClick={() => toggleGroup(group.title)}
                   className="mb-1 flex w-full items-center justify-between px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-blue-300"
                 >
@@ -815,9 +799,9 @@ const currentMenuGroups = roleMenus[currentRole] ?? roleMenus.admin;
           // Admin pages get colourful cards and buttons (admin: classes, see
           // index.css); library pages and every other role keep their own look.
           data-theme={adminTheme ? "admin" : undefined}
-          className="min-h-[calc(100vh-72px)] bg-gray-100 p-5 lg:p-8 print:min-h-0 print:bg-white print:p-0"
+          className="min-h-[calc(100vh-72px)] bg-gray-100 p-5 lg:px-[clamp(16px,1.5vw,24px)] lg:pt-3 lg:pb-6 print:min-h-0 print:bg-white print:p-0"
         >
-          <div className="mx-auto max-w-[1500px]">
+          <div className="dashboard-content mx-auto max-w-[1500px]">
             <Outlet />
           </div>
         </div>

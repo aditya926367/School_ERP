@@ -1,3 +1,4 @@
+import DotsLoader from "../../../components/common/DotsLoader";
 import { useState } from "react";
 import { Banknote, CircleMinus, Search, Users, Wallet, WalletCards } from "lucide-react";
 import { createSalaryStructure, getFinanceUser, getPayrollStaff, getSalaryStructure, SALARY_COMPONENTS } from "../../../../api/payrollApi";
@@ -144,7 +145,7 @@ export default function SalaryStructure() {
       {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-rose-800">{error}</p>}
       <div className="flex flex-wrap justify-end gap-3">
         <button type="button" className="rounded-lg border border-slate-300 px-4 py-2 hover:bg-slate-50" disabled={busy} onClick={() => setEdit(undefined)}>Cancel</button>
-        <button className={btn} disabled={busy}>{busy ? "Saving…" : "Save salary structure"}</button>
+        <button className={btn} disabled={busy}>{busy ? <DotsLoader size="sm" tone="inherit" label="Saving" /> : "Save salary structure"}</button>
       </div>
     </form>}
   </div>;

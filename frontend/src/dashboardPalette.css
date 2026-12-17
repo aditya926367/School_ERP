@@ -1,13 +1,70 @@
+/* Keep a single desktop gutter between the sidebar and the page content. */
+@media screen and (min-width: 1024px) {
+  .dashboard-content,
+  .dashboard-content > .mx-auto.max-w-7xl,
+  .dashboard-content > .min-h-screen > .mx-auto.max-w-7xl {
+    max-width: none;
+  }
+
+  .dashboard-content > :is(.min-h-screen, .bg-slate-50) {
+    padding: 0;
+  }
+}
+
 @media screen {
-  [data-palette="navy"] {
-    --navy: #172b49;
-    --primary-blue: #245bcc;
-    --blue-wash: #eef4ff;
-    --divider: #dbe4f1;
+  [data-dashboard-zoom] {
+    position: relative;
+  }
+
+  :is([data-palette], .office) a[href]:where(:not([class*="flex"], [class*="block"], [class*="grid"], [class*="hidden"])) {
+    display: inline-block;
+  }
+
+  [data-dashboard-zoom],
+  :is([data-palette], .office) :is(button:enabled, a[href], [role="button"], .office-card):not(.dashboard-target, .fixed, .inset-0, [data-no-hover]) {
+    @media (prefers-reduced-motion: no-preference) {
+      transition: scale .2s ease, box-shadow .2s ease, filter .2s ease,
+        background-color .2s ease, color .2s ease;
+    }
+  }
+
+  .dashboard-target:is(:hover, :focus-visible) > [data-dashboard-zoom],
+  :is([data-palette], .office) :is(button:enabled, a[href], [role="button"], .office-card):not(.dashboard-target, .fixed, .inset-0, [data-no-hover]):is(:hover, :focus-visible):not(:has(:is(button, a, input, select, textarea, [role="button"]):is(:hover, :focus-visible))) {
+    z-index: 2;
+    scale: 1.08;
+    box-shadow: 0 9px 18px -5px #0f172a55;
+  }
+}
+
+@media screen {
+  [data-palette="indigo"][data-overview="school"] {
+    --canvas: #f8fafc;
+    & > div > header {
+      --primary-dark: #1e293b;
+      --accent: #d97706;
+    }
+    & main {
+      --primary: #2563eb;
+      --primary-dark: #1e293b;
+      --accent: #d97706;
+      @media (max-width: 1023px) {
+        & > div { padding: 16px; }
+      }
+    }
+  }
+  [data-palette="indigo"] {
+    --primary: #4F46E5;
+    --primary-dark: #3730a3;
+    --canvas: #F1F5F9;
+    --accent: #F59E0B;
+    --ink: #1e293b;
+    --color-amber-500: var(--accent);
+    --color-indigo-600: var(--primary);
+    background: var(--canvas);
 
     & > div > header {
-      background: linear-gradient(110deg, var(--navy), #214e9c);
-      border-color: #183e79;
+      background: var(--primary-dark);
+      border-color: #312e81;
 
       & .text-\[\#3d5a3d\], & label.text-\[\#2a2a63\],
       & button.text-\[\#2a2a63\], & button > svg.text-\[\#2a2a63\] {
@@ -19,64 +76,85 @@
         background: white;
         border-radius: 5px;
       }
+      & button[aria-label^="Notifications"] > span.bg-red-600 {
+        background: var(--accent);
+        color: var(--ink);
+      }
       & select {
-        color: var(--navy);
-        background: var(--blue-wash);
-        border-color: #bed1f2;
+        color: var(--ink);
+        background: var(--accent);
+        border-color: var(--accent);
         font-weight: 600;
       }
     }
 
     & > aside {
-      background: var(--navy);
-      --color-blue-100: #e0eafb;
-      --color-blue-300: #a6c1e8;
-      & .text-\[\#27348b\] { color: var(--primary-blue); }
+      background: var(--primary);
+      --color-blue-100: #fff;
+      --color-blue-300: #eef2ff;
+      & > div:first-child { background: #4338ca; }
+      & .text-\[\#27348b\] { color: var(--primary); }
       & a[aria-current="page"] {
-        background: #284976;
+        background: var(--primary-dark);
         color: white;
-        box-shadow: inset 3px 0 #81bdff;
-        & svg { color: #a5d3ff; }
+        box-shadow: inset 3px 0 var(--accent);
+        & svg { color: var(--accent); }
       }
     }
 
     & main {
-      --color-gray-100: #f3f6fb;
-      --color-slate-50: #f7f9fc;
-      --color-indigo-500: #3667c9;
-      --color-indigo-600: var(--primary-blue);
-      --color-indigo-700: #204da6;
-      --color-violet-600: var(--primary-blue);
-      --color-fuchsia-600: #204da6;
+      --color-gray-100: var(--canvas);
+      --color-slate-50: var(--canvas);
+      --color-slate-100: var(--canvas);
+      --color-blue-600: var(--primary);
+      --color-indigo-700: #4338ca;
+      --color-violet-600: var(--primary);
 
+      & .bg-white:is(.border, .border-slate-200, .border-gray-200):not(input, select, textarea, button) {
+        border-color: var(--canvas);
+      }
+      & a:not(.text-white):not([class*="bg-"]) {
+        color: var(--primary);
+        &:hover { color: var(--primary-dark); }
+      }
+      & .due-badge {
+        background: var(--accent);
+        color: var(--ink);
+        border-radius: 999px;
+        padding: 4px 10px;
+        white-space: nowrap;
+        font-weight: 600;
+      }
       & h1.bg-clip-text, & h1.admin\:bg-clip-text {
         background: none;
-        color: var(--navy);
+        color: var(--ink);
       }
-      & .profile-heading {
-        background: #f7faff;
-        border-color: var(--divider);
-        & h2 { color: var(--navy); }
-        & p { color: #50627b; }
-        & > div:first-child { background: #e2ecff; color: var(--primary-blue); }
+      & .profile-heading, & .section-bar, & .report-filters {
+        background: var(--primary);
+        border-color: transparent;
+        color: white;
+        & h2, & p, & label { color: white; }
+      }
+      & .profile-heading > div:first-child {
+        background: #ffffff20;
+        color: white;
       }
       & .report-filters {
-        background: white;
-        border: 1px solid var(--divider);
         border-radius: 10px;
         padding: 16px;
-        color: #354966;
+        & input, & select { background: white; color: var(--ink); }
+        & :is(input, select):focus-visible { outline: 2px solid var(--accent); }
       }
       & thead, & thead tr, & thead th {
-        background: var(--blue-wash);
-        color: #243f67;
-        border-color: var(--divider);
+        background: var(--primary-dark);
+        color: white;
+        border-color: #4338ca;
       }
       & :is(button, a):is(.bg-\[\#27348b\], .bg-blue-600, .bg-indigo-600,
           .from-indigo-600, .admin\:from-indigo-600).text-white {
-        background: var(--primary-blue);
+        background: var(--primary);
         box-shadow: 0 2px 4px #172b491a;
-        &:enabled:hover, &:any-link:hover { background: #1949aa; }
+        &:enabled:hover, &:any-link:hover { background: var(--primary-dark); }
       }
     }
   }

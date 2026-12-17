@@ -14,8 +14,7 @@
 // Non-teaching staff: accountant, librarian, driver, peon, ...
 // Saved in: staff (record) + users / user_roles (login, only for roles with a dashboard).
 
-import apiClient from "./apiClient";
-import { schoolAuthFetch } from "../src/utils/schoolAuth";
+import apiClient, { fetchSchoolFile } from "./apiClient";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
 
@@ -188,9 +187,7 @@ export async function deleteStaff(id: string) {
 
 // Photo needs the auth header, so it is loaded as a blob
 export async function fetchStaffPhoto(id: string): Promise<Blob | null> {
-  const res = await schoolAuthFetch(`${API_BASE_URL}/admin/add-staff/${id}/photo`);
-  if (!res.ok) return null;
-  return res.blob();
+  return fetchSchoolFile(`${API_BASE_URL}/admin/add-staff/${id}/photo`);
 }
 
 // Staff roles, genders, statuses and blood groups
