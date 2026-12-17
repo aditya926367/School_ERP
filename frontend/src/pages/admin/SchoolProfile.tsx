@@ -4,6 +4,7 @@
 // super admin's EDUCATION_BOARD master values. Logo, signature, stamp and
 // letterhead are uploaded to the backend (file_assets) as soon as they are chosen.
 
+import { imageToWebp } from "../../utils/imageToWebp";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent, ReactNode } from "react";
 import {
@@ -70,13 +71,6 @@ const BRANDING_CARDS: { kind: BrandingKind; title: string; description: string; 
     icon: <FileText size={20} />,
   },
 ];
-
-const TYPE_NAMES: Record<string, string> = {
-  "image/png": "PNG",
-  "image/jpeg": "JPG",
-  "image/webp": "WebP",
-  "application/pdf": "PDF",
-};
 
 const inputClassName =
   "w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10";
@@ -345,25 +339,27 @@ export default function SchoolProfile() {
     setErrorMessage("");
     setSuccessMessage("");
 
-    if (!rule.mime_types.includes(file.type)) {
-      setErrorMessage(
-        `${label}: allowed formats are ${rule.mime_types.map((m) => TYPE_NAMES[m] ?? m).join(", ")}.`
-      );
+    const isPdf = file.type === "application/pdf";
+    if (isPdf && !rule.mime_types.includes("application/pdf")) {
+      setErrorMessage(`Choose an image for ${label}.`);
       return;
     }
     if (file.size === 0) {
       setErrorMessage("The selected file is empty.");
       return;
     }
-    if (file.size > rule.max_bytes) {
+    if (isPdf && file.size > rule.max_bytes) {
       setErrorMessage(`${label} must be ${rule.max_bytes / (1024 * 1024)} MB or smaller.`);
       return;
     }
 
     setBusyKind(kind);
     try {
-      const dataUrl = await readFileAsDataUrl(file);
-      const result = await uploadBrandingFile(kind, file.name, dataUrl);
+      const dataUrl = isPdf
+        ? await readFileAsDataUrl(file)
+        : await imageToWebp(file, rule.max_bytes, kind === "letterhead" ? 3200 : 1600);
+      const fileName = isPdf ? file.name : file.name.replace(/\.[^.]+$/, "") + ".webp";
+      const result = await uploadBrandingFile(kind, fileName, dataUrl);
       setData(result);
       setSuccessMessage(`${label} uploaded and saved.`);
     } catch (error) {
@@ -497,7 +493,7 @@ export default function SchoolProfile() {
 
       <form onSubmit={saveChanges} noValidate>
         <section className="mb-6 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex items-center gap-3 border-b border-slate-200 px-6 py-5">
+          <div className="profile-heading flex items-center gap-3 border-b border-slate-200 px-6 py-5">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-600/10 text-indigo-700">
               <School size={21} />
             </div>
@@ -646,7 +642,7 @@ export default function SchoolProfile() {
       </form>
 
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex items-center gap-3 border-b border-slate-200 px-6 py-5">
+        <div className="profile-heading flex items-center gap-3 border-b border-slate-200 px-6 py-5">
           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-600/10 text-indigo-700">
             <ImageIcon size={21} />
           </div>
@@ -671,8 +667,8 @@ export default function SchoolProfile() {
                 icon={card.icon}
                 file={file}
                 previewUrl={file && preview?.fileId === file.id ? preview.url : null}
-                accept={rule.mime_types.join(",")}
-                formats={rule.mime_types.map((m) => TYPE_NAMES[m] ?? m).join(", ")}
+                accept={rule.mime_types.includes("application/pdf") ? "image/*,application/pdf" : "image/*"}
+                formats={rule.mime_types.includes("application/pdf") ? "Image (saved as WebP) or PDF" : "Image (saved as WebP)"}
                 maxMb={rule.max_bytes / (1024 * 1024)}
                 busy={busyKind === card.kind}
                 onPick={(picked) => void handleUpload(card.kind, picked)}
