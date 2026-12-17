@@ -15,6 +15,7 @@ body {
 
 @import "tailwindcss";
 @import "./dashboardPalette.css";
+@import "./erp.css";
 
 /* Prefer the local indicator when a page or action already provides one. */
 #root:has([data-dots-loader]:not(.request-indicator *)) .request-indicator {

@@ -23,6 +23,7 @@ import {
 import { useNavigate } from "react-router-dom";
 
 import { getAdminDashboard } from "../../api/admin/dashboardApi";
+import { modeLabel } from "../../api/accountant/accountantApi";
 import type { AdminDashboardData } from "../../api/admin/dashboardApi";
 import { getAccountantDashboard } from "../../api/accountant/accountantDashboardApi";
 import type { AccountantDashboardData } from "../../api/accountant/accountantDashboardApi";
@@ -460,14 +461,16 @@ export default function AdminDashboard() {
         collection={feesOn ? {
           title: "Today's Collection",
           amount: formatRupees(data.finance.today_collection),
-          bars: (finance.data?.daily_collection ?? []).slice(-7).map(day => ({
-            label: formatDate(day.date), amount: Number(day.collection), formatted: formatRupees(day.collection),
+          bars: data.finance.today_modes?.map(({ mode, payments, amount }) => ({
+            label: `${modeLabel(mode)} · ${payments} ${payments === 1 ? "payment" : "payments"}`,
+            amount: Number(amount),
+            formatted: formatRupees(amount),
           })),
           details: [
             ["Payments today", data.finance.today_payments],
-            ["This month", formatRupees(data.finance.month_collection)],
-            ["Academic year", formatRupees(data.finance.year_collection)],
-            ["Outstanding", finance.data ? formatRupees(finance.data.fee_overview.total_outstanding) : "?"],
+            ["Students paid", data.finance.today_students ?? "—"],
+            ["Average payment", data.finance.today_average == null ? "—" : formatRupees(data.finance.today_average)],
+            ["Largest payment", data.finance.today_largest == null ? "—" : formatRupees(data.finance.today_largest)],
           ],
           open: () => navigate("/daybookReport"),
         } : undefined}

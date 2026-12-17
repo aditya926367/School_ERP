@@ -1,3 +1,4 @@
+import { DataTable as RecordsTable, EmptyState } from "../../components/common/ErpUI";
 import { useRef, useState } from "react";
 import Pagination from "../../components/common/Pagination";
 import { getFeeOptions } from "../../../api/accountant/feeApi";
@@ -5,7 +6,7 @@ import { collectPayment, getFeeStudents, getStudentOutstanding, PAYMENT_MODES } 
 import type { FeeStudent, OutstandingInvoice, PaymentMode } from "../../../api/accountant/accountantApi";
 import { money, todayISO } from "./feeFormat";
 import { FaSearch, FaUserGraduate, FaFileInvoiceDollar } from "react-icons/fa";
-import { AccountantPageLoader, btn, card, Head, inputCls as baseInput, LongId, RecordsTable, RequestStatus } from "./feesShared";
+import { AccountantPageLoader, btn, card, Head, inputCls as baseInput, LongId, RequestStatus } from "./feesShared";
 import { errorMessage, useAccountantData } from "./useAccountantData";
 
 const inputCls = baseInput + " mt-2 block w-full min-w-0 font-normal text-slate-900 focus:ring-2 focus:ring-indigo-100";
@@ -38,11 +39,12 @@ export default function FeeCollection() {
 
   return <div className="min-h-[70vh] space-y-5 bg-slate-50 p-3 sm:p-6">
     <Head title="Fee Collection" sub="Find a student and record a payment against an outstanding invoice." />
+    <div className="grid items-start gap-3 xl:grid-cols-[300px_minmax(0,1fr)]">
     <section className={card + " overflow-hidden"}>
       <h2 className="section-bar flex items-center gap-3 bg-gradient-to-r from-[#27348b] to-indigo-600 px-5 py-4 font-semibold text-white">
         <FaUserGraduate aria-hidden="true" /> Find a student
       </h2>
-      <div className="grid gap-4 p-5 text-sm font-medium text-slate-700 md:grid-cols-2 xl:grid-cols-[1fr_1fr_2fr_2fr]">
+      <div className="grid gap-4 p-5 text-sm font-medium text-slate-700 md:grid-cols-2 xl:grid-cols-1">
         <label className="min-w-0">Class
           <select className={inputCls} value={classId} disabled={!options.data} onChange={event => {
             setClassId(event.target.value);
@@ -89,6 +91,8 @@ export default function FeeCollection() {
       {students.data?.length === 200 && <p className="px-5 pb-4 text-sm text-slate-600">Showing the first 200 matches. Narrow your search to find more students.</p>}
       {!students.loading && students.data?.length === 0 && <p className="px-5 pb-4 text-sm text-amber-800">No students found. Try another name or admission number.</p>}
     </section>
+    <div className="min-w-0 space-y-3">
+    {!student && <div className={card}><EmptyState>Select a student to view invoices and record a payment.</EmptyState></div>}
     {student && <section className={card + " grid overflow-hidden sm:grid-cols-3"}>
       <div className="bg-indigo-50 p-5">
         <h2 className="text-lg font-bold text-indigo-950">{student.name}</h2>
@@ -109,15 +113,17 @@ export default function FeeCollection() {
       <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900"><FaFileInvoiceDollar aria-hidden="true" className="text-indigo-600" /> Outstanding invoices</h2>
       <RecordsTable columns={["Invoice", "Due date", "Outstanding", "Action"]} rows={outstanding.data.invoices.map(row => ({
         id: row.id, cells: [<LongId value={row.invoice_no} />, row.due_date?.slice(0, 10) ?? "—", money(row.outstanding_amount),
-          <button className={btn + " whitespace-nowrap"} onClick={() => { setInvoice(row); setReceipt(""); }}>Collect payment</button>],
+          <button className={btn + " finance-action whitespace-nowrap"} onClick={() => { setInvoice(row); setReceipt(""); }}>Collect payment</button>],
       }))} />
     </>}
-    {pagination && <Pagination currentPage={page} pageSize={limit} totalPages={pagination.totalPages} totalItems={pagination.total}
+    {pagination && <Pagination numbered currentPage={page} pageSize={limit} totalPages={pagination.totalPages} totalItems={pagination.total}
       onPageChange={value => { setPage(value); setInvoice(undefined); }} onPageSizeChange={setLimit} />}
     {student && invoice && <PaymentForm key={invoice.id} invoice={invoice} studentId={student.id} onSuccess={(receiptNo, paidAmount) => {
       setInvoice(undefined); setReceipt(receiptNo); outstanding.reload();
       if (page > 1 && outstanding.data?.invoices.length === 1 && Number(invoice.outstanding_amount) === Number(paidAmount)) setPage(page - 1);
     }} onCancel={() => setInvoice(undefined)} />}
+    </div>
+    </div>
   </div>;
 }
 
@@ -187,7 +193,7 @@ function PaymentForm({ invoice, studentId, onSuccess, onCancel }: {
     {mode !== "cash" && <label>{REFERENCE_LABELS[mode]} * <input key={mode} className={inputCls} name="reference" maxLength={120} required
       pattern=".*\S.*" title="Enter the transaction reference" disabled={busy} /></label>}
     <div className="flex gap-2">
-      <button className={btn + " disabled:cursor-not-allowed disabled:opacity-60"} disabled={busy || !!amountError}>{busy ? "Saving…" : "Record payment"}</button>
+      <button className={btn + " finance-action disabled:cursor-not-allowed disabled:opacity-60"} disabled={busy || !!amountError}>{busy ? "Saving…" : "Record payment"}</button>
       <button type="button" onClick={onCancel} disabled={busy}
         className="rounded-lg border border-slate-300 px-4 py-2 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">Cancel</button>
     </div>

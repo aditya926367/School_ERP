@@ -1,3 +1,4 @@
+import { SessionSlot } from "../../components/common/ErpUI";
 import { getFinanceUser } from "../../../api/accountant/payrollApi";
 import { useAccountantData } from "./useAccountantData";
 // Accountant > Fee Structure (backend: /api/accountant/fee-heads, /fee-structures, /fee-options)
@@ -694,7 +695,7 @@ export default function FeeStructure() {
               setLoadError("");
               reload();
             }}
-            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#27348b] px-4 py-2 text-sm font-semibold text-white"
+            className="mt-4 inline-flex items-center gap-2 rounded-lg finance-action bg-[#27348b] px-4 py-2 text-sm font-semibold text-white"
           >
             <RefreshCw size={16} /> Try again
           </button>
@@ -737,7 +738,7 @@ export default function FeeStructure() {
                 ? "No active classes"
                 : undefined
             }
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-lg finance-action bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Plus size={18} />
             Add Fee Structure
@@ -921,7 +922,7 @@ export default function FeeStructure() {
             />
           </div>
 
-          <select value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} className={inputCls}>
+          <SessionSlot><select aria-label="Academic year" value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} className="h-9 max-w-28 rounded-lg bg-secondary px-2 text-sm font-semibold text-white lg:max-w-44">
             <option value="all">All Academic Years</option>
             {options.academic_years.map((y) => (
               <option key={y.id} value={y.id}>
@@ -929,7 +930,7 @@ export default function FeeStructure() {
                 {y.is_current ? " (current)" : ""}
               </option>
             ))}
-          </select>
+          </select></SessionSlot>
 
           <select value={classFilter} onChange={(e) => setClassFilter(e.target.value)} className={inputCls}>
             <option value="">All Classes</option>
@@ -1048,7 +1049,7 @@ export default function FeeStructure() {
                                 onClick={() => openEdit(row)}
                                 title="Edit"
                                 aria-label={`Edit ${row.name}`}
-                                className="rounded-lg border border-gray-200 p-2 text-blue-600 hover:bg-blue-50"
+                                className="finance-action edit rounded-lg p-2"
                               >
                                 <Pencil size={16} />
                               </button>
@@ -1598,7 +1599,7 @@ function FeeHeadsDialog({
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#27348b] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-lg finance-action bg-[#27348b] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
             >
               <Plus size={16} />
               {saving ? "Adding..." : "Add Fee Head"}
@@ -1756,7 +1757,7 @@ function ModalButtons({ saving, label, onCancel }: { saving: boolean; label: str
       <button
         type="submit"
         disabled={saving}
-        className="rounded-lg bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
+        className="rounded-lg finance-action bg-[#27348b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
       >
         {saving ? "Saving..." : label}
       </button>

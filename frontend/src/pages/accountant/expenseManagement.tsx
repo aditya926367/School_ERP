@@ -1,3 +1,5 @@
+import Pagination from "../../components/common/Pagination";
+import { DataTable as RecordsTable, KpiCard as Stat, ReportToolbar, StatusBadge } from "../../components/common/ErpUI";
 import DotsLoader from "../../components/common/DotsLoader";
 // Accountant (and Admin) > Expense Management
 // Record school expenses; they become "outflow" on the Dashboard and Finance Reports once paid.
@@ -20,7 +22,7 @@ import {
 } from "../../../api/accountant/expenseApi";
 import type { Expense, ExpenseFields, ExpenseStatus } from "../../../api/accountant/expenseApi";
 import { money, todayISO } from "./feeFormat";
-import { AccountantPageLoader, btn, card, Head, inputCls, LongId, RecordsTable, RequestStatus, Stat } from "./feesShared";
+import { AccountantPageLoader, btn, Head, inputCls, LongId, RequestStatus } from "./feesShared";
 import { errorMessage, useAccountantData } from "./useAccountantData";
 
 const outlineBtn = "h-9 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50";
@@ -96,7 +98,7 @@ function ExpenseForm({ expense, onDone, onClose }: { expense?: Expense; onDone: 
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onClose} disabled={busy} className={outlineBtn}>Cancel</button>
-        <button className={btn} disabled={busy}>{busy ? <DotsLoader size="sm" tone="inherit" label="Saving" /> : expense ? "Save changes" : "Save as draft"}</button>
+        <button className={btn + " finance-action"} disabled={busy}>{busy ? <DotsLoader size="sm" tone="inherit" label="Saving" /> : expense ? "Save changes" : "Save as draft"}</button>
       </div>
     </form>
   );
@@ -142,7 +144,7 @@ function PayForm({ expense, onDone, onClose }: { expense: Expense; onDone: () =>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onClose} disabled={busy} className={outlineBtn}>Cancel</button>
-        <button className={btn} disabled={busy}>{busy ? <DotsLoader size="sm" tone="inherit" label="Saving" /> : "Record payment"}</button>
+        <button className={btn + " finance-action"} disabled={busy}>{busy ? <DotsLoader size="sm" tone="inherit" label="Saving" /> : "Record payment"}</button>
       </div>
     </form>
   );
@@ -217,14 +219,14 @@ export default function ExpenseManagement() {
 
   const totals = summary.data?.summary;
   const expenses = list.data?.expenses ?? [];
-  const pages = list.data?.pagination.totalPages ?? 1;
+  const pagination = list.data?.pagination;
 
   return (
     <div className="space-y-6 p-4 sm:p-6">
       <Head
         title="Expense Management"
         sub="Record school expenses. Paid expenses count as outflow in the Dashboard and Finance Reports."
-        right={<button type="button" className={btn} onClick={() => setDialog({ kind: "form" })}>+ New expense</button>}
+
       />
 
       {totals && (
@@ -236,7 +238,7 @@ export default function ExpenseManagement() {
         </div>
       )}
 
-      <div className={`${card} report-filters flex flex-wrap items-end gap-3 p-4`}>
+      <ReportToolbar>
         <label className="text-sm font-medium text-gray-700">Status
           <select value={status} onChange={(e) => { setStatus(e.target.value as ExpenseStatus | ""); setPage(1); }} className={`${inputCls} mt-1 block w-48`}>
             <option value="">All</option>
@@ -246,12 +248,13 @@ export default function ExpenseManagement() {
         <label className="text-sm font-medium text-gray-700">Search
           <input value={search} maxLength={120} placeholder="Expense no, category, payee…" onChange={(e) => { setSearch(e.target.value); setPage(1); }} className={`${inputCls} mt-1 block w-64`} />
         </label>
-      </div>
+        <div className="ml-auto"><button type="button" className={btn + " finance-action"} onClick={() => setDialog({ kind: "form" })}>+ New expense</button></div>
+      </ReportToolbar>
 
       {notice && <p role="status" className="rounded-lg bg-blue-50 px-4 py-2 text-sm text-blue-800">{notice}</p>}
       <RequestStatus loading={list.loading} error={list.error} reload={list.reload} />
 
-      <RecordsTable
+      {list.data && <RecordsTable
         columns={["Expense no.", "Date", "Category", "Paid to", "Amount", "Status", "Action"]}
         rows={expenses.map((e) => ({
           id: e.id,
@@ -262,35 +265,30 @@ export default function ExpenseManagement() {
             e.payee ?? "—",
             <span className="font-semibold">{money(e.amount)}</span>,
             <span>
-              <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[e.status]}`}>{statusLabel(e.status)}</span>
+              <StatusBadge className={STATUS_STYLE[e.status]}>{statusLabel(e.status)}</StatusBadge>
               {e.status === "paid" && <span className="mt-1 block text-xs text-gray-500">{day(e.payment_date)} · {modeLabel(e.payment_mode)}{e.reference_no ? ` · ${e.reference_no}` : ""}</span>}
             </span>,
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               {e.status === "draft" && <>
-                <button type="button" className={outlineBtn} disabled={rowBusy === e.id} onClick={() => setDialog({ kind: "form", expense: e })}>Edit</button>
-                <button type="button" className={outlineBtn} disabled={rowBusy === e.id}
+                <button type="button" className={outlineBtn + " finance-action edit"} disabled={rowBusy === e.id} onClick={() => setDialog({ kind: "form", expense: e })}>Edit</button>
+                <button type="button" className={outlineBtn + " finance-action"} disabled={rowBusy === e.id}
                   onClick={() => rowAction(e, () => submitExpense(e.id), `${e.expense_no} sent to the admin for approval.`)}>Submit</button>
               </>}
               {e.status === "submitted" && isAdmin &&
-                <button type="button" className={outlineBtn} disabled={rowBusy === e.id}
+                <button type="button" className={outlineBtn + " finance-action"} disabled={rowBusy === e.id}
                   onClick={() => rowAction(e, () => approveExpense(e.id), `${e.expense_no} approved.`)}>Approve</button>}
               {e.status === "submitted" && !isAdmin && <span className="text-xs text-gray-500">Waiting for admin</span>}
               {e.status === "approved" &&
-                <button type="button" className={outlineBtn} disabled={rowBusy === e.id} onClick={() => setDialog({ kind: "pay", expense: e })}>Pay</button>}
+                <button type="button" className={outlineBtn + " finance-action"} disabled={rowBusy === e.id} onClick={() => setDialog({ kind: "pay", expense: e })}>Pay</button>}
               {isAdmin && e.status !== "paid" && e.status !== "cancelled" &&
-                <button type="button" className={outlineBtn} disabled={rowBusy === e.id} onClick={() => setDialog({ kind: "cancel", expense: e })}>Cancel</button>}
+                <button type="button" className={outlineBtn + " finance-action reject"} disabled={rowBusy === e.id} onClick={() => setDialog({ kind: "cancel", expense: e })}>Cancel</button>}
             </div>,
           ],
         }))}
-      />
+      />}
 
-      {pages > 1 && (
-        <div className="flex items-center justify-end gap-2 text-sm">
-          <button type="button" className={outlineBtn} disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</button>
-          <span>Page {page} of {pages}</span>
-          <button type="button" className={outlineBtn} disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>Next</button>
-        </div>
-      )}
+      {pagination && <Pagination numbered currentPage={page} pageSize={pagination.limit} totalPages={pagination.totalPages}
+        totalItems={pagination.total} onPageChange={setPage} />}
 
       {dialog && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">

@@ -576,8 +576,8 @@ function ClassCard({
               <StatusPill status={schoolClass.status} />
             </div>
             <p className="mt-0.5 text-xs text-slate-600">
-              {schoolClass.sections.length} {schoolClass.sections.length === 1 ? "section" : "sections"} ?{" "}
-              {schoolClass.student_count} {schoolClass.student_count === 1 ? "student" : "students"} ?{" "}
+              {schoolClass.sections.length} {schoolClass.sections.length === 1 ? "section" : "sections"} &middot;{" "}
+              {schoolClass.student_count} {schoolClass.student_count === 1 ? "student" : "students"} &middot;{" "}
               {schoolClass.subjects.length} {schoolClass.subjects.length === 1 ? "subject" : "subjects"}
             </p>
           </div>

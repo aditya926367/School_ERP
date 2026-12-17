@@ -10,7 +10,7 @@ export default function CsvExport({ disabled, exportRows }: {
   const [error, setError] = useState("");
 
   return <div className="space-y-2">
-    <button type="button" className={btn} disabled={disabled || busy} onClick={async () => {
+    <button type="button" className={btn + " finance-action utility"} disabled={disabled || busy} onClick={async () => {
       setBusy(true);
       setError("");
       try { await exportRows(); }

@@ -1,3 +1,4 @@
+import { DataTable as RecordsTable } from "../../components/common/ErpUI";
 import { useState } from "react";
 import { CalendarDays, CircleCheck, CircleAlert, Clock3 } from "lucide-react";
 import { clearBankAmount, getReconciliationDays, saveBankAmount } from "../../../api/accountant/accountantApi";
@@ -5,7 +6,7 @@ import type { ReconciliationDay } from "../../../api/accountant/accountantApi";
 import { DateRangeFields } from "./DateRangeFields";
 import { useMonthRange } from "./useAccountantData";
 import { money } from "./feeFormat";
-import { AccountantPageLoader, btn, Head, inputCls, RecordsTable, RequestStatus } from "./feesShared";
+import { AccountantPageLoader, btn, Head, inputCls, RequestStatus } from "./feesShared";
 import { errorMessage, useAccountantData } from "./useAccountantData";
 
 const results = {
@@ -41,7 +42,7 @@ function BankAmount({ row, reload }: { row: ReconciliationDay; reload: () => voi
     }
   }}>
     <input aria-label={`Bank amount for ${row.date}`} type="number" min="0" step="0.01" value={amount} onChange={event => setAmount(event.target.value)} className={`${inputCls} w-36`} />
-    <button className={btn + " disabled:opacity-50"} disabled={busy || amount === (row.bank_amount ?? "")}>{amount === "" ? "Clear" : "Save"}</button>
+    <button className={btn + " finance-action disabled:opacity-50"} disabled={busy || amount === (row.bank_amount ?? "")}>{amount === "" ? "Clear" : "Save"}</button>
     {error && <p className="w-full text-rose-700" role="alert">{error}</p>}
   </form>;
 }

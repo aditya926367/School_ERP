@@ -124,7 +124,7 @@ export default function InvoiceGeneration({ onCreated }: { onCreated: (invoice: 
         {assignment && !year && <RequestStatus {...options} />}
         {assignment && <RequestStatus {...existing} />}
         <label>Due date * <input className={inputCls} type="date" name="due_date" min={today} required disabled={busy} /></label>
-        <button className={btn} disabled={busy || !assignment || !existing.data || defaultCycle === undefined}>Generate bill</button>
+        <button className={btn + " finance-action"} disabled={busy || !assignment || !existing.data || defaultCycle === undefined}>Generate bill</button>
         {allBilled && <p role="status" className="w-full rounded-lg border border-amber-200 bg-amber-50 p-2 text-sm text-amber-800">
           Every billing period for this fee assignment already has a bill. Open it from the list below instead of generating a new one.
         </p>}
@@ -147,7 +147,7 @@ export default function InvoiceGeneration({ onCreated }: { onCreated: (invoice: 
             <input type="checkbox" name="optional" value={item.fee_head_id} /> {item.fee_heads.name} · {money(item.amount)}
           </label>)}
         </fieldset>}
-        <button className={btn} disabled={busy || !structure}>Assign fees</button>
+        <button className={btn + " finance-action"} disabled={busy || !structure}>Assign fees</button>
       </form>}
     </>}
     {error && <p role="alert" className="text-red-700">{error}</p>}

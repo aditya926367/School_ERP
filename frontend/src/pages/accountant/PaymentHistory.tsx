@@ -1,3 +1,4 @@
+import { DataTable as RecordsTable, KpiCard as Stat, ReportToolbar } from "../../components/common/ErpUI";
 import CsvExport from "./CsvExport";
 import { downloadCsv, loadCsvPages } from "./exportCsv";
 import { useEffect, useState } from "react";
@@ -6,7 +7,7 @@ import { getPaymentHistory, getReceipt, modeLabel, PAYMENT_MODES, studentName } 
 import type { PaymentMode } from "../../../api/accountant/accountantApi";
 import Pagination from "../../components/common/Pagination";
 import { money, todayISO } from "./feeFormat";
-import { AccountantPageLoader, btn, card, Head, inputCls, LongId, RecordsTable, RequestStatus, Stat } from "./feesShared";
+import { AccountantPageLoader, btn, card, Head, inputCls, LongId, RequestStatus } from "./feesShared";
 import { useAccountantData } from "./useAccountantData";
 
 // A date box reports half-typed years (e.g. 0002-12-17) while the user types: use only full dates
@@ -59,7 +60,7 @@ export default function PaymentHistory({ dayBook = false }: { dayBook?: boolean 
   return <div className="space-y-6 bg-slate-50 p-6">
     <Head title={dayBook ? "Day Book Report" : "Receipts"} sub={dayBook ? "Fee collections for the selected day." : "Search and print recorded payment receipts."} />
     {selected ? <>
-      <button className={btn + " print:hidden"} onClick={() => setSelected("")}>Back to payments</button>
+      <button className={btn + " finance-action utility print:hidden"} onClick={() => setSelected("")}>Back to payments</button>
       <RequestStatus {...receipt} />
       {receipt.data && <section className={card + " space-y-4 p-6"}>
         <h2 className="text-xl font-semibold">{receipt.data.school?.name}</h2>
@@ -72,10 +73,10 @@ export default function PaymentHistory({ dayBook = false }: { dayBook?: boolean 
         <RecordsTable columns={["Invoice", "Amount applied"]} rows={receipt.data.allocations.map(row => ({
           id: row.invoice_id, cells: [<LongId value={row.invoice_no} />, money(row.amount)],
         }))} />
-        <button className={btn + " print:hidden"} onClick={() => window.print()}>Print receipt</button>
+        <button className={btn + " finance-action utility print:hidden"} onClick={() => window.print()}>Print receipt</button>
       </section>}
     </> : <>
-      <div className="report-filters flex flex-wrap gap-3">
+      <ReportToolbar>
         {dayBook && <input className={inputCls} aria-label="Payment date" type="date" value={dateInput} onChange={event => { setDateInput(event.target.value); if (isFullDate(event.target.value)) { setDate(event.target.value); setPage(1); } }} />}
         {!dayBook && <>
           <label>From <input className={inputCls} type="date" value={fromInput} max={to || undefined} onChange={event => changeDate("from", event.target.value)} /></label>
@@ -86,7 +87,7 @@ export default function PaymentHistory({ dayBook = false }: { dayBook?: boolean 
           <option value="">All payment modes</option>
           {PAYMENT_MODES.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
-      </div>
+      </ReportToolbar>
       <RequestStatus {...request} />
       {request.data && <>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -107,10 +108,10 @@ export default function PaymentHistory({ dayBook = false }: { dayBook?: boolean 
         <RecordsTable columns={["Receipt", "Student", "Date", "Mode", "Amount", "Action"]} rows={request.data.payments.map(row => ({
           id: row.id, cells: [<LongId value={row.receipt_no} />, `${studentName(row.student)} · ${row.student.admission_no}`,
             row.payment_date.slice(0, 10), modeLabel(row.payment_mode), money(row.amount),
-            <button className={btn + " whitespace-nowrap"} onClick={() => setSelected(row.id)}>View receipt</button>],
+            <button className={btn + " finance-action utility whitespace-nowrap"} onClick={() => setSelected(row.id)}>View receipt</button>],
         }))} />
       </>}
-      {pagination && <Pagination currentPage={page} pageSize={limit} totalPages={pagination.totalPages} totalItems={pagination.total} onPageChange={setPage} onPageSizeChange={setLimit} />}
+      {pagination && <Pagination numbered currentPage={page} pageSize={limit} totalPages={pagination.totalPages} totalItems={pagination.total} onPageChange={setPage} onPageSizeChange={setLimit} />}
     </>}
   </div>;
 }

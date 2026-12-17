@@ -1,3 +1,4 @@
+import { DataTable as RecordsTable, KpiCard as Stat, ReportToolbar } from "../../components/common/ErpUI";
 import CsvExport from "./CsvExport";
 import { downloadCsv, loadCsvPages } from "./exportCsv";
 import { useState } from "react";
@@ -6,7 +7,7 @@ import type { DueStatus } from "../../../api/accountant/accountantApi";
 import { getFeeOptions } from "../../../api/accountant/feeApi";
 import Pagination from "../../components/common/Pagination";
 import { money } from "./feeFormat";
-import { AccountantPageLoader, btn, Head, inputCls, LongId, RecordsTable, RequestStatus, Stat } from "./feesShared";
+import { AccountantPageLoader, btn, Head, inputCls, LongId, RequestStatus } from "./feesShared";
 import { errorMessage, useAccountantData } from "./useAccountantData";
 
 export default function PendingDues() {
@@ -42,7 +43,7 @@ export default function PendingDues() {
 
   return <div className="space-y-6 bg-slate-50 p-6">
     <Head title="Pending Dues" sub="Send a fee reminder to the student and linked guardians with active accounts." />
-    <div className="report-filters flex flex-wrap gap-3">
+    <ReportToolbar>
       <input className={inputCls} aria-label="Search pending dues" placeholder="Search dues" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
       <select className={inputCls} aria-label="Class" value={classId} onChange={event => { setClassId(event.target.value); setPage(1); }}>
         <option value="">All classes</option>
@@ -52,7 +53,7 @@ export default function PendingDues() {
         <option value="all">All due statuses</option><option value="overdue">Overdue</option><option value="upcoming">Upcoming</option>
         <option value="due_today">Due today</option><option value="undated">Undated</option>
       </select>
-    </div>
+    </ReportToolbar>
     {options.error && <RequestStatus {...options} />}
     <RequestStatus {...request} />
     {notice.message && <p role="status">{notice.message}</p>}
@@ -80,8 +81,8 @@ export default function PendingDues() {
         <span className="due-badge">{invoice.due_status.replaceAll("_", " ")}</span>,
         invoice.reminded_today
           ? <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-800">Reminder recorded today</span>
-          : <button className={btn} disabled={busy} onClick={() => void remind(invoice.invoice_id)}>Send reminder</button>],
+          : <button className={btn + " finance-action"} disabled={busy} onClick={() => void remind(invoice.invoice_id)}>Send reminder</button>],
     }))} />}
-    {pagination && <Pagination currentPage={page} pageSize={limit} totalPages={pagination.totalPages} totalItems={pagination.total} onPageChange={setPage} onPageSizeChange={setLimit} />}
+    {pagination && <Pagination numbered currentPage={page} pageSize={limit} totalPages={pagination.totalPages} totalItems={pagination.total} onPageChange={setPage} onPageSizeChange={setLimit} />}
   </div>;
 }

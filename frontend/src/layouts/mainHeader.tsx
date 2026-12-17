@@ -74,6 +74,8 @@ function useSchoolHeader() {
 }
 
 type Props = {
+  expanded?: boolean;
+  item?: { label: string; icon: React.ElementType };
   // Opens the sidebar on small screens. Optional, so the header also works on its own.
   onMenuClick?: () => void;
 };
@@ -179,7 +181,7 @@ const adminList = ["My Profile", "Change Password", "Settings"];
 
 // ---------- Header ----------
 
-export default function MainHeader({ onMenuClick }: Props) {
+export default function MainHeader({ onMenuClick, expanded, item }: Props) {
   const navigate = useNavigate();
   // Auto logout after the inactivity time chosen in Settings (school users only)
   useIdleLogout();
@@ -251,12 +253,14 @@ export default function MainHeader({ onMenuClick }: Props) {
             {/* Hamburger: opens the sidebar, visible only below the lg breakpoint */}
             <button
               onClick={onMenuClick}
-              className="shrink-0 rounded-lg p-2 text-[#2a2a63] hover:bg-gray-100 lg:hidden"
-              aria-label="Open menu"
+              className={'shrink-0 rounded-lg p-2 text-[#2a2a63] hover:bg-gray-100 ' + (expanded === undefined ? "lg:hidden" : "")}
+              aria-expanded={expanded}
+              aria-label={expanded ? "Close menu" : "Open menu"}
             >
               <MenuIcon />
             </button>
 
+            {item ? <div className="flex min-w-0 items-center gap-2 text-white"><item.icon size={22} className="shrink-0" /><div className="min-w-0"><p className="truncate text-lg font-semibold">{item.label}</p><p className="truncate text-xs text-slate-300">{schoolName}</p></div></div> : <>
             {/* Logo from School Profile; placeholder until one is uploaded */}
             {logoUrl && !logoBroken ? (
               <img
@@ -288,10 +292,12 @@ export default function MainHeader({ onMenuClick }: Props) {
                 </div>
               )}
             </div>
+            </>}
           </div>
 
           {/* RIGHT SIDE */}
           <div className="flex shrink-0 items-center gap-1 sm:gap-3 lg:gap-5">
+            {expanded !== undefined && <div id="erp-session" className="empty:hidden" />}
             {/* Switch Campus: shown in the header on lg screens and bigger */}
             {showCampusSwitcher && (
               <div className="hidden items-center gap-2 lg:flex">

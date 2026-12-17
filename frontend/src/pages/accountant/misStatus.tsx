@@ -1,7 +1,8 @@
+import { DataTable as RecordsTable } from "../../components/common/ErpUI";
 import { ChartNoAxesCombined, CircleCheck, Clock3, FileText, GraduationCap } from "lucide-react";
 import { getClassWiseFinance, getFinanceSummary } from "../../../api/accountant/accountantApi";
 import { money } from "./feeFormat";
-import { AccountantPageLoader, Head, RecordsTable, RequestStatus } from "./feesShared";
+import { AccountantPageLoader, Head, RequestStatus } from "./feesShared";
 import { useAccountantData } from "./useAccountantData";
 
 export default function MisStatus() {

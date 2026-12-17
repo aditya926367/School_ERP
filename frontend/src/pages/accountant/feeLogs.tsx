@@ -1,7 +1,8 @@
+import { DataTable as RecordsTable } from "../../components/common/ErpUI";
 import { useState } from "react";
 import { ClipboardList, FileText, Receipt, UserCheck } from "lucide-react";
 import { getFeeLogs } from "../../../api/accountant/accountantApi";
-import { AccountantPageLoader, Head, inputCls, RecordsTable, RequestStatus } from "./feesShared";
+import { AccountantPageLoader, Head, inputCls, RequestStatus } from "./feesShared";
 import { DateRangeFields } from "./DateRangeFields";
 import { useAccountantData, useMonthRange } from "./useAccountantData";
 

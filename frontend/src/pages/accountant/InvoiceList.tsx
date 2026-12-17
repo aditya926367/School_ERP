@@ -1,10 +1,11 @@
+import { DataTable as RecordsTable, ReportToolbar } from "../../components/common/ErpUI";
 import InvoiceGeneration from "./InvoiceGeneration";
 import { useState } from "react";
 import { getChallan, getInvoices, studentName } from "../../../api/accountant/accountantApi";
 import type { Challan, Invoice } from "../../../api/accountant/accountantApi";
 import Pagination from "../../components/common/Pagination";
 import { money } from "./feeFormat";
-import { AccountantPageLoader, btn, card, Head, inputCls, LongId, RecordsTable, RequestStatus } from "./feesShared";
+import { AccountantPageLoader, btn, card, Head, inputCls, LongId, RequestStatus } from "./feesShared";
 import { useAccountantData } from "./useAccountantData";
 
 export default function InvoiceList({ challans = false }: { challans?: boolean }) {
@@ -23,23 +24,25 @@ export default function InvoiceList({ challans = false }: { challans?: boolean }
   return <div className="space-y-6 bg-slate-50 p-6">
     <Head title={challans ? "Fee Challan" : "Student Fee Bills"} sub="Search and print student fee documents." />
     {selected ? <>
-      <button className={btn + " print:hidden"} onClick={() => setSelected(undefined)}>Back to list</button>
+      <button className={btn + " finance-action utility print:hidden"} onClick={() => setSelected(undefined)}>Back to list</button>
       {challans ? <>
         <RequestStatus {...document} />
         {document.data && <InvoiceDocument invoice={selected} challan={document.data} />}
       </> : <InvoiceDocument invoice={selected} />}
     </> : <>
-      {!challans && <button className={btn} onClick={() => setGenerating(value => !value)}>{generating ? "Close bill form" : "Generate bill"}</button>}
       {generating && <InvoiceGeneration onCreated={invoice => { setGenerating(false); setSelected(invoice); request.reload(); }} />}
-      <input className={inputCls} aria-label="Search invoices" placeholder="Search by student name, admission no. or invoice no." value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
+      <ReportToolbar>
+        <input className={inputCls} aria-label="Search invoices" placeholder="Search by student name, admission no. or invoice no." value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
+        {!challans && <button className={btn + " finance-action ml-auto"} onClick={() => setGenerating(value => !value)}>{generating ? "Close bill form" : "Generate bill"}</button>}
+      </ReportToolbar>
       <RequestStatus {...request} />
       {request.data && <RecordsTable columns={["Invoice", "Student", "Academic year", "Due date", "Total", "Outstanding", "Status", "Action"]} rows={request.data.invoices.map(invoice => ({
         id: invoice.id,
         cells: [<LongId value={invoice.invoice_no} />, studentName(invoice.students), invoice.academic_years.name, invoice.due_date?.slice(0, 10) ?? "—",
           money(invoice.total_amount), money(invoice.outstanding_amount), invoice.payment_status.replaceAll("_", " "),
-          <button className={btn} onClick={() => setSelected(invoice)}>View</button>],
+          <button className={btn + " finance-action utility"} onClick={() => setSelected(invoice)}>View</button>],
       }))} />}
-      {pagination && <Pagination currentPage={page} pageSize={limit} totalPages={pagination.totalPages} totalItems={pagination.total} onPageChange={setPage} onPageSizeChange={setLimit} />}
+      {pagination && <Pagination numbered currentPage={page} pageSize={limit} totalPages={pagination.totalPages} totalItems={pagination.total} onPageChange={setPage} onPageSizeChange={setLimit} />}
     </>}
   </div>;
 }
@@ -54,6 +57,6 @@ function InvoiceDocument({ invoice, challan }: { invoice: Invoice; challan?: Cha
     <p className="break-all">Invoice {invoice.invoice_no} · Due {invoice.due_date?.slice(0, 10) ?? "—"}</p>
     <RecordsTable columns={["Description", "Amount"]} rows={items.map(item => ({ id: item.id, cells: [item.description ?? "Fee", money(item.line_total)] }))} />
     <p>Total {money(invoice.total_amount)} · Paid {money(invoice.paid_amount)} · Balance {money(challan?.amount_payable ?? invoice.outstanding_amount)}</p>
-    <button className={btn + " print:hidden"} onClick={() => window.print()}>Print</button>
+    <button className={btn + " finance-action utility print:hidden"} onClick={() => window.print()}>Print</button>
   </section>;
 }

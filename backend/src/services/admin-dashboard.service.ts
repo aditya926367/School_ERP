@@ -313,37 +313,39 @@ export async function getAdminDashboard(
         AND s.staff_type = 'teaching'
     `), [{ total_teachers: 0, recorded_teachers: 0, present: 0, absent: 0, late: 0, leave: 0, not_marked: 0 }]);
 
-    // School-wide cash collection
+    // Use the same successful payments for the daily totals and mode breakdown.
 
     const financeQuery = whenEnabled(features.FEES, () => tx.$queryRaw<
       Record<string, unknown>[]
     >(Prisma.sql`
+      WITH month_payments AS (
+        SELECT payment_date, student_id, payment_mode, amount
+        FROM school_erp.fee_payments
+        WHERE school_id = ${schoolId}::uuid
+          AND status = 'success'
+          AND payment_date BETWEEN DATE_TRUNC('month', ${today})::date AND ${today}
+      ), today_payments AS (
+        SELECT * FROM month_payments WHERE payment_date = ${today}
+      ), by_mode AS (
+        SELECT payment_mode, COUNT(*)::integer AS payments, SUM(amount) AS total
+        FROM today_payments
+        GROUP BY payment_mode
+      )
       SELECT
-        COALESCE(
-          SUM(amount) FILTER (
-            WHERE payment_date = ${today}
-          ),
-          0
-        )::text AS today_collection,
-
-        COALESCE(
-          SUM(amount) FILTER (
-            WHERE payment_date >=
-              DATE_TRUNC('month', ${today})::date
-              AND payment_date <= ${today}
-          ),
-          0
-        )::text AS month_collection,
-
-        COUNT(*) FILTER (
-          WHERE payment_date = ${today}
-        )::integer AS today_payments
-
-      FROM school_erp.fee_payments
-
-      WHERE school_id = ${schoolId}::uuid
-        AND status = 'success'
-    `), [{ today_collection: "0", month_collection: "0", today_payments: 0 }]);
+        (SELECT COALESCE(SUM(amount), 0)::text FROM month_payments) AS month_collection,
+        COALESCE(SUM(amount), 0)::text AS today_collection,
+        COUNT(*)::integer AS today_payments,
+        COUNT(DISTINCT student_id)::integer AS today_students,
+        ROUND(AVG(amount), 2)::text AS today_average,
+        MAX(amount)::text AS today_largest,
+        (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+          'mode', payment_mode, 'payments', payments, 'amount', total::text
+        ) ORDER BY total DESC, payment_mode), '[]'::jsonb) FROM by_mode) AS today_modes
+      FROM today_payments
+    `), [{
+      today_collection: "0", month_collection: "0", today_payments: 0,
+      today_students: 0, today_average: null, today_largest: null, today_modes: [],
+    }]);
 
     // Student distribution by class
 
