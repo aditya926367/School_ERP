@@ -197,6 +197,7 @@ const roleMenus: Record<UserRole, MenuGroup[]> = {
         { label: "Fee Collection", path: "/feeCollection", icon: CircleDollarSign },
         { label: "Receipts", path: "/receipts", icon: Receipt },
         { label: "Pending Dues", path: "/pendingdues", icon: WalletCards },
+        { label: "Daybook Report", path: "/daybookReport", icon: BookMarked },
         { label: "Finance Reports", path: "/financeReports", icon: BarChart3 },
         // The admin approves the expenses the accountant submits
         { label: "Expense Management", path: "/expenseManagement", icon: Receipt },
@@ -506,7 +507,6 @@ const accountantPaths = [
   "/accountantdashboard",
   "/studentfeebill",
   "/feechallan",
-  "/daybookreport",
   "/reconciliation",
   "/misstatus",
   "/monthlyprojection",
