@@ -147,6 +147,7 @@ import SalaryPayments from "./pages/accountant/payroll/salaryPayments.tsx";
 import Payslips from "./pages/accountant/payroll/paySlips.tsx";
 import AccountantMessages from "./pages/accountant/Messages.tsx";
 import ExpenseManagement from "./pages/accountant/expenseManagement.tsx";
+import TransportPage from "./pages/transport/TransportPage.tsx";
 import LibrarianMessages from "./pages/librarian/Messages.tsx";
 
 
@@ -427,6 +428,7 @@ function App() {
           <Route path="/payslips" element={<Payslips />} />
           <Route path="/accountant/messages" element={<AccountantMessages />} />
           <Route path="/expenseManagement" element={<ExpenseManagement />} />
+          <Route path="/transport" element={<TransportPage />} />
           <Route path="/library/messages" element={<LibrarianMessages />} />
 
 

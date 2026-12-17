@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Download, FileText } from "lucide-react";
+import { Bus, Download, FileText } from "lucide-react";
+import { Link } from "react-router-dom";
+import { categoryLabel, getTransportSummary } from "../../../api/transportApi";
 import { downloadCsv } from "./exportCsv";
 import { getCashFlowSummary, getDailyCollection, getPaymentModeReport, modeLabel } from "../../../api/accountantApi";
 import { getSchoolHeader } from "../../../api/schoolProfileApi";
@@ -53,7 +55,11 @@ export default function FinanceReports() {
     const [daily, modes, cashFlow] = await Promise.all([
       getDailyCollection(range), getPaymentModeReport(range), getCashFlowSummary(range),
     ]);
-    return { daily, modes: modes.records, cashFlow };
+    // Transport costs per bus for the same dates (only when the school has the module)
+    const transport = cashFlow.feature_access?.TRANSPORT
+      ? await getTransportSummary(from, to).catch(() => null)
+      : null;
+    return { daily, modes: modes.records, cashFlow, transport };
   }, [from, to]);
   const report = request.data;
 
@@ -68,6 +74,7 @@ export default function FinanceReports() {
     daily: report.daily.records,
     modes: report.modes,
     cashFlow: report.cashFlow,
+    transport: report.transport,
   } : null;
 
   const run = (action: (data: FinanceReportData) => void) => () => {
@@ -82,7 +89,7 @@ export default function FinanceReports() {
   const busy = !report || request.loading;
 
   return <div className="space-y-6 bg-slate-50 p-6">
-    <Head title="Finance Reports" sub="Collections, expenses and salary payments for the selected dates." />
+    <Head title="Finance Reports" sub="Collections, expenses, salary payments and transport costs for the selected dates." />
     <DateRangeFields {...dates} />
     <div className="space-y-2">
       <div className="flex flex-wrap gap-3">
@@ -116,9 +123,38 @@ export default function FinanceReports() {
         { id: "fee", cells: ["Fee collection", money(report.cashFlow.total_fee_collections)] },
         { id: "exp", cells: ["Paid expenses", money(report.cashFlow.total_paid_expenses)] },
         { id: "sal", cells: ["Salary payments", money(report.cashFlow.total_salary_payments)] },
+        { id: "trn", cells: ["Transport (fuel + bus expenses)", money(report.cashFlow.total_transport_expenses ?? "0")] },
         { id: "out", cells: ["Total outflow", money(report.cashFlow.total_outflow)] },
         { id: "net", cells: ["Net cash flow", money(report.cashFlow.collections_less_total_outflow)] },
       ]} />
+
+      {report.transport && <>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-lg font-semibold"><Bus size={18} className="text-amber-600" /> Transport costs</h2>
+          <Link to="/transport" className="text-sm font-semibold text-[#27348b] hover:underline">Open Transport</Link>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat label="Total transport cost" value={money(report.transport.totals.total_cost)} tone="text-rose-700" />
+          <Stat label="Fuel cost" value={money(report.transport.totals.fuel_cost)} />
+          <Stat label="Other bus expenses" value={money(report.transport.totals.other_expenses)} />
+          <Stat label="Distance covered" value={`${Number(report.transport.totals.distance_km).toLocaleString("en-IN")} km`} />
+        </div>
+        <RecordsTable columns={["Bus", "Distance", "Fuel filled", "Fuel cost", "Other expenses", "Total", "Cost / km"]} rows={report.transport.buses.map(bus => ({
+          id: bus.id, cells: [
+            <span className="whitespace-nowrap font-medium">Bus {bus.bus_no} · {bus.name}</span>,
+            `${Number(bus.distance_km).toLocaleString("en-IN")} km`,
+            `${Number(bus.fuel_litres).toLocaleString("en-IN")} L`,
+            money(bus.fuel_cost), money(bus.other_expenses),
+            <strong>{money(bus.total_cost)}</strong>,
+            bus.cost_per_km ? money(bus.cost_per_km) : "—",
+          ],
+        }))} />
+        {report.transport.categories.length > 0 && (
+          <RecordsTable columns={["Bus expense type", "Entries", "Amount"]} rows={report.transport.categories.map(row => ({
+            id: row.category, cells: [categoryLabel(row.category), row.count, money(row.amount)],
+          }))} />
+        )}
+      </>}
     </>}
   </div>;
 }

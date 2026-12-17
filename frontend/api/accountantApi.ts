@@ -400,6 +400,8 @@ export function getCashFlowSummary(range: DateRange) {
     total_fee_collections: string;
     total_paid_expenses: string;
     total_salary_payments: string;
+    // Bus fuel + bus expenses (Transport module; "0.00" when it is off)
+    total_transport_expenses?: string;
     total_outflow: string;
     collections_less_expenses: string;
     collections_less_total_outflow: string;

@@ -56,6 +56,7 @@ const AUDIT_MODULE_FEATURES: Record<string, string> = {
   expense: "EXPENSE",
   expenses: "EXPENSE",
   payroll: "PAYROLL",
+  transport: "TRANSPORT",
   salary: "PAYROLL",
   library: "LIBRARY",
   announcement: "ANNOUNCEMENT",

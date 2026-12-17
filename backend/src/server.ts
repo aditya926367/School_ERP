@@ -15,10 +15,14 @@ const PORT = env.port;
 // School branding uploads (letterhead PDF up to 5 MB, sent as base64) get 8 MB.
 const jsonDefault = express.json({ limit: "1mb" });
 const jsonBranding = express.json({ limit: "8mb" });
+// Bus fuel slips / bills (up to 3 MB, sent as base64) get 5 MB.
+const jsonTransport = express.json({ limit: "5mb" });
 app.use((req, res, next) =>
   req.path.startsWith("/api/admin/school-profile/branding/")
     ? jsonBranding(req, res, next)
-    : jsonDefault(req, res, next)
+    : req.path.startsWith("/api/accountant/transport/")
+      ? jsonTransport(req, res, next)
+      : jsonDefault(req, res, next)
 );
 
 app.use(cookieParser());

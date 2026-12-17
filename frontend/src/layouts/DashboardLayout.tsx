@@ -33,6 +33,7 @@ import { Tag,
   BookMarked,
   Clock3,
   Receipt,
+  Bus,
   CircleDollarSign,
   MessageSquare,
   ClipboardList,
@@ -201,6 +202,8 @@ const roleMenus: Record<UserRole, MenuGroup[]> = {
         { label: "Finance Reports", path: "/financeReports", icon: BarChart3 },
         // The admin approves the expenses the accountant submits
         { label: "Expense Management", path: "/expenseManagement", icon: Receipt },
+        // Buses, fuel, bus expenses, routes and students on buses
+        { label: "Transport", path: "/transport", icon: Bus },
         // Only the admin can set salaries and approve the payroll the accountant submits
         { label: "Salary Structure", path: "/salaryStructure", icon: WalletCards },
         { label: "Monthly Payroll", path: "/monthlyPayroll", icon: CalendarDays },
@@ -417,6 +420,13 @@ const roleMenus: Record<UserRole, MenuGroup[]> = {
         { label: "Monthly Projection", path: "/monthlyProjection", icon: CalendarDays },
         { label: "Reconciliation", path: "/reconciliation", icon: ClipboardCheck },
         { label: "Fee Logs", path: "/feeLogs", icon: ClipboardList },
+      ],
+    },
+    {
+      title: "Transport",
+      items: [
+        // Bus daily km + fuel, bus expenses with receipts, routes (view)
+        { label: "Transport", path: "/transport", icon: Bus },
       ],
     },
     {

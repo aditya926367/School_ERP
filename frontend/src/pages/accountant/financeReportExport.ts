@@ -4,6 +4,7 @@
 // - CSV: the same sections as plain rows.
 import { modeLabel, type PaymentMode } from "../../../api/accountantApi";
 import { money } from "./feeFormat";
+import { categoryLabel, type TransportSummary } from "../../../api/transportApi";
 
 export type FinanceReportData = {
   schoolName: string;
@@ -16,10 +17,15 @@ export type FinanceReportData = {
     total_fee_collections: string;
     total_paid_expenses: string;
     total_salary_payments: string;
+    total_transport_expenses?: string;
     total_outflow: string;
     collections_less_total_outflow: string;
   };
+  // Transport module: per-bus costs for the same dates (absent when the module is off)
+  transport?: TransportSummary | null;
 };
+
+const kmText = (value: string | number) => `${Number(value).toLocaleString("en-IN", { maximumFractionDigits: 1 })} km`;
 
 const num = (value: string | number) => Number(value) || 0;
 
@@ -111,9 +117,19 @@ function reportHtml(report: FinanceReportData, title: string) {
       ${row(["Fee Collection", money(c.total_fee_collections)])}
       ${row(["Paid Expenses", money(c.total_paid_expenses)])}
       ${row(["Salary Payments", money(c.total_salary_payments)])}
+      ${row(["Transport (fuel + bus expenses)", money(c.total_transport_expenses ?? "0")])}
       ${row(["Total Outflow", money(c.total_outflow)])}
       ${row(["Net Cash Flow", money(c.collections_less_total_outflow)], "total")}
     </tbody></table>
+    ${report.transport ? `
+    <h3>Transport Costs</h3>
+    <table><thead><tr><th>Bus</th><th>Distance</th><th>Fuel cost</th><th>Other expenses</th><th>Total</th></tr></thead><tbody>
+      ${report.transport.buses.length ? report.transport.buses.map(b => row([`Bus ${b.bus_no} · ${b.name}`, kmText(b.distance_km), money(b.fuel_cost), money(b.other_expenses), money(b.total_cost)])).join("") : `<tr><td colspan="5" class="none">No buses</td></tr>`}
+      ${row(["Total", kmText(report.transport.totals.distance_km), money(report.transport.totals.fuel_cost), money(report.transport.totals.other_expenses), money(report.transport.totals.total_cost)], "total")}
+    </tbody></table>
+    ${report.transport.categories.length ? `<table><thead><tr><th>Bus expense type</th><th>Entries</th><th>Amount</th></tr></thead><tbody>
+      ${report.transport.categories.map(r => row([categoryLabel(r.category), String(r.count), money(r.amount)])).join("")}
+    </tbody></table>` : ""}` : ""}
     <div class="foot"><span>Prepared by: Accountant</span><span>Authorized Signature: ____________</span></div>
     <div class="note">This is a system-generated report.</div>
   </body></html>`;
@@ -178,7 +194,18 @@ export function financeReportCsvRows(report: FinanceReportData): (string | numbe
     ["Fee Collection", num(c.total_fee_collections)],
     ["Paid Expenses", num(c.total_paid_expenses)],
     ["Salary Payments", num(c.total_salary_payments)],
+    ["Transport (fuel + bus expenses)", num(c.total_transport_expenses ?? "0")],
     ["Total Outflow", num(c.total_outflow)],
     ["Net Cash Flow", num(c.collections_less_total_outflow)],
+    ...(report.transport ? [
+      [],
+      ["Transport Costs"],
+      ["Bus", "Distance (km)", "Fuel (litres)", "Fuel cost", "Other expenses", "Total"],
+      ...report.transport.buses.map(b => [`Bus ${b.bus_no} · ${b.name}`, num(b.distance_km), num(b.fuel_litres), num(b.fuel_cost), num(b.other_expenses), num(b.total_cost)]),
+      ["Total", num(report.transport.totals.distance_km), num(report.transport.totals.fuel_litres), num(report.transport.totals.fuel_cost), num(report.transport.totals.other_expenses), num(report.transport.totals.total_cost)],
+      [],
+      ["Bus Expense Type", "Entries", "Amount"],
+      ...report.transport.categories.map(r => [categoryLabel(r.category), r.count, num(r.amount)]),
+    ] : []),
   ];
 }
