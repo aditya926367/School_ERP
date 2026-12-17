@@ -12,7 +12,7 @@ import {
   type BookOrder,
   type LibraryBook,
   type OrderStatus,
-} from "../../../../api/libraryApi";
+} from "../../../../api/library/libraryApi";
 import {
   PAGE_SIZES,
   errorText,

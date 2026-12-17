@@ -11,7 +11,7 @@ import {
   resultIdSchema,
   resultQuerySchema,
   personalResultQuerySchema,
-} from "../../validations/result.validation";
+} from "../../validations/common/result.validation";
 
 import { getExamActor } from "./exam.controller";
 

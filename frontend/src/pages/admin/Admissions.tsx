@@ -21,10 +21,10 @@ import {
   updateAdmission,
   updateAdmissionStatus,
   convertAdmission,
-} from "../../../api/admissionApi";
-import type { Admission, AdmissionStatus, AdmissionInput } from "../../../api/admissionApi";
-import { getStudentFormOptions } from "../../../api/studentApi";
-import type { StudentFormOptions, StudentGender } from "../../../api/studentApi";
+} from "../../../api/admin/admissionApi";
+import type { Admission, AdmissionStatus, AdmissionInput } from "../../../api/admin/admissionApi";
+import { getStudentFormOptions } from "../../../api/admin/studentApi";
+import type { StudentFormOptions, StudentGender } from "../../../api/admin/studentApi";
 
 const STATUS_LABELS: Record<AdmissionStatus, string> = {
   submitted: "Submitted",

@@ -13,7 +13,7 @@ import type {
 import type {
   CreateSalaryStructureInput,
   SalaryStructureQueryInput,
-} from "../validations/salary-structure.validation";
+} from "../validations/accountant/salary-structure.validation";
 
 // ==========================================
 // RECORD TYPES

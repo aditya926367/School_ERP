@@ -6,10 +6,10 @@ import { BookOpen, Download, GraduationCap, Trophy, Users, FileBarChart, Clipboa
 import DotsLoader from "../../components/common/DotsLoader";
 import Pagination from "../../components/common/Pagination";
 import { downloadCsv } from "../../utils/csvExport";
-import { getStudentFormOptions } from "../../../api/studentApi";
-import type { StudentFormOptions } from "../../../api/studentApi";
-import { getAcademicOverview, getClassPerformance, getSubjectPerformance, getRankReport } from "../../../api/academicReportApi";
-import type { AcademicOverview, ClassPerformance, ExamFilter, RankReport, SubjectPerformance } from "../../../api/academicReportApi";
+import { getStudentFormOptions } from "../../../api/admin/studentApi";
+import type { StudentFormOptions } from "../../../api/admin/studentApi";
+import { getAcademicOverview, getClassPerformance, getSubjectPerformance, getRankReport } from "../../../api/admin/academicReportApi";
+import type { AcademicOverview, ClassPerformance, ExamFilter, RankReport, SubjectPerformance } from "../../../api/admin/academicReportApi";
 import { statCardClass, statChip } from "../../components/admin/statCardStyles";
 import { StatGlow } from "../../components/admin/StatGlow";
 

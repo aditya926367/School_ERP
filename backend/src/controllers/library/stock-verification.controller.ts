@@ -18,7 +18,7 @@ import {
   verifyStockItemSchema,
   stockVerificationDecisionSchema,
   stockVerificationQuerySchema,
-} from "../../validations/stock-verification.validation";
+} from "../../validations/library/stock-verification.validation";
 
 import * as service
   from "../../services/stock-verification.service";

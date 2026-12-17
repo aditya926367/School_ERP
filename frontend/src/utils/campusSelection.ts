@@ -7,7 +7,7 @@
 // The choice is a display preference: every API still scopes data on the
 // server from the user's own records.
 import { useEffect, useState } from "react";
-import { getCampusScope, type CampusScope } from "../../api/campusScopeApi";
+import { getCampusScope, type CampusScope } from "../../api/common/campusScopeApi";
 import { SCHOOL_SESSION_CHANGED } from "./schoolAuth";
 
 export const CAMPUS_KEY_PREFIX = "erp:selected_campus:";

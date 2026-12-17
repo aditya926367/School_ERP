@@ -4,7 +4,7 @@ import PageHeader from "../../../components/common/PageHeader";
 import StatusBadge from "../../../components/common/StatusBadge";
 import FeatureConfiguration from
   "../components/features/FeatureConfiguration";
-import { getSchools } from "../api/school.api";
+import { getSchools } from "../../../../api/super-admin/school.api";
 import type { SchoolApiRecord } from "../types/school-api.types";
 import DotsLoader from "../../../components/common/DotsLoader";
 

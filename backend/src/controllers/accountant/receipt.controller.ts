@@ -22,7 +22,7 @@ import {
   receiptIdSchema,
   paymentHistoryQuerySchema,
   personalPaymentHistorySchema,
-} from "../../validations/receipt.validation";
+} from "../../validations/accountant/receipt.validation";
 
 import * as service
   from "../../services/receipt.service";

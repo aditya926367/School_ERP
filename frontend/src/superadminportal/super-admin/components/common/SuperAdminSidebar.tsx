@@ -1,4 +1,4 @@
-import { logoutSuperAdmin } from "../../api/auth.api";
+import { logoutSuperAdmin } from "../../../../../api/super-admin/auth.api";
 import { useState } from "react";
 import {
   NavLink,

@@ -15,7 +15,7 @@ import type {
   UpdateAwardInput,
   AwardQueryInput,
   PersonalAwardQueryInput,
-} from "../validations/award.validation";
+} from "../validations/admin/award.validation";
 
 interface AwardRecord {
   id: string;

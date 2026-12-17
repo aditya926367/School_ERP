@@ -49,7 +49,7 @@ import {
   type StaffQueryInput,
   type StaffStatus,
   type UpdateStaffInput,
-} from "../validations/addStaff.validation";
+} from "../validations/admin/addStaff.validation";
 
 // ==========================================
 // Add Staff helpers (date, password, retry, campus, photo)

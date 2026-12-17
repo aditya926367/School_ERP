@@ -16,7 +16,7 @@ import {
   monthlyAttendanceReportQuerySchema,
   lowAttendanceReportQuerySchema,
   staffAttendanceReportQuerySchema,
-} from "../../validations/attendance-report.validation";
+} from "../../validations/admin/attendance-report.validation";
 
 import * as service from "../../services/attendance-report.service";
 

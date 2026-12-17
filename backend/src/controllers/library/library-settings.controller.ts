@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 
 import { sendSuccess, handleAcademicError } from "../../utils/academic-response";
 import { getLibraryActor } from "./category.controller";
-import { updateLibrarySettingsSchema } from "../../validations/library-settings.validation";
+import { updateLibrarySettingsSchema } from "../../validations/library/library-settings.validation";
 import { getLibrarySettings, updateLibrarySettings } from "../../services/library-settings.service";
 
 // GET /library/settings

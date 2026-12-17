@@ -19,7 +19,7 @@ import {
   submitHomeworkSchema,
   evaluateHomeworkSchema,
   homeworkDocumentSchema,
-} from "../../validations/homework.validation";
+} from "../../validations/common/homework.validation";
 
 import * as service from "../../services/homework.service";
 

@@ -9,7 +9,7 @@ import type {
   UpdateUserInput,
   UserQueryInput,
   UserStatus,
-} from "../validations/user.validation";
+} from "../validations/admin/user.validation";
 
 export class UserError extends Error {
   constructor(

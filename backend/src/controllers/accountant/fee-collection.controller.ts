@@ -17,7 +17,7 @@ import {
   paymentIdSchema,
   collectPaymentSchema,
   outstandingInvoiceQuerySchema,
-} from "../../validations/fee-collection.validation";
+} from "../../validations/accountant/fee-collection.validation";
 
 import * as service from "../../services/fee-collection.service";
 

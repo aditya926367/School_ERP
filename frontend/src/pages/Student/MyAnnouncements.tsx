@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Bell, Megaphone, Search } from "lucide-react";
 
 import DotsLoader from "../../components/common/DotsLoader";
-import { getStudentAnnouncements, getStudentNotices } from "../../../api/studentPortalApi";
+import { getStudentAnnouncements, getStudentNotices } from "../../../api/student/studentPortalApi";
 import { EmptyState, ErrorBox, PageTitle, StatusPill } from "../../components/parent/ParentPortalUi";
 import { errorMessage, formatDate, titleCase } from "../../utils/parentFormat";
 import { useStudentData } from "../../utils/useStudentData";

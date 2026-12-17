@@ -18,7 +18,7 @@ import {
   type BrandingKind,
   type UpdateSchoolProfileInput,
   type UploadBrandingInput,
-} from "../validations/admin-school-profile.validation";
+} from "../validations/admin/admin-school-profile.validation";
 
 const MODULE = "School Profile";
 

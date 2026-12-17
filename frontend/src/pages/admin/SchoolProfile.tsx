@@ -33,13 +33,13 @@ import {
   removeBrandingFile,
   updateSchoolProfile,
   uploadBrandingFile,
-} from "../../../api/schoolProfileApi";
+} from "../../../api/admin/schoolProfileApi";
 import type {
   BrandingFile,
   BrandingKind,
   SchoolProfileData,
   SchoolProfileInput,
-} from "../../../api/schoolProfileApi";
+} from "../../../api/admin/schoolProfileApi";
 
 type SchoolForm = {
   name: string;

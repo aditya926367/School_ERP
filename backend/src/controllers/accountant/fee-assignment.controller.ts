@@ -16,7 +16,7 @@ import {
   feeAssignmentQuerySchema,
   createDiscountSchema,
   discountDecisionSchema,
-} from "../../validations/fee-assignment.validation";
+} from "../../validations/accountant/fee-assignment.validation";
 
 import * as service from "../../services/fee-assignment.service";
 

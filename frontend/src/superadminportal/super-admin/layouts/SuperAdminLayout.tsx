@@ -3,7 +3,7 @@ import {
   getSuperAdminProfile,
   SuperAdminApiError,
   SUPER_ADMIN_SESSION_EXPIRED,
-} from "../api/auth.api";
+} from "../../../../api/super-admin/auth.api";
 import { Suspense as SASuspense } from "react";
 import { useEffect, useState } from "react";
 import { Outlet } from "react-router-dom";

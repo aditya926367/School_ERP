@@ -11,8 +11,8 @@ import {
   createSubject,
   updateSubject,
   deleteSubject,
-} from "../../../api/subjectApi";
-import type { Subject, SubjectStatus, SubjectType } from "../../../api/subjectApi";
+} from "../../../api/admin/subjectApi";
+import type { Subject, SubjectStatus, SubjectType } from "../../../api/admin/subjectApi";
 import SummaryCard from "../../components/common/SummaryCard";
 
 interface SubjectForm {

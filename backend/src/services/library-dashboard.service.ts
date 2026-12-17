@@ -27,7 +27,7 @@ import type {
 
 import type {
   LibraryDashboardQueryInput,
-} from "../validations/library-dashboard.validation";
+} from "../validations/library/library-dashboard.validation";
 
 // ==========================================
 // TYPES

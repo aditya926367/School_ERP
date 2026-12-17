@@ -24,7 +24,7 @@ import type {
   CreateParentLoginInput,
   LinkChildrenInput,
   LoginStatusInput,
-} from "../validations/parent-account.validation";
+} from "../validations/parent/parent-account.validation";
 
 const AUDIT_MODULE = "Parent Management";
 

@@ -1,5 +1,5 @@
 import { SessionSlot } from "../../components/common/ErpUI";
-import { getFinanceUser } from "../../../api/payrollApi";
+import { getFinanceUser } from "../../../api/accountant/payrollApi";
 import { useAccountantData } from "./useAccountantData";
 // Accountant > Fee Structure (backend: /api/accountant/fee-heads, /fee-structures, /fee-options)
 // Tables: fee_heads, fee_structures, fee_structure_items.
@@ -52,7 +52,7 @@ import {
   decideFeeEditRequest,
   updateFeeStructureAmounts,
   FREQUENCY_LABEL,
-} from "../../../api/feeApi";
+} from "../../../api/accountant/feeApi";
 import type {
   FeeOptions,
   FeeHead,
@@ -60,7 +60,7 @@ import type {
   FeeFrequency,
   FeeEditRequest,
   EditRequestCounts,
-} from "../../../api/feeApi";
+} from "../../../api/accountant/feeApi";
 
 
 const personName = (p: FeeEditRequest["requested_by"]) => p?.full_name || p?.username || "Unknown";

@@ -22,7 +22,7 @@ import {
   createClassSubjectSchema,
   updateClassSubjectSchema,
   classSubjectQuerySchema,
-} from "../../validations/subject.validation";
+} from "../../validations/admin/subject.validation";
 
 import { getSchoolId } from "../../utils/tenant";
 

@@ -32,7 +32,7 @@ import type {
   LibraryMemberQueryInput,
   MemberCandidateQueryInput,
   MemberCandidateSearchInput,
-} from "../validations/library-member.validation";
+} from "../validations/library/library-member.validation";
 
 // ==========================================
 // TYPES

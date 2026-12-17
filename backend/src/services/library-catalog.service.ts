@@ -15,7 +15,7 @@ import type {
   UpdatePublisherInput,
   CatalogQueryInput,
   CategoryQueryInput,
-} from "../validations/library-catalog.validation";
+} from "../validations/library/library-catalog.validation";
 
 // ==========================================
 // LIBRARY ACTOR

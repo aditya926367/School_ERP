@@ -19,7 +19,7 @@ import {
   libraryFineQuerySchema,
   libraryFinePaymentQuerySchema,
   assessLibraryPenaltySchema,
-} from "../../validations/library-fine.validation";
+} from "../../validations/library/library-fine.validation";
 
 import * as service
   from "../../services/library-fine.service";

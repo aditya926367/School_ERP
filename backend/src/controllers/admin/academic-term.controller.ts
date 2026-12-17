@@ -14,7 +14,7 @@ import {
   academicTermIdSchema,
   createAcademicTermSchema,
   updateAcademicTermSchema,
-} from "../../validations/academic-year.validation";
+} from "../../validations/admin/academic-year.validation";
 
 // POST /api/admin/academic-years/:id/terms
 export async function createAcademicTermController(req: Request, res: Response) {

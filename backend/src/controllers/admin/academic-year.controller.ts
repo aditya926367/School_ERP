@@ -14,7 +14,7 @@ import {
   createAcademicYearSchema,
   updateAcademicYearSchema,
   academicYearIdSchema,
-} from "../../validations/academic-year.validation";
+} from "../../validations/admin/academic-year.validation";
 
 import { getSchoolId } from "../../utils/tenant";
 

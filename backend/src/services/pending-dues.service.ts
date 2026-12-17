@@ -16,7 +16,7 @@ import type {
   CreateReminderInput,
   BulkReminderInput,
   ReminderHistoryQuery,
-} from "../validations/pending-dues.validation";
+} from "../validations/accountant/pending-dues.validation";
 
 // ==========================================
 // FINANCE ACCESS CONTROL

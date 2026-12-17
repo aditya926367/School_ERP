@@ -3,8 +3,8 @@ import { Badge, editor, panel, Metrics, pageStyle, PayrollHeader, StaffName } fr
 import { useState } from "react";
 import {
   approvePayroll, generatePayroll, getFinanceUser, getPayrollItems, getPayrollRuns, submitPayroll, updatePayrollItem,
-} from "../../../../api/payrollApi";
-import type { PayrollItem } from "../../../../api/payrollApi";
+} from "../../../../api/accountant/payrollApi";
+import type { PayrollItem } from "../../../../api/accountant/payrollApi";
 import { Printer, Pencil } from "lucide-react";
 import { money, todayISO } from "../feeFormat";
 import { AccountantPageLoader, btn, inputCls, RequestStatus } from "../feesShared";

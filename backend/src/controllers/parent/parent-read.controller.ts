@@ -16,13 +16,13 @@ import * as examService from "../../services/exam.service";
 import * as feeBillService from "../../services/student-fee-bill.service";
 import * as receiptService from "../../services/receipt.service";
 import * as resultService from "../../services/result.service";
-import { attendanceHistorySchema, attendanceIdSchema } from "../../validations/attendance.validation";
-import { homeworkIdSchema, personalHomeworkQuerySchema } from "../../validations/homework.validation";
-import { personalTimetableQuerySchema, timetableIdSchema } from "../../validations/timetable.validation";
-import { examIdSchema, personalExamQuerySchema } from "../../validations/exam.validation";
-import { invoiceIdSchema, personalInvoiceQuerySchema } from "../../validations/student-fee-bill.validation";
-import { personalPaymentHistorySchema, receiptIdSchema } from "../../validations/receipt.validation";
-import { personalResultQuerySchema, resultIdSchema } from "../../validations/result.validation";
+import { attendanceHistorySchema, attendanceIdSchema } from "../../validations/common/attendance.validation";
+import { homeworkIdSchema, personalHomeworkQuerySchema } from "../../validations/common/homework.validation";
+import { personalTimetableQuerySchema, timetableIdSchema } from "../../validations/common/timetable.validation";
+import { examIdSchema, personalExamQuerySchema } from "../../validations/common/exam.validation";
+import { invoiceIdSchema, personalInvoiceQuerySchema } from "../../validations/accountant/student-fee-bill.validation";
+import { personalPaymentHistorySchema, receiptIdSchema } from "../../validations/accountant/receipt.validation";
+import { personalResultQuerySchema, resultIdSchema } from "../../validations/common/result.validation";
 
 // The single-statement versions, or the original services when the relation
 // metadata they need could not be read at startup (same results either way)

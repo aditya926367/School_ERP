@@ -1,6 +1,6 @@
 // One day of a class timetable (read-only), used by the student and parent pages.
 import { CalendarDays, Clock, MapPin, UserRound } from "lucide-react";
-import type { TimetableEntry } from "../../../api/timetableApi";
+import type { TimetableEntry } from "../../../api/common/timetableApi";
 import { entryTitle, formatTime, teacherName } from "../../utils/timetable";
 
 const TYPE_STYLES: Record<string, string> = {

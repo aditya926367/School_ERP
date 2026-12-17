@@ -12,8 +12,8 @@ import {
   getAuditSummary,
   getAuditFilterOptions,
   getAllAuditLogs,
-} from "../../../api/auditLogApi";
-import type { AuditFilterOptions, AuditFilters, AuditLogDetail, AuditLogEntry, AuditSummary } from "../../../api/auditLogApi";
+} from "../../../api/admin/auditLogApi";
+import type { AuditFilterOptions, AuditFilters, AuditLogDetail, AuditLogEntry, AuditSummary } from "../../../api/admin/auditLogApi";
 import { statCardClass, statChip } from "../../components/admin/statCardStyles";
 import { StatGlow } from "../../components/admin/StatGlow";
 

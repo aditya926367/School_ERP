@@ -8,7 +8,7 @@ import { useMemo, useState } from "react";
 import { BookOpen, CheckCircle2, Clock, Paperclip, X } from "lucide-react";
 
 import DotsLoader from "../../components/common/DotsLoader";
-import { getChildHomework, type ChildHomework } from "../../../api/parentPortalApi";
+import { getChildHomework, type ChildHomework } from "../../../api/parent/parentPortalApi";
 import { PARENT_POLICIES, useParentCalendar, useParentChildren, useParentResource } from "../../utils/parentChildSelection";
 import { ChildPicker, EmptyState, ErrorBox, InfoBox, PageTitle, ResourceStatus, StatCard, StatusPill } from "../../components/parent/ParentPortalUi";
 import { childGate, dateOnly, errorMessage, formatDate, formatDateTime } from "../../utils/parentFormat";

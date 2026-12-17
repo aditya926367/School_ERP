@@ -6,7 +6,7 @@ import type {
   UpdateClassInput,
   CreateSectionInput,
   UpdateSectionInput,
-} from "../validations/class-section.validation";
+} from "../validations/admin/class-section.validation";
 
 // Reusable module error
 export class ClassSectionError extends Error {

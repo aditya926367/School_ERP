@@ -6,8 +6,8 @@ import { useNavigate } from "react-router-dom";
 import { Settings2, School, CalendarDays, Bell, ShieldCheck, Hash, Save, RotateCcw, CheckCircle2, ExternalLink } from "lucide-react";
 import PageHeader from "../../components/common/PageHeader";
 import DotsLoader from "../../components/common/DotsLoader";
-import { getSystemSettings, updateSystemSettings } from "../../../api/systemSettingApi";
-import type { DateFormat, SettingsUpdate, SystemSettings } from "../../../api/systemSettingApi";
+import { getSystemSettings, updateSystemSettings } from "../../../api/admin/systemSettingApi";
+import type { DateFormat, SettingsUpdate, SystemSettings } from "../../../api/admin/systemSettingApi";
 
 type SettingsTab = "general" | "academic" | "notifications" | "formats" | "security";
 

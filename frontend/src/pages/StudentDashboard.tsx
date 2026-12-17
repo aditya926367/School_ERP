@@ -26,9 +26,9 @@ import {
   PartyPopper,
 } from "lucide-react";
 import DotsLoader from "../components/common/DotsLoader";
-import { getStudentDashboard } from "../../api/studentDashboardApi";
-import type { StudentDashboardData } from "../../api/studentDashboardApi";
-import { ApiError } from "../../api/apiClient";
+import { getStudentDashboard } from "../../api/student/studentDashboardApi";
+import type { StudentDashboardData } from "../../api/student/studentDashboardApi";
+import { ApiError } from "../../api/common/apiClient";
 import { SCHOOL_SESSION_CHANGED } from "../utils/schoolAuth";
 
 const TIME_ZONE = "Asia/Kolkata";

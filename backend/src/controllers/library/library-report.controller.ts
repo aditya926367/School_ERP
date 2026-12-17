@@ -21,7 +21,7 @@ import {
   overdueReportQuerySchema,
   memberReportQuerySchema,
   stockReportQuerySchema,
-} from "../../validations/library-report.validation";
+} from "../../validations/library/library-report.validation";
 
 import * as service
   from "../../services/library-report.service";

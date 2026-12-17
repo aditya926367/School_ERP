@@ -7,7 +7,7 @@ import { Prisma } from "@prisma/client";
 import prisma from "../lib/prisma";
 
 import { StudentError } from "./student.service";
-import type { FeeStudentQueryInput } from "../validations/fee-insights.validation";
+import type { FeeStudentQueryInput } from "../validations/accountant/fee-insights.validation";
 
 export async function getFeeOptions(schoolId: string) {
   const [years, classes] = await prisma.$transaction([

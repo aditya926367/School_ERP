@@ -13,7 +13,7 @@ import type { FinanceActor } from "./fee-assignment.service";
 import type {
   CollectPaymentInput,
   OutstandingInvoiceQueryInput,
-} from "../validations/fee-collection.validation";
+} from "../validations/accountant/fee-collection.validation";
 
 // ==========================================
 // FINANCE ACCESS CONTROL

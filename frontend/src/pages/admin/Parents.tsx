@@ -32,14 +32,14 @@ import {
   searchStudents,
   setParentLoginStatus,
   unlinkParentChild,
-} from "../../../api/parentAccountApi";
+} from "../../../api/admin/parentAccountApi";
 import type {
   Pagination as PageInfo,
   Parent,
   ParentCredentials,
   Relationship,
   StudentOption,
-} from "../../../api/parentAccountApi";
+} from "../../../api/admin/parentAccountApi";
 
 type LoginFilter = "" | "with" | "without";
 

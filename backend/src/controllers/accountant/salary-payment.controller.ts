@@ -17,7 +17,7 @@ import {
   createSalaryPaymentSchema,
   salaryPaymentQuerySchema,
   pendingSalaryQuerySchema,
-} from "../../validations/salary-payment.validation";
+} from "../../validations/accountant/salary-payment.validation";
 
 import * as service
   from "../../services/salary-payment.service";

@@ -37,11 +37,11 @@ import { formatInvoice, invoiceInclude } from "./student-fee-bill.service";
 import { buildPaymentWhere, formatPayment, receiptInclude } from "./receipt.service";
 import { buildReportCard, resultInclude } from "./result.service";
 import { gradingInclude } from "./grading.service";
-import type { AttendanceHistoryInput } from "../validations/attendance.validation";
-import type { PersonalHomeworkQueryInput } from "../validations/homework.validation";
-import type { PersonalTimetableQueryInput } from "../validations/timetable.validation";
-import type { PersonalInvoiceQueryInput } from "../validations/student-fee-bill.validation";
-import type { PersonalPaymentHistoryQuery } from "../validations/receipt.validation";
+import type { AttendanceHistoryInput } from "../validations/common/attendance.validation";
+import type { PersonalHomeworkQueryInput } from "../validations/common/homework.validation";
+import type { PersonalTimetableQueryInput } from "../validations/common/timetable.validation";
+import type { PersonalInvoiceQueryInput } from "../validations/accountant/student-fee-bill.validation";
+import type { PersonalPaymentHistoryQuery } from "../validations/accountant/receipt.validation";
 
 export type ParentReadActor = { schoolId: string; userId: string; roles: string[] };
 

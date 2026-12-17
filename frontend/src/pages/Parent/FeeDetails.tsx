@@ -14,7 +14,7 @@ import {
   getChildInvoices,
   type FeeChallan,
   type InvoiceStatus,
-} from "../../../api/parentPortalApi";
+} from "../../../api/parent/parentPortalApi";
 import { PARENT_POLICIES, useParentChildren, useParentResource } from "../../utils/parentChildSelection";
 import { ChildPicker, EmptyState, ErrorBox, PageTitle, StatusPill } from "../../components/parent/ParentPortalUi";
 import { childGate, errorMessage, formatDate, formatDateTime, formatMoney, titleCase } from "../../utils/parentFormat";

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Bell, Megaphone, Search } from "lucide-react";
 
 import DotsLoader from "../../components/common/DotsLoader";
-import { getParentAnnouncements, getParentNotices } from "../../../api/parentPortalApi";
+import { getParentAnnouncements, getParentNotices } from "../../../api/parent/parentPortalApi";
 import { PARENT_POLICIES, useParentResource } from "../../utils/parentChildSelection";
 import { EmptyState, ErrorBox, PageTitle, ResourceStatus, StatusPill } from "../../components/parent/ParentPortalUi";
 import { errorMessage, formatDate, titleCase } from "../../utils/parentFormat";

@@ -17,11 +17,11 @@ import {
   bulkUpdateSchoolFeatures,
   resetSchoolFeature,
   defaultFeatureAccess,
-} from "../../api/feature.api";
+} from "../../../../../api/super-admin/feature.api";
 import type {
   SchoolFeatureApiRecord,
   FeatureUpdateItem,
-} from "../../api/feature.api";
+} from "../../../../../api/super-admin/feature.api";
 import DotsLoader from "../../../../components/common/DotsLoader";
 interface Props {
   schoolId: string;

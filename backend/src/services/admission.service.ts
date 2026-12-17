@@ -17,7 +17,7 @@ import type {
   ConvertAdmissionInput,
   UpdateAdmissionStatusInput,
   AdmissionDocumentInput,
-} from "../validations/admission.validation";
+} from "../validations/admin/admission.validation";
 
 // Find admission within school
 async function requireAdmission(

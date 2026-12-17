@@ -11,7 +11,7 @@ import type {
   MarkAttendanceInput,
   AttendanceQueryInput,
   AttendanceHistoryInput,
-} from "../validations/attendance.validation";
+} from "../validations/common/attendance.validation";
 
 export type AttendanceActor = {
   schoolId: string;

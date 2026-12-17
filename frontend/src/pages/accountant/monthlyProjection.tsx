@@ -1,5 +1,5 @@
 import { DataTable as RecordsTable } from "../../components/common/ErpUI";
-import { getFeeProjection } from "../../../api/accountantApi";
+import { getFeeProjection } from "../../../api/accountant/accountantApi";
 import { money } from "./feeFormat";
 import { AccountantPageLoader, Head, RequestStatus } from "./feesShared";
 import { useAccountantData } from "./useAccountantData";

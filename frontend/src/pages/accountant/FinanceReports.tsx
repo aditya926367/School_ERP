@@ -2,10 +2,10 @@ import { DataTable as RecordsTable, KpiCard as Stat } from "../../components/com
 import { useEffect, useState, type ReactNode } from "react";
 import { Bus, Download, FileText } from "lucide-react";
 import { Link } from "react-router-dom";
-import { categoryLabel, getTransportSummary } from "../../../api/transportApi";
+import { categoryLabel, getTransportSummary } from "../../../api/accountant/transportApi";
 import { downloadCsv } from "./exportCsv";
-import { getCashFlowSummary, getDailyCollection, getPaymentModeReport, modeLabel } from "../../../api/accountantApi";
-import { getSchoolHeader } from "../../../api/schoolProfileApi";
+import { getCashFlowSummary, getDailyCollection, getPaymentModeReport, modeLabel } from "../../../api/accountant/accountantApi";
+import { getSchoolHeader } from "../../../api/admin/schoolProfileApi";
 import { DateRangeFields } from "./DateRangeFields";
 import { errorMessage, useAccountantData, useMonthRange } from "./useAccountantData";
 import { money } from "./feeFormat";

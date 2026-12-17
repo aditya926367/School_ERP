@@ -19,7 +19,7 @@ import type {
   CreateSalaryPaymentInput,
   SalaryPaymentQueryInput,
   PendingSalaryQueryInput,
-} from "../validations/salary-payment.validation";
+} from "../validations/accountant/salary-payment.validation";
 
 // ==========================================
 // TYPES

@@ -4,7 +4,7 @@
 // is written to browser storage).
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ACCOUNT_PREFERENCES_CHANGED, getMyAccount } from "../../api/accountApi";
+import { ACCOUNT_PREFERENCES_CHANGED, getMyAccount } from "../../api/common/accountApi";
 import { schoolLogout, SCHOOL_SESSION_CHANGED } from "./schoolAuth";
 
 const CHECK_EVERY_MS = 15_000;

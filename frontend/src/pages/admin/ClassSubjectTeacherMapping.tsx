@@ -18,8 +18,8 @@ import {
   addClassSubject,
   updateClassSubjectTeacher,
   removeClassSubject,
-} from "../../../api/classApi";
-import type { ClassOverview } from "../../../api/classApi";
+} from "../../../api/admin/classApi";
+import type { ClassOverview } from "../../../api/admin/classApi";
 
 interface Mapping {
   id: string; // class_subjects id

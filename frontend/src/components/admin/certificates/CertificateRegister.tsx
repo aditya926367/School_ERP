@@ -6,8 +6,8 @@ import { useNavigate } from "react-router-dom";
 import { Plus, Search, Lock, Ban, Printer, Eye, X, FileCheck2, FilePen, FileX2, Files } from "lucide-react";
 import DotsLoader from "../../common/DotsLoader";
 import Pagination from "../../common/Pagination";
-import { CERTIFICATE_TYPES, getCertificates, lockCertificate, revokeCertificate } from "../../../../api/certificateApi";
-import type { CertificateList, CertificateStatus, CertificateType, IssuedCertificate } from "../../../../api/certificateApi";
+import { CERTIFICATE_TYPES, getCertificates, lockCertificate, revokeCertificate } from "../../../../api/admin/certificateApi";
+import type { CertificateList, CertificateStatus, CertificateType, IssuedCertificate } from "../../../../api/admin/certificateApi";
 import { errorText, formatDate, inputClass, printCertificate } from "./utils";
 
 const statusStyle: Record<string, string> = {

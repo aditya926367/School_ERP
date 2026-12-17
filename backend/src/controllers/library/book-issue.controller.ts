@@ -19,7 +19,7 @@ import {
   renewBookSchema,
   bookIssueQuerySchema,
   barcodeSchema,
-} from "../../validations/book-issue.validation";
+} from "../../validations/library/book-issue.validation";
 
 import * as service
   from "../../services/book-issue.service";

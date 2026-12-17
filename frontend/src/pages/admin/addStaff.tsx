@@ -36,7 +36,7 @@ import {
   getStaffList,
   resetStaffPassword,
   updateStaff,
-} from "../../../api/addStaffApi";
+} from "../../../api/admin/addStaffApi";
 import type {
   ApiStaff,
   Option,
@@ -47,7 +47,7 @@ import type {
   StaffListResult,
   StaffRole,
   StaffStatus,
-} from "../../../api/addStaffApi";
+} from "../../../api/admin/addStaffApi";
 import {
   Camera,
   Copy,

@@ -6,7 +6,7 @@ import { StudentError } from "./student.service";
 import type {
   CreateAcademicTermInput,
   UpdateAcademicTermInput,
-} from "../validations/academic-year.validation";
+} from "../validations/admin/academic-year.validation";
 
 // Terms (table: academic_terms) belong to one academic year.
 // Rules: dates inside the year, terms of a year never overlap, name unique per year.

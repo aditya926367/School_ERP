@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { assignFeeStructure, generateInvoice, getFeeAssignments, getFeeStudents, getInvoices } from "../../../api/accountantApi";
-import type { FeeStudent, Invoice } from "../../../api/accountantApi";
-import { getFeeOptions, getFeeStructures } from "../../../api/feeApi";
+import { assignFeeStructure, generateInvoice, getFeeAssignments, getFeeStudents, getInvoices } from "../../../api/accountant/accountantApi";
+import type { FeeStudent, Invoice } from "../../../api/accountant/accountantApi";
+import { getFeeOptions, getFeeStructures } from "../../../api/accountant/feeApi";
 import { money, todayISO } from "./feeFormat";
 import { btn, card, inputCls, RequestStatus } from "./feesShared";
 import { errorMessage, useAccountantData } from "./useAccountantData";

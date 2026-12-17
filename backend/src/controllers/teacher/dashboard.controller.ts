@@ -12,7 +12,7 @@ import {
 
 import {
   teacherDashboardQuerySchema,
-} from "../../validations/teacher-dashboard.validation";
+} from "../../validations/teacher/teacher-dashboard.validation";
 
 import {
   getTeacherDashboard,

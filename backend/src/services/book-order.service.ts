@@ -30,7 +30,7 @@ import type {
   ReceiveBookOrderInput,
   CancelBookOrderInput,
   BookOrderQueryInput,
-} from "../validations/book-order.validation";
+} from "../validations/library/book-order.validation";
 
 // ==========================================
 // TYPES

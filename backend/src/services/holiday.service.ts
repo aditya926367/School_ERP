@@ -1,12 +1,12 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../lib/prisma";
 
-import { HOLIDAY_TYPES } from "../validations/holiday.validation";
+import { HOLIDAY_TYPES } from "../validations/admin/holiday.validation";
 import type {
   CreateHolidayInput,
   UpdateHolidayInput,
   HolidayQueryInput,
-} from "../validations/holiday.validation";
+} from "../validations/admin/holiday.validation";
 
 export class HolidayError extends Error {
   constructor(

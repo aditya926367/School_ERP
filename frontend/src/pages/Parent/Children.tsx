@@ -6,7 +6,7 @@ import { useState } from "react";
 import { GraduationCap, Search, UserRound, X } from "lucide-react";
 
 import DotsLoader from "../../components/common/DotsLoader";
-import { getParentChild, type ParentChildSummary } from "../../../api/parentPortalApi";
+import { getParentChild, type ParentChildSummary } from "../../../api/parent/parentPortalApi";
 import { PARENT_POLICIES, useParentChildren, useParentResource } from "../../utils/parentChildSelection";
 import { ErrorBox, PageTitle, StatCard, StatusPill } from "../../components/parent/ParentPortalUi";
 import { NOT_RECORDED, childGate, errorMessage, plural } from "../../utils/parentFormat";

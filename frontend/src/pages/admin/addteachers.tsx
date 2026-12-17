@@ -23,7 +23,7 @@ import {
   getTeachers,
   resetTeacherPassword,
   updateTeacher,
-} from "../../../api/teacherApi";
+} from "../../../api/admin/teacherApi";
 import type {
   ApiTeacher,
   EmploymentType,
@@ -36,7 +36,7 @@ import type {
   TeacherInput,
   TeacherListResult,
   TeacherStatus,
-} from "../../../api/teacherApi";
+} from "../../../api/admin/teacherApi";
 import {
   Camera,
   Copy,

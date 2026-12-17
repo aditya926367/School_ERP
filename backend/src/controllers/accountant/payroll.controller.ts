@@ -19,7 +19,7 @@ import {
   payrollQuerySchema,
   payrollItemsQuerySchema,
   cancelPayrollSchema,
-} from "../../validations/payroll.validation";
+} from "../../validations/accountant/payroll.validation";
 
 import * as service from "../../services/payroll.service";
 

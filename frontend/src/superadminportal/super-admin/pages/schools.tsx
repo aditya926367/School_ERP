@@ -1,4 +1,4 @@
-import { getSchoolTypes, getEducationBoards } from "../api/master-data.api";
+import { getSchoolTypes, getEducationBoards } from "../../../../api/super-admin/master-data.api";
 import type { MasterValue } from "../types/master-data.types";
 import type { UpdateSchoolPayload } from "../types/school-api.types";
 
@@ -29,8 +29,8 @@ import {
   getSchoolById,
   updateSchool,
   updateSchoolStatus,
-} from "../api/school.api";
-import { getOrganizations } from "../api/organization.api";
+} from "../../../../api/super-admin/school.api";
+import { getOrganizations } from "../../../../api/super-admin/organization.api";
 import type {
   OrganizationApiRecord,
 } from "../types/organization-api.types";

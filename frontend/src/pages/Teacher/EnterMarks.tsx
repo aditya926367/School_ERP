@@ -12,8 +12,8 @@ import { BookOpen, ClipboardList } from "lucide-react";
 
 import DotsLoader from "../../components/common/DotsLoader";
 import MarksSheet from "../../components/common/MarksSheet";
-import { getTeacherPapers } from "../../../api/marksApi";
-import type { TeacherPaper } from "../../../api/marksApi";
+import { getTeacherPapers } from "../../../api/teacher/marksApi";
+import type { TeacherPaper } from "../../../api/teacher/marksApi";
 
 const STATUS_LABELS: Record<string, string> = {
   scheduled: "Not started",

@@ -10,7 +10,7 @@ import {
 
 import {
   invoiceIdSchema,
-} from "../../validations/student-fee-bill.validation";
+} from "../../validations/accountant/student-fee-bill.validation";
 
 import {
   getInvoiceActor,

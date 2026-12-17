@@ -1,6 +1,6 @@
 import type { FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { loginSuperAdmin } from "../api/auth.api";
+import { loginSuperAdmin } from "../../../../api/super-admin/auth.api";
 import { useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import DotsLoader from "../../../components/common/DotsLoader";

@@ -16,7 +16,7 @@ import {
   updateAwardSchema,
   awardQuerySchema,
   personalAwardQuerySchema,
-} from "../../validations/award.validation";
+} from "../../validations/admin/award.validation";
 
 import * as service from "../../services/award.service";
 

@@ -5,7 +5,7 @@ import {
 } from "../../services/admin.service";
 import {
     updateSchoolProfileSchema,
-} from "../../validations/admin.validation";
+} from "../../validations/admin/admin.validation";
 import { getSchoolId } from "../../utils/tenant";
 
 export async function getSchoolProfileController(

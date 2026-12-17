@@ -11,7 +11,7 @@ import {
   getSchoolHeader,
   SCHOOL_PROFILE_UPDATED,
   type SchoolHeaderData,
-} from "../../api/schoolProfileApi";
+} from "../../api/admin/schoolProfileApi";
 
 // School name used until the backend answers (saved at login)
 function getLoginSchoolName(): string {

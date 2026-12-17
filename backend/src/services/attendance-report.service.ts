@@ -19,7 +19,7 @@ import type {
   MonthlyAttendanceReportQuery,
   LowAttendanceReportQuery,
   StaffAttendanceReportQuery,
-} from "../validations/attendance-report.validation";
+} from "../validations/admin/attendance-report.validation";
 import {
   getMinimumAttendancePercentage,
 } from "./system-setting.service";

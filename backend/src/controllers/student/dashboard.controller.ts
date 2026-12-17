@@ -12,7 +12,7 @@ import {
 
 import {
   studentDashboardQuerySchema,
-} from "../../validations/student-dashboard.validation";
+} from "../../validations/student/student-dashboard.validation";
 
 import {
   getStudentDashboard,

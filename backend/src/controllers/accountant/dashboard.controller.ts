@@ -14,7 +14,7 @@ import {
 
 import {
   accountantDashboardQuerySchema,
-} from "../../validations/accountant-dashboard.validation";
+} from "../../validations/accountant/accountant-dashboard.validation";
 
 import {
   getAccountantDashboard,

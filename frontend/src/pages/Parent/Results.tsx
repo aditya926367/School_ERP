@@ -15,7 +15,7 @@ import {
   getChildReportCard,
   getChildResults,
   type ReportCard,
-} from "../../../api/parentPortalApi";
+} from "../../../api/parent/parentPortalApi";
 import { PARENT_POLICIES, useParentChildren, useParentResource } from "../../utils/parentChildSelection";
 import { ChildPicker, EmptyState, ErrorBox, InfoBox, PageTitle, StatusPill } from "../../components/parent/ParentPortalUi";
 import { childGate, errorMessage, formatDate, titleCase } from "../../utils/parentFormat";

@@ -39,7 +39,7 @@
 //   unlinked) or when the tab becomes visible again (children list only, at
 //   most every 30 s).
 import { useCallback, useEffect, useReducer, useRef, useSyncExternalStore } from "react";
-import { ApiError } from "../../api/apiClient";
+import { ApiError } from "../../api/common/apiClient";
 import { SCHOOL_SESSION_CHANGED, SCHOOL_SESSION_EXPIRED, SchoolAuthError } from "./schoolAuth";
 
 // Simulated remote round trips made the slowest Parent page take about 7 s

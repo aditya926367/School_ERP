@@ -13,7 +13,7 @@ import type {
   UpdateFeeStructureInput,
   FeeStructureQueryInput,
   FeeStatus,
-} from "../validations/fee-structure.validation";
+} from "../validations/accountant/fee-structure.validation";
 
 // ==========================================
 // COMMON RESPONSE

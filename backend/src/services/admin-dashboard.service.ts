@@ -15,7 +15,7 @@ import type {
 
 import type {
   AdminDashboardQuery,
-} from "../validations/admin-dashboard.validation";
+} from "../validations/admin/admin-dashboard.validation";
 
 export interface DashboardYear {
   id: string;

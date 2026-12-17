@@ -20,15 +20,15 @@ import {
 
 import { AccountantPageLoader } from "./accountant/feesShared";
 import DotsLoader from "../components/common/DotsLoader";
-import { modeLabel, PAYMENT_MODES } from "../../api/accountantApi";
+import { modeLabel, PAYMENT_MODES } from "../../api/accountant/accountantApi";
 import {
   getAccountantDashboard,
   DashboardApiError,
-} from "../services/accountantDashboardApi";
+} from "../../api/accountant/accountantDashboardApi";
 import type {
   AccountantDashboardData,
   FinanceFeature,
-} from "../services/accountantDashboardApi";
+} from "../../api/accountant/accountantDashboardApi";
 
 // Number of rows for the "Highest Pending Fees" and "Latest Payments" panels
 const PANEL_ROWS = 5;

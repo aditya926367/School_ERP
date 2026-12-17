@@ -10,7 +10,7 @@ import { useMemo, useState } from "react";
 import { CalendarCheck, Download } from "lucide-react";
 
 import DotsLoader from "../../components/common/DotsLoader";
-import { getChildAttendance, type ChildAttendance } from "../../../api/parentPortalApi";
+import { getChildAttendance, type ChildAttendance } from "../../../api/parent/parentPortalApi";
 import { PARENT_POLICIES, useParentCalendar, useParentChildren, useParentResource } from "../../utils/parentChildSelection";
 import { downloadCsv } from "../../utils/csvExport";
 import { ChildPicker, EmptyState, ErrorBox, InfoBox, PageTitle, ResourceStatus, StatCard, StatusPill } from "../../components/parent/ParentPortalUi";

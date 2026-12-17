@@ -31,8 +31,8 @@ import {
   markAllNotificationsRead,
   deleteNotification,
   isExpenseNotification,
-} from "../../../api/notificationApi";
-import type { AppNotification, NotificationType } from "../../../api/notificationApi";
+} from "../../../api/common/notificationApi";
+import type { AppNotification, NotificationType } from "../../../api/common/notificationApi";
 
 const TYPES: { value: NotificationType; label: string }[] = [
   { value: "general", label: "General" },

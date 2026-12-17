@@ -14,7 +14,7 @@ import {
   updateUserRolesSchema,
   resetUserPasswordSchema,
   userQuerySchema,
-} from "../validations/user.validation";
+} from "../validations/admin/user.validation";
 
 import {
   UserError,

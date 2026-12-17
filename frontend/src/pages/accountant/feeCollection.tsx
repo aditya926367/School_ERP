@@ -1,9 +1,9 @@
 import { DataTable as RecordsTable, EmptyState } from "../../components/common/ErpUI";
 import { useRef, useState } from "react";
 import Pagination from "../../components/common/Pagination";
-import { getFeeOptions } from "../../../api/feeApi";
-import { collectPayment, getFeeStudents, getStudentOutstanding, PAYMENT_MODES } from "../../../api/accountantApi";
-import type { FeeStudent, OutstandingInvoice, PaymentMode } from "../../../api/accountantApi";
+import { getFeeOptions } from "../../../api/accountant/feeApi";
+import { collectPayment, getFeeStudents, getStudentOutstanding, PAYMENT_MODES } from "../../../api/accountant/accountantApi";
+import type { FeeStudent, OutstandingInvoice, PaymentMode } from "../../../api/accountant/accountantApi";
 import { money, todayISO } from "./feeFormat";
 import { FaSearch, FaUserGraduate, FaFileInvoiceDollar } from "react-icons/fa";
 import { AccountantPageLoader, btn, card, Head, inputCls as baseInput, LongId, RequestStatus } from "./feesShared";

@@ -12,7 +12,7 @@ import {
   saveLibrarySettings,
   type LibrarySettings,
   type WeekDay,
-} from "../../../../api/libraryApi";
+} from "../../../../api/library/libraryApi";
 import {
   BORROW_LIMIT_MAX,
   errorText,

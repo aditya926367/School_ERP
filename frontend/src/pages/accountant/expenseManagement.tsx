@@ -7,8 +7,8 @@ import DotsLoader from "../../components/common/DotsLoader";
 // Admins also see Approve / Cancel. Backend: api/expenseApi.ts
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { PAYMENT_MODES } from "../../../api/accountantApi";
-import type { PaymentMode } from "../../../api/accountantApi";
+import { PAYMENT_MODES } from "../../../api/accountant/accountantApi";
+import type { PaymentMode } from "../../../api/accountant/accountantApi";
 import {
   approveExpense,
   cancelExpense,
@@ -19,8 +19,8 @@ import {
   payExpense,
   submitExpense,
   updateExpense,
-} from "../../../api/expenseApi";
-import type { Expense, ExpenseFields, ExpenseStatus } from "../../../api/expenseApi";
+} from "../../../api/accountant/expenseApi";
+import type { Expense, ExpenseFields, ExpenseStatus } from "../../../api/accountant/expenseApi";
 import { money, todayISO } from "./feeFormat";
 import { AccountantPageLoader, btn, Head, inputCls, LongId, RequestStatus } from "./feesShared";
 import { errorMessage, useAccountantData } from "./useAccountantData";

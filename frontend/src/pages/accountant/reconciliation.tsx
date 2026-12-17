@@ -1,8 +1,8 @@
 import { DataTable as RecordsTable } from "../../components/common/ErpUI";
 import { useState } from "react";
 import { CalendarDays, CircleCheck, CircleAlert, Clock3 } from "lucide-react";
-import { clearBankAmount, getReconciliationDays, saveBankAmount } from "../../../api/accountantApi";
-import type { ReconciliationDay } from "../../../api/accountantApi";
+import { clearBankAmount, getReconciliationDays, saveBankAmount } from "../../../api/accountant/accountantApi";
+import type { ReconciliationDay } from "../../../api/accountant/accountantApi";
 import { DateRangeFields } from "./DateRangeFields";
 import { useMonthRange } from "./useAccountantData";
 import { money } from "./feeFormat";
