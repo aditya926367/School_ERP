@@ -139,6 +139,7 @@ function FinanceOverview({
   const data = state.data;
   const expensesOn = data?.feature_access?.EXPENSE === true;
   const payrollOn = data?.feature_access?.PAYROLL === true;
+  const transportOn = data?.feature_access?.TRANSPORT === true;
   const monthLabel = data?.reporting_month
     ? new Date(`${data.reporting_month.slice(0, 7)}-01T00:00:00`).toLocaleDateString("en-IN", {
         month: "long",
@@ -165,7 +166,10 @@ function FinanceOverview({
         ...(payrollOn
           ? [{ label: "Salaries Paid", tone: moduleColors.Payroll, value: formatRupees(data.payroll.monthly_payroll_paid), note: `${formatRupees(data.payroll.monthly_payroll_outstanding)} still due` }]
           : []),
-        ...(expensesOn || payrollOn
+        ...(transportOn
+          ? [{ label: "Transport Outflow", tone: moduleColors.Expenses, value: formatRupees(data.financial_summary.monthly_transport_outflow), note: monthLabel }]
+          : []),
+        ...(expensesOn || payrollOn || transportOn
           ? [{ label: "Net (In − Out)", tone: moduleColors.Subjects, value: formatRupees(data.financial_summary.collections_less_outflow), note: monthLabel }]
           : []),
       ]

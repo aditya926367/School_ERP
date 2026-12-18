@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 
 import prisma from "../lib/prisma";
+import { transportOutflow } from "./transport.service";
 
 import {
   StudentError,
@@ -61,7 +62,7 @@ export async function getAccountantDashboard(
   // Module access; disabled sections return zero / empty data
   const features = await loadFeatureAccess(
     actor.schoolId,
-    ["FEES", "EXPENSE", "PAYROLL"] as const
+    ["FEES", "EXPENSE", "PAYROLL", "TRANSPORT"] as const
   );
   const enabledSql = (enabled: boolean) =>
     enabled ? Prisma.sql`TRUE` : Prisma.sql`FALSE`;
@@ -1380,12 +1381,22 @@ export async function getAccountantDashboard(
           collection.monthly_collection
         );
 
+      // Finance Reports uses an inclusive end date for fuel and bus expenses.
+      const transportPaid = await whenEnabled(
+        features.TRANSPORT,
+        () => transportOutflow(
+          tx, schoolId, selectedMonth,
+          Prisma.sql`(${selectedMonth}::date + INTERVAL '1 month' - INTERVAL '1 day')`
+        ),
+        "0"
+      );
+
       const monthlyOutflow =
         new Prisma.Decimal(
           expense.monthly_paid_expenses
         ).plus(
           salaryPaid.monthly_salary_payments
-        );
+        ).plus(transportPaid);
 
       // ======================================
       // FINAL DASHBOARD RESPONSE
@@ -1441,6 +1452,7 @@ export async function getAccountantDashboard(
           monthly_inflow:
             monthlyInflow.toFixed(2),
 
+          monthly_transport_outflow: new Prisma.Decimal(transportPaid).toFixed(2),
           monthly_outflow:
             monthlyOutflow.toFixed(2),
 

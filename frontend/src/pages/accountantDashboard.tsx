@@ -41,6 +41,7 @@ const MODULE_LABEL: Record<FinanceFeature, string> = {
   FEES: "Fees",
   EXPENSE: "Expenses",
   PAYROLL: "Payroll",
+  TRANSPORT: "Transport",
 };
 
 // Amount strings from the API -> ₹ text (school currency, Indian grouping)
@@ -236,7 +237,8 @@ export default function AccountantDashboard() {
   const feesOn = isEnabled("FEES");
   const expenseOn = isEnabled("EXPENSE");
   const payrollOn = isEnabled("PAYROLL");
-  const disabledModules = (["FEES", "EXPENSE", "PAYROLL"] as FinanceFeature[])
+  const transportOn = isEnabled("TRANSPORT");
+  const disabledModules = (["FEES", "EXPENSE", "PAYROLL", "TRANSPORT"] as FinanceFeature[])
     .filter((code) => !isEnabled(code))
     .map((code) => MODULE_LABEL[code]);
 
@@ -308,6 +310,7 @@ export default function AccountantDashboard() {
     !feesOn && "fee collections",
     !expenseOn && "expenses",
     !payrollOn && "salary payments",
+    !transportOn && "transport costs",
   ].filter(Boolean) as string[];
 
   // ---------- Quick actions (only for enabled modules) ----------
@@ -456,7 +459,7 @@ export default function AccountantDashboard() {
         </div>
 
         {/* Monthly cash flow (partial when modules are disabled) */}
-        {(feesOn || expenseOn || payrollOn) && (
+        {(feesOn || expenseOn || payrollOn || transportOn) && (
         <div className="mt-4">
           <dl className="grid grid-flow-col auto-cols-[minmax(max-content,1fr)] gap-2 overflow-x-auto rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
             {[
