@@ -3,12 +3,15 @@ import { Router } from "express";
 
 import {
   assignStudentController,
+  assignVehicleController,
+  listDriversController,
   createDailyLogController,
   createExpenseController,
   createRouteController,
   createVehicleController,
   deleteDailyLogController,
   deleteExpenseController,
+  getBusReportController,
   getFileController,
   getSummaryController,
   listAssignmentsController,
@@ -25,10 +28,14 @@ import {
 const router = Router();
 
 router.get("/summary", getSummaryController);
+router.get("/bus-report", getBusReportController);
 
 router.get("/vehicles", listVehiclesController);
 router.post("/vehicles", createVehicleController);
 router.patch("/vehicles/:id", updateVehicleController);
+// Admin: the bus's driver (from staff) and the routes it runs
+router.put("/vehicles/:id/assignment", assignVehicleController);
+router.get("/drivers", listDriversController);
 
 router.get("/daily-logs", listDailyLogsController);
 router.post("/daily-logs", createDailyLogController);

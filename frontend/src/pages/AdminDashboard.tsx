@@ -2,7 +2,8 @@
 
 import { moduleColors } from "./admin/office/moduleColors";
 import { DashboardCard, DashboardGrid } from "./admin/office/DashboardGrid";
-import { Award, Banknote, BookMarked, CalendarCheck, ChartColumn, ClipboardList, Clock3, Contact, LibraryBig, Megaphone, MessageSquare, NotebookTabs, Receipt, School, Wallet, type LucideIcon } from "lucide-react";
+import TransportDashboardCard from "./transport/TransportDashboardCard";
+import { Award, Banknote, BookMarked, Bus, MapPinned, CalendarCheck, ChartColumn, ClipboardList, Clock3, Contact, LibraryBig, Megaphone, MessageSquare, NotebookTabs, Receipt, School, Wallet, type LucideIcon } from "lucide-react";
 import DotsLoader from "../components/common/DotsLoader";
 import { useEffect, useState } from "react";
 import {
@@ -338,6 +339,7 @@ export default function AdminDashboard() {
   const attendanceOn = isEnabled("ATTENDANCE");
   const feesOn = isEnabled("FEES");
   const holidaysOn = isEnabled("HOLIDAY");
+  const transportOn = isEnabled("TRANSPORT");
   const staffAttendanceOn = isEnabled("STAFF_ATTENDANCE");
   const year = data?.academic_year?.name;
 
@@ -361,6 +363,8 @@ export default function AdminDashboard() {
     ["Account", IndianRupee, "/feeCollection", "FEES"],
     ["Timetable", CalendarDays, "/admin/timetable", "TIMETABLE"],
     ["Attendance", ClipboardCheck, "/admin/student-attendance", "ATTENDANCE"],
+    ["Transport", Bus, "/transport/overview", "TRANSPORT"],
+    ["Bus Routes", MapPinned, "/transport/routes", "TRANSPORT"],
     ["Admissions", UserPlus, "/admin/admissions"],
     ["Examination", ClipboardList, "/admin/exams", "EXAM"],
     ["Certificate", Award, "/certificateDashboard", "CERTIFICATE"],
@@ -549,6 +553,9 @@ export default function AdminDashboard() {
 
       {/* Finance (same live data the accountant dashboard uses) */}
       {feesOn && <FinanceOverview state={finance} loading={financeLoading} onOpen={(to) => navigate(to)} />}
+
+      {/* Transport: bus costs this month, routes and students on buses */}
+      {data && transportOn && <TransportDashboardCard />}
 
       {/* Recent Admissions (students recently added in Admin > Students) */}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">

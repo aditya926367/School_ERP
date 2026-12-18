@@ -11,7 +11,7 @@ import type { Assignment, Route, RouteFields, StudentOption, Vehicle } from "../
 import { RecordsTable, RequestStatus } from "../accountant/feesShared";
 import { errorMessage, useAccountantData } from "../accountant/useAccountantData";
 import { BusSelect, Field, Modal } from "./shared";
-import { btn, busLabel, card, dangerBtn, ghostBtn, inputCls, textOrNull } from "./utils";
+import { btn, busLabel, card, dangerBtn, ghostBtn, inputCls, km, minutesLabel, numberOrNull, routeEnds, textOrNull } from "./utils";
 
 const stopList = (stops: string | null) => (stops ?? "").split("\n").map((s) => s.trim()).filter(Boolean);
 
@@ -20,6 +20,10 @@ function RouteForm({ route, buses, onDone, onClose }: {
 }) {
   const [name, setName] = useState(route?.name ?? "");
   const [vehicleId, setVehicleId] = useState(route?.vehicle_id ?? "");
+  const [startPoint, setStartPoint] = useState(route?.start_point ?? "");
+  const [endPoint, setEndPoint] = useState(route?.end_point ?? "");
+  const [distance, setDistance] = useState(route?.distance_km == null ? "" : String(Number(route.distance_km)));
+  const [minutes, setMinutes] = useState(route?.travel_minutes == null ? "" : String(route.travel_minutes));
   const [stops, setStops] = useState(route?.stops ?? "");
   const [pickup, setPickup] = useState(route?.pickup_time ?? "");
   const [drop, setDrop] = useState(route?.drop_time ?? "");
@@ -35,6 +39,10 @@ function RouteForm({ route, buses, onDone, onClose }: {
     const fields: RouteFields = {
       name: name.trim(),
       vehicle_id: vehicleId || null,
+      start_point: textOrNull(startPoint),
+      end_point: textOrNull(endPoint),
+      distance_km: numberOrNull(distance),
+      travel_minutes: numberOrNull(minutes),
       stops: textOrNull(stopList(stops).join("\n")),
       pickup_time: pickup || null,
       drop_time: drop || null,
@@ -60,6 +68,18 @@ function RouteForm({ route, buses, onDone, onClose }: {
         </Field>
         <Field label="Bus">
           <BusSelect buses={choices} value={vehicleId} allowEmpty emptyLabel="No bus yet" onChange={setVehicleId} disabled={busy} />
+        </Field>
+        <Field label="From (starting point)">
+          <input className={inputCls} maxLength={150} placeholder="e.g. Sector 12 market" value={startPoint} onChange={(e) => setStartPoint(e.target.value)} disabled={busy} />
+        </Field>
+        <Field label="To (end point)">
+          <input className={inputCls} maxLength={150} placeholder="e.g. School gate" value={endPoint} onChange={(e) => setEndPoint(e.target.value)} disabled={busy} />
+        </Field>
+        <Field label="Distance (km, one way)">
+          <input className={inputCls} type="number" min={0} max={2000} step="0.1" value={distance} onChange={(e) => setDistance(e.target.value)} disabled={busy} />
+        </Field>
+        <Field label="Travel time (minutes, one way)" hint={minutes ? minutesLabel(Number(minutes)) : undefined}>
+          <input className={inputCls} type="number" min={1} max={600} step={1} value={minutes} onChange={(e) => setMinutes(e.target.value)} disabled={busy} />
         </Field>
         <Field label="Morning pickup starts">
           <input className={inputCls} type="time" value={pickup} onChange={(e) => setPickup(e.target.value)} disabled={busy} />
@@ -265,12 +285,20 @@ export default function RoutesTab({ buses, admin, onChanged }: {
                     <div className="min-w-0">
                       <h3 className="truncate font-bold text-slate-900">{route.name}</h3>
                       <p className="text-sm text-slate-600">{busLabel(route)}</p>
+                      {route.driver_name && <p className="text-xs text-slate-500">Driver: {route.driver_name}{route.driver_phone ? ` · ${route.driver_phone}` : ""}</p>}
                     </div>
                     {admin && <button title="Edit route" aria-label={`Edit route ${route.name}`} onClick={() => setEditingRoute({ route })} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><Pencil size={16} /></button>}
                   </div>
                   <p className={`mt-2 text-sm font-semibold ${full ? "text-red-700" : "text-indigo-800"}`}>
                     {route.student_count} student{route.student_count === 1 ? "" : "s"}{route.seating_capacity ? ` / ${route.seating_capacity} seats` : ""}
                   </p>
+                  {(routeEnds(route) || route.distance_km || route.travel_minutes) && (
+                    <p className="mt-1 text-xs text-slate-700">
+                      {routeEnds(route) && <strong className="font-semibold">{routeEnds(route)}</strong>}
+                      {route.distance_km && <>{routeEnds(route) ? " · " : ""}{km(route.distance_km)}</>}
+                      {route.travel_minutes && <>{routeEnds(route) || route.distance_km ? " · " : ""}{minutesLabel(route.travel_minutes)}</>}
+                    </p>
+                  )}
                   {(route.pickup_time || route.drop_time) && (
                     <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
                       <Clock size={12} /> {route.pickup_time ? `Pickup ${route.pickup_time}` : ""}{route.pickup_time && route.drop_time ? " · " : ""}{route.drop_time ? `Drop ${route.drop_time}` : ""}

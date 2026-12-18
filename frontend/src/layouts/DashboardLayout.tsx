@@ -1,4 +1,5 @@
 import SubNav from "./SubNav";
+import { transportMenu } from "../pages/transport/tabs";
 
 
 import { useEffect, useMemo, useState } from "react";
@@ -34,7 +35,6 @@ import { Tag,
   BookMarked,
   Clock3,
   Receipt,
-  Bus,
   CircleDollarSign,
   MessageSquare,
   ClipboardList,
@@ -203,12 +203,16 @@ const roleMenus: Record<UserRole, MenuGroup[]> = {
         { label: "Finance Reports", path: "/financeReports", icon: BarChart3 },
         // The admin approves the expenses the accountant submits
         { label: "Expense Management", path: "/expenseManagement", icon: Receipt },
-        // Buses, fuel, bus expenses, routes and students on buses
-        { label: "Transport", path: "/transport", icon: Bus },
         // Only the admin can set salaries and approve the payroll the accountant submits
         { label: "Salary Structure", path: "/salaryStructure", icon: WalletCards },
         { label: "Monthly Payroll", path: "/monthlyPayroll", icon: CalendarDays },
       ],
+    },
+    {
+      // Buses, daily running + fuel, bus expenses (bus-wise per day / month),
+      // bus routes and which student travels on which bus
+      title: "Transport",
+      items: transportMenu,
     },
     {
       title: "Certificates & Awards",
@@ -425,10 +429,8 @@ const roleMenus: Record<UserRole, MenuGroup[]> = {
     },
     {
       title: "Transport",
-      items: [
-        // Bus daily km + fuel, bus expenses with receipts, routes (view)
-        { label: "Transport", path: "/transport", icon: Bus },
-      ],
+      // Bus daily km + fuel, bus expenses with receipts, bus-wise report, routes (view)
+      items: transportMenu,
     },
     {
       title: "Payroll",

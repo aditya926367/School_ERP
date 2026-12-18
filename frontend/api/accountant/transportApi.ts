@@ -73,6 +73,10 @@ export type Vehicle = {
   registration_no: string;
   fuel_type: FuelType;
   seating_capacity: number | null;
+  // The driver from Admin > Staff (assigned on Transport > Assign driver & route);
+  // older buses may only have a typed name and no driver_staff_id
+  driver_staff_id: string | null;
+  driver_staff_code: string | null;
   driver_name: string | null;
   driver_phone: string | null;
   status: "active" | "inactive";
@@ -89,14 +93,28 @@ export type VehicleFields = {
   registration_no: string;
   fuel_type: FuelType;
   seating_capacity: number | null;
-  driver_name: string | null;
-  driver_phone: string | null;
   status: "active" | "inactive";
 };
 
 export const getVehicles = () => get<Vehicle[]>("/vehicles");
 export const createVehicle = (fields: VehicleFields) => post<Vehicle>("/vehicles", fields);
 export const updateVehicle = (id: string, fields: Partial<VehicleFields>) => patch<Vehicle>(`/vehicles/${id}`, fields);
+
+// ---------- Drivers (Admin > Staff) + a bus's driver and routes (admin) ----------
+export type Driver = {
+  id: string;
+  staff_code: string;
+  name: string;
+  phone: string | null;
+  designation: string | null;
+  vehicle_id: string | null; // the bus this person drives now
+  bus_no: number | null;
+};
+
+// all = every active staff member, not only those whose role is Driver
+export const getDrivers = (all = false) => get<Driver[]>(`/drivers${qs({ all: all ? 1 : undefined })}`);
+export const assignVehicle = (id: string, fields: { driver_staff_id: string | null; route_ids: string[] }) =>
+  put<{ bus: Vehicle; moved: string[] }>(`/vehicles/${id}/assignment`, fields);
 
 // ---------- Receipt upload ----------
 export type ReceiptUpload = { file_name: string; data_url: string };
@@ -251,6 +269,45 @@ export type TransportSummary = {
 export const getTransportSummary = (from_date: string, to_date: string) =>
   get<TransportSummary>(`/summary${qs({ from_date, to_date })}`);
 
+// ---------- One bus: costs per day and per month ----------
+export type BusCostTotals = {
+  days_run: number;
+  expense_entries: number;
+  distance_km: string;
+  fuel_litres: string;
+  fuel_cost: string;
+  other_expenses: string;
+  total_cost: string;
+  cost_per_km: string | null;
+  km_per_litre: string | null;
+};
+
+export type BusCostDay = {
+  date: string;
+  ran: boolean;
+  distance_km: string;
+  fuel_litres: string;
+  fuel_cost: string;
+  other_expenses: string;
+  expense_entries: number;
+  categories: ExpenseCategory[];
+  total_cost: string;
+};
+
+export type BusExpenseReport = {
+  bus: Vehicle;
+  from_date: string;
+  to_date: string;
+  totals: BusCostTotals;
+  months: (BusCostTotals & { month: string })[]; // month = "YYYY-MM", newest first
+  days: BusCostDay[]; // newest first; only days the bus ran or had an expense
+  categories: { category: ExpenseCategory; amount: string; count: number }[];
+};
+
+// Look a bus up by its number (1, 2, 3 ...)
+export const getBusExpenseReport = (bus_no: number, from_date: string, to_date: string) =>
+  get<BusExpenseReport>(`/bus-report${qs({ bus_no, from_date, to_date })}`);
+
 // ---------- Routes ----------
 export type Route = {
   id: string;
@@ -259,6 +316,12 @@ export type Route = {
   bus_no: number | null;
   bus_name: string | null;
   seating_capacity: number | null;
+  driver_name: string | null;
+  driver_phone: string | null;
+  start_point: string | null;
+  end_point: string | null;
+  distance_km: string | null; // one way
+  travel_minutes: number | null; // one way
   stops: string | null;
   pickup_time: string | null;
   drop_time: string | null;
@@ -269,6 +332,10 @@ export type Route = {
 export type RouteFields = {
   name: string;
   vehicle_id: string | null;
+  start_point: string | null;
+  end_point: string | null;
+  distance_km: number | null;
+  travel_minutes: number | null;
   stops: string | null;
   pickup_time: string | null;
   drop_time: string | null;

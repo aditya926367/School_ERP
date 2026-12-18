@@ -133,6 +133,27 @@ export const transportSummaryQuerySchema = z.object({
     path: ["to_date"],
   });
 
+// One bus's costs day by day and month by month: found by its bus number
+// (as the staff know it) or its id. At most two years at a time.
+export const busReportQuerySchema = z.object({
+  bus_no: z.coerce.number().int().min(1).max(9999).optional(),
+  vehicle_id: z.uuid().optional(),
+  from_date: isoDate,
+  to_date: isoDate,
+}).strict()
+  .refine((data) => data.bus_no !== undefined || data.vehicle_id !== undefined, {
+    message: "Enter a bus number",
+    path: ["bus_no"],
+  })
+  .refine((data) => data.from_date <= data.to_date, {
+    message: "From date must be on or before to date",
+    path: ["to_date"],
+  })
+  .refine((data) => Date.parse(data.to_date) - Date.parse(data.from_date) <= 731 * 86_400_000, {
+    message: "Choose a period of at most two years",
+    path: ["from_date"],
+  });
+
 // ---------- Routes (admin) ----------
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM").nullable().optional()
   .or(z.literal("").transform(() => null));
@@ -140,6 +161,13 @@ const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM").nullable
 const routeFields = {
   name: z.string().trim().min(1, "Route name is required").max(120),
   vehicle_id: z.uuid().nullable().optional(),
+  // From where to where, how far and how long (one way)
+  start_point: optionalText(150),
+  end_point: optionalText(150),
+  distance_km: km("Distance").max(2000, "Distance is too large").nullable().optional(),
+  travel_minutes: z.coerce.number().int("Travel time must be whole minutes")
+    .min(1, "Travel time must be at least 1 minute").max(600, "Travel time can be at most 10 hours")
+    .nullable().optional(),
   stops: optionalText(4000),
   pickup_time: time,
   drop_time: time,
@@ -154,6 +182,18 @@ export const updateRouteSchema = z.object({
   ...routeFields,
   status: z.enum(["active", "inactive"]),
 }).partial().strict();
+
+// ---------- Bus: driver (from staff) + the routes it runs (admin) ----------
+export const vehicleAssignmentSchema = z.object({
+  driver_staff_id: z.uuid().nullable(),
+  route_ids: z.array(z.uuid()).max(20, "A bus can run at most 20 routes")
+    .transform((ids) => [...new Set(ids)]),
+}).strict();
+
+export const driverQuerySchema = z.object({
+  // "1" = every active staff member, not only those whose role is Driver
+  all: z.enum(["0", "1"]).optional(),
+}).strict();
 
 // ---------- Student assignments (admin) ----------
 export const assignmentSchema = z.object({
@@ -181,6 +221,8 @@ export type TransportExpenseInput = z.infer<typeof transportExpenseSchema>;
 export type DailyLogQuery = z.infer<typeof dailyLogQuerySchema>;
 export type TransportExpenseQuery = z.infer<typeof transportExpenseQuerySchema>;
 export type TransportSummaryQuery = z.infer<typeof transportSummaryQuerySchema>;
+export type BusReportQuery = z.infer<typeof busReportQuerySchema>;
+export type VehicleAssignmentInput = z.infer<typeof vehicleAssignmentSchema>;
 export type RouteInput = z.infer<typeof routeSchema>;
 export type UpdateRouteInput = z.infer<typeof updateRouteSchema>;
 export type AssignmentInput = z.infer<typeof assignmentSchema>;

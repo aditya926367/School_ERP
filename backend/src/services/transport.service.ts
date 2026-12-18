@@ -21,6 +21,7 @@ import { createAuditLog } from "./audit-log.service";
 import type { FinanceActor } from "./fee-assignment.service";
 import type {
   AssignmentInput,
+  BusReportQuery,
   AssignmentQuery,
   DailyLogInput,
   DailyLogQuery,
@@ -31,6 +32,7 @@ import type {
   TransportSummaryQuery,
   UpdateRouteInput,
   UpdateVehicleInput,
+  VehicleAssignmentInput,
   VehicleInput,
 } from "../validations/accountant/transport.validation";
 
@@ -46,9 +48,9 @@ function requireTransportAccess(actor: FinanceActor) {
   }
 }
 
-function requireAdmin(actor: FinanceActor) {
+function requireAdmin(actor: FinanceActor, message = "Only the admin can change routes and student assignments") {
   if (!actor.roles.includes("admin")) {
-    throw new StudentError(403, "Only the admin can change routes and student assignments");
+    throw new StudentError(403, message);
   }
 }
 
@@ -180,6 +182,8 @@ interface VehicleRow {
   registration_no: string;
   fuel_type: string;
   seating_capacity: number | null;
+  driver_staff_id: string | null;
+  driver_staff_code: string | null;
   driver_name: string | null;
   driver_phone: string | null;
   status: string;
@@ -192,7 +196,12 @@ interface VehicleRow {
 const vehicleSelect = Prisma.sql`
   SELECT
     v.id, v.bus_no, v.name, v.model, v.registration_no, v.fuel_type,
-    v.seating_capacity, v.driver_name, v.driver_phone, v.status,
+    v.seating_capacity, v.status,
+    -- The driver assigned from Admin > Staff; older buses may only have the typed name
+    v.driver_staff_id,
+    ds.staff_code AS driver_staff_code,
+    CASE WHEN ds.id IS NOT NULL THEN TRIM(CONCAT_WS(' ', ds.first_name, ds.last_name)) ELSE v.driver_name END AS driver_name,
+    CASE WHEN ds.id IS NOT NULL THEN ds.phone ELSE v.driver_phone END AS driver_phone,
     last_log.closing_km::text AS last_closing_km,
     last_log.log_date AS last_log_date,
     ARRAY(
@@ -208,6 +217,7 @@ const vehicleSelect = Prisma.sql`
       WHERE a.school_id = v.school_id AND r.vehicle_id = v.id AND s.status = 'active'
     ) AS student_count
   FROM school_erp.transport_vehicles v
+  LEFT JOIN school_erp.staff ds ON ds.school_id = v.school_id AND ds.id = v.driver_staff_id
   LEFT JOIN LATERAL (
     SELECT l.closing_km, l.log_date
     FROM school_erp.transport_daily_logs l
@@ -333,6 +343,114 @@ export async function updateVehicle(actor: FinanceActor, vehicleId: string, data
       new_values: data,
     });
     return readVehicle(tx, actor.schoolId, vehicleId);
+  }, { isolationLevel: "Serializable" });
+}
+
+// ==========================================
+// DRIVERS (from Admin > Staff) + ASSIGNING A BUS'S DRIVER AND ROUTES
+// ==========================================
+
+// Active staff who can drive: role (designation) containing "driver",
+// or every active staff member with all = true. Shows which bus each now drives.
+export async function listDrivers(actor: FinanceActor, all: boolean) {
+  requireTransportAccess(actor);
+  return prisma.$queryRaw<{
+    id: string; staff_code: string; name: string; phone: string | null; designation: string | null;
+    vehicle_id: string | null; bus_no: number | null;
+  }[]>`
+    SELECT
+      s.id, s.staff_code,
+      TRIM(CONCAT_WS(' ', s.first_name, s.last_name)) AS name,
+      s.phone, s.designation,
+      v.id AS vehicle_id, v.bus_no
+    FROM school_erp.staff s
+    LEFT JOIN school_erp.transport_vehicles v ON v.school_id = s.school_id AND v.driver_staff_id = s.id
+    WHERE s.school_id = ${actor.schoolId}::uuid
+      AND s.status = 'active'
+      AND (${all} OR s.designation ILIKE '%driver%')
+    ORDER BY s.first_name, s.last_name
+  `;
+}
+
+// Sets the bus's driver and exactly which routes it runs.
+// A driver drives one bus: choosing someone who drives another bus moves them here.
+// A route runs on one bus: choosing a route of another bus moves it here.
+export async function assignVehicle(actor: FinanceActor, vehicleId: string, data: VehicleAssignmentInput) {
+  requireAdmin(actor, "Only the admin can assign drivers and routes to buses");
+  return prisma.$transaction(async (tx) => {
+    const before = await readVehicle(tx, actor.schoolId, vehicleId);
+    const moved: string[] = [];
+
+    if (data.driver_staff_id && data.driver_staff_id !== before.driver_staff_id) {
+      if (before.status !== "active") throw new StudentError(400, `Bus ${before.bus_no} is inactive`);
+      const staff = await tx.$queryRaw<{ name: string; status: string }[]>`
+        SELECT TRIM(CONCAT_WS(' ', first_name, last_name)) AS name, status
+        FROM school_erp.staff
+        WHERE school_id = ${actor.schoolId}::uuid AND id = ${data.driver_staff_id}::uuid
+      `;
+      if (!staff[0]) throw new StudentError(404, "Driver not found in staff");
+      if (staff[0].status !== "active") throw new StudentError(400, `${staff[0].name} is not active staff`);
+
+      const other = await tx.$queryRaw<{ bus_no: number }[]>`
+        UPDATE school_erp.transport_vehicles
+        SET driver_staff_id = NULL, updated_at = CURRENT_TIMESTAMP
+        WHERE school_id = ${actor.schoolId}::uuid AND driver_staff_id = ${data.driver_staff_id}::uuid
+          AND id <> ${vehicleId}::uuid
+        RETURNING bus_no
+      `;
+      if (other[0]) moved.push(`${staff[0].name} moved from bus ${other[0].bus_no}`);
+    }
+    if (data.driver_staff_id !== before.driver_staff_id) {
+      await tx.$executeRaw`
+        UPDATE school_erp.transport_vehicles
+        SET driver_staff_id = ${data.driver_staff_id}::uuid, updated_at = CURRENT_TIMESTAMP
+        WHERE school_id = ${actor.schoolId}::uuid AND id = ${vehicleId}::uuid
+      `;
+    }
+
+    const routes = data.route_ids.length
+      ? await tx.$queryRaw<{ id: string; name: string; status: string; vehicle_id: string | null; bus_no: number | null }[]>`
+          SELECT r.id, r.name, r.status, r.vehicle_id, v.bus_no
+          FROM school_erp.transport_routes r
+          LEFT JOIN school_erp.transport_vehicles v ON v.school_id = r.school_id AND v.id = r.vehicle_id
+          WHERE r.school_id = ${actor.schoolId}::uuid AND r.id = ANY(${data.route_ids}::uuid[])
+        `
+      : [];
+    if (routes.length !== data.route_ids.length) throw new StudentError(404, "Route not found");
+    for (const route of routes) {
+      if (route.vehicle_id === vehicleId) continue;
+      if (route.status !== "active") throw new StudentError(400, `Route ${route.name} is inactive`);
+      if (before.status !== "active") throw new StudentError(400, `Bus ${before.bus_no} is inactive`);
+      if (route.bus_no != null) moved.push(`${route.name} moved from bus ${route.bus_no}`);
+    }
+
+    // Routes no longer on this bus are left without a bus; the chosen ones run on it
+    await tx.$executeRaw`
+      UPDATE school_erp.transport_routes
+      SET vehicle_id = NULL, updated_at = CURRENT_TIMESTAMP
+      WHERE school_id = ${actor.schoolId}::uuid AND vehicle_id = ${vehicleId}::uuid
+        AND NOT (id = ANY(${data.route_ids}::uuid[]))
+    `;
+    if (data.route_ids.length) {
+      await tx.$executeRaw`
+        UPDATE school_erp.transport_routes
+        SET vehicle_id = ${vehicleId}::uuid, updated_at = CURRENT_TIMESTAMP
+        WHERE school_id = ${actor.schoolId}::uuid AND id = ANY(${data.route_ids}::uuid[])
+          AND vehicle_id IS DISTINCT FROM ${vehicleId}::uuid
+      `;
+    }
+
+    const after = await readVehicle(tx, actor.schoolId, vehicleId);
+    await createAuditLog(tx, actor, {
+      action: "UPDATE",
+      module: MODULE,
+      description: `Assigned driver ${after.driver_name ?? "none"} and routes ${after.route_names.join(", ") || "none"} to bus ${after.bus_no}`,
+      entity_type: "transport_vehicle",
+      entity_id: vehicleId,
+      old_values: { driver_staff_id: before.driver_staff_id, route_names: before.route_names },
+      new_values: data,
+    });
+    return { bus: after, moved };
   }, { isolationLevel: "Serializable" });
 }
 
@@ -707,6 +825,125 @@ export async function getTransportSummary(actor: FinanceActor, filters: Transpor
   }, { isolationLevel: "RepeatableRead" });
 }
 
+// ==========================================
+// ONE BUS: COSTS PER DAY AND PER MONTH
+// ==========================================
+// Fuel comes from the daily logs, everything else from transport_expenses.
+// A day appears when the bus ran or had an expense.
+
+export async function getBusExpenseReport(actor: FinanceActor, filters: BusReportQuery) {
+  requireTransportAccess(actor);
+  const { from_date: from, to_date: to } = filters;
+
+  return prisma.$transaction(async (tx) => {
+    const found = filters.vehicle_id
+      ? await tx.$queryRaw<{ id: string }[]>`
+          SELECT id FROM school_erp.transport_vehicles
+          WHERE school_id = ${actor.schoolId}::uuid AND id = ${filters.vehicle_id}::uuid`
+      : await tx.$queryRaw<{ id: string }[]>`
+          SELECT id FROM school_erp.transport_vehicles
+          WHERE school_id = ${actor.schoolId}::uuid AND bus_no = ${filters.bus_no}`;
+    if (!found[0]) {
+      throw new StudentError(404, filters.vehicle_id ? "Bus not found" : `No bus with number ${filters.bus_no}`);
+    }
+    const bus = await readVehicle(tx, actor.schoolId, found[0].id);
+
+    const days = await tx.$queryRaw<{
+      date: string; ran: boolean; distance_km: string; fuel_litres: string; fuel_cost: string;
+      other_expenses: string; expense_entries: number; categories: string[];
+    }[]>`
+      WITH l AS (
+        SELECT log_date AS d, SUM(distance_km) AS distance, SUM(fuel_litres) AS litres, SUM(fuel_cost) AS fuel
+        FROM school_erp.transport_daily_logs
+        WHERE school_id = ${actor.schoolId}::uuid AND vehicle_id = ${bus.id}::uuid
+          AND log_date BETWEEN ${from}::date AND ${to}::date
+        GROUP BY log_date
+      ), e AS (
+        SELECT expense_date AS d, SUM(amount) AS total, COUNT(*) AS entries,
+          ARRAY_AGG(DISTINCT category::text) AS categories
+        FROM school_erp.transport_expenses
+        WHERE school_id = ${actor.schoolId}::uuid AND vehicle_id = ${bus.id}::uuid
+          AND expense_date BETWEEN ${from}::date AND ${to}::date
+        GROUP BY expense_date
+      )
+      SELECT
+        to_char(COALESCE(l.d, e.d), 'YYYY-MM-DD') AS date,
+        (l.d IS NOT NULL) AS ran,
+        COALESCE(l.distance, 0)::text AS distance_km,
+        COALESCE(l.litres, 0)::text AS fuel_litres,
+        COALESCE(l.fuel, 0)::text AS fuel_cost,
+        COALESCE(e.total, 0)::text AS other_expenses,
+        COALESCE(e.entries, 0)::integer AS expense_entries,
+        COALESCE(e.categories, ARRAY[]::text[]) AS categories
+      FROM l FULL OUTER JOIN e ON e.d = l.d
+      ORDER BY date DESC
+    `;
+
+    const categories = await tx.$queryRaw<{ category: string; amount: string; count: number }[]>`
+      SELECT category, SUM(amount)::text AS amount, COUNT(*)::integer AS count
+      FROM school_erp.transport_expenses
+      WHERE school_id = ${actor.schoolId}::uuid AND vehicle_id = ${bus.id}::uuid
+        AND expense_date BETWEEN ${from}::date AND ${to}::date
+      GROUP BY category
+      ORDER BY SUM(amount) DESC
+    `;
+
+    type Day = (typeof days)[number];
+    type Totals = {
+      days: number; entries: number;
+      distance: Prisma.Decimal; litres: Prisma.Decimal; fuel: Prisma.Decimal; other: Prisma.Decimal;
+    };
+    const zero = new Prisma.Decimal(0);
+    const blank = (): Totals => ({ days: 0, entries: 0, distance: zero, litres: zero, fuel: zero, other: zero });
+    const add = (t: Totals, day: Day) => {
+      t.days += day.ran ? 1 : 0;
+      t.entries += day.expense_entries;
+      t.distance = t.distance.plus(day.distance_km);
+      t.litres = t.litres.plus(day.fuel_litres);
+      t.fuel = t.fuel.plus(day.fuel_cost);
+      t.other = t.other.plus(day.other_expenses);
+    };
+    const shape = (t: Totals) => {
+      const total = t.fuel.plus(t.other);
+      return {
+        days_run: t.days,
+        expense_entries: t.entries,
+        distance_km: t.distance.toFixed(1),
+        fuel_litres: t.litres.toFixed(2),
+        fuel_cost: t.fuel.toFixed(2),
+        other_expenses: t.other.toFixed(2),
+        total_cost: total.toFixed(2),
+        cost_per_km: t.distance.greaterThan(0) ? total.dividedBy(t.distance).toFixed(2) : null,
+        km_per_litre: t.litres.greaterThan(0) ? t.distance.dividedBy(t.litres).toFixed(2) : null,
+      };
+    };
+
+    const all = blank();
+    const months = new Map<string, Totals>();
+    for (const day of days) {
+      add(all, day);
+      const key = day.date.slice(0, 7);
+      const month = months.get(key) ?? blank();
+      add(month, day);
+      months.set(key, month);
+    }
+
+    return {
+      bus,
+      from_date: from,
+      to_date: to,
+      totals: shape(all),
+      // Newest first, like the days
+      months: [...months.entries()].map(([month, t]) => ({ month, ...shape(t) })),
+      days: days.map((day) => ({
+        ...day,
+        total_cost: new Prisma.Decimal(day.fuel_cost).plus(day.other_expenses).toFixed(2),
+      })),
+      categories,
+    };
+  }, { isolationLevel: "RepeatableRead" });
+}
+
 // Transport outflow for the finance report: fuel from the daily logs + all bus expenses
 export async function transportOutflow(
   tx: Prisma.TransactionClient,
@@ -736,6 +973,11 @@ export async function transportOutflow(
 const routeSelect = Prisma.sql`
   SELECT
     r.id, r.name, r.vehicle_id, v.bus_no, v.name AS bus_name, v.seating_capacity,
+    CASE WHEN ds.id IS NOT NULL THEN TRIM(CONCAT_WS(' ', ds.first_name, ds.last_name)) ELSE v.driver_name END AS driver_name,
+    CASE WHEN ds.id IS NOT NULL THEN ds.phone ELSE v.driver_phone END AS driver_phone,
+    r.start_point, r.end_point,
+    r.distance_km::text AS distance_km,
+    r.travel_minutes,
     r.stops,
     to_char(r.pickup_time, 'HH24:MI') AS pickup_time,
     to_char(r.drop_time, 'HH24:MI') AS drop_time,
@@ -748,6 +990,7 @@ const routeSelect = Prisma.sql`
     ) AS student_count
   FROM school_erp.transport_routes r
   LEFT JOIN school_erp.transport_vehicles v ON v.school_id = r.school_id AND v.id = r.vehicle_id
+  LEFT JOIN school_erp.staff ds ON ds.school_id = v.school_id AND ds.id = v.driver_staff_id
 `;
 
 export async function listRoutes(actor: FinanceActor) {
@@ -790,9 +1033,15 @@ export async function createRoute(actor: FinanceActor, data: RouteInput) {
   return prisma.$transaction(async (tx) => {
     await checkRoute(tx, actor.schoolId, data, null);
     const rows = await tx.$queryRaw<{ id: string }[]>`
-      INSERT INTO school_erp.transport_routes (school_id, name, vehicle_id, stops, pickup_time, drop_time, status)
+      INSERT INTO school_erp.transport_routes (
+        school_id, name, vehicle_id, start_point, end_point, distance_km, travel_minutes,
+        stops, pickup_time, drop_time, status
+      )
       VALUES (
-        ${actor.schoolId}::uuid, ${data.name}, ${data.vehicle_id ?? null}::uuid, ${data.stops ?? null},
+        ${actor.schoolId}::uuid, ${data.name}, ${data.vehicle_id ?? null}::uuid,
+        ${data.start_point ?? null}, ${data.end_point ?? null},
+        ${data.distance_km ?? null}::numeric, ${data.travel_minutes ?? null}::integer,
+        ${data.stops ?? null},
         ${data.pickup_time ?? null}::time, ${data.drop_time ?? null}::time, ${data.status}
       )
       RETURNING id
@@ -819,6 +1068,10 @@ export async function updateRoute(actor: FinanceActor, routeId: string, data: Up
     const sets: Prisma.Sql[] = [];
     if (data.name !== undefined) sets.push(Prisma.sql`name = ${data.name}`);
     if (data.vehicle_id !== undefined) sets.push(Prisma.sql`vehicle_id = ${data.vehicle_id}::uuid`);
+    if (data.start_point !== undefined) sets.push(Prisma.sql`start_point = ${data.start_point}`);
+    if (data.end_point !== undefined) sets.push(Prisma.sql`end_point = ${data.end_point}`);
+    if (data.distance_km !== undefined) sets.push(Prisma.sql`distance_km = ${data.distance_km}::numeric`);
+    if (data.travel_minutes !== undefined) sets.push(Prisma.sql`travel_minutes = ${data.travel_minutes}::integer`);
     if (data.stops !== undefined) sets.push(Prisma.sql`stops = ${data.stops}`);
     if (data.pickup_time !== undefined) sets.push(Prisma.sql`pickup_time = ${data.pickup_time}::time`);
     if (data.drop_time !== undefined) sets.push(Prisma.sql`drop_time = ${data.drop_time}::time`);
