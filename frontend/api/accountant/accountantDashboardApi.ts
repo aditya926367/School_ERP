@@ -6,7 +6,7 @@ import { schoolAuthFetch } from "../../src/utils/schoolAuth";
 
 import { API_BASE_URL } from "../../src/config/api";
 
-export type FinanceFeature = "FEES" | "EXPENSE" | "PAYROLL";
+export type FinanceFeature = "FEES" | "EXPENSE" | "PAYROLL" | "TRANSPORT";
 
 export interface AccountantDashboardData {
   school: {
@@ -70,6 +70,7 @@ export interface AccountantDashboardData {
 
   financial_summary: {
     monthly_inflow: string;
+    monthly_transport_outflow: string;
     monthly_outflow: string;
     collections_less_outflow: string;
   };

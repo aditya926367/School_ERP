@@ -949,7 +949,7 @@ export async function transportOutflow(
   tx: Prisma.TransactionClient,
   schoolId: string,
   from: string,
-  to: string
+  to: string | Prisma.Sql
 ) {
   const rows = await tx.$queryRaw<{ total: string }[]>`
     SELECT (
