@@ -7,7 +7,9 @@ import { getInvoiceActor } from "./student-fee-bill.controller";
 import {
   assignmentQuerySchema,
   assignmentSchema,
+  busReportQuerySchema,
   dailyLogQuerySchema,
+  driverQuerySchema,
   dailyLogSchema,
   routeSchema,
   studentSearchSchema,
@@ -17,6 +19,7 @@ import {
   transportSummaryQuerySchema,
   updateRouteSchema,
   updateVehicleSchema,
+  vehicleAssignmentSchema,
   vehicleSchema,
 } from "../../validations/accountant/transport.validation";
 
@@ -43,6 +46,9 @@ const id = (req: Request) => transportIdSchema.parse(req.params.id);
 export const getSummaryController = handle(200, "Transport summary retrieved", (req) =>
   service.getTransportSummary(getInvoiceActor(req), transportSummaryQuerySchema.parse(req.query)));
 
+export const getBusReportController = handle(200, "Bus expense report retrieved", (req) =>
+  service.getBusExpenseReport(getInvoiceActor(req), busReportQuerySchema.parse(req.query)));
+
 // ---------- Buses ----------
 export const listVehiclesController = handle(200, "Buses retrieved", (req) =>
   service.listVehicles(getInvoiceActor(req)));
@@ -52,6 +58,13 @@ export const createVehicleController = handle(201, "Bus added", (req) =>
 
 export const updateVehicleController = handle(200, "Bus updated", (req) =>
   service.updateVehicle(getInvoiceActor(req), id(req), updateVehicleSchema.parse(req.body)));
+
+// ---------- Drivers (staff) + assigning a bus's driver and routes ----------
+export const listDriversController = handle(200, "Drivers retrieved", (req) =>
+  service.listDrivers(getInvoiceActor(req), driverQuerySchema.parse(req.query).all === "1"));
+
+export const assignVehicleController = handle(200, "Driver and routes assigned", (req) =>
+  service.assignVehicle(getInvoiceActor(req), id(req), vehicleAssignmentSchema.parse(req.body)));
 
 // ---------- Daily logs ----------
 export const listDailyLogsController = handle(200, "Daily logs retrieved", (req) =>

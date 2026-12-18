@@ -1,16 +1,18 @@
 // Buses: bus no. 1, 2, 3 ..., name, model, registration, fuel type, driver
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Bus, Pencil, Plus } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Bus, Pencil, Plus, ReceiptIndianRupee, UserCog } from "lucide-react";
 import { createVehicle, FUEL_TYPES, fuelLabel, updateVehicle } from "../../../api/accountant/transportApi";
 import type { FuelType, Vehicle, VehicleFields } from "../../../api/accountant/transportApi";
 import { errorMessage } from "../accountant/useAccountantData";
+import { RecordsTable } from "../accountant/feesShared";
 import { Field, Modal } from "./shared";
-import { btn, card, ghostBtn, inputCls, km, numberOrNull, textOrNull } from "./utils";
+import { btn, card, ghostBtn, inputCls, isAdminUser, km, numberOrNull, textOrNull } from "./utils";
 
 type Form = {
   bus_no: string; name: string; model: string; registration_no: string; fuel_type: FuelType;
-  seating_capacity: string; driver_name: string; driver_phone: string; status: "active" | "inactive";
+  seating_capacity: string; status: "active" | "inactive";
 };
 
 const toForm = (bus?: Vehicle, nextNo = 1): Form => ({
@@ -20,8 +22,6 @@ const toForm = (bus?: Vehicle, nextNo = 1): Form => ({
   registration_no: bus?.registration_no ?? "",
   fuel_type: bus?.fuel_type ?? "diesel",
   seating_capacity: bus?.seating_capacity == null ? "" : String(bus.seating_capacity),
-  driver_name: bus?.driver_name ?? "",
-  driver_phone: bus?.driver_phone ?? "",
   status: bus?.status ?? "active",
 });
 
@@ -41,8 +41,6 @@ function BusForm({ bus, nextNo, onDone, onClose }: { bus?: Vehicle; nextNo: numb
       registration_no: form.registration_no.trim(),
       fuel_type: form.fuel_type,
       seating_capacity: numberOrNull(form.seating_capacity),
-      driver_name: textOrNull(form.driver_name),
-      driver_phone: textOrNull(form.driver_phone),
       status: form.status,
     };
     setBusy(true);
@@ -80,12 +78,9 @@ function BusForm({ bus, nextNo, onDone, onClose }: { bus?: Vehicle; nextNo: numb
         <Field label="Seats">
           <input className={inputCls} type="number" min={1} max={200} value={form.seating_capacity} onChange={(e) => set("seating_capacity")(e.target.value)} disabled={busy} />
         </Field>
-        <Field label="Driver name">
-          <input className={inputCls} maxLength={120} value={form.driver_name} onChange={(e) => set("driver_name")(e.target.value)} disabled={busy} />
-        </Field>
-        <Field label="Driver phone">
-          <input className={inputCls} type="tel" inputMode="tel" pattern="[0-9+\- ]{7,20}" title="7–20 digits" value={form.driver_phone} onChange={(e) => set("driver_phone")(e.target.value)} disabled={busy} />
-        </Field>
+        <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 sm:col-span-2">
+          The driver and the bus's routes are set on <strong>Transport → Assign Driver &amp; Route</strong>, from the staff added in Admin → Staff.
+        </p>
         {bus && (
           <Field label="Status" hint="An inactive bus cannot get new logs, expenses or routes.">
             <select className={inputCls} value={form.status} onChange={(e) => set("status")(e.target.value as Form["status"])} disabled={busy}>
@@ -121,35 +116,47 @@ export default function BusesTab({ buses, onChanged }: { buses: Vehicle[]; onCha
           No buses yet. Add the school's first bus.
         </div>
       ) : (
-        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(17rem,1fr))]">
-          {buses.map((bus) => (
-            <article key={bus.id} className={`${card} min-w-0 p-5 ${bus.status === "inactive" ? "opacity-70" : ""}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-amber-100 text-lg font-extrabold text-amber-800">{bus.bus_no}</span>
-                  <div className="min-w-0">
-                    <h3 className="truncate font-bold text-slate-900">{bus.name}</h3>
-                    <p className="truncate font-mono text-xs text-slate-500">{bus.registration_no}</p>
-                  </div>
-                </div>
-                <button title="Edit bus" aria-label={`Edit bus ${bus.bus_no}`} onClick={() => setEditing({ bus })} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><Pencil size={16} /></button>
-              </div>
-              <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-                <dt className="text-slate-500">Model</dt><dd className="truncate text-right font-medium">{bus.model ?? "—"}</dd>
-                <dt className="text-slate-500">Fuel</dt><dd className="text-right font-medium">{fuelLabel(bus.fuel_type)}</dd>
-                <dt className="text-slate-500">Seats</dt><dd className="text-right font-medium">{bus.seating_capacity ?? "—"}</dd>
-                <dt className="text-slate-500">Students</dt>
-                <dd className={`text-right font-medium ${bus.seating_capacity && bus.student_count > bus.seating_capacity ? "text-red-700" : ""}`}>{bus.student_count}</dd>
-                <dt className="text-slate-500">Driver</dt><dd className="truncate text-right font-medium" title={bus.driver_phone ?? undefined}>{bus.driver_name ?? "—"}</dd>
-                <dt className="text-slate-500">Odometer</dt><dd className="text-right font-medium" title={bus.last_log_date ? `Last log ${bus.last_log_date}` : undefined}>{km(bus.last_closing_km)}</dd>
-              </dl>
-              <p className="mt-3 truncate text-xs text-slate-500" title={bus.route_names.join(", ")}>
-                {bus.route_names.length ? `Routes: ${bus.route_names.join(", ")}` : "No route yet"}
-              </p>
-              {bus.status === "inactive" && <span className="mt-2 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">Inactive</span>}
-            </article>
-          ))}
-        </div>
+        // One row per bus, in bus-number order (1, 2, 3 ...)
+        <RecordsTable
+          columns={["Bus No.", "Registration No.", "Bus name", "Model", "Fuel", "Seats", "Students", "Driver", "Routes", "Odometer", "Status", "Action"]}
+          rows={[...buses].sort((a, b) => a.bus_no - b.bus_no).map((bus) => {
+            const over = bus.seating_capacity != null && bus.student_count > bus.seating_capacity;
+            return {
+              id: bus.id,
+              cells: [
+                <span className="grid h-9 w-9 place-items-center rounded-lg bg-amber-100 font-extrabold text-amber-800">{bus.bus_no}</span>,
+                <span className="whitespace-nowrap font-mono text-sm font-semibold text-slate-800">{bus.registration_no}</span>,
+                <span className="whitespace-nowrap font-medium text-slate-900">{bus.name}</span>,
+                bus.model ?? "—",
+                fuelLabel(bus.fuel_type),
+                bus.seating_capacity ?? "—",
+                <span className={over ? "font-semibold text-red-700" : ""}>{bus.student_count}</span>,
+                bus.driver_name ? (
+                  <span className="whitespace-nowrap">
+                    {bus.driver_name}
+                    {bus.driver_phone && <span className="block text-xs text-slate-500">{bus.driver_phone}</span>}
+                  </span>
+                ) : <span className="text-slate-400">Not assigned</span>,
+                bus.route_names.length ? <span className="whitespace-nowrap">{bus.route_names.join(", ")}</span> : <span className="text-slate-400">No route</span>,
+                <span className="whitespace-nowrap tabular-nums" title={bus.last_log_date ? `Last log ${bus.last_log_date}` : undefined}>{km(bus.last_closing_km)}</span>,
+                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${bus.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
+                  {bus.status === "active" ? "Active" : "Inactive"}
+                </span>,
+                <span className="inline-flex items-center gap-1">
+                  <button type="button" title="Edit bus" aria-label={`Edit bus ${bus.bus_no}`} onClick={() => setEditing({ bus })}
+                    className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"><Pencil size={15} /></button>
+                  <Link to={`/transport/bus-report?bus=${bus.bus_no}`} title="Expenses per day / month" aria-label={`Expenses of bus ${bus.bus_no}`}
+                    className="rounded-lg p-2 text-indigo-700 hover:bg-indigo-50"><ReceiptIndianRupee size={15} /></Link>
+                  {isAdminUser() && bus.status === "active" && (
+                    <Link to={`/transport/assign?bus=${bus.bus_no}`} title={bus.driver_staff_id ? "Change driver / route" : "Assign driver & route"}
+                      aria-label={`Assign driver and route to bus ${bus.bus_no}`}
+                      className="rounded-lg p-2 text-indigo-700 hover:bg-indigo-50"><UserCog size={15} /></Link>
+                  )}
+                </span>,
+              ],
+            };
+          })}
+        />
       )}
 
       {editing && (

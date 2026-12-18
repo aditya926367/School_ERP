@@ -44,6 +44,8 @@ const RULES: Rule[] = [
       // Messages (backend /api/accountant/messages)
       "/accountant/messages",
     ],
+    // Transport sections: /transport/overview, /transport/routes ...
+    prefix: ["/transport/"],
   },
   {
     roles: ADMIN,

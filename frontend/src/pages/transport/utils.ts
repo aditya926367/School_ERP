@@ -18,6 +18,18 @@ export const km = (value: string | number | null | undefined) =>
 export const litres = (value: string | number | null | undefined) =>
   value == null ? "—" : `${Number(value).toLocaleString("en-IN", { maximumFractionDigits: 2 })} L`;
 
+// 80 -> "1 h 20 min"
+export const minutesLabel = (minutes: number | null | undefined) => {
+  if (!minutes) return "—";
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`;
+};
+
+// "School → Sector 12", or "" when neither end is set
+export const routeEnds = (route: { start_point: string | null; end_point: string | null }) =>
+  route.start_point || route.end_point ? `${route.start_point ?? "?"} → ${route.end_point ?? "?"}` : "";
+
 // "" -> null, otherwise a number (forms keep text while typing)
 export const numberOrNull = (value: string) => (value.trim() === "" ? null : Number(value));
 export const textOrNull = (value: string) => (value.trim() === "" ? null : value.trim());

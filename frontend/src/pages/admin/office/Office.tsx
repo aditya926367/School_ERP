@@ -26,7 +26,7 @@ const groups:Group[] = [
   {label:"Account",icon:Wallet,screens:quick.map(([key])=>key),live:[["Fee Collection","/feeCollection"],["Finance Reports","/financeReports"]]},
   {label:"Timetable",icon:CalendarDays,live:[["Class timetable","/admin/timetable"]]},
   {label:"Attendance",icon:CheckCheck,live:[["Students","/admin/student-attendance"],["Staff","/admin/staff-attendance"]]},
-  {label:"Transport",icon:Bus},
+  {label:"Transport",icon:Bus,live:[["Transport overview","/transport/overview"],["Bus routes & students","/transport/routes"],["Bus-wise expenses","/transport/bus-report"]]},
   {label:"Examination",icon:ClipboardList,live:[["Exams","/admin/exams"],["Results","/admin/results"]]},
   {label:"Certificate",icon:Award,live:[["Certificates","/certificateDashboard"]]},
   {label:"Send SMS",icon:MessageSquare,live:[["School messages","/messages"]]},

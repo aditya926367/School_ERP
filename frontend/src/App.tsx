@@ -431,6 +431,7 @@ function App() {
           <Route path="/accountant/messages" element={<AccountantMessages />} />
           <Route path="/expenseManagement" element={<ExpenseManagement />} />
           <Route path="/transport" element={<TransportPage />} />
+          <Route path="/transport/:tab" element={<TransportPage />} />
           <Route path="/library/messages" element={<LibrarianMessages />} />
 
 
